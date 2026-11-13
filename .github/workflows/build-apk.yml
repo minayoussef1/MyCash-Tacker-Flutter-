@@ -23,6 +23,12 @@ jobs:
         run: flutter create --platforms=android --project-name mycash .
 
       - run: flutter pub get
+
+      - name: Install NDK
+        run: |
+          rm -rf $ANDROID_HOME/ndk/28.2.13676358
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358"
+
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
