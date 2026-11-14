@@ -1,0 +1,29 @@
+name: Consolidate phases
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack zips into real source files
+        run: |
+          if ! ls phase-*.zip >/dev/null 2>&1; then
+            echo "No phase zips found, nothing to do."
+            exit 0
+          fi
+          for z in $(ls phase-*.zip | sort -V); do
+            echo "Unpacking $z"
+            unzip -o "$z"
+          done
+          git rm -q phase-*.zip
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Consolidate phase zips into source files"
+          git push
