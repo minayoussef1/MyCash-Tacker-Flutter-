@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+
+import '../models/models.dart';
+
+Color hexColor(String h) {
+  var x = h.replaceFirst('#', '');
+  if (x.length == 6) x = 'FF$x';
+  return Color(int.parse(x, radix: 16));
+}
+
+/// ألوان التمييز (نفس ACC في نسخة HTML)
+const Map<String, List<String>> kAccents = {
+  'blue': ['#4f7cff', '#7c5cff'], 'teal': ['#06b6d4', '#3b82f6'],
+  'green': ['#22c55e', '#14b8a6'], 'purple': ['#8b5cf6', '#d946ef'],
+  'pink': ['#ec4899', '#f43f5e'], 'red': ['#ef4444', '#f97316'],
+  'orange': ['#f59e0b', '#ef4444'], 'sky': ['#0ea5e9', '#38bdf8'],
+  'indigo': ['#4f46e5', '#6366f1'], 'violet': ['#7c3aed', '#8b5cf6'],
+  'purple2': ['#9333ea', '#a855f7'], 'pink2': ['#ec4899', '#f472b6'],
+  'rose': ['#f43f5e', '#fb7185'], 'red2': ['#dc2626', '#ef4444'],
+  'orange2': ['#f97316', '#fb923c'], 'amber': ['#f59e0b', '#fbbf24'],
+  'lime': ['#65a30d', '#84cc16'], 'green2': ['#16a34a', '#22c55e'],
+  'emerald': ['#059669', '#10b981'], 'teal2': ['#0d9488', '#14b8a6'],
+  'cyan': ['#0891b2', '#22d3ee'], 'slate': ['#475569', '#64748b'],
+  'graphite': ['#1f2937', '#374151'], 'brown': ['#92400e', '#b45309'],
+  'sunset': ['#f97316', '#ec4899'], 'ocean': ['#06b6d4', '#6366f1'],
+  'aurora': ['#22c55e', '#3b82f6'], 'berry': ['#9333ea', '#ef4444'],
+  'mint': ['#10b981', '#06b6d4'], 'flame': ['#ef4444', '#f59e0b'],
+  'candy': ['#ec4899', '#8b5cf6'], 'gold': ['#f59e0b', '#84cc16'],
+  'midnight': ['#1e3a8a', '#7c3aed'], 'peach': ['#fb7185', '#fdba74'],
+  'lagoon': ['#14b8a6', '#8b5cf6'], 'cherry': ['#be123c', '#f43f5e'],
+};
+
+List<Color> accentPair(Settings s) {
+  final c = s.accC;
+  if (s.accent == 'custom' && c != null && c.length == 2) {
+    return [hexColor(c[0]), hexColor(c[1])];
+  }
+  final p = kAccents[s.accent] ?? kAccents['blue']!;
+  return [hexColor(p[0]), hexColor(p[1])];
+}
+
+/// ألوان معنوية ثابتة
+class Sem {
+  static const inc = Color(0xFF22C55E);
+  static const exp = Color(0xFFEF4444);
+  static const loan = Color(0xFF8B5CF6);
+  static const rep = Color(0xFF06B6D4);
+}
+
+class Pal {
+  final Brightness brightness;
+  final bool glassy;
+  final Color text, mut, glass, line, panel, nav, inp, page;
+  final List<Color> pageGrad;
+  final Color orb1, orb1t, orb2, orb2t;
+  final Color shadowColor;
+  final double shadowBlur, shadowDy;
+  final LinearGradient? sheen;
+
+  const Pal({
+    required this.brightness,
+    required this.glassy,
+    required this.text,
+    required this.mut,
+    required this.glass,
+    required this.line,
+    required this.panel,
+    required this.nav,
+    required this.inp,
+    required this.page,
+    this.pageGrad = const [],
+    this.orb1 = const Color(0x00000000),
+    this.orb1t = const Color(0x00000000),
+    this.orb2 = const Color(0x00000000),
+    this.orb2t = const Color(0x00000000),
+    required this.shadowColor,
+    required this.shadowBlur,
+    required this.shadowDy,
+    this.sheen,
+  });
+
+  static const glass_ = Pal(
+    brightness: Brightness.dark,
+    glassy: true,
+    text: Color(0xFFEEF2FF),
+    mut: Color(0xFF9AA8CC),
+    glass: Color(0x12FFFFFF),
+    line: Color(0x21FFFFFF),
+    panel: Color(0xFF16244E),
+    nav: Color(0xD10F1938),
+    inp: Color(0x0FFFFFFF),
+    page: Color(0xFF0B1226),
+    pageGrad: [Color(0xFF13234A), Color(0xFF0B1226)],
+    orb1: Color(0xFF27407F),
+    orb1t: Color(0x0027407F),
+    orb2: Color(0xFF3A2A7A),
+    orb2t: Color(0x003A2A7A),
+    shadowColor: Color(0x47000000),
+    shadowBlur: 32,
+    shadowDy: 10,
+    sheen: LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      colors: [Color(0x24FFFFFF), Color(0x08FFFFFF), Color(0x12FFFFFF)],
+      stops: [0, .5, 1],
+    ),
+  );
+
+  static const glassLight = Pal(
+    brightness: Brightness.light,
+    glassy: true,
+    text: Color(0xFF1B2233),
+    mut: Color(0xFF56617D),
+    glass: Color(0x80FFFFFF),
+    line: Color(0xCCFFFFFF),
+    panel: Color(0xEDFFFFFF),
+    nav: Color(0x8CFFFFFF),
+    inp: Color(0xA6FFFFFF),
+    page: Color(0xFFDFE7FB),
+    pageGrad: [Color(0xFFEEF2FF), Color(0xFFDFE7FB)],
+    shadowColor: Color(0x2E3C508C),
+    shadowBlur: 28,
+    shadowDy: 8,
+    sheen: LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      colors: [Color(0xB3FFFFFF), Color(0x1FFFFFFF), Color(0x66FFFFFF)],
+      stops: [0, .5, 1],
+    ),
+  );
+
+  static const dark = Pal(
+    brightness: Brightness.dark,
+    glassy: false,
+    text: Color(0xFFF5F5F7),
+    mut: Color(0xFF9A9AA3),
+    glass: Color(0xFF1C1C1F),
+    line: Color(0xFF2C2C31),
+    panel: Color(0xFF1C1C1F),
+    nav: Color(0xE01C1C1F),
+    inp: Color(0xFF26262B),
+    page: Color(0xFF000000),
+    shadowColor: Color(0x8C000000),
+    shadowBlur: 18,
+    shadowDy: 6,
+  );
+
+  static const light = Pal(
+    brightness: Brightness.light,
+    glassy: false,
+    text: Color(0xFF141B2D),
+    mut: Color(0xFF6B7590),
+    glass: Color(0xFFFFFFFF),
+    line: Color(0xFFE6EAF3),
+    panel: Color(0xFFFFFFFF),
+    nav: Color(0xB8FFFFFF),
+    inp: Color(0xFFF5F7FB),
+    page: Color(0xFFF2F5FB),
+    shadowColor: Color(0x0F101828),
+    shadowBlur: 14,
+    shadowDy: 4,
+  );
+
+  static Pal resolve(String theme, Brightness platform) {
+    switch (theme) {
+      case 'auto':
+        return platform == Brightness.dark ? dark : light;
+      case 'glass':
+        return glass_;
+      case 'glasslight':
+        return glassLight;
+      case 'dark':
+        return dark;
+      default:
+        return light;
+    }
+  }
+}
