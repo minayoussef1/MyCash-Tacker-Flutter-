@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_scope.dart';
-import 'add_sheet.dart';
+import 'add_screen.dart';
 import 'home_screen.dart';
 import 'log_screen.dart';
 import 'settings_screen.dart';
@@ -31,7 +31,7 @@ class _ShellState extends State<Shell> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final body = _i == 0
-        ? const HomeScreen()
+        ? HomeScreen(onGo: (i) => setState(() => _i = i))
         : _i == 2
             ? const LogScreen()
             : _i == 3
@@ -81,7 +81,7 @@ class _ShellState extends State<Shell> {
       );
 
   Widget _fab(AppScope a, String soon) => GestureDetector(
-        onTap: () => showAddSheet(context),
+        onTap: () => openAddScreen(context),
         child: Container(
           width: 54,
           height: 54,

@@ -130,6 +130,7 @@ class Settings {
     String? cur,
     int? startDay,
     num? tithe,
+    bool? hide,
   }) =>
       Settings(
         name: name ?? this.name,
@@ -140,7 +141,7 @@ class Settings {
         startDay: startDay ?? this.startDay,
         tithe: tithe ?? this.tithe,
         perf: perf ?? this.perf,
-        hide: hide,
+        hide: hide ?? this.hide,
         done: done,
         accC: accC,
       );
@@ -200,12 +201,17 @@ class AppData {
   factory AppData.empty() =>
       const AppData(settings: Settings(), tx: [], wallets: [], rest: {});
 
-  AppData copyWith({Settings? settings, List<Tx>? tx, List<Wallet>? wallets}) =>
+  AppData copyWith({
+    Settings? settings,
+    List<Tx>? tx,
+    List<Wallet>? wallets,
+    Map<String, dynamic>? rest,
+  }) =>
       AppData(
         settings: settings ?? this.settings,
         tx: tx ?? this.tx,
         wallets: wallets ?? this.wallets,
-        rest: rest,
+        rest: rest ?? this.rest,
       );
 
   factory AppData.fromJson(Map<String, dynamic> j) {
