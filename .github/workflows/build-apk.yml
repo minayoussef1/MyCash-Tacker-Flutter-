@@ -19,30 +19,20 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate platform folders
-        run: flutter create --platforms=android --project-name mycash .
-
-      - name: Write main.dart
+      - name: Unpack phase zips
         run: |
-          mkdir -p lib
-          cat > lib/main.dart <<'EOF'
-          import 'package:flutter/material.dart';
+          for z in $(ls phase-*.zip 2>/dev/null | sort -V); do
+            echo "Unpacking $z"
+            unzip -o "$z"
+          done
 
-          void main() => runApp(const MyCashApp());
-
-          class MyCashApp extends StatelessWidget {
-            const MyCashApp({super.key});
-
-            @override
-            Widget build(BuildContext context) {
-              return const MaterialApp(
-                home: Scaffold(
-                  body: Center(child: Text('My Cash')),
-                ),
-              );
-            }
-          }
-          EOF
+      - name: Generate android folder
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name mycash --org com.mycash.app /tmp/gen
+            cp -r /tmp/gen/android ./android
+          fi
+          sed -i 's/android:label="[^"]*"/android:label="My Cash"/' android/app/src/main/AndroidManifest.xml
 
       - run: flutter pub get
 
