@@ -13,7 +13,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final data = await Store.load();
   runApp(ProviderScope(
-    overrides: [appProvider.overrideWith((ref) => AppNotifier(data))],
+    overrides: [
+      appProvider.overrideWith((ref) {
+        final n = AppNotifier(data);
+        n.runRecurring(); // تسجيل العمليات المتكررة المستحقة
+        return n;
+      }),
+    ],
     child: const MyCashApp(),
   ));
 }

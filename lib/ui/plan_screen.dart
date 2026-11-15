@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/logic/commit_logic.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
@@ -9,6 +10,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'commit_pages.dart';
 import 'stack_menu.dart';
 import 'wallets_screen.dart';
 import 'widgets.dart';
@@ -264,6 +266,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     final plan = PlanData.from(d.rest);
+    final cd = CommitData.from(d.rest);
     final cur = d.settings.cur;
     final per = periodOf(d.settings.startDay, DateTime.now());
     final month = [
@@ -336,6 +339,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           _btn(a, '➕ ${t('add_bill')}', _addBill, primary: false),
         ],
       );
+    } else if (_sub == 'subs') {
+      title = t('plan_subs');
+      body = const SubsPage();
+    } else if (_sub == 'rec') {
+      title = t('plan_rec');
+      body = const RecPage();
+    } else if (_sub == 'gam') {
+      title = t('plan_gam');
+      body = const GamPage();
     } else if (_sub == 'goals') {
       title = t('plan_goals');
       body = Column(
@@ -391,6 +403,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     } else {
       body = Column(
         children: [
+          const FixedCard(),
           _group(a, t('plan_planning'), [
             _menuRow(a, Icons.flag_rounded, t('plan_bud'),
                 plan.budgets.isEmpty ? '' : '${plan.budgets.length}', () => setState(() => _sub = 'bud')),
@@ -398,6 +411,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           _group(a, t('plan_commit'), [
             _menuRow(a, Icons.receipt_long_rounded, t('plan_bills'),
                 plan.bills.isEmpty ? '' : '${plan.bills.length}', () => setState(() => _sub = 'bills')),
+            _menuRow(a, Icons.tv_rounded, t('plan_subs'),
+                cd.subs.isEmpty ? '' : '${cd.subs.length}', () => setState(() => _sub = 'subs')),
+            _menuRow(a, Icons.repeat_rounded, t('plan_rec'),
+                cd.recs.isEmpty ? '' : '${cd.recs.length}', () => setState(() => _sub = 'rec')),
+            _menuRow(a, Icons.groups_rounded, t('plan_gam'),
+                cd.gams.isEmpty ? '' : '${cd.gams.length}', () => setState(() => _sub = 'gam')),
           ]),
           _group(a, t('plan_goals_w'), [
             _menuRow(a, Icons.emoji_events_rounded, t('plan_goals'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/logic/debt_logic.dart';
 import '../core/logic/entry_logic.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/plan_logic.dart';
@@ -9,6 +10,7 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
+import 'debts_screen.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
@@ -115,7 +117,23 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   }
 
   // ---------- أنواع ----------
+  void _repayFlow(String kind) {
+    final a = AppScope.of(context);
+    final ty = kind == 'repay' ? 'loan' : 'borrow';
+    if (openOf(ty, ref.read(appProvider).tx).isEmpty) {
+      _toast(a.tr.t(kind == 'repay' ? 'no_open_loan' : 'no_open_debt'));
+      return;
+    }
+    pickOpenSheet(context, ty, onDone: () {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
   void _setType(String v) {
+    if (v == 'repay' || v == 'payback') {
+      _repayFlow(v);
+      return;
+    }
     final ws = ref.read(appProvider).wallets;
     if (v == 'transfer' && ws.length < 2) {
       _toast(AppScope.of(context).tr.t('need2'));
@@ -176,7 +194,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           ),
           const SizedBox(height: 12),
           item('loan'),
+          item('repay'),
           item('borrow'),
+          item('payback'),
           item('transfer'),
         ],
       ),

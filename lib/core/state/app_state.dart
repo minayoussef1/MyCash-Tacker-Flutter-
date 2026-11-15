@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../logic/commit_logic.dart';
 import '../logic/plan_logic.dart';
 import '../models/models.dart';
 import '../util/format.dart';
@@ -115,6 +116,161 @@ class AppNotifier extends StateNotifier<AppData> {
       bill: b.id,
       date: isoDay(now),
       t: now.millisecondsSinceEpoch,
+    ));
+  }
+
+  /// سداد/استرداد مربوط بالسلفة أو الدين الأصلي (ref)
+  void addRepay(Tx loan, num amt) {
+    final now = DateTime.now();
+    addTx(Tx(
+      id: '${now.millisecondsSinceEpoch}',
+      type: loan.type == 'borrow' ? 'payback' : 'repay',
+      cat: 'الديون',
+      amt: amt,
+      note: loan.note,
+      date: isoDay(now),
+      t: now.millisecondsSinceEpoch,
+      w: loan.w,
+      ref: loan.id,
+    ));
+  }
+
+  // ---- الالتزامات: عمليات متكررة، جمعيات، اشتراكات ----
+  Tx _withAmt(Tx t, num a) => Tx(
+        id: t.id, type: t.type, cat: t.cat, amt: a, note: t.note, date: t.date,
+        t: t.t, w: t.w, w2: t.w2, ref: t.ref, bill: t.bill, goal: t.goal, extra: t.extra,
+      );
+
+  /// بيسجّل العمليات المتكررة المستحقة لحد النهارده (بيتشغّل عند فتح التطبيق وعند الإضافة)
+  void runRecurring() {
+    final today = isoDay(DateTime.now());
+    final recs = _maps('rec');
+    if (recs.isEmpty) return;
+    final firstW = state.wallets.isEmpty ? null : state.wallets.first.id;
+    final newTx = <Tx>[];
+    var seq = 0;
+    final base = DateTime.now().millisecondsSinceEpoch;
+    for (final r in recs) {
+      var y = 0, m = 0;
+      final last = '${r['last'] ?? ''}';
+      final src = last.isNotEmpty ? last : '${r['start'] ?? ''}';
+      final p = src.split('-');
+      if (p.length < 2) continue;
+      y = int.tryParse(p[0]) ?? 0;
+      m = int.tryParse(p[1]) ?? 0;
+      if (y == 0 || m == 0) continue;
+      if (last.isNotEmpty) {
+        m++;
+        if (m > 12) {
+          m = 1;
+          y++;
+        }
+      }
+      final day = (r['day'] is num ? (r['day'] as num).toInt() : int.tryParse('${r['day']}') ?? 1);
+      final amt = r['amt'] is num ? r['amt'] as num : (num.tryParse('${r['amt']}') ?? 0);
+      final wid = '${r['w'] ?? ''}';
+      final w = state.wallets.any((x) => x.id == wid) ? wid : firstW;
+      for (var g = 0; g < 60; g++) {
+        final dim = DateTime(y, m + 1, 0).day;
+        final ds = isoOf(y, m, day < dim ? day : dim);
+        if (ds.compareTo(today) > 0) break;
+        newTx.add(Tx(
+          id: '$base${seq++}',
+          type: '${r['type'] ?? 'expense'}',
+          cat: '${r['cat'] ?? ''}',
+          amt: amt,
+          note: '${r['name'] ?? ''}',
+          date: ds,
+          t: base + seq,
+          w: w,
+          extra: {'rec': '${r['id']}'},
+        ));
+        r['last'] = '$y-${m.toString().padLeft(2, '0')}';
+        m++;
+        if (m > 12) {
+          m = 1;
+          y++;
+        }
+      }
+    }
+    if (newTx.isEmpty) return;
+    _set(state.copyWith(tx: [...state.tx, ...newTx], rest: {...state.rest, 'rec': recs}));
+  }
+
+  void addRec(RecItem r) {
+    setRest('rec', [..._maps('rec'), r.toJson()]);
+    runRecurring();
+  }
+
+  void delRec(String id) =>
+      setRest('rec', [for (final m in _maps('rec')) if ('${m['id']}' != id) m]);
+
+  void updateRec(String id, num amt, int day, bool applyNow) {
+    final recs = [
+      for (final m in _maps('rec')) '${m['id']}' == id ? {...m, 'amt': amt, 'day': day} : m
+    ];
+    var tx = state.tx;
+    if (applyNow) {
+      final cm = isoDay(DateTime.now()).substring(0, 7);
+      tx = [
+        for (final t in state.tx)
+          (t.extra['rec'] == id && t.date.startsWith(cm)) ? _withAmt(t, amt) : t
+      ];
+    }
+    _set(state.copyWith(tx: tx, rest: {...state.rest, 'rec': recs}));
+  }
+
+  void addGam(Gam g) => setRest('gams', [..._maps('gams'), g.toJson()]);
+  void delGam(String id) =>
+      setRest('gams', [for (final m in _maps('gams')) if ('${m['id']}' != id) m]);
+
+  void gamPayNow(Gam g, String ym, String? w, String note) {
+    final now = DateTime.now();
+    addTx(Tx(
+      id: '${now.millisecondsSinceEpoch}', type: 'save', amt: g.pay, note: '$note ${g.name}',
+      date: isoDay(now), t: now.millisecondsSinceEpoch, w: w,
+      extra: {'gam': g.id, 'gm': ym},
+    ));
+  }
+
+  void gamCollect(Gam g, num amt, String? w, String note) {
+    final now = DateTime.now();
+    addTx(Tx(
+      id: '${now.millisecondsSinceEpoch}', type: 'unsave', amt: amt, note: '$note ${g.name}',
+      date: isoDay(now), t: now.millisecondsSinceEpoch, w: w,
+      extra: {'gam': g.id},
+    ));
+  }
+
+  void addSub(Sub s) => setRest('subs', [..._maps('subs'), s.toJson()]);
+  void updateSub(Sub s) => setRest('subs', [
+        for (final m in _maps('subs')) '${m['id']}' == s.id ? {...m, ...s.toJson()} : m
+      ]);
+  void delSub(String id) =>
+      setRest('subs', [for (final m in _maps('subs')) if ('${m['id']}' != id) m]);
+
+  void subPay(Sub x) {
+    final now = DateTime.now();
+    final today = isoDay(now);
+    final w = state.wallets.isEmpty ? null : state.wallets.first.id;
+    var nx = addCycle(x.next, x.cycle, x.day);
+    var g = 0;
+    while (nx.compareTo(today) <= 0 && g++ < 400) {
+      nx = addCycle(nx, x.cycle, x.day);
+    }
+    final subs = [
+      for (final m in _maps('subs')) '${m['id']}' == x.id ? {...m, 'next': nx} : m
+    ];
+    _set(state.copyWith(
+      tx: [
+        ...state.tx,
+        Tx(
+          id: '${now.millisecondsSinceEpoch}', type: 'expense', cat: x.cat, amt: x.amt,
+          note: x.name, date: today, t: now.millisecondsSinceEpoch, w: w,
+          extra: {'sub': x.id},
+        ),
+      ],
+      rest: {...state.rest, 'subs': subs},
     ));
   }
 

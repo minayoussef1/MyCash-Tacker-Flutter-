@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/logic/commit_logic.dart';
+import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/logic/plan_logic.dart';
@@ -11,6 +13,8 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/css_color.dart';
 import '../core/util/format.dart';
+import 'commit_pages.dart';
+import 'debts_screen.dart';
 import 'plan_screen.dart';
 import 'stack_menu.dart';
 import 'tx_row.dart';
@@ -59,14 +63,17 @@ class HomeScreen extends ConsumerWidget {
     final sm = sumsOf(L);
     final plan = PlanData.from(d.rest);
     final unpaid = [for (final b in plan.bills) if (!billPaid(b, L)) b];
-    final billsDue = unpaid.fold<num>(0, (v, b) => v + b.amt);
+    final billsDue = unpaid.fold<num>(0, (v, b) => v + b.amt) +
+        gamDueNow(CommitData.from(d.rest).gams, d.tx, now);
+    final loansTotal = sumRem(openOf('loan', d.tx));
+    final debtOut = sumRem(openOf('borrow', d.tx));
     final savedTotal =
         plan.goals.fold<num>(0, (v, g) => v + goalSaved(g, d.tx));
     final left = daysLeftIn(per, now);
     final total = totalBalance(d, sm);
     final opens = d.wallets.fold<num>(0, (v, w) => v + w.open);
     final base = d.wallets.isEmpty ? sm.bal : sm.bal + opens;
-    final adj = base - billsDue;
+    final adj = base - billsDue - debtOut;
     final daily = (adj < 0 ? 0 : adj) / left;
     final pct = sm.income > 0 ? (sm.expense / sm.income * 100).round() : 0;
     final pcol = pct < 60
@@ -100,7 +107,7 @@ class HomeScreen extends ConsumerWidget {
       'e': _Stat('e', Icons.trending_down_rounded, t('total_expense'),
           money(sm.expense), t('tap_details'), () => onGo(2)),
       'l': _Stat('l', Icons.person_rounded, t('loans_due'),
-          money(outstandingLoans(d.tx)), t('tap_details'), () => onGo(2)),
+          money(loansTotal), t('tap_details'), () => openDebts(context)),
       if (unpaid.isNotEmpty)
         'b': _Stat('b', Icons.receipt_long_rounded, t('unpaid_bills'),
             money(billsDue), t('n_bills').replaceFirst('{n}', '${unpaid.length}'),
@@ -188,6 +195,8 @@ class HomeScreen extends ConsumerWidget {
         const SizedBox(height: 14),
         _StatStack(sid: 0, items: resolve(0), names: names, cols: colsOf(0)),
         _StatStack(sid: 1, items: resolve(1), names: names, cols: colsOf(1)),
+        const SubsAlert(),
+        DebtCards(per: per),
         PlanCards(month: L, per: per, startDay: s.startDay),
         const SizedBox(height: 8),
         Row(
