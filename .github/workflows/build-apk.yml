@@ -34,6 +34,14 @@ jobs:
           fi
           sed -i 's/android:label="[^"]*"/android:label="My Cash"/' android/app/src/main/AndroidManifest.xml
 
+      - name: Add microphone permission for voice entry
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          if ! grep -q RECORD_AUDIO "$M"; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.INTERNET"/><queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries><application#' "$M"
+          fi
+          grep -c RECORD_AUDIO "$M"
+
       - run: flutter pub get
 
       - name: Install NDK
