@@ -5,6 +5,7 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import 'backup_screen.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -66,6 +67,26 @@ class SettingsScreen extends ConsumerWidget {
             min: 0,
             max: 100,
             step: 5,
+          ),
+        ]),
+        section(t('set_backup'), [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => openBackup(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.cloud_upload_rounded, color: a.acc[0], size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(t('bk_title'),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                  ),
+                  Icon(Icons.chevron_left_rounded, color: p.mut),
+                ],
+              ),
+            ),
           ),
         ]),
         section(t('set_appearance'), [

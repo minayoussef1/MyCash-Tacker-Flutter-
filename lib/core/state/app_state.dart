@@ -274,6 +274,18 @@ class AppNotifier extends StateNotifier<AppData> {
     ));
   }
 
+  /// استرجاع بيانات (من نسخة احتياطية أو من التطبيق القديم). مستوى الأداء بيفضل بتاع الجهاز ده.
+  void restoreData(AppData x) {
+    final keep = state.settings.perf;
+    _set(AppData(
+      settings: x.settings.copyWith(perf: keep),
+      tx: x.tx,
+      wallets: x.wallets,
+      rest: x.rest,
+    ));
+    runRecurring();
+  }
+
   // ---- محافظ ----
   void addWallet(Wallet w) => _set(state.copyWith(wallets: [...state.wallets, w]));
   void updateWallet(Wallet w) => _set(state.copyWith(

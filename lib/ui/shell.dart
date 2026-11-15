@@ -4,6 +4,7 @@ import '../core/theme/app_scope.dart';
 import 'add_screen.dart';
 import 'home_screen.dart';
 import 'log_screen.dart';
+import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'widgets.dart';
 
@@ -32,7 +33,9 @@ class _ShellState extends State<Shell> {
     final t = a.tr.t;
     final body = _i == 0
         ? HomeScreen(onGo: (i) => setState(() => _i = i))
-        : _i == 2
+        : _i == 1
+            ? ReportsScreen(onGo: (i) => setState(() => _i = i))
+            : _i == 2
             ? const LogScreen()
             : _i == 3
                 ? const SettingsScreen()

@@ -1,0 +1,564 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/logic/finance.dart';
+import '../core/logic/report_logic.dart';
+import '../core/models/models.dart';
+import '../core/state/app_state.dart';
+import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
+import '../core/util/format.dart';
+import 'widgets.dart';
+
+const _catColors = <String, int>{
+  'الديون': 0xFF8B5CF6,
+  'أكل': 0xFF22C55E,
+  'مواصلات': 0xFF818CF8,
+  'فواتير': 0xFFF59E0B,
+  'تسوق': 0xFFEC4899,
+  'صحة': 0xFFEF4444,
+  'ترفيه': 0xFF06B6D4,
+  'تعليم': 0xFFA3E635,
+  'أخرى': 0xFF94A3B8,
+};
+Color _catColor(String c) => Color(_catColors[c] ?? 0xFF94A3B8);
+
+/// التقارير: ملخص + حسب البند + خلال الوقت + مقارنة الشهور + تحليل.
+class ReportsScreen extends ConsumerStatefulWidget {
+  final ValueChanged<int> onGo;
+  const ReportsScreen({super.key, required this.onGo});
+
+  @override
+  ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends ConsumerState<ReportsScreen> {
+  String _mode = 'm';
+  int _off = 0;
+  String _sub = '';
+
+  Widget _row(AppScope a, IconData ic, String label, String value, Color? c, VoidCallback? onTap) {
+    final p = a.pal;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            Icon(ic, color: a.acc[0], size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+            ),
+            if (value.isNotEmpty)
+              Text(value, style: TextStyle(fontWeight: FontWeight.w700, color: c ?? p.mut)),
+            if (onTap != null) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_left_rounded, color: p.mut),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final s = d.settings;
+    final cur = s.cur;
+    final now = DateTime.now();
+    final r = reportRange(_mode, _off, s.startDay, now, s.lang);
+    final L = inRange(d.tx, r);
+    final sm = sumsOf(L);
+    String money(num v) => '${fmtNum(v.round())} $cur'.trim();
+
+    final subTitles = {
+      'cat': t('rep_cat'),
+      'time': t(_mode == 'y' ? 'rep_time_m' : (_mode == 'q' ? 'rep_time_w' : 'rep_time_d')),
+      'cmp': t('rep_cmp'),
+      'ins': t('rep_ins'),
+    };
+
+    Widget body;
+    if (_sub == 'cat') {
+      body = _catBody(a, L, sm.expense, cur);
+    } else if (_sub == 'time') {
+      body = Column(children: [
+        GlassCard(child: _BarsChart(bars: expenseBars(_mode, r, L))),
+        const SizedBox(height: 12),
+        _netWorth(a, d, now),
+      ]);
+    } else if (_sub == 'cmp') {
+      body = _cmpBody(a, d, now);
+    } else if (_sub == 'ins') {
+      body = _insBody(a, L, cur);
+    } else {
+      body = Column(
+        children: [
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(children: [
+              _row(a, Icons.trending_up_rounded, t('rep_income'), money(sm.income), Sem.inc,
+                  () => widget.onGo(2)),
+              _row(a, Icons.trending_down_rounded, t('rep_expense'), money(sm.expense), Sem.exp,
+                  () => widget.onGo(2)),
+              _row(a, Icons.person_rounded, t('rep_loans'), money(sm.loan - sm.repay),
+                  Sem.loan, null),
+              _row(a, Icons.account_balance_wallet_rounded, t('rep_left'), money(sm.bal),
+                  sm.bal >= 0 ? Sem.inc : Sem.exp, null),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(children: [
+              _row(a, Icons.pie_chart_rounded, subTitles['cat']!,
+                  sm.expense > 0 ? money(sm.expense) : '', null, () => setState(() => _sub = 'cat')),
+              _row(a, Icons.bar_chart_rounded, subTitles['time']!, '', null,
+                  () => setState(() => _sub = 'time')),
+              _row(a, Icons.compare_arrows_rounded, subTitles['cmp']!, '', null,
+                  () => setState(() => _sub = 'cmp')),
+              _row(a, Icons.insights_rounded, subTitles['ins']!, '', null,
+                  () => setState(() => _sub = 'ins')),
+            ]),
+          ),
+        ],
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
+      children: [
+        Row(
+          children: [
+            IconButton(
+              onPressed: () => _sub.isEmpty ? widget.onGo(0) : setState(() => _sub = ''),
+              icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+            ),
+            Expanded(
+              child: Text(_sub.isEmpty ? t('rep_title') : subTitles[_sub]!,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Seg<String>(
+          value: _mode,
+          onChanged: (v) => setState(() {
+            _mode = v;
+            _off = 0;
+          }),
+          items: [('m', t('rep_m')), ('q', t('rep_q')), ('y', t('rep_y'))],
+        ),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  onPressed: () => setState(() => _off--),
+                  icon: Icon(Icons.chevron_left_rounded, color: p.text),
+                ),
+                Text(_mode == 'q' ? t('rep_q') : r.label,
+                    style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                IconButton(
+                  onPressed: () => setState(() => _off++),
+                  icon: Icon(Icons.chevron_right_rounded, color: p.text),
+                ),
+              ],
+            ),
+          ),
+        ),
+        body,
+      ],
+    );
+  }
+
+  // ---------- حسب البند ----------
+  Widget _catBody(AppScope a, List<Tx> L, num total, String cur) {
+    final t = a.tr.t;
+    final p = a.pal;
+    final ent = expenseByCat(L);
+    if (ent.isEmpty) {
+      return GlassCard(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(t('rep_no_exp'), style: TextStyle(color: p.mut)),
+          ),
+        ),
+      );
+    }
+    return GlassCard(
+      child: Row(
+        children: [
+          SizedBox(
+            width: 140,
+            height: 140,
+            child: CustomPaint(
+              painter: _DonutPainter([for (final e in ent) (_catColor(e.key), (e.value / total).toDouble())]),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(fmtNum(total.round()),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.text)),
+                    Text(cur, style: TextStyle(fontSize: 11, color: p.mut)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              children: [
+                for (final e in ent)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(color: _catColor(e.key), shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(e.key,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                        ),
+                        Text('${(e.value / total * 100).round()}%',
+                            style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- صافي الثروة ----------
+  Widget _netWorth(AppScope a, AppData d, DateTime now) {
+    final t = a.tr.t;
+    final p = a.pal;
+    final pts = netWorthPoints(d, now);
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t('rep_networth'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 120,
+            child: CustomPaint(
+              size: const Size(double.infinity, 120),
+              painter: _LinePainter([for (final x in pts) x.$2.toDouble()], a.acc[0], p.line),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final x in pts)
+                Text(monthName(x.$1, d.settings.lang),
+                    style: TextStyle(fontSize: 10, color: p.mut)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- مقارنة الشهور ----------
+  Widget _cmpBody(AppScope a, AppData d, DateTime now) {
+    final t = a.tr.t;
+    final p = a.pal;
+    if (d.tx.isEmpty) {
+      return GlassCard(
+        child: Center(child: Text(t('rep_no_data'), style: TextStyle(color: p.mut))),
+      );
+    }
+    final data = monthCompare(d, now);
+    final mx = data.fold<num>(1, (m, x) => math.max(m, math.max(x.income, x.expense)));
+    const h = 96.0;
+    Widget bar(num v, Color c, double o) => Container(
+          width: 14,
+          height: math.max(2.0, (v / mx * h).toDouble()),
+          margin: const EdgeInsets.symmetric(horizontal: 1.5),
+          decoration: BoxDecoration(
+            color: c.withValues(alpha: o),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+          ),
+        );
+    final cu = data[5], pr = data[4];
+    final ch = pr.expense > 0 ? ((cu.expense - pr.expense) / pr.expense * 100).round() : null;
+    return GlassCard(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              for (final x in data)
+                Expanded(
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        height: h,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            bar(x.income, Sem.inc, x.cur ? 1 : .65),
+                            bar(x.expense, Sem.exp, x.cur ? 1 : .65),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(monthName(x.month, d.settings.lang),
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: x.cur ? FontWeight.w800 : FontWeight.w500,
+                              color: x.cur ? p.text : p.mut)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(width: 10, height: 10, decoration: const BoxDecoration(color: Sem.inc, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Text(t('type_income'), style: TextStyle(color: p.mut, fontSize: 12)),
+              const SizedBox(width: 14),
+              Container(width: 10, height: 10, decoration: const BoxDecoration(color: Sem.exp, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Text(t('type_expense'), style: TextStyle(color: p.mut, fontSize: 12)),
+            ],
+          ),
+          if (ch != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(t('rep_vs_prev'), style: TextStyle(color: p.mut, fontSize: 13)),
+                Text('${ch > 0 ? '↑' : (ch < 0 ? '↓' : '')} ${ch.abs()}%',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: ch > 0 ? Sem.exp : Sem.inc)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------- ملخص وتحليل ----------
+  Widget _insBody(AppScope a, List<Tx> L, String cur) {
+    final t = a.tr.t;
+    final p = a.pal;
+    final cats = expenseByCat(L);
+    if (cats.isEmpty) {
+      return GlassCard(
+        child: Center(child: Text(t('rep_no_exp'), style: TextStyle(color: p.mut))),
+      );
+    }
+    Widget line(String l, String v, {String? sub}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: l, style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                  if (sub != null) TextSpan(text: ' · $sub', style: TextStyle(color: p.mut, fontSize: 12)),
+                ])),
+              ),
+              Text('$v $cur'.trim(), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+            ],
+          ),
+        );
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t('rep_sum_exp'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+          const SizedBox(height: 6),
+          for (final e in cats.take(3)) line(e.key, fmtNum(e.value.round())),
+          const SizedBox(height: 10),
+          Text(t('rep_most'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+          const SizedBox(height: 6),
+          for (final it in topItems(L))
+            line(it.name, fmtNum(it.v.round()),
+                sub: t('rep_times').replaceFirst('{n}', '${it.n}')),
+        ],
+      ),
+    );
+  }
+}
+
+class _BarsChart extends StatelessWidget {
+  final List<Bar> bars;
+  const _BarsChart({required this.bars});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final mx = bars.fold<num>(1, (m, b) => math.max(m, b.v));
+    final top = niceTop(mx);
+    final ticks = [top, top * 2 / 3, top / 3, 0];
+    final n = bars.length;
+    return SizedBox(
+      height: 170,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 40,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final v in ticks)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(fmtNum(v.round()), style: TextStyle(fontSize: 10, color: p.mut)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                for (var i = 0; i < n; i++)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: FractionallySizedBox(
+                              heightFactor: bars[i].v > 0
+                                  ? math.max(0.02, (bars[i].v / top).clamp(0.0, 1.0).toDouble())
+                                  : 0.0,
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 1),
+                                decoration: BoxDecoration(
+                                  color: a.acc[0],
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          height: 18,
+                          child: Center(
+                            child: Text(
+                              (n <= 12 || i == 0 || (i + 1) % 5 == 0 || i == n - 1) ? bars[i].lab : '',
+                              style: TextStyle(fontSize: 9, color: p.mut),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonutPainter extends CustomPainter {
+  final List<(Color, double)> parts;
+  const _DonutPainter(this.parts);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 24.0;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    var start = -math.pi / 2;
+    for (final (c, f) in parts) {
+      final sweep = f * math.pi * 2;
+      canvas.drawArc(
+        rect,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = c
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter old) => old.parts != parts;
+}
+
+class _LinePainter extends CustomPainter {
+  final List<double> vals;
+  final Color line, grid;
+  const _LinePainter(this.vals, this.line, this.grid);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (vals.length < 2) return;
+    const pad = 10.0;
+    final w = size.width, h = size.height;
+    final mx = vals.fold<double>(1, math.max);
+    final mn = vals.fold<double>(0, math.min);
+    final span = (mx - mn) == 0 ? 1.0 : (mx - mn);
+    double x(int i) => pad + i * (w - 2 * pad) / (vals.length - 1);
+    double y(double v) => h - pad - ((v - mn) / span) * (h - 2 * pad);
+
+    canvas.drawLine(Offset(pad, y(0)), Offset(w - pad, y(0)),
+        Paint()..color = grid..strokeWidth = 1);
+
+    final path = Path()..moveTo(x(0), y(vals[0]));
+    for (var i = 1; i < vals.length; i++) {
+      path.lineTo(x(i), y(vals[i]));
+    }
+    final fill = Path.from(path)
+      ..lineTo(x(vals.length - 1), h - pad)
+      ..lineTo(x(0), h - pad)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = line.withValues(alpha: .15));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = line
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round,
+    );
+    for (var i = 0; i < vals.length; i++) {
+      canvas.drawCircle(Offset(x(i), y(vals[i])), 3.5, Paint()..color = line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LinePainter old) => old.vals != vals || old.line != line;
+}

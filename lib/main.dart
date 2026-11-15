@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/i18n/strings.dart';
 import 'core/state/app_state.dart';
+import 'core/storage/backup.dart';
 import 'core/storage/store.dart';
 import 'core/theme/app_scope.dart';
 import 'core/theme/palette.dart';
@@ -12,6 +15,7 @@ import 'ui/shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final data = await Store.load();
+  unawaited(Backup.autoIfDue(data)); // نسخة تلقائية أسبوعية لو متفعّلة
   runApp(ProviderScope(
     overrides: [
       appProvider.overrideWith((ref) {
