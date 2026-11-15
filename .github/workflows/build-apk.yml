@@ -34,13 +34,55 @@ jobs:
           fi
           sed -i 's/android:label="[^"]*"/android:label="My Cash"/' android/app/src/main/AndroidManifest.xml
 
-      - name: Add microphone permission for voice entry
+      - name: Android native patches (mic, notifications, desugaring)
         run: |
-          M=android/app/src/main/AndroidManifest.xml
-          if ! grep -q RECORD_AUDIO "$M"; then
-            sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.INTERNET"/><queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries><application#' "$M"
-          fi
-          grep -c RECORD_AUDIO "$M"
+          python3 - <<'PY'
+          import re, os
+          M = 'android/app/src/main/AndroidManifest.xml'
+          s = open(M, encoding='utf-8').read()
+          perms = (
+              '<uses-permission android:name="android.permission.RECORD_AUDIO"/>'
+              '<uses-permission android:name="android.permission.INTERNET"/>'
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>'
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>'
+              '<uses-permission android:name="android.permission.VIBRATE"/>'
+              '<queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>'
+          )
+          if 'RECORD_AUDIO' not in s:
+              s = s.replace('<application', perms + '<application', 1)
+          recv = (
+              '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>'
+              '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">'
+              '<intent-filter>'
+              '<action android:name="android.intent.action.BOOT_COMPLETED"/>'
+              '<action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>'
+              '<action android:name="android.intent.action.QUICKBOOT_POWERON"/>'
+              '<action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>'
+              '</intent-filter>'
+              '</receiver>'
+          )
+          if 'ScheduledNotificationReceiver' not in s:
+              s = re.sub(r'(<application\b[^>]*>)', lambda m: m.group(1) + recv, s, count=1)
+          open(M, 'w', encoding='utf-8').write(s)
+          print('manifest patched')
+          for g in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if not os.path.exists(g):
+                  continue
+              t = open(g, encoding='utf-8').read()
+              if 'coreLibraryDesugaring' in t:
+                  break
+              if g.endswith('.kts'):
+                  t = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', t, count=1)
+                  t += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              else:
+                  t = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', t, count=1)
+                  t += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              open(g, 'w', encoding='utf-8').write(t)
+              print('gradle patched', g)
+              break
+          PY
+          grep -c RECORD_AUDIO android/app/src/main/AndroidManifest.xml
+          grep -n "Desugaring" android/app/build.gradle* || true
 
       - run: flutter pub get
 
