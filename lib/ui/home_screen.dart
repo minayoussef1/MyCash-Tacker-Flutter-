@@ -15,7 +15,9 @@ import '../core/theme/css_color.dart';
 import '../core/util/format.dart';
 import 'commit_pages.dart';
 import 'debts_screen.dart';
+import 'home_extras.dart';
 import 'plan_screen.dart';
+import 'reminders_screen.dart';
 import 'stack_menu.dart';
 import 'tx_row.dart';
 import 'wallets_screen.dart';
@@ -170,6 +172,7 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const BellButton(),
           ],
         ),
         const SizedBox(height: 14),
@@ -193,10 +196,13 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
+        const UpcomingRow(),
         _StatStack(sid: 0, items: resolve(0), names: names, cols: colsOf(0)),
         _StatStack(sid: 1, items: resolve(1), names: names, cols: colsOf(1)),
+        ForecastCard(per: per, L: L, left: left, hero: total),
         const SubsAlert(),
         DebtCards(per: per),
+        const WeekCard(),
         PlanCards(month: L, per: per, startDay: s.startDay),
         const SizedBox(height: 8),
         Row(
@@ -221,6 +227,14 @@ class HomeScreen extends ConsumerWidget {
           )
         else
           for (final x in recent.take(4)) TxRow(tx: x, cur: cur),
+        TipCard(
+          per: per,
+          L: L,
+          left: left,
+          s: sm,
+          avail: sm.bal - debtOut - billsDue,
+          tithe: titheDue,
+        ),
       ],
     );
   }

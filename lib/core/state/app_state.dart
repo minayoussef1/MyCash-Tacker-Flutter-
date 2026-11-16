@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logic/commit_logic.dart';
+import '../notify/reminders.dart';
 import '../logic/plan_logic.dart';
 import '../models/models.dart';
 import '../util/format.dart';
@@ -16,6 +17,7 @@ class AppNotifier extends StateNotifier<AppData> {
   void _set(AppData d) {
     state = d;
     Store.saveSoon(d);
+    Reminders.syncSoon(d);
   }
 
   void setTheme(String v) =>

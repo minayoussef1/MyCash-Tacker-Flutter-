@@ -1,0 +1,297 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/logic/finance.dart';
+import '../core/logic/home_logic.dart';
+import '../core/logic/report_logic.dart' show monthName;
+import '../core/models/models.dart';
+import '../core/notify/reminders.dart';
+import '../core/state/app_state.dart';
+import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
+import '../core/util/format.dart';
+
+const _arWd = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+const _enWd = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+Widget _head(AppScope a, String s) => Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      child: Text(s, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: a.pal.text)),
+    );
+
+Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: a.pal.glass,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: a.pal.line),
+        ),
+        child: child,
+      ),
+    );
+
+// =====================================================================
+// الجاي قريب
+// =====================================================================
+class UpcomingRow extends ConsumerWidget {
+  const UpcomingRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final items = remItems(d, a.tr, DateTime.now())
+        .where((i) => !i.key.startsWith('daily'))
+        .take(4)
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+    final wds = a.tr.isAr ? _arWd : _enWd;
+
+    (String, String) split(String title) {
+      final sp = title.indexOf(' ');
+      if (sp > 0 && sp <= 4 && title.codeUnitAt(0) > 0x2000) {
+        return (title.substring(0, sp), title.substring(sp + 1));
+      }
+      return ('🔔', title);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _head(a, t('up_title')),
+          SizedBox(
+            height: 112,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (ctx, i) {
+                final it = items[i];
+                final (ic, tx) = split(it.title);
+                return GestureDetector(
+                  onTap: () => remRoute.value = (it.to, it.ref),
+                  child: Container(
+                    width: 150,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: p.glass,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: p.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(ic, style: const TextStyle(fontSize: 22)),
+                        const SizedBox(height: 6),
+                        Text(tx,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                        const SizedBox(height: 4),
+                        Text(
+                            '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: p.mut)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =====================================================================
+// توقع نهاية الشهر
+// =====================================================================
+class ForecastCard extends ConsumerWidget {
+  final Period per;
+  final List<Tx> L;
+  final int left;
+  final num hero;
+  const ForecastCard({super.key, required this.per, required this.L, required this.left, required this.hero});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final cur = d.settings.cur;
+    final f = forecast(d, per, L, left, hero, DateTime.now());
+    String m(num v) => '${fmtNum(v.round())} $cur'.trim();
+
+    String ic = '🔮';
+    List<InlineSpan> body;
+    String? sub;
+    if (f.kind == 'need') {
+      body = [TextSpan(text: t('fc_need'))];
+    } else {
+      sub = '${t('fc_avg')}: ${fmtNum(f.avg.round())} · ${t('fc_safe')}: ${m(f.safe)}';
+      if (f.kind == 'ok') {
+        ic = '✅';
+        final parts = t('fc_ok').split('{a}');
+        body = [
+          TextSpan(text: parts[0]),
+          TextSpan(text: m(f.end), style: const TextStyle(color: Sem.inc, fontWeight: FontWeight.w800)),
+          TextSpan(text: parts.length > 1 ? parts[1] : ''),
+        ];
+      } else if (f.kind == 'short') {
+        ic = '⚠️';
+        body = [TextSpan(text: t('fc_short'), style: const TextStyle(color: Sem.exp, fontWeight: FontWeight.w800))];
+      } else {
+        ic = '⚠️';
+        body = [
+          TextSpan(
+            text: t('fc_run')
+                .replaceFirst('{d}', '${f.day}')
+                .replaceFirst('{m}', monthName(f.month, d.settings.lang)),
+            style: const TextStyle(color: Sem.exp, fontWeight: FontWeight.w800),
+          ),
+          TextSpan(text: ' — ${t('fc_before').replaceFirst('{n}', '${f.daysBefore}')}'),
+        ];
+      }
+    }
+
+    return _box(
+      a,
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: a.acc[0].withValues(alpha: .18),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(ic, style: const TextStyle(fontSize: 20)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('fc_title'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                const SizedBox(height: 2),
+                Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: p.text, height: 1.6), children: body)),
+                if (sub != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =====================================================================
+// ملخص الأسبوع
+// =====================================================================
+class WeekCard extends ConsumerWidget {
+  const WeekCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final w = weekSummary(d.tx, DateTime.now());
+    if (w == null) return const SizedBox.shrink();
+    final cur = d.settings.cur;
+    final lines = <String>[];
+    if (w.cur <= 0) {
+      lines.add(t('wk_none'));
+    } else {
+      lines.add(t('wk_spent').replaceFirst('{a}', '${fmtNum(w.cur.round())} $cur'.trim()));
+      if (w.prev > 0) {
+        lines.add(w.cur <= w.prev
+            ? t('wk_less').replaceFirst('{p}', '${((1 - w.cur / w.prev) * 100).round()}')
+            : t('wk_more').replaceFirst('{p}', '${((w.cur / w.prev - 1) * 100).round()}'));
+      }
+      if (w.topCat != null) lines.add(t('wk_top').replaceFirst('{c}', w.topCat!));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head(a, t('wk_title')),
+        _box(
+          a,
+          Text(lines.join('\n'), style: TextStyle(fontSize: 14, height: 1.9, color: p.text)),
+        ),
+      ],
+    );
+  }
+}
+
+// =====================================================================
+// نصيحة اليوم
+// =====================================================================
+class TipCard extends ConsumerWidget {
+  final Period per;
+  final List<Tx> L;
+  final int left;
+  final Sums s;
+  final num avail, tithe;
+  const TipCard({
+    super.key,
+    required this.per,
+    required this.L,
+    required this.left,
+    required this.s,
+    required this.avail,
+    required this.tithe,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final tip = getTip(
+        d: d, tr: a.tr, s: s, avail: avail, p: per, L: L, left: left, tithe: tithe, now: DateTime.now());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head(a, t('tip_title')),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: a.acc[0].withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: a.acc[0].withValues(alpha: .35)),
+          ),
+          child: Row(
+            children: [
+              Text(tip.icon, style: const TextStyle(fontSize: 26)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(tip.text,
+                    style: TextStyle(fontSize: 14, height: 1.7, fontWeight: FontWeight.w600, color: p.text)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

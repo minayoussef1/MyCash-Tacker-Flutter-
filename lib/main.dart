@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/i18n/strings.dart';
+import 'core/notify/reminders.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/backup.dart';
 import 'core/storage/store.dart';
@@ -15,6 +16,8 @@ import 'ui/shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final data = await Store.load();
+  await Reminders.init();
+  Reminders.syncSoon(data);
   unawaited(Backup.autoIfDue(data)); // نسخة تلقائية أسبوعية لو متفعّلة
   runApp(ProviderScope(
     overrides: [

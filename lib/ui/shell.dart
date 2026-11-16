@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_scope.dart';
 import 'add_screen.dart';
+import '../core/notify/reminders.dart';
+import 'debts_screen.dart';
+import 'plan_screen.dart';
+import 'voice_sheet.dart';
 import 'home_screen.dart';
 import 'log_screen.dart';
 import 'reports_screen.dart';
@@ -18,6 +22,38 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    remRoute.addListener(_onRoute);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onRoute());
+  }
+
+  @override
+  void dispose() {
+    remRoute.removeListener(_onRoute);
+    super.dispose();
+  }
+
+  /// فتح الشاشة المناسبة لما تدوس على إشعار أو على عنصر في الجرس
+  void _onRoute() {
+    final r = remRoute.value;
+    if (r == null || !mounted) return;
+    remRoute.value = null;
+    switch (r.$1) {
+      case 'rep':
+        setState(() => _i = 1);
+      case 'add':
+        showAddChooser(context);
+      case 'bill':
+      case 'bills':
+      case 'sub':
+        openPlan(context);
+      case 'loan':
+        openDebts(context);
+    }
+  }
 
   static const _titles = ['nav_home', 'nav_reports', 'nav_log', 'nav_settings'];
   static const _icons = [
@@ -84,7 +120,7 @@ class _ShellState extends State<Shell> {
       );
 
   Widget _fab(AppScope a, String soon) => GestureDetector(
-        onTap: () => openAddScreen(context),
+        onTap: () => showAddChooser(context),
         child: Container(
           width: 54,
           height: 54,

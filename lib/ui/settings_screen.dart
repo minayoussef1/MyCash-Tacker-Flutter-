@@ -6,6 +6,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import 'backup_screen.dart';
+import 'reminders_screen.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -81,6 +82,26 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(t('bk_title'),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                  ),
+                  Icon(Icons.chevron_left_rounded, color: p.mut),
+                ],
+              ),
+            ),
+          ),
+        ]),
+        section(t('set_reminders'), [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => openReminders(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.notifications_rounded, color: a.acc[0], size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(t('set_reminders'),
                         style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                   ),
                   Icon(Icons.chevron_left_rounded, color: p.mut),
