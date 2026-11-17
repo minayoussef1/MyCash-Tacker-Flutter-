@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/finance.dart';
@@ -10,6 +11,9 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import '../core/storage/backup.dart';
+import '../core/theme/app_icons.dart';
+import 'kit.dart';
 import 'widgets.dart';
 
 const _catColors = <String, int>{
@@ -39,26 +43,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   int _off = 0;
   String _sub = '';
 
-  Widget _row(AppScope a, IconData ic, String label, String value, Color? c, VoidCallback? onTap) {
+  Widget _row(AppScope a, String ic, String label, String value, Color? c, VoidCallback? onTap) {
     final p = a.pal;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Row(
           children: [
-            Icon(ic, color: a.acc[0], size: 22),
-            const SizedBox(width: 12),
+            AppIcon(ic, size: 26, color: a.acc[0]),
+            const SizedBox(width: 14),
             Expanded(
-              child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+              child: Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text)),
             ),
             if (value.isNotEmpty)
-              Text(value, style: TextStyle(fontWeight: FontWeight.w700, color: c ?? p.mut)),
-            if (onTap != null) ...[
-              const SizedBox(width: 6),
-              Icon(Icons.chevron_left_rounded, color: p.mut),
-            ],
+              Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c ?? p.mut)),
+            if (onTap != null) ...[const SizedBox(width: 4), chev(context)],
           ],
         ),
       ),
@@ -105,13 +106,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           GlassCard(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(children: [
-              _row(a, Icons.trending_up_rounded, t('rep_income'), money(sm.income), Sem.inc,
+              _row(a, 'up', t('rep_income'), money(sm.income), Sem.inc,
                   () => widget.onGo(2)),
-              _row(a, Icons.trending_down_rounded, t('rep_expense'), money(sm.expense), Sem.exp,
+              _row(a, 'down', t('rep_expense'), money(sm.expense), Sem.exp,
                   () => widget.onGo(2)),
-              _row(a, Icons.person_rounded, t('rep_loans'), money(sm.loan - sm.repay),
+              _row(a, 'person', t('rep_loans'), money(sm.loan - sm.repay),
                   Sem.loan, null),
-              _row(a, Icons.account_balance_wallet_rounded, t('rep_left'), money(sm.bal),
+              _row(a, 'wallet', t('rep_left'), money(sm.bal),
                   sm.bal >= 0 ? Sem.inc : Sem.exp, null),
             ]),
           ),
@@ -119,13 +120,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           GlassCard(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(children: [
-              _row(a, Icons.pie_chart_rounded, subTitles['cat']!,
+              _row(a, 'pie', subTitles['cat']!,
                   sm.expense > 0 ? money(sm.expense) : '', null, () => setState(() => _sub = 'cat')),
-              _row(a, Icons.bar_chart_rounded, subTitles['time']!, '', null,
+              _row(a, 'chart', subTitles['time']!, '', null,
                   () => setState(() => _sub = 'time')),
-              _row(a, Icons.compare_arrows_rounded, subTitles['cmp']!, '', null,
+              _row(a, 'repeat', subTitles['cmp']!, '', null,
                   () => setState(() => _sub = 'cmp')),
-              _row(a, Icons.insights_rounded, subTitles['ins']!, '', null,
+              _row(a, 'info', subTitles['ins']!, '', null,
                   () => setState(() => _sub = 'ins')),
             ]),
           ),
@@ -138,18 +139,30 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       children: [
         Row(
           children: [
-            IconButton(
-              onPressed: () => _sub.isEmpty ? widget.onGo(0) : setState(() => _sub = ''),
-              icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+            RoundBtn(
+              onTap: () => _sub.isEmpty ? widget.onGo(0) : setState(() => _sub = ''),
+              child: chev(context, color: p.text),
             ),
             Expanded(
-              child: Text(_sub.isEmpty ? t('rep_title') : subTitles[_sub]!,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+              child: Center(
+                child: Text(_sub.isEmpty ? t('rep_title') : subTitles[_sub]!,
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.text)),
+              ),
+            ),
+            GestureDetector(
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(t('bk_csv_copied'))));
+                }
+              },
+              child: SizedBox(width: 44, height: 44, child: Center(child: AppIcon('bill', size: 26, color: a.acc[0]))),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Seg<String>(
+        const SizedBox(height: 14),
+        Seg2<String>(
           value: _mode,
           onChanged: (v) => setState(() {
             _mode = v;
@@ -164,15 +177,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton(
-                  onPressed: () => setState(() => _off--),
-                  icon: Icon(Icons.chevron_left_rounded, color: p.text),
+                RoundBtn(
+                  size: 46,
+                  circle: false,
+                  onTap: () => setState(() => _off--),
+                  child: Icon(Icons.chevron_left_rounded, color: p.text),
                 ),
                 Text(_mode == 'q' ? t('rep_q') : r.label,
                     style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                IconButton(
-                  onPressed: () => setState(() => _off++),
-                  icon: Icon(Icons.chevron_right_rounded, color: p.text),
+                RoundBtn(
+                  size: 46,
+                  circle: false,
+                  onTap: () => setState(() => _off++),
+                  child: Icon(Icons.chevron_right_rounded, color: p.text),
                 ),
               ],
             ),

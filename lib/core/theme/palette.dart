@@ -148,18 +148,19 @@ class Pal {
   static const light = Pal(
     brightness: Brightness.light,
     glassy: false,
-    text: Color(0xFF141B2D),
-    mut: Color(0xFF6B7590),
+    text: Color(0xFF1B2233),
+    mut: Color(0xFF6B7488),
     glass: Color(0xFFFFFFFF),
-    line: Color(0xFFE6EAF3),
+    line: Color(0xFFE0E5F0),
     panel: Color(0xFFFFFFFF),
-    nav: Color(0xB8FFFFFF),
-    inp: Color(0xFFF5F7FB),
-    page: Color(0xFFF2F5FB),
+    nav: Color(0xF0FFFFFF),
+    inp: Color(0xFFF3F5FA),
+    page: Color(0xFFF1F4FA),
     shadowColor: Color(0x0F101828),
     shadowBlur: 14,
     shadowDy: 4,
   );
+
 
   static Pal resolve(String theme, Brightness platform) {
     switch (theme) {

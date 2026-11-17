@@ -10,6 +10,12 @@ class Tr {
   static const _m = <String, Map<String, String>>{
     'ar': {
       'app_name': 'My Cash',
+      'set_sub': 'إدارة حسابك وبياناتك',
+      'set_accounts': 'الحسابات والمحافظ',
+      'set_plan': 'الخطة والميزانيات',
+      'set_debts': 'الديون والسلف',
+      'set_on': 'مفعّلة',
+      'set_off': 'متوقفة',
       'up_title': 'الجاي قريب',
       'fc_title': 'توقع نهاية الشهر',
       'fc_need': 'سجّل كام عملية كمان وهنقدر نتوقع لك',
@@ -418,6 +424,12 @@ class Tr {
     },
     'en': {
       'app_name': 'My Cash',
+      'set_sub': 'Manage your account and data',
+      'set_accounts': 'Accounts & wallets',
+      'set_plan': 'Plan & budgets',
+      'set_debts': 'Debts & loans',
+      'set_on': 'On',
+      'set_off': 'Off',
       'up_title': 'Coming up',
       'fc_title': 'End-of-month forecast',
       'fc_need': 'Log a few more transactions and we can forecast for you',
