@@ -10,6 +10,11 @@ class Tr {
   static const _m = <String, Map<String, String>>{
     'ar': {
       'app_name': 'My Cash',
+      'hero_avail': 'المتاح بعد الديون والفواتير',
+      'hero_debts': 'ديون عليك',
+      'hero_footer': 'اضغط لعرض تفاصيل المحافظ',
+      'undo_done': 'تم التراجع عن آخر عملية',
+      'undo_redo': 'إعادة',
       'set_sub': 'إدارة حسابك وبياناتك',
       'set_accounts': 'الحسابات والمحافظ',
       'set_plan': 'الخطة والميزانيات',
@@ -424,6 +429,11 @@ class Tr {
     },
     'en': {
       'app_name': 'My Cash',
+      'hero_avail': 'Available after debts and bills',
+      'hero_debts': 'Debts you owe',
+      'hero_footer': 'Tap to see wallet details',
+      'undo_done': 'Last transaction removed',
+      'undo_redo': 'Redo',
       'set_sub': 'Manage your account and data',
       'set_accounts': 'Accounts & wallets',
       'set_plan': 'Plan & budgets',

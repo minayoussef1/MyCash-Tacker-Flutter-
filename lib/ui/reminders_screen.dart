@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/notify/reminders.dart';
+import '../core/theme/app_icons.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
@@ -31,19 +32,20 @@ class BellButton extends ConsumerWidget {
         clipBehavior: Clip.none,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: p.inp,
+              color: p.glass,
               shape: BoxShape.circle,
               border: Border.all(color: p.line),
+              boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 8, offset: const Offset(0, 2))],
             ),
-            child: Icon(Icons.notifications_rounded, color: p.text, size: 22),
+            child: Center(child: PngIcon('bell', size: 24, color: p.text)),
           ),
           if (near > 0)
             Positioned(
-              top: -2,
-              right: -2,
+              top: -3,
+              left: -3,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(color: Sem.exp, borderRadius: BorderRadius.circular(10)),

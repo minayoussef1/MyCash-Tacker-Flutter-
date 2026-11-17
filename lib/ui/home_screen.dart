@@ -15,7 +15,9 @@ import '../core/theme/css_color.dart';
 import '../core/util/format.dart';
 import 'commit_pages.dart';
 import 'debts_screen.dart';
+import '../core/theme/app_icons.dart';
 import 'home_extras.dart';
+import 'kit.dart';
 import 'plan_screen.dart';
 import 'reminders_screen.dart';
 import 'stack_menu.dart';
@@ -24,7 +26,7 @@ import 'wallets_screen.dart';
 
 const _grad = <String, List<int>>{
   'd': [0xFF3B82F6, 0xFF6366F1],
-  'y': [0xFF0EA5E9, 0xFF38BDF8],
+  'y': [0xFF0EA5E9, 0xFF22D3EE],
   't': [0xFF84CC16, 0xFF22C55E],
   'i': [0xFF10B981, 0xFF06B6D4],
   'e': [0xFFF43F5E, 0xFFFB7185],
@@ -144,17 +146,10 @@ class HomeScreen extends ConsumerWidget {
       children: [
         Row(
           children: [
-            GestureDetector(
+            RoundBtn(
+              size: 48,
               onTap: () => onGo(3),
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: a.acc),
-                ),
-                child: const Icon(Icons.person_rounded, color: Colors.white),
-              ),
+              child: AppIcon('person', size: 26, color: a.acc[0], stroke: 2.2),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -172,6 +167,8 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const _UndoButton(),
+            const SizedBox(width: 8),
             const BellButton(),
           ],
         ),
@@ -180,16 +177,27 @@ class HomeScreen extends ConsumerWidget {
           onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
           onLongPress: () => showHeroMenu(context, ref),
-          child: _Hero(
+          child: _HeroCard(
             label: t('total_balance'),
             value: s.hide ? '••••••' : fmtNum(total.round()),
             cur: s.hide ? '' : cur,
             hidden: s.hide,
             onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
+            availText: s.hide ? null : '${t('hero_avail')}: ${money(total - debtOut - billsDue)}',
+            chips: s.hide
+                ? const []
+                : [
+                    for (final w in d.wallets)
+                      (
+                        w.ico,
+                        w.name,
+                        fmtNum(walletBalance(w, d.tx, d.wallets.first.id).round()),
+                      ),
+                  ],
+            debtsText: (!s.hide && debtOut > 0) ? '${t('hero_debts')} ${fmtNum(debtOut.round())}' : null,
             pct: pct,
-            pctColor: pcol,
-            pctLabel:
-                sm.income > 0 ? t('spent_of').replaceFirst('{p}', '$pct') : null,
+            pctLabel: sm.income > 0 ? t('spent_of').replaceFirst('{p}', '$pct') : null,
+            footer: t('hero_footer'),
             gradient: heroGrad,
             showPill: prefs.heroShows('pill'),
             showWave: prefs.heroShows('wave'),
@@ -197,8 +205,19 @@ class HomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
         const UpcomingRow(),
-        _StatStack(sid: 0, items: resolve(0), names: names, cols: colsOf(0)),
-        _StatStack(sid: 1, items: resolve(1), names: names, cols: colsOf(1)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (resolve(0).isNotEmpty)
+                Expanded(child: _Deck(sid: 0, items: resolve(0), names: names, cols: colsOf(0))),
+              if (resolve(0).isNotEmpty && resolve(1).isNotEmpty) const SizedBox(width: 12),
+              if (resolve(1).isNotEmpty)
+                Expanded(child: _Deck(sid: 1, items: resolve(1), names: names, cols: colsOf(1))),
+            ],
+          ),
+        ),
         ForecastCard(per: per, L: L, left: left, hero: total),
         const SubsAlert(),
         DebtCards(per: per),
@@ -560,6 +579,418 @@ class _StatStackState extends ConsumerState<_StatStack> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+// =====================================================================
+// تصميم جديد مطابق للتطبيق القديم (v15)
+// =====================================================================
+
+const _ringOuter = Color(0xE6BAC0CC);
+
+/// زرار التراجع عن آخر عملية (بجنب الجرس)
+class _UndoButton extends ConsumerWidget {
+  const _UndoButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final d = ref.watch(appProvider);
+    if (d.tx.isEmpty) return const SizedBox.shrink();
+    return RoundBtn(
+      size: 48,
+      onTap: () {
+        final last = d.tx.reduce((x, y) => y.t >= x.t ? y : x);
+        final n = ref.read(appProvider.notifier);
+        n.deleteTx(last.id);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t('undo_done')),
+          action: SnackBarAction(label: t('undo_redo'), onPressed: () => n.addTx(last)),
+        ));
+      },
+      child: PngIcon('undo', size: 24, color: a.pal.text),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final double frac;
+  const _RingPainter(this.frac);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const w = 6.0;
+    final r = (Offset.zero & size).deflate(w / 2);
+    canvas.drawArc(r, 0, 6.2832, false,
+        Paint()..color = const Color(0x4DFFFFFF)..style = PaintingStyle.stroke..strokeWidth = w);
+    canvas.drawArc(r, -1.5708, 6.2832 * frac.clamp(0.0, 1.0), false,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter o) => o.frac != frac;
+}
+
+/// كارت الرصيد: بنفس ترتيب التطبيق القديم
+class _HeroCard extends StatelessWidget {
+  final String label, value, cur, footer;
+  final bool hidden, showPill, showWave;
+  final VoidCallback onToggle;
+  final String? availText, debtsText, pctLabel;
+  final List<(String, String, String)> chips;
+  final int pct;
+  final List<Color>? gradient;
+
+  const _HeroCard({
+    required this.label,
+    required this.value,
+    required this.cur,
+    required this.footer,
+    required this.hidden,
+    required this.onToggle,
+    required this.availText,
+    required this.chips,
+    required this.debtsText,
+    required this.pct,
+    required this.pctLabel,
+    required this.gradient,
+    required this.showPill,
+    required this.showWave,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final low = a.perf == Perf.low;
+    final colors = gradient ?? [a.acc[1], a.acc[0]];
+    const w = TextStyle(color: Colors.white);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+        boxShadow: low
+            ? null
+            : [BoxShadow(color: colors.last.withValues(alpha: .38), blurRadius: 36, offset: const Offset(0, 16))],
+      ),
+      child: Stack(
+        children: [
+          if (!low && showWave)
+            const Positioned.fill(
+              child: RepaintBoundary(child: CustomPaint(painter: _WavePainter())),
+            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: const Color(0x38FFFFFF),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const AppIcon('wallet', size: 22, color: Colors.white),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(label, style: w.copyWith(fontWeight: FontWeight.w700, fontSize: 16)),
+                        ),
+                        GestureDetector(
+                          onTap: onToggle,
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x38FFFFFF)),
+                            child: Icon(
+                              hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(value, style: w.copyWith(fontSize: 56, fontWeight: FontWeight.w800, height: 1.1)),
+                          if (cur.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Text(cur, style: w.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (availText != null) ...[
+                      const SizedBox(height: 6),
+                      Text(availText!, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    ],
+                    if (chips.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final c in chips)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0x38FFFFFF),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(c.$1, style: const TextStyle(fontSize: 16)),
+                                  const SizedBox(width: 6),
+                                  Text(c.$2, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                                  const SizedBox(width: 8),
+                                  Text(c.$3, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (debtsText != null) ...[
+                      const SizedBox(height: 10),
+                      Text(debtsText!, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    ],
+                    if (pctLabel != null && showPill) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0x38FFFFFF),
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 42,
+                              height: 42,
+                              child: CustomPaint(painter: _RingPainter(pct / 100)),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(pctLabel!, style: w.copyWith(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Container(
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                color: const Color(0x38FFFFFF),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(footer, style: w.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                    ),
+                    Icon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? Icons.chevron_right_rounded
+                          : Icons.chevron_left_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _deckIcons = {
+  'd': 'cal', 'y': 'coin', 'v': 'goal', 't': 'heart',
+  'i': 'up', 'e': 'down', 'l': 'person', 'b': 'bill',
+};
+
+/// "دِك" كروت: كارت واحد ظاهر بتقلب بينهم بالسحب، بنفس شكل التطبيق القديم
+class _Deck extends ConsumerStatefulWidget {
+  final int sid;
+  final List<(int, _Stat)> items;
+  final Map<String, String> names, cols;
+  const _Deck({required this.sid, required this.items, required this.names, required this.cols});
+
+  @override
+  ConsumerState<_Deck> createState() => _DeckState();
+}
+
+class _DeckState extends ConsumerState<_Deck> {
+  final _c = PageController();
+  int _i = 0;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _card(_Stat it) {
+    final custom = widget.cols[it.k] == null ? null : parseCssColor(widget.cols[it.k]!);
+    final g = _grad[it.k] ?? _grad['d']!;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(34),
+        border: Border.all(color: _ringOuter, width: 4),
+        color: custom,
+        gradient: custom != null
+            ? null
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(g[0]), Color(g[1])],
+              ),
+        boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 20, offset: Offset(0, 8))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(30),
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0x38FFFFFF), Color(0x00FFFFFF)],
+                    stops: [0, .45],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(it.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x38FFFFFF)),
+                        child: AppIcon(_deckIcons[it.k] ?? 'coin', size: 17, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(it.value,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 31, fontWeight: FontWeight.w800, height: 1.1)),
+                  ),
+                  Text(it.hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 13)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final items = widget.items;
+    if (items.isEmpty) return const SizedBox.shrink();
+    final cur = _i >= items.length ? items.length - 1 : _i;
+
+    void menu() {
+      final (idx, it) = items[cur];
+      showCardMenu(
+        context,
+        ref,
+        sid: widget.sid,
+        idx: idx,
+        key: it.k,
+        name: it.label,
+        preview: _card(it),
+        onEdit: it.onTap,
+        swapOptions: widget.names,
+        stackCards: [for (final e in items) (e.$2.k, e.$2.label)],
+      );
+    }
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 160,
+          child: GestureDetector(
+            onLongPress: menu,
+            child: PageView.builder(
+              controller: _c,
+              itemCount: items.length,
+              onPageChanged: (v) => setState(() => _i = v),
+              itemBuilder: (ctx, i) {
+                final it = items[i].$2;
+                return GestureDetector(onTap: it.onTap, child: _card(it));
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var k = 0; k < items.length; k++)
+              Container(
+                width: 9,
+                height: 9,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: k == cur ? p.text : p.mut.withValues(alpha: .35),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
