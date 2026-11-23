@@ -8,19 +8,26 @@ import 'core/i18n/strings.dart';
 import 'core/notify/reminders.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/backup.dart';
+import 'core/storage/profiles.dart';
 import 'core/storage/store.dart';
+import 'core/models/models.dart';
 import 'core/theme/app_scope.dart';
+import 'core/theme/fonts.dart';
 import 'core/theme/palette.dart';
 import 'ui/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final meta = await Profiles.loadMeta();
+  Store.activeId = meta.active;
   final data = await Store.load();
+  await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
   await Reminders.init();
   Reminders.syncSoon(data);
   unawaited(Backup.autoIfDue(data)); // نسخة تلقائية أسبوعية لو متفعّلة
   runApp(ProviderScope(
     overrides: [
+      profilesProvider.overrideWith((ref) => ProfilesNotifier(ref, meta)),
       appProvider.overrideWith((ref) {
         final n = AppNotifier(data);
         n.runRecurring(); // تسجيل العمليات المتكررة المستحقة
@@ -38,6 +45,8 @@ class MyCashApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(appProvider.select((d) => d.settings));
     final tr = Tr(s.lang);
+    final lg = ref.watch(appProvider.select((d) => d.rest['lg']));
+    final family = resolveFont(ref.watch(appProvider.select((d) => d.rest['font'])));
     final mode = switch (s.theme) {
       'auto' => ThemeMode.system,
       'dark' || 'glass' => ThemeMode.dark,
@@ -55,10 +64,15 @@ class MyCashApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: mode,
-      theme: ThemeData(brightness: Brightness.light, useMaterial3: true),
-      darkTheme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+      theme: ThemeData(brightness: Brightness.light, useMaterial3: true, fontFamily: family),
+      darkTheme: ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: family),
       builder: (context, child) {
-        final pal = Pal.resolve(s.theme, Theme.of(context).brightness);
+        final b = Theme.of(context).brightness;
+        var key = s.theme;
+        // تلقائي + أداء عالي = زجاج (زي القديم)
+        if (key == 'auto' && s.perf == Perf.high) key = b == Brightness.dark ? 'glass' : 'glasslight';
+        var pal = Pal.resolve(key, b);
+        if (lg == 'tinted' && pal.glassy) pal = pal.tint();
         return AppScope(
           pal: pal,
           tr: tr,

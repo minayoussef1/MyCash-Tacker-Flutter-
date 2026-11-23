@@ -5,8 +5,18 @@ import 'entry_logic.dart';
 class VoiceItem {
   final String type, cat, note;
   final num amt;
-  final bool needsPerson;
-  const VoiceItem(this.type, this.cat, this.amt, this.note, {this.needsPerson = false});
+  final bool needsPerson, manual;
+  const VoiceItem(this.type, this.cat, this.amt, this.note,
+      {this.needsPerson = false, this.manual = false});
+
+  VoiceItem copyWith({String? type, String? cat, bool? manual}) => VoiceItem(
+        type ?? this.type,
+        cat ?? this.cat,
+        amt,
+        note,
+        needsPerson: needsPerson,
+        manual: manual ?? this.manual,
+      );
 }
 
 class VoiceResult {
@@ -189,7 +199,14 @@ bool _isConnWord(String t) =>
     _numTok(t) == null && t.length > 2 && t[0] == 'و';
 
 /// بيحلل جملة منطوقة. lang = 'ar' أو 'en'.
-VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang) {
+/// كلمات الوصف اللي ينفع تتعلّمها (3 حروف فأكتر ومش كلمات ربط)
+List<String> learnableWords(String note) => [
+      for (final w in note.split(RegExp(r'\s+')))
+        if (vNorm(w).length >= 3 && !_stop.contains(vNorm(w))) vNorm(w)
+    ];
+
+VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang,
+    {Map<String, dynamic>? learned, Map<String, dynamic>? learnedW}) {
   if (lang == 'en') return _parseEn(raw);
   final orig = raw
       .replaceAllMapped(RegExp(r'(\d),(\d{3})'), (m) => '${m[1]}${m[2]}')
@@ -221,6 +238,16 @@ VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang) {
       bestN = wn.length;
       wid = w.id;
       bestWn = wn;
+    }
+  }
+  // محفظة اتعلّمتها من كلمة قبل كده
+  if (wid == null && learnedW != null) {
+    for (final w in t) {
+      final id = learnedW[w];
+      if (id is String && wallets.any((x) => x.id == id)) {
+        wid = id;
+        break;
+      }
     }
   }
   final wUsed = bestWn.toSet();
@@ -269,14 +296,14 @@ VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang) {
   final items = <VoiceItem>[];
   for (var k = 0; k < gs.length; k++) {
     final idx = [for (var i = bounds[k]; i < bounds[k + 1]; i++) i];
-    final it = _classify(t, orig, idx, gs[k], wUsed, dUsed, k > 0);
+    final it = _classify(t, orig, idx, gs[k], wUsed, dUsed, k > 0, learned);
     if (it != null) items.add(it);
   }
   return VoiceResult(items, wid, dOff);
 }
 
 VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
-    Set<String> wUsed, Set<String> dUsed, bool later) {
+    Set<String> wUsed, Set<String> dUsed, bool later, Map<String, dynamic>? learned) {
   final seg = [for (final i in idx) t[i]];
   final text = ' ${seg.join(' ')} ';
   var kind = 'expense';
@@ -320,7 +347,19 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
       break;
     }
   }
-  return VoiceItem(kind, cat ?? 'أخرى', amt, noteTk.join(' ').trim());
+  final noteText = noteTk.join(' ').trim();
+  // كلمة اتعلّمتها قبل كده بتغلب على التخمين
+  if (learned != null) {
+    for (final w in learnableWords(noteText)) {
+      final l = learned[w];
+      if (l is Map && l['cat'] is String) {
+        cat = l['cat'] as String;
+        if (l['type'] is String) kind = l['type'] as String;
+        break;
+      }
+    }
+  }
+  return VoiceItem(kind, cat ?? 'أخرى', amt, noteText);
 }
 
 /// إنجليزي مبسّط: بنقسم على "and" ونستخدم محلل التسجيل السريع

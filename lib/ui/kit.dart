@@ -61,7 +61,9 @@ class TileIcon extends StatelessWidget {
         color: a.acc[0].withValues(alpha: .12),
         borderRadius: BorderRadius.circular(size * .3),
       ),
-      child: AppIcon(name, size: size * .58, color: a.acc[0]),
+      child: name == 'mic'
+          ? PngIcon('mic', size: size * .62, color: a.acc[0])
+          : AppIcon(name, size: size * .58, color: a.acc[0]),
     );
   }
 }
@@ -181,6 +183,42 @@ class Seg2<T> extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// مفتاح تشغيل/إيقاف بنفس شكل القديم
+class Sw2 extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const Sw2({super.key, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    return GestureDetector(
+      onTap: () => onChanged(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 54,
+        height: 32,
+        padding: const EdgeInsets.all(3),
+        alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+        decoration: BoxDecoration(
+          color: value ? a.acc[0] : const Color(0xFFD9DCE3),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .2), blurRadius: 4, offset: const Offset(0, 1))],
+          ),
+        ),
       ),
     );
   }

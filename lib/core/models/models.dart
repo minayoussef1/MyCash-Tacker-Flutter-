@@ -131,6 +131,7 @@ class Settings {
     int? startDay,
     num? tithe,
     bool? hide,
+    List<String>? accC,
   }) =>
       Settings(
         name: name ?? this.name,
@@ -143,7 +144,7 @@ class Settings {
         perf: perf ?? this.perf,
         hide: hide ?? this.hide,
         done: done,
-        accC: accC,
+        accC: accC ?? this.accC,
       );
 
   factory Settings.fromJson(Map<String, dynamic> j) {

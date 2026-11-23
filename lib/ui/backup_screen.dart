@@ -1,3 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,13 +12,105 @@ import '../core/state/app_state.dart';
 import '../core/storage/backup.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/util/format.dart';
+import 'kit.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
 void openBackup(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const BackupScreen()));
 
-/// النسخ الاحتياطي: نسخ/استرجاع JSON (بيشتغل مع نسخة التطبيق القديم)، CSV، ونسخ تلقائي.
+void openTransfer(BuildContext c) => Navigator.of(c)
+    .push(MaterialPageRoute<void>(builder: (_) => const TransferScreen()));
+
+/// تأكيد الاستبدال ثم الاسترجاع (مع نسخة أمان قبلها)
+Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData incoming) async {
+  final a = AppScope.of(context);
+  final t = a.tr.t;
+  final cur = ref.read(appProvider);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: a.pal.panel,
+      content: Text(
+        t('bk_confirm')
+            .replaceFirst('{a}', '${cur.tx.length}')
+            .replaceFirst('{b}', '${incoming.tx.length}'),
+        style: TextStyle(color: a.pal.text, height: 1.6),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('bk_restore_btn'), style: const TextStyle(color: Sem.exp))),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  await Backup.savePrev(cur);
+  ref.read(appProvider.notifier).restoreData(incoming);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('bk_done'))));
+  }
+  return true;
+}
+
+Widget _screenHeader(BuildContext context, AppScope a, String title) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          RoundBtn(onTap: () => Navigator.of(context).pop(), child: chev(context, color: a.pal.text)),
+          Expanded(
+            child: Center(
+              child: Text(title,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: a.pal.text)),
+            ),
+          ),
+          const SizedBox(width: 44),
+        ],
+      ),
+    );
+
+Widget _bigBtn(AppScope a, String label, VoidCallback f, {bool primary = false}) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GestureDetector(
+        onTap: f,
+        child: Container(
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: primary ? LinearGradient(colors: a.acc) : null,
+            color: primary ? null : a.pal.inp,
+            borderRadius: BorderRadius.circular(16),
+            border: primary ? null : Border.all(color: a.pal.line),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15.5,
+                  color: primary ? Colors.white : a.pal.text)),
+        ),
+      ),
+    );
+
+Widget _group(AppScope a, String title, List<Widget> kids) => Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+            child: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: a.pal.mut)),
+          ),
+          GlassCard(
+            radius: 25,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids),
+          ),
+        ],
+      ),
+    );
+
+/// النسخ الاحتياطي: حفظ في ملف + استرجاع من ملف + نسخ تلقائي
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
 
@@ -44,75 +141,48 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   void _toast(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  Widget _btn(AppScope a, String label, VoidCallback f, {bool primary = false}) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: GestureDetector(
-          onTap: f,
-          child: Container(
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: primary ? LinearGradient(colors: a.acc) : null,
-              color: primary ? null : a.pal.inp,
-              borderRadius: BorderRadius.circular(16),
-              border: primary ? null : Border.all(color: a.pal.line),
-            ),
-            child: Text(label,
-                style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: primary ? Colors.white : a.pal.text)),
-          ),
-        ),
+  Future<void> _saveFile() async {
+    final t = AppScope.of(context).tr.t;
+    final d = ref.read(appProvider);
+    final name = 'mycash-backup-${isoDay(DateTime.now())}.json';
+    try {
+      final bytes = Uint8List.fromList(utf8.encode(Backup.exportJson(d)));
+      final p = await FilePicker.platform.saveFile(
+        dialogTitle: t('bk_file_save'),
+        fileName: name,
+        bytes: bytes,
       );
-
-  /// تأكيد الاستبدال ثم الاسترجاع (مع نسخة أمان قبلها)
-  Future<void> _confirmRestore(AppData incoming) async {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final cur = ref.read(appProvider);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
-        content: Text(
-          t('bk_confirm')
-              .replaceFirst('{a}', '${cur.tx.length}')
-              .replaceFirst('{b}', '${incoming.tx.length}'),
-          style: TextStyle(color: a.pal.text, height: 1.6),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t('bk_restore_btn'), style: const TextStyle(color: Sem.exp))),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await Backup.savePrev(cur);
-    ref.read(appProvider.notifier).restoreData(incoming);
-    await _refresh();
-    if (mounted) _toast(t('bk_done'));
+      if (p == null) return; // اتلغى
+      ref.read(appProvider.notifier).setRest('lastBackup', isoDay(DateTime.now()));
+      _toast(t('bk_file_saved'));
+    } catch (_) {
+      _toast(t('bk_file_err'));
+    }
   }
 
-  Future<void> _undo() async {
-    final a = AppScope.of(context);
-    final p = await Backup.readPrev();
-    if (p == null) return;
-    ref.read(appProvider.notifier).restoreData(p);
-    if (mounted) _toast(a.tr.t('bk_undo_done'));
-  }
-
-  void _pasteSheet() {
-    showAppSheet(
-      context,
-      _PasteSheet(onRestore: (d) {
-        Navigator.pop(context);
-        _confirmRestore(d);
-      }),
-    );
+  Future<void> _pickFile() async {
+    final t = AppScope.of(context).tr.t;
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+      if (r == null || r.files.isEmpty) return;
+      final f = r.files.first;
+      List<int>? bytes = f.bytes;
+      if (bytes == null && f.path != null) bytes = await File(f.path!).readAsBytes();
+      if (bytes == null) {
+        _toast(t('bk_read_err'));
+        return;
+      }
+      final data = Backup.parse(utf8.decode(bytes, allowMalformed: true));
+      if (data == null) {
+        _toast(t('bk_read_err'));
+        return;
+      }
+      if (!mounted) return;
+      await confirmAndRestore(context, ref, data);
+      await _refresh();
+    } catch (_) {
+      if (mounted) _toast(t('bk_file_err'));
+    }
   }
 
   @override
@@ -122,72 +192,57 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     final autoOn = d.rest['autoBak'] == true;
-
-    Widget group(String title, List<Widget> kids) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                child: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
-              ),
-              GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids)),
-            ],
-          ),
-        );
+    final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
+    final lastDt = last == null ? null : DateTime.tryParse(last);
+    final stale = lastDt == null || DateTime.now().difference(lastDt).inDays > 14;
 
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
-                  ),
-                  Expanded(
-                    child: Text(t('set_backup'),
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              group(t('bk_section_data'), [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    t('bk_summary')
-                        .replaceFirst('{t}', '${d.tx.length}')
-                        .replaceFirst('{w}', '${d.wallets.length}'),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.text),
-                  ),
+              _screenHeader(context, a, t('bk_title')),
+              _group(a, t('bk_section_data'), [
+                Text(
+                  t('bk_summary')
+                      .replaceFirst('{t}', '${d.tx.length}')
+                      .replaceFirst('{w}', '${d.wallets.length}'),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.text),
                 ),
-                _btn(a, t('bk_copy'), () async {
-                  await Clipboard.setData(ClipboardData(text: Backup.exportJson(d)));
-                  _toast(t('bk_copied'));
-                }, primary: true),
-                _btn(a, t('bk_restore_text'), _pasteSheet),
-                _btn(a, t('bk_csv'), () async {
-                  await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
-                  _toast(t('bk_csv_copied'));
-                }),
-                if (_hasPrev) _btn(a, t('bk_undo'), _undo),
-                Text(t('bk_howto'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
+                const SizedBox(height: 4),
+                Text(
+                  last == null ? t('bk_never') : t('bk_last').replaceFirst('{d}', last),
+                  style: TextStyle(fontSize: 13, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
+                ),
+                if (stale && d.tx.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(t('bk_stale'), style: TextStyle(fontSize: 12, color: p.mut)),
+                  ),
+                const SizedBox(height: 14),
+                _bigBtn(a, '💾 ${t('bk_file_save')}', _saveFile, primary: true),
+                _bigBtn(a, '📂 ${t('bk_file_pick')}', _pickFile),
+                Text(t('bk_file_hint'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
+                if (_hasPrev) ...[
+                  const SizedBox(height: 12),
+                  _bigBtn(a, t('bk_undo'), () async {
+                    final x = await Backup.readPrev();
+                    if (x == null) return;
+                    ref.read(appProvider.notifier).restoreData(x);
+                    if (mounted) _toast(t('bk_undo_done'));
+                  }),
+                ],
               ]),
-              group(t('bk_section_auto'), [
+              _group(a, t('bk_section_auto'), [
                 Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(t('bk_auto'),
-                              style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                          Text(t('bk_auto'), style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                           Text(t('bk_auto_sub'), style: TextStyle(fontSize: 12, color: p.mut)),
                         ],
                       ),
@@ -200,7 +255,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                _btn(a, t('bk_now'), () async {
+                _bigBtn(a, t('bk_now'), () async {
                   final ok = await Backup.saveAuto(ref.read(appProvider));
                   await _refresh();
                   if (ok) _toast(t('bk_saved'));
@@ -208,8 +263,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 if (_autos.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(8),
-                    child: Text(t('bk_none'),
-                        textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
+                    child: Text(t('bk_none'), textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
                   ),
                 for (final b in _autos)
                   Container(
@@ -223,8 +277,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                              '${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB',
+                          child: Text('${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB',
                               style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                         ),
                         TextButton(
@@ -234,13 +287,63 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                               _toast(t('bk_invalid'));
                               return;
                             }
-                            await _confirmRestore(x);
+                            if (!mounted) return;
+                            await confirmAndRestore(context, ref, x);
+                            await _refresh();
                           },
                           child: Text(t('bk_restore_item')),
                         ),
                       ],
                     ),
                   ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// التحويل بين الأجهزة: نسخ/لصق نص + CSV (زي القديم)
+class TransferScreen extends ConsumerWidget {
+  const TransferScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    void toast(String m) =>
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            children: [
+              _screenHeader(context, a, t('set_transfer')),
+              _group(a, t('bk_section_data'), [
+                _bigBtn(a, t('bk_copy'), () async {
+                  await Clipboard.setData(ClipboardData(text: Backup.exportJson(d)));
+                  toast(t('bk_copied'));
+                }, primary: true),
+                _bigBtn(a, t('bk_restore_text'), () {
+                  showAppSheet(
+                    context,
+                    _PasteSheet(onRestore: (x) {
+                      Navigator.pop(context);
+                      confirmAndRestore(context, ref, x);
+                    }),
+                  );
+                }),
+                _bigBtn(a, t('bk_csv'), () async {
+                  await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
+                  toast(t('bk_csv_copied'));
+                }),
+                Text(t('bk_howto'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
               ]),
             ],
           ),

@@ -162,6 +162,29 @@ class Pal {
   );
 
 
+  /// زجاج "ملوّن": الكروت والدوك أغمق/أوضح من الشفاف
+  Pal tint() => Pal(
+        brightness: brightness,
+        glassy: glassy,
+        text: text,
+        mut: mut,
+        glass: brightness == Brightness.dark ? const Color(0x33FFFFFF) : const Color(0xB3FFFFFF),
+        line: line,
+        panel: panel,
+        nav: brightness == Brightness.dark ? const Color(0xE6182A5C) : const Color(0xCCFFFFFF),
+        inp: inp,
+        page: page,
+        pageGrad: pageGrad,
+        orb1: orb1,
+        orb1t: orb1t,
+        orb2: orb2,
+        orb2t: orb2t,
+        shadowColor: shadowColor,
+        shadowBlur: shadowBlur,
+        shadowDy: shadowDy,
+        sheen: sheen,
+      );
+
   static Pal resolve(String theme, Brightness platform) {
     switch (theme) {
       case 'auto':

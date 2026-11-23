@@ -7,16 +7,24 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/logic/commit_logic.dart';
+import '../core/storage/profiles.dart';
+import 'about_screen.dart';
+import 'appearance_screens.dart';
 import 'backup_screen.dart';
 import 'debts_screen.dart';
+import 'help_screen.dart';
+import 'profiles_screen.dart';
+import 'voice_memory_screen.dart';
 import 'kit.dart';
 import 'plan_screen.dart';
 import 'reminders_screen.dart';
+import 'salary_screen.dart';
 import 'stack_menu.dart';
 import 'wallets_screen.dart';
 import 'widgets.dart';
 
-/// الإعدادات: قايمة بكروت وصفوف بأيقونات (زي التطبيق القديم)
+/// الإعدادات: نفس صفوف التطبيق القديم بالترتيب
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -26,8 +34,17 @@ class SettingsScreen extends ConsumerWidget {
     final t = a.tr.t;
     final p = a.pal;
     final d = ref.watch(appProvider);
+    final ps = ref.watch(profilesProvider);
     final s = d.settings;
     final rem = RemPrefs.from(d.rest);
+    final salary = CommitData.from(d.rest).recs.where((r) => r.id == 'salary').toList();
+    final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
+    final lastDt = last == null ? null : DateTime.tryParse(last);
+    final stale = d.tx.isNotEmpty && (lastDt == null || DateTime.now().difference(lastDt).inDays > 14);
+    final vmCount = (d.rest['vlearn'] is Map ? (d.rest['vlearn'] as Map).length : 0) +
+        (d.rest['vlearnW'] is Map ? (d.rest['vlearnW'] as Map).length : 0);
+    final mode = s.theme == 'auto' ? 'auto' : ((s.theme == 'dark' || s.theme == 'glass') ? 'dark' : 'light');
+    final profName = ps.current.name.isEmpty ? t('prof_me') : ps.current.name;
 
     void push(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
@@ -53,10 +70,7 @@ class SettingsScreen extends ConsumerWidget {
                     width: 58,
                     height: 58,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: a.acc[0].withValues(alpha: .12),
-                    ),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: a.acc[0].withValues(alpha: .12)),
                     child: AppIcon('person', size: 30, color: a.acc[0]),
                   ),
                   const SizedBox(width: 14),
@@ -80,14 +94,28 @@ class SettingsScreen extends ConsumerWidget {
         MenuGroup(rows: [
           ListRow(
               icon: 'wallet',
-              label: t('set_accounts'),
-              value: '${d.wallets.length}',
-              onTap: () => push(const WalletsScreen())),
-          ListRow(icon: 'goal', label: t('set_plan'), onTap: () => openPlan(context)),
-          ListRow(icon: 'coin', label: t('set_debts'), onTap: () => openDebts(context)),
+              label: t('set_salary'),
+              value: salary.isEmpty ? '' : '${salary.first.day}',
+              onTap: () => openSalary(context)),
+          ListRow(
+              icon: 'person',
+              label: t('set_family'),
+              value: profName,
+              onTap: () => openProfiles(context)),
         ]),
         MenuGroup(rows: [
-          ListRow(icon: 'cloud', label: t('bk_title'), onTap: () => openBackup(context)),
+          ListRow(
+              icon: 'cloud',
+              label: t('bk_title'),
+              value: last ?? t('bk_never'),
+              valueColor: stale ? Sem.exp : null,
+              onTap: () => openBackup(context)),
+          ListRow(icon: 'devices', label: t('set_transfer'), onTap: () => openTransfer(context)),
+          ListRow(
+              icon: 'mic',
+              label: t('set_voice'),
+              value: vmCount == 0 ? '' : '$vmCount',
+              onTap: () => openVoiceMemory(context)),
         ]),
         MenuGroup(rows: [
           ListRow(
@@ -98,7 +126,7 @@ class SettingsScreen extends ConsumerWidget {
           ListRow(
               icon: 'palette',
               label: t('theme'),
-              value: t('theme_${s.theme}'),
+              value: t('mode_$mode'),
               onTap: () => push(const AppearanceScreen())),
           ListRow(
             icon: 'globe',
@@ -126,6 +154,10 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+        ]),
+        MenuGroup(rows: [
+          ListRow(icon: 'help', label: t('set_help'), onTap: () => openHelp(context)),
+          ListRow(icon: 'info', label: t('set_about'), onTap: () => openAbout(context)),
         ]),
       ],
     );
@@ -205,93 +237,6 @@ class ProfileSettingsScreen extends ConsumerWidget {
                   step: 5,
                 ),
               ]),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// المظهر: الثيم + لون التمييز + الأداء
-class AppearanceScreen extends ConsumerWidget {
-  const AppearanceScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    final s = ref.watch(appProvider.select((d) => d.settings));
-    final n = ref.read(appProvider.notifier);
-    Widget section(String title, Widget body) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: GlassCard(
-            radius: 22,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.mut)),
-                const SizedBox(height: 12),
-                body,
-              ],
-            ),
-          ),
-        );
-    return PageBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
-            children: [
-              _subHeader(context, a, t('theme')),
-              section(
-                t('theme'),
-                Seg<String>(
-                  value: s.theme,
-                  onChanged: n.setTheme,
-                  items: [
-                    for (final k in ['glass', 'glasslight', 'dark', 'light', 'auto']) (k, t('theme_$k')),
-                  ],
-                ),
-              ),
-              section(
-                t('accent'),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final k in kAccents.keys)
-                      GestureDetector(
-                        onTap: () => n.setAccent(k),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: [
-                              hexColor(kAccents[k]![0]),
-                              hexColor(kAccents[k]![1]),
-                            ]),
-                            border: Border.all(
-                              color: s.accent == k ? p.text : Colors.transparent,
-                              width: 3,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              section(
-                t('perf'),
-                Seg<Perf>(
-                  value: s.perf,
-                  onChanged: n.setPerf,
-                  items: [for (final k in Perf.values) (k, t('perf_${k.name}'))],
-                ),
-              ),
             ],
           ),
         ),

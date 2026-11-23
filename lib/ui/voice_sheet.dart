@@ -13,6 +13,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'add_screen.dart';
 import 'stack_menu.dart';
+import 'widgets.dart';
 
 /// اختيار طريقة الإضافة (زي الدوك القديم): صوتي أو يدوي
 void showAddChooser(BuildContext context) {
@@ -68,7 +69,7 @@ void showAddChooser(BuildContext context) {
   );
 }
 
-/// تسجيل صوتي: بتتكلم، بيتحلل لعمليات، تراجعها وتحفظ.
+/// تسجيل صوتي: بتتكلم، بيتحلل لعمليات، تراجعها وتعدّل التصنيف/المحفظة (وبيتعلّم منك) وتحفظ.
 class VoiceSheet extends ConsumerStatefulWidget {
   const VoiceSheet({super.key});
 
@@ -76,11 +77,14 @@ class VoiceSheet extends ConsumerStatefulWidget {
   ConsumerState<VoiceSheet> createState() => _VoiceSheetState();
 }
 
+Map<String, dynamic>? _asMap(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : null;
+
 class _VoiceSheetState extends ConsumerState<VoiceSheet> {
   final SpeechToText _stt = SpeechToText();
   final _tc = TextEditingController();
-  bool _ready = false, _listening = false;
+  bool _ready = false, _listening = false, _walManual = false;
   String _err = '';
+  String? _wOverride;
   VoiceResult? _res;
 
   @override
@@ -94,7 +98,10 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
 
   void _reparse() {
     final d = ref.read(appProvider);
-    _res = parseVoice(_tc.text, d.wallets, d.settings.lang);
+    _res = parseVoice(_tc.text, d.wallets, d.settings.lang,
+        learned: _asMap(d.rest['vlearn']), learnedW: _asMap(d.rest['vlearnW']));
+    _wOverride = null;
+    _walManual = false;
   }
 
   Future<String?> _pickLocale(String lang) async {
@@ -157,6 +164,13 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             _tc.text = r.recognizedWords;
             _reparse();
           });
+          // حفظ تلقائي بدون تأكيد (من إعدادات ذاكرة الصوت)
+          if (r.finalResult && ref.read(appProvider).rest['voiceAuto'] == true) {
+            final res = _res;
+            if (res != null && res.items.isNotEmpty && !res.items.any((x) => x.needsPerson)) {
+              _save();
+            }
+          }
         },
         localeId: loc,
         listenFor: const Duration(seconds: 40),
@@ -185,6 +199,24 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     });
   }
 
+  void _editItem(int i) {
+    final r = _res;
+    if (r == null) return;
+    final it = r.items[i];
+    if (it.type == 'loan' || it.type == 'borrow') return;
+    showAppSheet(
+      context,
+      _ItemEdit(
+        item: it,
+        onApply: (type, cat) {
+          final items = [...r.items];
+          items[i] = it.copyWith(type: type, cat: cat, manual: true);
+          setState(() => _res = VoiceResult(items, r.w, r.dOff));
+        },
+      ),
+    );
+  }
+
   void _save() {
     final a = AppScope.of(context);
     final t = a.tr.t;
@@ -198,7 +230,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       return;
     }
     final last = d.rest['lastW'];
-    final w = r.w ??
+    final w = _wOverride ??
+        r.w ??
         (d.wallets.any((x) => x.id == last)
             ? '$last'
             : (d.wallets.isEmpty ? null : d.wallets.first.id));
@@ -219,6 +252,27 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     ];
     n.addTxs(txs);
     if (w != null) n.setRest('lastW', w);
+
+    // ذاكرة الصوت: بنتعلّم من اللي عدّلته بإيدك
+    final vl = _asMap(d.rest['vlearn']) ?? <String, dynamic>{};
+    final vw = _asMap(d.rest['vlearnW']) ?? <String, dynamic>{};
+    var learnedAny = false, learnedWal = false;
+    for (final it in r.items) {
+      if (it.type == 'loan' || it.type == 'borrow') continue;
+      for (final word in learnableWords(it.note)) {
+        if (it.manual) {
+          vl[word] = {'cat': it.cat, 'type': it.type};
+          learnedAny = true;
+        }
+        if (_walManual && w != null) {
+          vw[word] = w;
+          learnedWal = true;
+        }
+      }
+    }
+    if (learnedAny) n.setRest('vlearn', vl);
+    if (learnedWal) n.setRest('vlearnW', vw);
+
     String? warn;
     for (final x in r.items) {
       warn ??= budgetWarning(ref.read(appProvider), a.tr, x.type, x.cat);
@@ -237,10 +291,11 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     final cur = d.settings.cur;
     final r = _res;
     final items = r?.items ?? const <VoiceItem>[];
+    final curW = _wOverride ?? r?.w;
     String? wname;
-    if (r?.w != null) {
+    if (curW != null) {
       for (final w in d.wallets) {
-        if (w.id == r!.w) wname = '${w.ico} ${w.name}';
+        if (w.id == curW) wname = '${w.ico} ${w.name}';
       }
     }
 
@@ -323,48 +378,62 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < items.length; i++)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: p.inp,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: items[i].needsPerson ? Sem.exp : p.line),
-              ),
-              child: Row(
-                children: [
-                  Text(catIcon(items[i].cat), style: const TextStyle(fontSize: 22)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                            items[i].needsPerson
-                                ? t('voice_need_person')
-                                : (items[i].note.isNotEmpty ? items[i].note : items[i].cat),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: items[i].needsPerson ? Sem.exp : p.text)),
-                        Text('${t('type_${items[i].type}')} • ${items[i].cat}',
-                            style: TextStyle(fontSize: 12, color: p.mut)),
-                      ],
+            GestureDetector(
+              onTap: () => _editItem(i),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: p.inp,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: items[i].needsPerson ? Sem.exp : p.line),
+                ),
+                child: Row(
+                  children: [
+                    Text(catIcon(items[i].cat), style: const TextStyle(fontSize: 22)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              items[i].needsPerson
+                                  ? t('voice_need_person')
+                                  : (items[i].note.isNotEmpty ? items[i].note : items[i].cat),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: items[i].needsPerson ? Sem.exp : p.text)),
+                          Text('${t('type_${items[i].type}')} • ${items[i].cat}',
+                              style: TextStyle(fontSize: 12, color: p.mut)),
+                        ],
+                      ),
                     ),
-                  ),
-                  Text(
-                    '${signOf(items[i].type) > 0 ? '+' : '-'}${fmtNum(items[i].amt)} $cur'.trim(),
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: signOf(items[i].type) > 0 ? Sem.inc : Sem.exp),
-                  ),
-                  IconButton(
-                    onPressed: () => _removeAt(i),
-                    icon: Icon(Icons.close_rounded, size: 18, color: p.mut),
-                  ),
-                ],
+                    Text(
+                      '${signOf(items[i].type) > 0 ? '+' : '-'}${fmtNum(items[i].amt)} $cur'.trim(),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: signOf(items[i].type) > 0 ? Sem.inc : Sem.exp),
+                    ),
+                    IconButton(
+                      onPressed: () => _removeAt(i),
+                      icon: Icon(Icons.close_rounded, size: 18, color: p.mut),
+                    ),
+                  ],
+                ),
               ),
             ),
+          if (d.wallets.length > 1) ...[
+            const SizedBox(height: 4),
+            Seg<String>(
+              value: curW ?? '',
+              onChanged: (v) => setState(() {
+                _wOverride = v;
+                _walManual = true;
+              }),
+              items: [for (final w in d.wallets) (w.id, '${w.ico} ${w.name}')],
+            ),
+            const SizedBox(height: 10),
+          ],
           const SizedBox(height: 4),
           GestureDetector(
             onTap: _save,
@@ -385,6 +454,72 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         Text(t('voice_examples'),
             style: TextStyle(fontSize: 11, color: p.mut, height: 1.7),
             textAlign: TextAlign.center),
+      ],
+    );
+  }
+}
+
+/// تعديل عملية في المراجعة: النوع والتصنيف (بيتعلّم منها)
+class _ItemEdit extends StatefulWidget {
+  final VoiceItem item;
+  final void Function(String type, String cat) onApply;
+  const _ItemEdit({required this.item, required this.onApply});
+
+  @override
+  State<_ItemEdit> createState() => _ItemEditState();
+}
+
+class _ItemEditState extends State<_ItemEdit> {
+  late String _type = widget.item.type == 'income' ? 'income' : 'expense';
+  late String _cat = widget.item.cat;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final cats = _type == 'income' ? kIncomeCats : kExpenseCats;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(widget.item.note.isNotEmpty ? widget.item.note : t('category'),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 14),
+        Seg<String>(
+          value: _type,
+          onChanged: (v) => setState(() {
+            _type = v;
+            _cat = (v == 'income' ? kIncomeCats : kExpenseCats).first.$2;
+          }),
+          items: [('expense', t('type_expense')), ('income', t('type_income'))],
+        ),
+        const SizedBox(height: 12),
+        Seg<String>(
+          value: _cat,
+          onChanged: (v) => setState(() => _cat = v),
+          items: [for (final c in cats) (c.$2, '${c.$1} ${c.$2}')],
+        ),
+        const SizedBox(height: 16),
+        GestureDetector(
+          onTap: () {
+            widget.onApply(_type, _cat);
+            Navigator.pop(context);
+          },
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: a.acc),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(t('ok'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Center(child: Text(t('vm_learn_hint'), style: TextStyle(fontSize: 12, color: p.mut))),
       ],
     );
   }

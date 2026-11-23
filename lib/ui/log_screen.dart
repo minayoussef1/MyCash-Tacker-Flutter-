@@ -7,6 +7,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'plan_screen.dart';
 import 'widgets.dart';
 
 /// سجل المعاملات: بحث + فلتر + تجميع باليوم. الضغط المطوّل = حذف.
@@ -96,9 +97,27 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(
             children: [
-              Text(t('nav_log'),
-                  style: TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(t('nav_log'),
+                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
+                  ),
+                  GestureDetector(
+                    onTap: () => openPlan(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: p.glass,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: p.line),
+                      ),
+                      child: Text('🧾 ${t('log_plan')}',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 10),
               TextField(
                 onChanged: (v) => setState(() => _q = v.trim()),

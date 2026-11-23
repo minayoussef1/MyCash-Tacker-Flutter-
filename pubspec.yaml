@@ -16,8 +16,10 @@ dependencies:
   speech_to_text: 7.0.0
   flutter_local_notifications: ^19.0.0
   flutter_svg: ^2.0.10
+  file_picker: ^8.3.0
 
 flutter:
   uses-material-design: true
   assets:
     - assets/icons/
+    - assets/fonts/
