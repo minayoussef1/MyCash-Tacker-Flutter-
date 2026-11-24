@@ -151,8 +151,14 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         if (mounted) setState(() => _err = t('voice_unavailable'));
         return;
       }
-      final loc = await _pickLocale(ref.read(appProvider).settings.lang);
+      final lang = ref.read(appProvider).settings.lang;
+      final loc = await _pickLocale(lang);
       if (!mounted) return;
+      // ما نرجعش للإنجليزي بصمت: لو مفيش عربي متاح نقول للمستخدم بوضوح
+      if (loc == null && lang != 'en') {
+        setState(() => _err = t('voice_no_arabic'));
+        return;
+      }
       setState(() {
         _listening = true;
         _err = '';
