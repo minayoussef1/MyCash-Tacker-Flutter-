@@ -154,11 +154,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       final lang = ref.read(appProvider).settings.lang;
       final loc = await _pickLocale(lang);
       if (!mounted) return;
-      // ما نرجعش للإنجليزي بصمت: لو مفيش عربي متاح نقول للمستخدم بوضوح
-      if (loc == null && lang != 'en') {
-        setState(() => _err = t('voice_no_arabic'));
-        return;
-      }
+      // لو الجهاز ما عرضش لغة عربية في القائمة، نجرّب ar_EG برضه بدل ما نقفل المايك
+      final useLoc = loc ?? (lang == 'en' ? null : 'ar_EG');
       setState(() {
         _listening = true;
         _err = '';
@@ -178,7 +175,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             }
           }
         },
-        localeId: loc,
+        localeId: useLoc,
         listenFor: const Duration(seconds: 40),
         pauseFor: const Duration(seconds: 4),
         listenOptions: SpeechListenOptions(

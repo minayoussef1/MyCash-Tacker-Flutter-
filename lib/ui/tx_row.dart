@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/theme/app_scope.dart';
+import '../core/storage/attach.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 
@@ -57,6 +58,7 @@ class TxRow extends StatelessWidget {
                 ],
               ),
             ),
+            AttachIcons(extra: x.extra, color: p.mut),
             Text(
               '${sign > 0 ? '+' : '-'}${fmtNum(x.amt)} $cur',
               style: TextStyle(

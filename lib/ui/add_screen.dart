@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:record/record.dart';
 
 import '../core/logic/debt_logic.dart';
 import '../core/logic/entry_logic.dart';
@@ -8,6 +10,7 @@ import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
+import '../core/storage/attach.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'debts_screen.dart';
@@ -40,6 +43,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   final _amt = TextEditingController();
   final _note = TextEditingController();
   final _qk = TextEditingController();
+  String? _img, _voice;
+  final AudioRecorder _rec = AudioRecorder();
+  bool _recOn = false;
   final Map<String, TextEditingController> _sp = {};
 
   @override
@@ -59,6 +65,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   void dispose() {
     _amt.dispose();
     _note.dispose();
+    _rec.dispose();
     _qk.dispose();
     for (final c in _sp.values) {
       c.dispose();
@@ -250,6 +257,29 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     });
   }
 
+  Future<void> _pickImg() async {
+    final r = await FilePicker.platform.pickFiles(type: FileType.image);
+    final src = r?.files.single.path;
+    if (src == null) return;
+    final p = await saveAttachment(src, 'receipts', 'jpg');
+    if (mounted) setState(() => _img = p);
+  }
+
+  Future<void> _toggleRec() async {
+    if (_recOn) {
+      final p = await _rec.stop();
+      if (mounted) setState(() {
+        _recOn = false;
+        _voice = p;
+      });
+      return;
+    }
+    if (!await _rec.hasPermission()) return;
+    final path = await newAttachPath('voice', 'm4a');
+    await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+    if (mounted) setState(() => _recOn = true);
+  }
+
   Future<void> _saveTpl() async {
     final a = AppScope.of(context);
     final name = await _askText(a.tr.t('tpl_name'), '');
@@ -343,6 +373,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final ds = isoDay(_date);
     final Map<String, dynamic> extra =
         _due != null && isDebt ? {'due': isoDay(_due!)} : <String, dynamic>{};
+    if (_img != null) extra['img'] = _img;
+    if (_voice != null) extra['voice'] = _voice;
     final cat = isDebt ? 'الديون' : (_type == 'transfer' ? '' : _cat);
 
     Tx mk(String sid, num amt, String? w, [String? w2]) => Tx(
@@ -744,6 +776,25 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           ),
                         ),
                       ),
+                      if (!isDebt && _type != 'transfer')
+                        _row(
+                          a,
+                          Icon(Icons.receipt_long_rounded, size: 20, color: p.mut),
+                          t('att_img'),
+                          Text(_img == null ? '—' : t('att_done'),
+                              style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
+                          onTap: _pickImg,
+                        ),
+                      if (!isDebt && _type != 'transfer')
+                        _row(
+                          a,
+                          Icon(_recOn ? Icons.stop_circle_rounded : Icons.mic_rounded,
+                              size: 20, color: _recOn ? a.acc[0] : p.mut),
+                          _recOn ? t('att_stop') : t('att_voice'),
+                          Text(_voice == null ? '—' : t('att_done'),
+                              style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
+                          onTap: _toggleRec,
+                        ),
                       if (isDebt)
                         _row(
                           a,
