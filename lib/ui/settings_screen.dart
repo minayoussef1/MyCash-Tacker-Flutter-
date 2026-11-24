@@ -1,3 +1,4 @@
+import '../core/security/app_lock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -56,6 +57,30 @@ class SettingsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
           child: Text(t('nav_settings'),
               style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        GestureDetector(
+          onTap: () => push(const LockSettingsScreen()),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 17),
+            child: GlassCard(
+              radius: 25,
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(Icons.lock_rounded, color: a.acc[0]),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(t('lock_row'),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
+                  ),
+                  Text(
+                    lockMode(d) == 'pin' ? t('lock_pin') : (lockMode(d) == 'bio' ? t('lock_bio') : t('lock_none')),
+                    style: TextStyle(color: p.mut),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
         GestureDetector(
           onTap: () => push(const ProfileSettingsScreen()),
@@ -346,6 +371,149 @@ class _Stepper extends StatelessWidget {
         ),
         btn(Icons.add_rounded, step),
       ],
+    );
+  }
+}
+
+void _lockMsg(BuildContext c, String m) =>
+    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+
+/// إعداد PIN جديد (مرتين). بيرجع true لو اتحفظ.
+Future<bool> _setNewPin(BuildContext c, AppNotifier n, String Function(String) t) async {
+  final p1 = await askPin(c, t('lock_new_pin'));
+  if (p1 == null) return false;
+  final p2 = await askPin(c, t('lock_repeat_pin'));
+  if (p2 == null) return false;
+  if (p1 != p2) {
+    _lockMsg(c, t('lock_mismatch'));
+    return false;
+  }
+  savePin(n, p1);
+  n.setRest('lockMode', 'pin');
+  return true;
+}
+
+Future<void> _chooseLock(BuildContext context, WidgetRef ref, String m) async {
+  final t = AppScope.of(context).tr.t;
+  final n = ref.read(appProvider.notifier);
+  final cur = lockMode(ref.read(appProvider));
+  if (m == cur) return;
+
+  // أي تغيير من PIN لازم يتأكد بالـ PIN الأول
+  if (cur == 'pin') {
+    final pin = await askPin(context, t('lock_enter_pin'));
+    if (pin == null) return;
+    if (!checkPin(ref.read(appProvider), pin)) {
+      _lockMsg(context, t('lock_wrong'));
+      return;
+    }
+  }
+  // إلغاء القفل من البصمة لازم بصمة الأول
+  if (cur == 'bio' && m == 'none') {
+    final e = await bioAuth(t('lock_bio_reason'));
+    if (e != null) {
+      _lockMsg(context, '${t('lock_bio_fail')} ($e)');
+      return;
+    }
+  }
+
+  if (m == 'none') {
+    n.setRest('lockMode', 'none');
+    n.setRest('pinH', null);
+    n.setRest('pinS', null);
+    return;
+  }
+  if (m == 'bio') {
+    if (!await bioSupported()) {
+      _lockMsg(context, t('lock_bio_unsupported'));
+      return;
+    }
+    final e = await bioAuth(t('lock_bio_reason'));
+    if (e != null) {
+      _lockMsg(context, '${t('lock_bio_fail')} ($e)');
+      return;
+    }
+    n.setRest('pinH', null);
+    n.setRest('pinS', null);
+    n.setRest('lockMode', 'bio');
+    return;
+  }
+  await _setNewPin(context, n, t);
+}
+
+class LockSettingsScreen extends ConsumerWidget {
+  const LockSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final cur = lockMode(ref.watch(appProvider));
+
+    Widget opt(String m, IconData i, String label) {
+      final on = cur == m;
+      return GestureDetector(
+        onTap: () => _chooseLock(context, ref, m),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: GlassCard(
+            radius: 25,
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Icon(i, color: on ? a.acc[0] : p.mut),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(label,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+                ),
+                if (on) Icon(Icons.check_circle_rounded, color: a.acc[0]),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 40),
+          children: [
+            _subHeader(context, a, t('lock_row')),
+            opt('none', Icons.lock_open_rounded, t('lock_none')),
+            opt('pin', Icons.pin_rounded, t('lock_pin')),
+            opt('bio', Icons.fingerprint_rounded, t('lock_bio')),
+            if (cur == 'pin')
+              GestureDetector(
+                onTap: () async {
+                  final n = ref.read(appProvider.notifier);
+                  final pin = await askPin(context, t('lock_enter_pin'));
+                  if (pin == null) return;
+                  if (!checkPin(ref.read(appProvider), pin)) {
+                    _lockMsg(context, t('lock_wrong'));
+                    return;
+                  }
+                  await _setNewPin(context, n, t);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: GlassCard(
+                    radius: 25,
+                    padding: const EdgeInsets.all(16),
+                    child: Row(children: [
+                      Icon(Icons.edit_rounded, color: p.mut),
+                      const SizedBox(width: 12),
+                      Text(t('lock_change_pin'),
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+                    ]),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

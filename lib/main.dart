@@ -11,6 +11,7 @@ import 'core/storage/backup.dart';
 import 'core/storage/profiles.dart';
 import 'core/storage/store.dart';
 import 'core/models/models.dart';
+import 'core/security/app_lock.dart';
 import 'core/theme/app_scope.dart';
 import 'core/theme/fonts.dart';
 import 'core/theme/palette.dart';
@@ -84,7 +85,7 @@ class MyCashApp extends ConsumerWidget {
           ),
         );
       },
-      home: const Shell(),
+      home: LockGate(child: const Shell()),
     );
   }
 }
