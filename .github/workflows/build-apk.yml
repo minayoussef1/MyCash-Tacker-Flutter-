@@ -65,6 +65,12 @@ jobs:
               s = re.sub(r'(<application\b[^>]*>)', lambda m: m.group(1) + recv, s, count=1)
           open(M, 'w', encoding='utf-8').write(s)
           print('manifest patched')
+          import glob
+          for f in glob.glob('android/app/src/main/kotlin/**/MainActivity.*', recursive=True):
+              t = open(f, encoding='utf-8').read()
+              if 'FlutterFragmentActivity' not in t:
+                  open(f, 'w', encoding='utf-8').write(t.replace('FlutterActivity', 'FlutterFragmentActivity'))
+                  print('activity patched', f)
           for g in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
               if not os.path.exists(g):
                   continue
