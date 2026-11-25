@@ -549,7 +549,7 @@ class _StatStackState extends ConsumerState<_StatStack> {
               onLongPress: menu,
               child: StackCarousel(
                 initial: cur,
-fraction: 0.47,
+fraction: 0.6,
                 count: items.length,
                 onPage: (v) => setState(() => _i = v),
                 itemBuilder: (ctx, i) {
@@ -966,7 +966,7 @@ class _DeckState extends ConsumerState<_Deck> {
             onLongPress: menu,
             child: StackCarousel(
               initial: cur,
-fraction: 1.0,
+fraction: 0.9,
               count: items.length,
               onPage: (v) => setState(() => _i = v),
               itemBuilder: (ctx, i) {

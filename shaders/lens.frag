@@ -8,27 +8,30 @@ uniform sampler2D uTexture;
 
 out vec4 fragColor;
 
-// عدسة زجاج: الحواف بتنحني لجوه (انكسار)، مع تموج خفيف ولمعة على الحافة وتشبع بسيط
+// عدسة زي نقطة الميّة: انكسار ناعم من النص لحواف محدّبة، من غير أي تموج.
 void main() {
   vec2 frag = FlutterFragCoord().xy;
   vec2 uv = frag / uSize;
   vec2 c = uv - 0.5;
 
-  vec2 q = c * vec2(1.0, 1.6);
+  // شكل كبسولة: المسافة بتتصحح حسب نسبة الطول للعرض
+  vec2 q = c * vec2(1.0, 1.5);
   float r = length(q);
-  float bulge = smoothstep(0.0, 0.6, r);
 
-  vec2 offset = c * bulge * uStrength;
-  offset.x += sin(uv.y * 14.0 + uTime) * 0.006 * uStrength;
+  // انحناء ناعم: كل ما تقرب من الحافة الإزاحة بتزيد بنعومة (عدسة محدّبة)
+  float bulge = smoothstep(0.0, 0.5, r);
+  vec2 offset = c * bulge * bulge * uStrength;
 
   vec2 src = clamp(uv - offset, 0.0, 1.0);
   vec4 col = texture(uTexture, src);
 
-  float rim = smoothstep(0.42, 0.5, r);
-  col.rgb += rim * 0.25;
+  // لمعة خفيفة على الحافة بس، زي انعكاس الضوء على نقطة الميّة
+  float rim = smoothstep(0.40, 0.50, r);
+  col.rgb += rim * 0.18;
 
+  // تشبع بسيط
   float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-  col.rgb = mix(vec3(l), col.rgb, 1.25);
+  col.rgb = mix(vec3(l), col.rgb, 1.15);
 
   fragColor = vec4(col.rgb, 1.0);
 }

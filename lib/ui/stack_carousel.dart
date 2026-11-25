@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// كاروسيل كروت متراكبة: الكارت اللي قدام دايماً فوق، والجيران ورا بيتصغّروا شوية.
-/// بالسحب، الكارت اللي بيتحرك بيعدّي فوق الجار بشكل ثابت من غير ما يتقلب الترتيب حسب الاتجاه.
+/// ستاك الويدجت على طريقة iOS: كارت قدام، وكروت ورا بتطلع من فوق وبتتصغّر.
+/// بالسحب، الكارت اللي قدام بيتبع الصباع، والكارت اللي ورا بيطلع يبقى قدام.
+/// لو سحبت لحد نص الكارت تقريباً (أو بسرعة) بيطير الكارت وياخد مكانه آخر الستاك.
 class StackCarousel extends StatefulWidget {
   final int count;
   final int initial;
-  final double fraction; // عرض كل كارت كنسبة من عرض الشاشة
+  final double fraction; // عرض الكارت كنسبة من عرض الشاشة
   final ValueChanged<int> onPage;
   final Widget Function(BuildContext, int) itemBuilder;
 
@@ -25,16 +26,18 @@ class StackCarousel extends StatefulWidget {
 }
 
 class _StackCarouselState extends State<StackCarousel> with SingleTickerProviderStateMixin {
-  late double _page = widget.initial.toDouble();
+  static const _lift = 12.0; // المسافة من فوق للكارت القدام
+  static const _peek = 9.0; // كل كارت ورا بيطلع من فوق بالقدر ده
+
+  late int _front = widget.initial;
+  double _dx = 0; // إزاحة الكارت القدام أثناء السحب
   Tween<double>? _tween;
   late final AnimationController _anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: const Duration(milliseconds: 300),
   )..addListener(() {
       final tw = _tween;
-      if (tw != null) {
-        setState(() => _page = tw.transform(Curves.easeOutCubic.transform(_anim.value)));
-      }
+      if (tw != null) setState(() => _dx = tw.transform(Curves.easeOutCubic.transform(_anim.value)));
     });
 
   @override
@@ -43,35 +46,44 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
     super.dispose();
   }
 
-  void _settle(double target) {
-    final to = target.round().clamp(0, widget.count - 1).toDouble();
-    _tween = Tween(begin: _page, end: to);
+  void _release(double vx, double w) {
+    final fly = _dx.abs() > w * 0.22 || vx.abs() > 700;
+    final dir = (vx.abs() > 700 ? vx : _dx) < 0 ? -1.0 : 1.0;
+    _tween = Tween(begin: _dx, end: fly ? dir * w * 1.1 : 0.0);
     _anim.forward(from: 0).then((_) {
-      if (mounted) widget.onPage(to.toInt());
+      if (!mounted) return;
+      if (fly) {
+        setState(() {
+          _front = (_front + 1) % widget.count;
+          _dx = 0;
+        });
+        widget.onPage(_front);
+      }
     }).catchError((_) {});
   }
 
-  Widget _item(int i, double cardW, double spacing, double h, double sign, double maxW) {
-    final d = i - _page;
-    final dist = math.min(d.abs(), 2.0);
-    final x = sign * d * spacing;
-    final drop = 12.0 * dist; // الكروت اللي ورا بتطلع من تحت شوية
+  /// كارت بترتيب k (0 = القدام). r = ترتيبه الحالي بعد السحب
+  Widget _card(int i, int k, double cardW, double w, double h, double p) {
+    final isFront = k == 0;
+    final r = isFront ? 0.0 : (k - p);
+    final x = isFront ? _dx : 0.0;
+    final scale = 1 - 0.07 * r;
     return Positioned(
-      left: maxW / 2 + x - cardW / 2,
-      top: drop,
+      left: (w - cardW) / 2 + x,
+      top: _lift - _peek * r,
       width: cardW,
-      height: h - drop,
+      height: h - _lift,
       child: Transform.scale(
-        scale: 1 - 0.07 * dist,
+        scale: scale,
         child: Stack(
           children: [
             Positioned.fill(child: widget.itemBuilder(context, i)),
-            if (dist > 0.01)
+            if (r > 0.01)
               Positioned.fill(
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.14 * dist),
+                      color: Colors.black.withValues(alpha: 0.16 * r),
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),
@@ -85,34 +97,24 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final sign = rtl ? -1.0 : 1.0;
     return LayoutBuilder(
       builder: (context, box) {
-        final cardW = box.maxWidth * widget.fraction;
-        final spacing = cardW * 0.7; // تداخل الكروت: اللي ورا باين من الجوانب
+        final w = box.maxWidth;
         final h = box.maxHeight;
-        // الأبعد الأول، والأقرب آخراً عشان يبقى فوق
-        final order = List<int>.generate(widget.count, (i) => i)
-          ..sort((x, y) => (y - _page).abs().compareTo((x - _page).abs()));
+        final cardW = w * widget.fraction;
+        final p = (_dx.abs() / cardW).clamp(0.0, 1.0).toDouble();
+        final depth = math.min(widget.count - 1, 2);
+        // الكروت الأبعد الأول، والقدام آخراً عشان يبقى فوق
+        final children = <Widget>[
+          for (var k = depth; k >= 0; k--)
+            _card((_front + k) % widget.count, k, cardW, w, h, p),
+        ];
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onHorizontalDragStart: (_) => _anim.stop(),
-          onHorizontalDragUpdate: (d) {
-            final v = _page - sign * d.delta.dx / spacing;
-            setState(() => _page = v.clamp(-0.25, widget.count - 0.75).toDouble());
-          },
-          onHorizontalDragEnd: (d) {
-            final v = d.primaryVelocity ?? 0;
-            _settle(_page - sign * v / (spacing * 4));
-          },
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              for (final i in order)
-                if ((i - _page).abs() < 2.2) _item(i, cardW, spacing, h, sign, box.maxWidth),
-            ],
-          ),
+          onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
+          onHorizontalDragEnd: (d) => _release(d.primaryVelocity ?? 0, cardW),
+          child: Stack(clipBehavior: Clip.none, children: children),
         );
       },
     );

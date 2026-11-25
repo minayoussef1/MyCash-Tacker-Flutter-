@@ -87,8 +87,9 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
         child: child,
         builder: (_, c) {
           final t = _wob.value;
-          final amp = (1 - t) * 0.10;
-          final s = math.sin(t * math.pi * 2 * 2.5);
+          // ارتداد ناعم واحد يتلاشى (زي نقطة مية بتستقر)، من غير تذبذب
+          final amp = (1 - t) * 0.04;
+          final s = math.sin(t * math.pi);
           return Transform(
             alignment: Alignment.center,
             transform: Matrix4.diagonal3Values(1 + amp * s, 1 - amp * s * 0.6, 1),
@@ -122,13 +123,17 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
       });
     }
     const keys = ['nav_home', 'nav_reports', 'nav_log', 'nav_settings'];
-    const fabSlot = 78.0;
+    const fabSlot = 0.0;
 
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-        child: GlassCard(
+        child: Row(
+          textDirection: TextDirection.ltr, // الكبسولة يسار و+ يمين دايماً
+          children: [
+            Expanded(
+              child: _Glass(
           radius: 38,
           color: p.nav,
           padding: EdgeInsets.zero,
@@ -138,7 +143,7 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
               builder: (context, box) {
                 final maxW = box.maxWidth;
                 final w = (maxW - fabSlot) / 4; // عرض كل تاب
-                final bw = w - 10; // عرض الفقاعة وهي ساكنة
+                final bw = w - 4; // عرض الفقاعة وهي ساكنة (كبسولة أعرض شوية زي iOS 26)
                 final bwDrag = bw + 16; // عرضها وهي متمدّدة بالسحب
                 // مكان كل تاب: التابين اليمين قبل الزرار، والشمال بعده
                 final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -249,32 +254,6 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                           children: [
                             Expanded(child: item(0)),
                             Expanded(child: item(1)),
-                            SizedBox(
-                              width: fabSlot,
-                              child: Center(
-                                child: GestureDetector(
-                                  onTap: widget.onFab,
-                                  child: Container(
-                                    width: 60,
-                                    height: 60,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: a.acc[0],
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: a.acc[0].withValues(alpha: .38),
-                                          blurRadius: 18,
-                                          offset: const Offset(0, 8),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const Center(
-                                      child: AppIcon('plus', size: 28, color: Colors.white, stroke: 2.4),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
                             Expanded(child: item(2)),
                             Expanded(child: item(3)),
                           ],
@@ -309,13 +288,27 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                                       ),
                                     ),
                                     Positioned(
-                                      left: iconX - 13,
-                                      top: iconY - 13,
-                                      width: 26,
-                                      height: 26,
-                                      child: Transform.scale(
-                                        scale: 1.5,
-                                        child: Center(child: _icon(active, true, a.acc[0])),
+                                      left: iconX - 40,
+                                      top: 0,
+                                      width: 80,
+                                      height: 70,
+                                      child: Center(
+                                        child: Transform.scale(
+                                          scale: 1.2,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              _icon(active, true, a.acc[0]),
+                                              const SizedBox(height: 3),
+                                              Text(t(keys[active]),
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: a.acc[0])),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -331,7 +324,84 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
+            ),
+            const SizedBox(width: 10),
+            _addBtn(a),
+          ],
+        ),
       ),
+    );
+  }
+
+  /// زرار + الدائري على اليمين (نفس مهمة زرار الإضافة القديم)
+  Widget _addBtn(AppScope a) => GestureDetector(
+        onTap: widget.onFab,
+        child: SizedBox(
+          width: 76,
+          height: 76,
+          child: Center(
+            child: Container(
+              width: 62,
+              height: 62,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [a.acc[0], a.acc[0].withValues(alpha: .7)],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: a.acc[0].withValues(alpha: .38),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: const AppIcon('plus', size: 28, color: Colors.white, stroke: 2.4),
+            ),
+          ),
+        ),
+      );
+}
+
+/// الكبسولة الزجاجية على طريقة iOS 26: تنعيم + حافة بيضا رفيعة + ظل ناعم + blur حسب الأداء
+class _Glass extends StatelessWidget {
+  final double radius;
+  final Color color;
+  final EdgeInsets padding;
+  final Widget child;
+  const _Glass({required this.radius, required this.color, required this.padding, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final perf = AppScope.of(context).perf;
+    final r = BorderRadius.circular(radius);
+    final body = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: r,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: perf == Perf.low ? .8 : .5),
+            color.withValues(alpha: .82),
+          ],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: .75), width: 1),
+        boxShadow: perf == Perf.low
+            ? null
+            : [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 24, offset: const Offset(0, 10))],
+      ),
+      child: child,
+    );
+    if (perf == Perf.low) return ClipRRect(borderRadius: r, child: body);
+    final sg = perf == Perf.high ? 20.0 : 8.0;
+    return ClipRRect(
+      borderRadius: r,
+      child: BackdropFilter(filter: ImageFilter.blur(sigmaX: sg, sigmaY: sg), child: body),
     );
   }
 }
