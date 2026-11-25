@@ -15,6 +15,7 @@ import 'core/security/app_lock.dart';
 import 'core/theme/app_scope.dart';
 import 'core/theme/fonts.dart';
 import 'core/theme/palette.dart';
+import 'ui/onboarding_screen.dart';
 import 'ui/shell.dart';
 
 Future<void> main() async {
@@ -85,7 +86,7 @@ class MyCashApp extends ConsumerWidget {
           ),
         );
       },
-      home: LockGate(child: const Shell()),
+      home: LockGate(child: const OnboardingGate(child: Shell())),
     );
   }
 }

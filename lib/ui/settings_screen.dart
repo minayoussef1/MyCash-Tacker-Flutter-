@@ -375,72 +375,6 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-void _lockMsg(BuildContext c, String m) =>
-    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
-
-/// إعداد PIN جديد (مرتين). بيرجع true لو اتحفظ.
-Future<bool> _setNewPin(BuildContext c, AppNotifier n, String Function(String) t) async {
-  final p1 = await askPin(c, t('lock_new_pin'));
-  if (p1 == null) return false;
-  final p2 = await askPin(c, t('lock_repeat_pin'));
-  if (p2 == null) return false;
-  if (p1 != p2) {
-    _lockMsg(c, t('lock_mismatch'));
-    return false;
-  }
-  savePin(n, p1);
-  n.setRest('lockMode', 'pin');
-  return true;
-}
-
-Future<void> _chooseLock(BuildContext context, WidgetRef ref, String m) async {
-  final t = AppScope.of(context).tr.t;
-  final n = ref.read(appProvider.notifier);
-  final cur = lockMode(ref.read(appProvider));
-  if (m == cur) return;
-
-  // أي تغيير من PIN لازم يتأكد بالـ PIN الأول
-  if (cur == 'pin') {
-    final pin = await askPin(context, t('lock_enter_pin'));
-    if (pin == null) return;
-    if (!checkPin(ref.read(appProvider), pin)) {
-      _lockMsg(context, t('lock_wrong'));
-      return;
-    }
-  }
-  // إلغاء القفل من البصمة لازم بصمة الأول
-  if (cur == 'bio' && m == 'none') {
-    final e = await bioAuth(t('lock_bio_reason'));
-    if (e != null) {
-      _lockMsg(context, '${t('lock_bio_fail')} ($e)');
-      return;
-    }
-  }
-
-  if (m == 'none') {
-    n.setRest('lockMode', 'none');
-    n.setRest('pinH', null);
-    n.setRest('pinS', null);
-    return;
-  }
-  if (m == 'bio') {
-    if (!await bioSupported()) {
-      _lockMsg(context, t('lock_bio_unsupported'));
-      return;
-    }
-    final e = await bioAuth(t('lock_bio_reason'));
-    if (e != null) {
-      _lockMsg(context, '${t('lock_bio_fail')} ($e)');
-      return;
-    }
-    n.setRest('pinH', null);
-    n.setRest('pinS', null);
-    n.setRest('lockMode', 'bio');
-    return;
-  }
-  await _setNewPin(context, n, t);
-}
-
 class LockSettingsScreen extends ConsumerWidget {
   const LockSettingsScreen({super.key});
 
@@ -454,7 +388,7 @@ class LockSettingsScreen extends ConsumerWidget {
     Widget opt(String m, IconData i, String label) {
       final on = cur == m;
       return GestureDetector(
-        onTap: () => _chooseLock(context, ref, m),
+        onTap: () => chooseLock(context, ref, m),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: GlassCard(
@@ -492,10 +426,10 @@ class LockSettingsScreen extends ConsumerWidget {
                   final pin = await askPin(context, t('lock_enter_pin'));
                   if (pin == null) return;
                   if (!checkPin(ref.read(appProvider), pin)) {
-                    _lockMsg(context, t('lock_wrong'));
+                    lockMsg(context, t('lock_wrong'));
                     return;
                   }
-                  await _setNewPin(context, n, t);
+                  await setNewPin(context, n, t);
                 },
                 child: Padding(
                   padding: const EdgeInsets.only(top: 6),

@@ -304,3 +304,70 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     );
   }
 }
+
+void lockMsg(BuildContext c, String m) =>
+    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+
+/// إعداد PIN جديد (مرتين). بيرجع true لو اتحفظ.
+Future<bool> setNewPin(BuildContext c, AppNotifier n, String Function(String) t) async {
+  final p1 = await askPin(c, t('lock_new_pin'));
+  if (p1 == null) return false;
+  final p2 = await askPin(c, t('lock_repeat_pin'));
+  if (p2 == null) return false;
+  if (p1 != p2) {
+    lockMsg(c, t('lock_mismatch'));
+    return false;
+  }
+  savePin(n, p1);
+  n.setRest('lockMode', 'pin');
+  return true;
+}
+
+Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
+  final t = AppScope.of(context).tr.t;
+  final n = ref.read(appProvider.notifier);
+  final cur = lockMode(ref.read(appProvider));
+  if (m == cur) return;
+
+  // أي تغيير من PIN لازم يتأكد بالـ PIN الأول
+  if (cur == 'pin') {
+    final pin = await askPin(context, t('lock_enter_pin'));
+    if (pin == null) return;
+    if (!checkPin(ref.read(appProvider), pin)) {
+      lockMsg(context, t('lock_wrong'));
+      return;
+    }
+  }
+  // إلغاء القفل من البصمة لازم بصمة الأول
+  if (cur == 'bio' && m == 'none') {
+    final e = await bioAuth(t('lock_bio_reason'));
+    if (e != null) {
+      lockMsg(context, '${t('lock_bio_fail')} ($e)');
+      return;
+    }
+  }
+
+  if (m == 'none') {
+    n.setRest('lockMode', 'none');
+    n.setRest('pinH', null);
+    n.setRest('pinS', null);
+    return;
+  }
+  if (m == 'bio') {
+    if (!await bioSupported()) {
+      lockMsg(context, t('lock_bio_unsupported'));
+      return;
+    }
+    final e = await bioAuth(t('lock_bio_reason'));
+    if (e != null) {
+      lockMsg(context, '${t('lock_bio_fail')} ($e)');
+      return;
+    }
+    n.setRest('pinH', null);
+    n.setRest('pinS', null);
+    n.setRest('lockMode', 'bio');
+    return;
+  }
+  await setNewPin(context, n, t);
+}
+

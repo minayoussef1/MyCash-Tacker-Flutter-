@@ -548,6 +548,7 @@ class _StatStackState extends ConsumerState<_StatStack> {
               onLongPress: menu,
               child: PageView.builder(
                 controller: _c,
+                clipBehavior: Clip.none,
                 padEnds: false,
                 itemCount: items.length,
                 onPageChanged: (v) => setState(() => _i = v),
@@ -965,6 +966,7 @@ class _DeckState extends ConsumerState<_Deck> {
             onLongPress: menu,
             child: PageView.builder(
               controller: _c,
+              clipBehavior: Clip.none,
               itemCount: items.length,
               onPageChanged: (v) => setState(() => _i = v),
               itemBuilder: (ctx, i) {
