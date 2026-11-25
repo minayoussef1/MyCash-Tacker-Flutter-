@@ -7,10 +7,11 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'ios_list.dart';
+import 'kit.dart';
 import 'plan_screen.dart';
-import 'widgets.dart';
 
-/// سجل المعاملات: بحث + فلتر + تجميع باليوم. الضغط المطوّل = حذف.
+/// سجل المعاملات على طريقة iOS: عنوان كبير، بحث، فلتر، ومجموعات باليوم. الضغط المطوّل = حذف.
 class LogScreen extends ConsumerStatefulWidget {
   const LogScreen({super.key});
 
@@ -68,19 +69,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         return c != 0 ? c : y.t.compareTo(x.t);
       });
 
-    // تسطيح: عنوان يوم (String) ثم معاملاته (Tx)
-    final items = <Object>[];
+    // تجميع باليوم: كل يوم وصافيه ومعاملاته
+    final days = <String, List<Tx>>{};
     final net = <String, num>{};
     for (final x in list) {
+      (days[x.date] ??= []).add(x);
       net[x.date] = (net[x.date] ?? 0) + signOf(x.type) * x.amt;
-    }
-    String? last;
-    for (final x in list) {
-      if (x.date != last) {
-        items.add(x.date);
-        last = x.date;
-      }
-      items.add(x);
     }
 
     final now = DateTime.now();
@@ -94,73 +88,74 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             children: [
               Row(
                 children: [
                   Expanded(
                     child: Text(t('nav_log'),
-                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
+                        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: p.text)),
                   ),
                   GestureDetector(
                     onTap: () => openPlan(context),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: p.glass,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: p.line),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                      child: Row(
+                        children: [
+                          Text('🧾', style: const TextStyle(fontSize: 16)),
+                          const SizedBox(width: 4),
+                          Text(t('log_plan'),
+                              style: TextStyle(
+                                  fontSize: 17, fontWeight: FontWeight.w600, color: a.acc[0])),
+                        ],
                       ),
-                      child: Text('🧾 ${t('log_plan')}',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              TextField(
-                onChanged: (v) => setState(() => _q = v.trim()),
-                style: TextStyle(color: p.text),
-                decoration: InputDecoration(
-                  hintText: t('search'),
-                  hintStyle: TextStyle(color: p.mut),
-                  prefixIcon: Icon(Icons.search_rounded, color: p.mut),
-                  filled: true,
-                  fillColor: p.inp,
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: p.line),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: p.line),
+              // شريط بحث iOS: رمادي مستدير بدون حدود
+              Container(
+                height: 38,
+                decoration: BoxDecoration(
+                  color: p.text.withValues(alpha: .07),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v.trim()),
+                  style: TextStyle(color: p.text, fontSize: 16),
+                  decoration: InputDecoration(
+                    hintText: t('search'),
+                    hintStyle: TextStyle(color: p.mut, fontSize: 16),
+                    prefixIcon: Icon(Icons.search_rounded, color: p.mut, size: 20),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Seg<String>(
-                  value: _f,
-                  onChanged: (v) => setState(() => _f = v),
-                  items: [
-                    ('all', t('all')),
-                    ('expense', t('type_expense')),
-                    ('income', t('type_income')),
-                    ('other', t('others')),
-                  ],
-                ),
+              Seg2<String>(
+                value: _f,
+                onChanged: (v) => setState(() => _f = v),
+                items: [
+                  ('all', t('all')),
+                  ('expense', t('type_expense')),
+                  ('income', t('type_income')),
+                  ('other', t('others')),
+                ],
               ),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${list.length}', style: TextStyle(color: p.mut)),
+                  Text('${list.length} ${t('nav_log')}',
+                      style: TextStyle(fontSize: 13, color: p.mut)),
                   Text('${t('net')}: ${fmtNum(total)} $cur',
                       style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                           color: total >= 0 ? Sem.inc : Sem.exp)),
                 ],
               ),
@@ -168,7 +163,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           ),
         ),
         Expanded(
-          child: items.isEmpty
+          child: list.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -179,64 +174,61 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                     ),
                   ),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 130),
-                  itemCount: items.length,
-                  itemBuilder: (ctx, i) {
-                    final it = items[i];
-                    if (it is String) {
-                      final n = net[it] ?? 0;
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 12, bottom: 6),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(dayLabel(it),
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w700, color: p.mut)),
-                            Text(fmtNum(n),
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: n >= 0 ? Sem.inc : Sem.exp)),
-                          ],
-                        ),
-                      );
-                    }
-                    return _row(a, it as Tx, cur);
-                  },
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 130),
+                  children: [
+                    for (final e in days.entries) ...[
+                      _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
+                      IosGroup(rows: [for (final x in e.value) _row(a, x, cur)]),
+                    ],
+                  ],
                 ),
         ),
       ],
     );
   }
 
-  /// صف بدون blur (عشان القوايم الطويلة تفضل خفيفة)
+  /// عنوان اليوم على طريقة iOS: اسم اليوم على الشمال، وصافيه على اليمين
+  Widget _dayHeader(AppScope a, String label, num n, String cur) {
+    final p = a.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+          ),
+          Text(fmtNum(n),
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: n >= 0 ? Sem.inc : Sem.exp)),
+        ],
+      ),
+    );
+  }
+
+  /// صف معاملة: أيقونة مربعة ملونة + اسم + ملاحظة + مبلغ. الضغط المطوّل = حذف.
   Widget _row(AppScope a, Tx x, String cur) {
     final p = a.pal;
     final sign = signOf(x.type);
     final col = typeColor(x.type);
     final title = x.cat.isNotEmpty ? x.cat : a.tr.t('type_${x.type}');
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onLongPress: () => _confirmDelete(x),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: p.glass,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: p.line),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 34,
+              height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: col.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(12),
+                color: col.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(9),
               ),
-              child: Text(catIcon(x.cat), style: const TextStyle(fontSize: 20)),
+              child: Text(catIcon(x.cat), style: const TextStyle(fontSize: 18)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -244,23 +236,20 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, color: p.text)),
-                  if (x.note.isNotEmpty)
-                    Text(x.note,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: p.mut))
-                  else
-                    Text(a.tr.t('type_${x.type}'),
-                        style: TextStyle(fontSize: 12, color: p.mut)),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
+                  Text(x.note.isNotEmpty ? x.note : a.tr.t('type_${x.type}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: p.mut)),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${sign > 0 ? '+' : '-'}${fmtNum(x.amt)} $cur',
               style: TextStyle(
-                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                   color: sign > 0 ? Sem.inc : Sem.exp),
             ),
           ],

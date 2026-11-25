@@ -1,3 +1,4 @@
+import 'ios_list.dart';
 import '../core/security/app_lock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,107 +55,83 @@ class SettingsScreen extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 130),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
           child: Text(t('nav_settings'),
-              style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: p.text)),
         ),
-        GestureDetector(
-          onTap: () => push(const LockSettingsScreen()),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 17),
-            child: GlassCard(
-              radius: 25,
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(Icons.lock_rounded, color: a.acc[0]),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(t('lock_row'),
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
-                  ),
-                  Text(
-                    lockMode(d) == 'pin' ? t('lock_pin') : (lockMode(d) == 'bio' ? t('lock_bio') : t('lock_none')),
-                    style: TextStyle(color: p.mut),
-                  ),
-                ],
-              ),
-            ),
+        IosGroup(rows: [
+          IosProfileRow(
+            name: s.name.isEmpty ? t('friend') : s.name,
+            sub: t('set_sub'),
+            onTap: () => push(const ProfileSettingsScreen()),
           ),
-        ),
-        GestureDetector(
-          onTap: () => push(const ProfileSettingsScreen()),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 17),
-            child: GlassCard(
-              radius: 25,
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: a.acc[0].withValues(alpha: .12)),
-                    child: AppIcon('person', size: 30, color: a.acc[0]),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(s.name.isEmpty ? t('friend') : s.name,
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
-                        const SizedBox(height: 2),
-                        Text(t('set_sub'), style: TextStyle(fontSize: 14, color: p.mut)),
-                      ],
-                    ),
-                  ),
-                  chev(context),
-                ],
-              ),
-            ),
+        ]),
+        IosGroup(rows: [
+          IosRow(
+            icon: Icons.lock_rounded,
+            color: const Color(0xFF8E8E93),
+            label: t('lock_row'),
+            value: lockMode(d) == 'pin'
+                ? t('lock_pin')
+                : (lockMode(d) == 'bio' ? t('lock_bio') : t('lock_none')),
+            onTap: () => push(const LockSettingsScreen()),
           ),
-        ),
-        MenuGroup(rows: [
-          ListRow(
-              icon: 'wallet',
-              label: t('set_salary'),
-              value: salary.isEmpty ? '' : '${salary.first.day}',
-              onTap: () => openSalary(context)),
-          ListRow(
-              icon: 'person',
-              label: t('set_family'),
-              value: profName,
-              onTap: () => openProfiles(context)),
+          IosRow(
+            icon: Icons.group_rounded,
+            color: const Color(0xFF007AFF),
+            label: t('set_family'),
+            value: profName,
+            onTap: () => openProfiles(context),
+          ),
+          IosRow(
+            icon: Icons.account_balance_wallet_rounded,
+            color: const Color(0xFF34C759),
+            label: t('set_salary'),
+            value: salary.isEmpty ? '' : '${salary.first.day}',
+            onTap: () => openSalary(context),
+          ),
         ]),
-        MenuGroup(rows: [
-          ListRow(
-              icon: 'cloud',
-              label: t('bk_title'),
-              value: last ?? t('bk_never'),
-              valueColor: stale ? Sem.exp : null,
-              onTap: () => openBackup(context)),
-          ListRow(icon: 'devices', label: t('set_transfer'), onTap: () => openTransfer(context)),
-          ListRow(
-              icon: 'mic',
-              label: t('set_voice'),
-              value: vmCount == 0 ? '' : '$vmCount',
-              onTap: () => openVoiceMemory(context)),
+        IosGroup(rows: [
+          IosRow(
+            icon: Icons.cloud_rounded,
+            color: const Color(0xFF5AC8FA),
+            label: t('bk_title'),
+            value: last ?? t('bk_never'),
+            valueColor: stale ? Sem.exp : null,
+            onTap: () => openBackup(context),
+          ),
+          IosRow(
+            icon: Icons.devices_rounded,
+            color: const Color(0xFF5856D6),
+            label: t('set_transfer'),
+            onTap: () => openTransfer(context),
+          ),
+          IosRow(
+            icon: Icons.mic_rounded,
+            color: const Color(0xFFFF9500),
+            label: t('set_voice'),
+            value: vmCount == 0 ? '' : '$vmCount',
+            onTap: () => openVoiceMemory(context),
+          ),
         ]),
-        MenuGroup(rows: [
-          ListRow(
-              icon: 'bell',
-              label: t('set_reminders'),
-              value: rem.on ? t('set_on') : t('set_off'),
-              onTap: () => openReminders(context)),
-          ListRow(
-              icon: 'palette',
-              label: t('theme'),
-              value: t('mode_$mode'),
-              onTap: () => push(const AppearanceScreen())),
-          ListRow(
-            icon: 'globe',
+        IosGroup(rows: [
+          IosRow(
+            icon: Icons.notifications_rounded,
+            color: const Color(0xFFFF3B30),
+            label: t('set_reminders'),
+            value: rem.on ? t('set_on') : t('set_off'),
+            onTap: () => openReminders(context),
+          ),
+          IosRow(
+            icon: Icons.palette_rounded,
+            color: const Color(0xFFAF52DE),
+            label: t('theme'),
+            value: t('mode_$mode'),
+            onTap: () => push(const AppearanceScreen()),
+          ),
+          IosRow(
+            icon: Icons.language_rounded,
+            color: const Color(0xFF30B0C7),
             label: t('language'),
             value: s.lang == 'en' ? 'English' : 'العربية',
             onTap: () => showAppSheet(
@@ -180,9 +157,19 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ]),
-        MenuGroup(rows: [
-          ListRow(icon: 'help', label: t('set_help'), onTap: () => openHelp(context)),
-          ListRow(icon: 'info', label: t('set_about'), onTap: () => openAbout(context)),
+        IosGroup(rows: [
+          IosRow(
+            icon: Icons.help_rounded,
+            color: const Color(0xFF8E8E93),
+            label: t('set_help'),
+            onTap: () => openHelp(context),
+          ),
+          IosRow(
+            icon: Icons.info_rounded,
+            color: const Color(0xFF8E8E93),
+            label: t('set_about'),
+            onTap: () => openAbout(context),
+          ),
         ]),
       ],
     );

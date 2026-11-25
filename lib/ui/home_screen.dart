@@ -1,3 +1,4 @@
+import 'stack_carousel.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -546,12 +547,11 @@ class _StatStackState extends ConsumerState<_StatStack> {
             height: 118,
             child: GestureDetector(
               onLongPress: menu,
-              child: PageView.builder(
-                controller: _c,
-                clipBehavior: Clip.none,
-                padEnds: false,
-                itemCount: items.length,
-                onPageChanged: (v) => setState(() => _i = v),
+              child: StackCarousel(
+                initial: cur,
+fraction: 0.47,
+                count: items.length,
+                onPage: (v) => setState(() => _i = v),
                 itemBuilder: (ctx, i) {
                   final it = items[i].$2;
                   return Padding(
@@ -964,11 +964,11 @@ class _DeckState extends ConsumerState<_Deck> {
           height: 160,
           child: GestureDetector(
             onLongPress: menu,
-            child: PageView.builder(
-              controller: _c,
-              clipBehavior: Clip.none,
-              itemCount: items.length,
-              onPageChanged: (v) => setState(() => _i = v),
+            child: StackCarousel(
+              initial: cur,
+fraction: 1.0,
+              count: items.length,
+              onPage: (v) => setState(() => _i = v),
               itemBuilder: (ctx, i) {
                 final it = items[i].$2;
                 return GestureDetector(onTap: it.onTap, child: _card(it));
