@@ -27,7 +27,11 @@ void main() {
 
   // لمعة خفيفة على الحافة بس، زي انعكاس الضوء على نقطة الميّة
   float rim = smoothstep(0.40, 0.50, r);
-  col.rgb += rim * 0.18;
+  col.rgb += rim * 0.32;
+
+  // لمعة ضوء ناعمة زي الزجاج
+  float spec = pow(max(0.0, 1.0 - length(q - vec2(-0.2, 0.3)) * 2.2), 3.0);
+  col.rgb += spec * 0.25;
 
   // تشبع بسيط
   float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));

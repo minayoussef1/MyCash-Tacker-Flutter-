@@ -1,3 +1,4 @@
+import 'ios_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -129,7 +130,7 @@ class FixedCard extends ConsumerWidget {
     final cur = d.settings.cur;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: GlassCard(
+      child: IosCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

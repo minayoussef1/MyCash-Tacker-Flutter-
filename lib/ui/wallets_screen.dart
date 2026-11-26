@@ -235,7 +235,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                   Expanded(
                     child: Text(t('wal_title'),
                         style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 30,
                             fontWeight: FontWeight.w800,
                             color: p.text)),
                   ),

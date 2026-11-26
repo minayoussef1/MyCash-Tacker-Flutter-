@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_icons.dart';
+import '../core/theme/palette.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
 
@@ -133,6 +134,33 @@ class IosProfileRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// لون سطح الكارت على طريقة iOS حسب الثيم: أبيض في الفاتح، وأبيض شفاف في الداكن
+Color iosSurfaceOf(Pal p) => p.text.computeLuminance() > 0.5
+    ? Colors.white.withValues(alpha: .08)
+    : Colors.white.withValues(alpha: .92);
+
+/// كارت iOS مستدير بدون زجاج (بديل GlassCard)
+class IosCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets? padding;
+  const IosCard({super.key, required this.child, this.padding});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: padding ?? const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: child,
     );
   }
 }

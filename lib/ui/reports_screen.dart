@@ -13,6 +13,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import '../core/storage/backup.dart';
 import '../core/theme/app_icons.dart';
+import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
 
@@ -43,29 +44,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   int _off = 0;
   String _sub = '';
 
-  Widget _row(AppScope a, String ic, String label, String value, Color? c, VoidCallback? onTap) {
-    final p = a.pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          children: [
-            AppIcon(ic, size: 26, color: a.acc[0]),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text)),
-            ),
-            if (value.isNotEmpty)
-              Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c ?? p.mut)),
-            if (onTap != null) ...[const SizedBox(width: 4), chev(context)],
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -92,7 +70,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       body = _catBody(a, L, sm.expense, cur);
     } else if (_sub == 'time') {
       body = Column(children: [
-        GlassCard(child: _BarsChart(bars: expenseBars(_mode, r, L))),
+        _Card(child: _BarsChart(bars: expenseBars(_mode, r, L))),
         const SizedBox(height: 12),
         _netWorth(a, d, now),
       ]);
@@ -103,33 +81,65 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     } else {
       body = Column(
         children: [
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(children: [
-              _row(a, 'up', t('rep_income'), money(sm.income), Sem.inc,
-                  () => widget.onGo(2)),
-              _row(a, 'down', t('rep_expense'), money(sm.expense), Sem.exp,
-                  () => widget.onGo(2)),
-              _row(a, 'person', t('rep_loans'), money(sm.loan - sm.repay),
-                  Sem.loan, null),
-              _row(a, 'wallet', t('rep_left'), money(sm.bal),
-                  sm.bal >= 0 ? Sem.inc : Sem.exp, null),
-            ]),
-          ),
-          const SizedBox(height: 14),
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(children: [
-              _row(a, 'pie', subTitles['cat']!,
-                  sm.expense > 0 ? money(sm.expense) : '', null, () => setState(() => _sub = 'cat')),
-              _row(a, 'chart', subTitles['time']!, '', null,
-                  () => setState(() => _sub = 'time')),
-              _row(a, 'repeat', subTitles['cmp']!, '', null,
-                  () => setState(() => _sub = 'cmp')),
-              _row(a, 'info', subTitles['ins']!, '', null,
-                  () => setState(() => _sub = 'ins')),
-            ]),
-          ),
+          IosGroup(rows: [
+            IosRow(
+              icon: Icons.arrow_upward_rounded,
+              color: const Color(0xFF34C759),
+              label: t('rep_income'),
+              value: money(sm.income),
+              valueColor: Sem.inc,
+              onTap: () => widget.onGo(2),
+            ),
+            IosRow(
+              icon: Icons.arrow_downward_rounded,
+              color: const Color(0xFFFF3B30),
+              label: t('rep_expense'),
+              value: money(sm.expense),
+              valueColor: Sem.exp,
+              onTap: () => widget.onGo(2),
+            ),
+            IosRow(
+              icon: Icons.person_rounded,
+              color: const Color(0xFFAF52DE),
+              label: t('rep_loans'),
+              value: money(sm.loan - sm.repay),
+              valueColor: Sem.loan,
+            ),
+            IosRow(
+              icon: Icons.account_balance_wallet_rounded,
+              color: const Color(0xFF007AFF),
+              label: t('rep_left'),
+              value: money(sm.bal),
+              valueColor: sm.bal >= 0 ? Sem.inc : Sem.exp,
+            ),
+          ]),
+          IosGroup(rows: [
+            IosRow(
+              icon: Icons.pie_chart_rounded,
+              color: const Color(0xFFFF9500),
+              label: subTitles['cat']!,
+              value: sm.expense > 0 ? money(sm.expense) : '',
+              onTap: () => setState(() => _sub = 'cat'),
+            ),
+            IosRow(
+              icon: Icons.bar_chart_rounded,
+              color: const Color(0xFF5AC8FA),
+              label: subTitles['time']!,
+              onTap: () => setState(() => _sub = 'time'),
+            ),
+            IosRow(
+              icon: Icons.compare_arrows_rounded,
+              color: const Color(0xFF5856D6),
+              label: subTitles['cmp']!,
+              onTap: () => setState(() => _sub = 'cmp'),
+            ),
+            IosRow(
+              icon: Icons.lightbulb_rounded,
+              color: const Color(0xFF30B0C7),
+              label: subTitles['ins']!,
+              onTap: () => setState(() => _sub = 'ins'),
+            ),
+          ]),
         ],
       );
     }
@@ -146,7 +156,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             Expanded(
               child: Center(
                 child: Text(_sub.isEmpty ? t('rep_title') : subTitles[_sub]!,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.text)),
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: p.text)),
               ),
             ),
             GestureDetector(
@@ -206,7 +216,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final p = a.pal;
     final ent = expenseByCat(L);
     if (ent.isEmpty) {
-      return GlassCard(
+      return _Card(
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -215,7 +225,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
       );
     }
-    return GlassCard(
+    return _Card(
       child: Row(
         children: [
           SizedBox(
@@ -273,7 +283,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final t = a.tr.t;
     final p = a.pal;
     final pts = netWorthPoints(d, now);
-    return GlassCard(
+    return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -305,7 +315,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final t = a.tr.t;
     final p = a.pal;
     if (d.tx.isEmpty) {
-      return GlassCard(
+      return _Card(
         child: Center(child: Text(t('rep_no_data'), style: TextStyle(color: p.mut))),
       );
     }
@@ -323,7 +333,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         );
     final cu = data[5], pr = data[4];
     final ch = pr.expense > 0 ? ((cu.expense - pr.expense) / pr.expense * 100).round() : null;
-    return GlassCard(
+    return _Card(
       child: Column(
         children: [
           Row(
@@ -388,7 +398,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final p = a.pal;
     final cats = expenseByCat(L);
     if (cats.isEmpty) {
-      return GlassCard(
+      return _Card(
         child: Center(child: Text(t('rep_no_exp'), style: TextStyle(color: p.mut))),
       );
     }
@@ -406,7 +416,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ],
           ),
         );
-    return GlassCard(
+    return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -578,4 +588,26 @@ class _LinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LinePainter old) => old.vals != vals || old.line != line;
+}
+
+/// كارت iOS: أبيض مستدير بدون زجاج (بيتابع الوضع الفاتح/الداكن)
+class _Card extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets? padding;
+  const _Card({required this.child, this.padding});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: padding ?? const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: child,
+    );
+  }
 }

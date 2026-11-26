@@ -78,7 +78,7 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
 
   /// العدسة: في low بتترسم من غير فلتر، وفي mid/high بفلتر الانكسار
   Widget _lensFx(Perf perf, double w, Widget child) {
-    final f = _bubbleFilter(perf, w, 70, 0.35);
+    final f = _bubbleFilter(perf, w, 70, 0.45);
     return f == null ? child : BackdropFilter(filter: f, child: child);
   }
 
@@ -210,7 +210,7 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                         color: a.acc[0],
                         lifted: dragging,
                         perf: perf,
-                        filter: _bubbleFilter(perf, dragging ? bwDrag : bw, dragging ? 70 : 64, dragging ? 0.35 : 0.15),
+                        filter: _bubbleFilter(perf, dragging ? bwDrag : bw, dragging ? 70 : 64, dragging ? 0.45 : 0.3),
                       )),
                     ),
                     Positioned.fill(
@@ -390,10 +390,10 @@ class _Glass extends StatelessWidget {
             color.withValues(alpha: .82),
           ],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: .75), width: 1),
+        border: Border.all(color: Colors.white.withValues(alpha: .95), width: 1.2),
         boxShadow: perf == Perf.low
             ? null
-            : [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 24, offset: const Offset(0, 10))],
+            : [BoxShadow(color: Colors.black.withValues(alpha: .16), blurRadius: 32, offset: const Offset(0, 14))],
       ),
       child: child,
     );
@@ -426,9 +426,9 @@ class _Bubble extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: perf == Perf.low
               ? [color.withValues(alpha: .34), color.withValues(alpha: .14)]
-              : [color.withValues(alpha: .26), color.withValues(alpha: .08)],
+              : [color.withValues(alpha: .34), color.withValues(alpha: .12)],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: .55), width: 1.2),
+        border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.6),
         boxShadow: perf == Perf.low
             ? null
             : [
@@ -448,7 +448,7 @@ class _Bubble extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.center,
                   colors: [
-                    Colors.white.withValues(alpha: lifted ? .6 : .45),
+                    Colors.white.withValues(alpha: lifted ? .75 : .6),
                     Colors.white.withValues(alpha: 0),
                   ],
                 ),

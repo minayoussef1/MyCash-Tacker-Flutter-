@@ -11,6 +11,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'commit_pages.dart';
+import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'wallets_screen.dart';
 import 'widgets.dart';
@@ -86,30 +87,19 @@ class PlanScreen extends ConsumerStatefulWidget {
 class _PlanScreenState extends ConsumerState<PlanScreen> {
   String _sub = '';
 
-  Widget _menuRow(AppScope a, IconData ic, String label, String value, VoidCallback f) {
-    final p = a.pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: f,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Icon(ic, color: a.acc[0], size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-            ),
-            if (value.isNotEmpty)
-              Text(value, style: TextStyle(color: p.mut, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 6),
-            Icon(Icons.chevron_left_rounded, color: p.mut),
-          ],
-        ),
-      ),
-    );
+  /// لون الأيقونة المربعة على طريقة iOS حسب نوع الصف
+  Color _iosTile(IconData ic) {
+    if (ic == Icons.flag_rounded) return const Color(0xFFFF9500);
+    if (ic == Icons.receipt_long_rounded) return const Color(0xFFFF3B30);
+    if (ic == Icons.tv_rounded) return const Color(0xFFAF52DE);
+    if (ic == Icons.repeat_rounded) return const Color(0xFF5AC8FA);
+    if (ic == Icons.groups_rounded) return const Color(0xFF34C759);
+    if (ic == Icons.emoji_events_rounded) return const Color(0xFFFFCC00);
+    return const Color(0xFF007AFF);
   }
+
+  Widget _menuRow(AppScope a, IconData ic, String label, String value, VoidCallback f) =>
+      IosRow(icon: ic, color: _iosTile(ic), label: label, value: value, onTap: f);
 
   Widget _group(AppScope a, String title, List<Widget> rows) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -121,10 +111,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               child: Text(title,
                   style: TextStyle(fontWeight: FontWeight.w700, color: a.pal.mut)),
             ),
-            GlassCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Column(children: rows),
-            ),
+            IosGroup(rows: rows),
           ],
         ),
       );
@@ -307,7 +294,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: p.glass,
+                color: iosSurfaceOf(p),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: p.line),
               ),
@@ -367,7 +354,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: p.glass,
+                    color: iosSurfaceOf(p),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: p.line),
                   ),
@@ -452,7 +439,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     Expanded(
                       child: Text(title,
                           style: TextStyle(
-                              fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                              fontSize: 30, fontWeight: FontWeight.w800, color: p.text)),
                     ),
                   ],
                 ),
@@ -519,7 +506,7 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: p.glass,
+        color: iosSurfaceOf(p),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: p.line),
       ),
@@ -708,7 +695,7 @@ class PlanCards extends ConsumerWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: p.glass,
+              color: iosSurfaceOf(p),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: p.line),
             ),
