@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -89,12 +90,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
 
   /// لون الأيقونة المربعة على طريقة iOS حسب نوع الصف
   Color _iosTile(IconData ic) {
-    if (ic == Icons.flag_rounded) return const Color(0xFFFF9500);
-    if (ic == Icons.receipt_long_rounded) return const Color(0xFFFF3B30);
-    if (ic == Icons.tv_rounded) return const Color(0xFFAF52DE);
-    if (ic == Icons.repeat_rounded) return const Color(0xFF5AC8FA);
-    if (ic == Icons.groups_rounded) return const Color(0xFF34C759);
-    if (ic == Icons.emoji_events_rounded) return const Color(0xFFFFCC00);
+    if (ic == CupertinoIcons.flag_fill) return const Color(0xFFFF9500);
+    if (ic == CupertinoIcons.doc_text_fill) return const Color(0xFFFF3B30);
+    if (ic == CupertinoIcons.tv) return const Color(0xFFAF52DE);
+    if (ic == CupertinoIcons.arrow_2_squarepath) return const Color(0xFF5AC8FA);
+    if (ic == CupertinoIcons.person_2_fill) return const Color(0xFF34C759);
+    if (ic == CupertinoIcons.star_circle_fill) return const Color(0xFFFFCC00);
     return const Color(0xFF007AFF);
   }
 
@@ -316,7 +317,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   Text('${fmtNum(b.amt)} $cur'.trim(),
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Sem.exp)),
                   IconButton(
-                    icon: Icon(Icons.delete_outline_rounded, color: p.mut, size: 20),
+                    icon: Icon(CupertinoIcons.trash, color: p.mut, size: 20),
                     onPressed: () => _delBill(b),
                   ),
                 ],
@@ -392,23 +393,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         children: [
           const FixedCard(),
           _group(a, t('plan_planning'), [
-            _menuRow(a, Icons.flag_rounded, t('plan_bud'),
+            _menuRow(a, CupertinoIcons.flag_fill, t('plan_bud'),
                 plan.budgets.isEmpty ? '' : '${plan.budgets.length}', () => setState(() => _sub = 'bud')),
           ]),
           _group(a, t('plan_commit'), [
-            _menuRow(a, Icons.receipt_long_rounded, t('plan_bills'),
+            _menuRow(a, CupertinoIcons.doc_text_fill, t('plan_bills'),
                 plan.bills.isEmpty ? '' : '${plan.bills.length}', () => setState(() => _sub = 'bills')),
-            _menuRow(a, Icons.tv_rounded, t('plan_subs'),
+            _menuRow(a, CupertinoIcons.tv, t('plan_subs'),
                 cd.subs.isEmpty ? '' : '${cd.subs.length}', () => setState(() => _sub = 'subs')),
-            _menuRow(a, Icons.repeat_rounded, t('plan_rec'),
+            _menuRow(a, CupertinoIcons.arrow_2_squarepath, t('plan_rec'),
                 cd.recs.isEmpty ? '' : '${cd.recs.length}', () => setState(() => _sub = 'rec')),
-            _menuRow(a, Icons.groups_rounded, t('plan_gam'),
+            _menuRow(a, CupertinoIcons.person_2_fill, t('plan_gam'),
                 cd.gams.isEmpty ? '' : '${cd.gams.length}', () => setState(() => _sub = 'gam')),
           ]),
           _group(a, t('plan_goals_w'), [
-            _menuRow(a, Icons.emoji_events_rounded, t('plan_goals'),
+            _menuRow(a, CupertinoIcons.star_circle_fill, t('plan_goals'),
                 plan.goals.isEmpty ? '' : '${plan.goals.length}', () => setState(() => _sub = 'goals')),
-            _menuRow(a, Icons.account_balance_wallet_rounded, t('plan_wal'),
+            _menuRow(a, CupertinoIcons.creditcard_fill, t('plan_wal'),
                 '${d.wallets.length}', () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const WalletsScreen()))),
           ]),
@@ -434,7 +435,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     IconButton(
                       onPressed: () =>
                           _sub.isEmpty ? Navigator.of(context).pop() : setState(() => _sub = ''),
-                      icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+                      icon: BackChevron(color: AppScope.of(context).acc[0]),
                     ),
                     Expanded(
                       child: Text(title,
@@ -724,7 +725,7 @@ class PlanCards extends ConsumerWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_left_rounded, color: p.mut),
+            Icon(CupertinoIcons.chevron_left, color: p.mut),
           ],
         ),
         onTap: () => openPlan(context),

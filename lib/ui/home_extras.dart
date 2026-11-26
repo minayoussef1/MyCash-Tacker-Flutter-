@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +11,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'ios_list.dart';
 
 const _arWd = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
 const _enWd = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -81,7 +83,7 @@ class UpcomingRow extends ConsumerWidget {
                     width: 150,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: p.glass,
+                      color: iosSurfaceOf(p),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: p.line),
                     ),
@@ -292,6 +294,56 @@ class TipCard extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// حكم اليوم: سطر واحد بيقولك ماشي كويس ولا لا، مبني على الرصيد بعد الديون والفواتير
+class VerdictCard extends StatelessWidget {
+  final num avail, income;
+  final int left;
+  final String cur;
+  const VerdictCard({
+    super.key,
+    required this.avail,
+    required this.income,
+    required this.left,
+    required this.cur,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final danger = avail < 0;
+    final care = !danger && income > 0 && avail < income * .2;
+    final safe = avail / (left > 0 ? left : 1);
+    final msg = danger
+        ? t('verdict_danger')
+        : care
+            ? t('verdict_care')
+            : t('verdict_ok').replaceFirst('{v}', '${fmtNum(safe.round())} $cur');
+    final c = danger
+        ? const Color(0xFFFF3B30)
+        : care
+            ? const Color(0xFFFF9500)
+            : const Color(0xFF34C759);
+    return IosCard(
+      child: Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(msg,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+          ),
+        ],
+      ),
     );
   }
 }

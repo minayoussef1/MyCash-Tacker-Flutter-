@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
+import 'ios_list.dart';
 import 'widgets.dart';
 
 void openAbout(BuildContext c) =>
@@ -59,8 +60,7 @@ class AboutScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Center(child: Text('${t('about_version')} 1.0', style: TextStyle(color: p.mut))),
               const SizedBox(height: 22),
-              GlassCard(
-                radius: 25,
+              IosCard(
                 child: Text(t('about_text'), style: TextStyle(fontSize: 14.5, height: 1.9, color: p.text)),
               ),
             ],

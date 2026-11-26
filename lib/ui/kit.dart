@@ -32,7 +32,7 @@ class RoundBtn extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: p.glass,
+          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92)),
           shape: circle ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: circle ? null : BorderRadius.circular(16),
           border: Border.all(color: p.line),
@@ -169,7 +169,7 @@ class Seg2<T> extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: it.$1 == value
                       ? BoxDecoration(
-                          color: p.glass,
+                          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92)),
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 6, offset: const Offset(0, 2))],
                         )

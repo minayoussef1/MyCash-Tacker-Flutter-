@@ -128,7 +128,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                           child: Text(t('salary_enable'),
                               style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                         ),
-                        Switch(value: _on, activeColor: a.acc[0], onChanged: (v) => setState(() => _on = v)),
+                        IosSwitch(value: _on, onChanged: (v) => setState(() => _on = v)),
                       ],
                     ),
                     if (_on) ...[

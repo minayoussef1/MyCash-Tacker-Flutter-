@@ -5,7 +5,7 @@ import '../core/models/models.dart';
 import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import 'widgets.dart';
+import 'ios_list.dart';
 
 /// أول تشغيل بس: الترحيب، الشكل (فاتح/داكن)، والقفل. بعدها التطبيق بيفتح على طول.
 class OnboardingGate extends ConsumerWidget {
@@ -30,10 +30,14 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _step = 0;
+  bool _forward = true;
 
   void _next() {
     if (_step < 2) {
-      setState(() => _step++);
+      setState(() {
+        _forward = true;
+        _step++;
+      });
     } else {
       ref.read(appProvider.notifier).setRest('obDone', true);
     }
@@ -51,64 +55,87 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     Widget title(String s) => Text(s,
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text));
+        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: p.text));
 
     Widget sub(String s) => Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Text(s,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, height: 1.6, color: p.mut)),
+              style: TextStyle(fontSize: 15, height: 1.5, color: p.mut)),
         );
 
-    Widget opt(IconData i, String label, bool on, VoidCallback onTap) => GestureDetector(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: GlassCard(
-              radius: 25,
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(i, color: on ? acc : p.mut),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(label,
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
-                  ),
-                  if (on) Icon(Icons.check_circle_rounded, color: acc),
-                ],
-              ),
+    // صف اختيار على طريقة iOS: أيقونة ملونة، والعلامة على الطرف لو متحدد
+    Widget opt(IconData i, Color c, String label, bool on, VoidCallback onTap) =>
+        _OptRow(icon: i, color: c, label: label, on: on, onTap: onTap);
+
+    Widget hero() => TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.4, end: 1.0),
+          duration: const Duration(milliseconds: 800),
+          curve: Curves.elasticOut,
+          builder: (context, v, child) => Transform.scale(scale: v, child: child),
+          child: Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
+              boxShadow: [
+                BoxShadow(color: acc.withValues(alpha: .35), blurRadius: 30, offset: const Offset(0, 12)),
+              ],
             ),
+            child: const Icon(Icons.account_balance_wallet_rounded, size: 60, color: Colors.white),
           ),
         );
 
-    final Widget content = switch (_step) {
+    final Widget body = switch (_step) {
       0 => Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.account_balance_wallet_rounded, size: 72, color: acc),
-          const SizedBox(height: 20),
+          hero(),
+          const SizedBox(height: 28),
           title(t('ob_title')),
           sub(t('ob_desc')),
         ]),
       1 => Column(mainAxisSize: MainAxisSize.min, children: [
           title(t('ob_theme_q')),
-          const SizedBox(height: 20),
-          opt(Icons.light_mode_rounded, t('ob_light'), theme == 'light',
-              () => ref.read(appProvider.notifier).setTheme('light')),
-          opt(Icons.dark_mode_rounded, t('ob_dark'), theme == 'dark',
-              () => ref.read(appProvider.notifier).setTheme('dark')),
+          const SizedBox(height: 24),
+          IosGroup(rows: [
+            opt(Icons.light_mode_rounded, const Color(0xFFFF9500), t('ob_light'), theme == 'light',
+                () => ref.read(appProvider.notifier).setTheme('light')),
+            opt(Icons.dark_mode_rounded, const Color(0xFF5856D6), t('ob_dark'), theme == 'dark',
+                () => ref.read(appProvider.notifier).setTheme('dark')),
+          ]),
         ]),
       _ => Column(mainAxisSize: MainAxisSize.min, children: [
           title(t('ob_lock_q')),
           sub(t('ob_later')),
-          const SizedBox(height: 20),
-          opt(Icons.lock_open_rounded, t('lock_none'), lock == 'none',
-              () => chooseLock(context, ref, 'none')),
-          opt(Icons.pin_rounded, t('lock_pin'), lock == 'pin',
-              () => chooseLock(context, ref, 'pin')),
-          opt(Icons.fingerprint_rounded, t('lock_bio'), lock == 'bio',
-              () => chooseLock(context, ref, 'bio')),
+          const SizedBox(height: 24),
+          IosGroup(rows: [
+            opt(Icons.lock_open_rounded, const Color(0xFF8E8E93), t('lock_none'), lock == 'none',
+                () => chooseLock(context, ref, 'none')),
+            opt(Icons.pin_rounded, const Color(0xFF007AFF), t('lock_pin'), lock == 'pin',
+                () => chooseLock(context, ref, 'pin')),
+            opt(Icons.fingerprint_rounded, const Color(0xFF34C759), t('lock_bio'), lock == 'bio',
+                () => chooseLock(context, ref, 'bio')),
+          ]),
         ]),
     };
+
+    // انتقال بين الخطوات: الجديدة تدخل من اليمين (أو الشمال في العربي) والقديمة تطلع
+    final Widget content = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 380),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, anim) {
+        final slide = Tween<Offset>(
+          begin: Offset(_forward ? 0.12 : -0.12, 0),
+          end: Offset.zero,
+        ).animate(anim);
+        return FadeTransition(
+          opacity: anim,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
+      child: KeyedSubtree(key: ValueKey(_step), child: body),
+    );
 
     final btn = _step == 0 ? t('ob_start') : (_step == 1 ? t('ob_next') : t('ob_finish'));
 
@@ -126,7 +153,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 children: [
                   for (var i = 0; i < 3; i++)
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOutCubic,
                       margin: const EdgeInsets.symmetric(horizontal: 4),
                       width: i == _step ? 22 : 8,
                       height: 8,
@@ -141,10 +169,84 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 52,
-                child: FilledButton(onPressed: _next, child: Text(btn)),
+                child: FilledButton(
+                  onPressed: _next,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: acc,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                  ),
+                  child: Text(btn,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// صف اختيار iOS مع تأثير ضغط خفيف
+class _OptRow extends StatefulWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  const _OptRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.on,
+    required this.onTap,
+  });
+
+  @override
+  State<_OptRow> createState() => _OptRowState();
+}
+
+class _OptRowState extends State<_OptRow> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        color: _down ? p.line.withValues(alpha: .35) : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Icon(widget.icon, size: 18, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(widget.label,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+            ),
+            AnimatedScale(
+              scale: widget.on ? 1 : 0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.elasticOut,
+              child: Icon(Icons.check_rounded, color: a.acc[0], size: 22),
+            ),
+          ],
         ),
       ),
     );

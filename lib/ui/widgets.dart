@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -76,34 +75,18 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final p = a.pal;
-    final br = BorderRadius.circular(radius);
-    final low = a.perf == Perf.low;
-    final deco = BoxDecoration(
-      color: color ?? p.glass,
-      borderRadius: br,
-      border: Border.all(color: p.line),
-      gradient: (p.glassy && a.perf == Perf.high) ? p.sheen : null,
-      boxShadow: low
-          ? null
-          : [
-              BoxShadow(
-                color: p.shadowColor,
-                blurRadius: p.shadowBlur,
-                offset: Offset(0, p.shadowDy),
-              ),
-            ],
-    );
-    final box = Container(padding: padding, decoration: deco, child: child);
-    final s = a.blur;
-    if (s <= 0) return box;
-    return ClipRRect(
-      borderRadius: br,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: s, sigmaY: s),
-        child: box,
+    final p = AppScope.of(context).pal;
+    // سطح iOS: أبيض مستدير بدون حدود ولا blur
+    final surf = p.text.computeLuminance() > 0.5
+        ? Colors.white.withValues(alpha: .08)
+        : Colors.white.withValues(alpha: .92);
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? surf,
+        borderRadius: BorderRadius.circular(radius),
       ),
+      child: child,
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_icons.dart';
@@ -53,8 +54,7 @@ class IosRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return PressScale(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -101,8 +101,7 @@ class IosProfileRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return PressScale(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -147,12 +146,13 @@ Color iosSurfaceOf(Pal p) => p.text.computeLuminance() > 0.5
 class IosCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets? padding;
-  const IosCard({super.key, required this.child, this.padding});
+  final VoidCallback? onTap;
+  const IosCard({super.key, required this.child, this.padding, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
-    return Container(
+    final box = Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 14),
       padding: padding ?? const EdgeInsets.all(14),
@@ -161,6 +161,163 @@ class IosCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: child,
+    );
+    return onTap == null ? box : PressScale(onTap: onTap, child: box);
+  }
+}
+
+/// تأثير ضغط iOS: العنصر بيتصغر بخفة لحظة الضغط ويرجع بنعومة
+class PressScale extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final double scale;
+  const PressScale({super.key, required this.child, this.onTap, this.scale = .96});
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScale(
+      scale: _down ? widget.scale : 1,
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// ظهور العنصر بالتدريج (fade + انزلاق خفيف) بتأخير حسب ترتيبه
+class FadeSlideIn extends StatefulWidget {
+  final int index;
+  final Widget child;
+  const FadeSlideIn({super.key, required this.index, required this.child});
+
+  @override
+  State<FadeSlideIn> createState() => _FadeSlideInState();
+}
+
+class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    final delay = Duration(milliseconds: (widget.index < 8 ? widget.index : 8) * 55);
+    Future.delayed(delay, () {
+      if (mounted) _c.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, .06), end: Offset.zero).animate(curved),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// قائمة عناصر بتظهر بالتدريج
+List<Widget> staggerList(List<Widget> items) => [
+      for (var i = 0; i < items.length; i++) FadeSlideIn(index: i, child: items[i]),
+    ];
+
+/// رقم بيعد من القيمة القديمة للجديدة بسلاسة
+class CountUp extends StatelessWidget {
+  final double value;
+  final String Function(double) fmt;
+  final TextStyle? style;
+  const CountUp({super.key, required this.value, required this.fmt, this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: value, end: value),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, __) => Text(fmt(v), style: style),
+    );
+  }
+}
+
+/// مفتاح تشغيل iOS: 51×31، أخضر لما يكون شغال، والزرار الأبيض بينزلق بنعومة
+class IosSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  const IosSwitch({super.key, required this.value, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        width: 51,
+        height: 31,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: value ? const Color(0xFF34C759) : const Color(0x33787880),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: 27,
+            height: 27,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: const [
+                BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// سهم الرجوع على طريقة iOS، بيتقلب تلقائياً في العربي
+class BackChevron extends StatelessWidget {
+  final Color color;
+  const BackChevron({super.key, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Transform.flip(
+      flipX: rtl,
+      child: Icon(CupertinoIcons.back, color: color, size: 22),
     );
   }
 }

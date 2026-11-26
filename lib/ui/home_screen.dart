@@ -1,6 +1,7 @@
 import 'stack_carousel.dart';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,6 +19,7 @@ import 'commit_pages.dart';
 import 'debts_screen.dart';
 import '../core/theme/app_icons.dart';
 import 'home_extras.dart';
+import 'ios_list.dart';
 import 'kit.dart';
 import 'plan_screen.dart';
 import 'reminders_screen.dart';
@@ -96,25 +98,25 @@ class HomeScreen extends ConsumerWidget {
     final recent = [...L]..sort((x, y) => y.t.compareTo(x.t));
 
     final all = <String, _Stat>{
-      'd': _Stat('d', Icons.calendar_today_rounded, t('days_left'),
+      'd': _Stat('d', CupertinoIcons.calendar, t('days_left'),
           '$left ${t('days_unit')}', t('until_end')),
-      'y': _Stat('y', Icons.savings_rounded, t('daily_avail'), money(daily),
+      'y': _Stat('y', CupertinoIcons.money_dollar_circle_fill, t('daily_avail'), money(daily),
           t('approx_daily')),
       if (plan.goals.isNotEmpty)
-        'v': _Stat('v', Icons.flag_rounded, t('savings'), money(savedTotal),
+        'v': _Stat('v', CupertinoIcons.flag_fill, t('savings'), money(savedTotal),
             t('from_goals').replaceFirst('{n}', '${plan.goals.length}'),
             () => openPlan(context)),
       if (s.tithe > 0)
-        't': _Stat('t', Icons.favorite_rounded, t('tithe'), money(titheDue),
+        't': _Stat('t', CupertinoIcons.heart_fill, t('tithe'), money(titheDue),
             '${s.tithe.toInt()}% ${t('of_income')}'),
-      'i': _Stat('i', Icons.trending_up_rounded, t('total_income'),
+      'i': _Stat('i', CupertinoIcons.arrow_up_right, t('total_income'),
           money(sm.income), t('tap_details'), () => onGo(2)),
-      'e': _Stat('e', Icons.trending_down_rounded, t('total_expense'),
+      'e': _Stat('e', CupertinoIcons.arrow_down_right, t('total_expense'),
           money(sm.expense), t('tap_details'), () => onGo(2)),
-      'l': _Stat('l', Icons.person_rounded, t('loans_due'),
+      'l': _Stat('l', CupertinoIcons.person_fill, t('loans_due'),
           money(loansTotal), t('tap_details'), () => openDebts(context)),
       if (unpaid.isNotEmpty)
-        'b': _Stat('b', Icons.receipt_long_rounded, t('unpaid_bills'),
+        'b': _Stat('b', CupertinoIcons.doc_text_fill, t('unpaid_bills'),
             money(billsDue), t('n_bills').replaceFirst('{n}', '${unpaid.length}'),
             () => openPlan(context)),
     };
@@ -144,7 +146,7 @@ class HomeScreen extends ConsumerWidget {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 130),
-      children: [
+      children: staggerList([
         Row(
           children: [
             RoundBtn(
@@ -181,6 +183,7 @@ class HomeScreen extends ConsumerWidget {
           child: _HeroCard(
             label: t('total_balance'),
             value: s.hide ? '••••••' : fmtNum(total.round()),
+            amount: s.hide ? null : total.toDouble(),
             cur: s.hide ? '' : cur,
             hidden: s.hide,
             onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
@@ -205,7 +208,11 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
+        VerdictCard(avail: sm.bal - debtOut - billsDue, income: sm.income, left: left, cur: cur),
         const UpcomingRow(),
+        const SizedBox(height: 2),
+        const SubsAlert(),
+        DebtCards(per: per),
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(
@@ -220,8 +227,6 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
         ForecastCard(per: per, L: L, left: left, hero: total),
-        const SubsAlert(),
-        DebtCards(per: per),
         const WeekCard(),
         PlanCards(month: L, per: per, startDay: s.startDay),
         const SizedBox(height: 8),
@@ -255,7 +260,7 @@ class HomeScreen extends ConsumerWidget {
           avail: sm.bal - debtOut - billsDue,
           tithe: titheDue,
         ),
-      ],
+      ]),
     );
   }
 }
@@ -320,7 +325,7 @@ class _Hero extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.account_balance_wallet_rounded,
+                    const Icon(CupertinoIcons.creditcard_fill,
                         color: Colors.white, size: 22),
                     const SizedBox(width: 8),
                     Expanded(
@@ -341,8 +346,8 @@ class _Hero extends StatelessWidget {
                         ),
                         child: Icon(
                           hidden
-                              ? Icons.visibility_off_rounded
-                              : Icons.visibility_rounded,
+                              ? CupertinoIcons.eye_slash_fill
+                              : CupertinoIcons.eye_fill,
                           color: Colors.white,
                           size: 20,
                         ),
@@ -467,9 +472,9 @@ class _StatStackState extends ConsumerState<_StatStack> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: custom ?? p.glass,
+        color: custom ?? iosSurfaceOf(p),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: custom ?? p.line),
+        border: custom == null ? null : Border.all(color: custom),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -648,8 +653,10 @@ class _HeroCard extends StatelessWidget {
   final List<(String, String, String)> chips;
   final int pct;
   final List<Color>? gradient;
+  final double? amount;
 
   const _HeroCard({
+    this.amount,
     required this.label,
     required this.value,
     required this.cur,
@@ -718,7 +725,7 @@ class _HeroCard extends StatelessWidget {
                             height: 44,
                             decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x38FFFFFF)),
                             child: Icon(
-                              hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                              hidden ? CupertinoIcons.eye_slash_fill : CupertinoIcons.eye_fill,
                               color: Colors.white,
                               size: 22,
                             ),
@@ -735,7 +742,13 @@ class _HeroCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Text(value, style: w.copyWith(fontSize: 56, fontWeight: FontWeight.w800, height: 1.1)),
+                          amount == null
+                              ? Text(value, style: w.copyWith(fontSize: 56, fontWeight: FontWeight.w800, height: 1.1))
+                              : CountUp(
+                                  value: amount!,
+                                  fmt: (v) => fmtNum(v.round()),
+                                  style: w.copyWith(fontSize: 56, fontWeight: FontWeight.w800, height: 1.1),
+                                ),
                           if (cur.isNotEmpty) ...[
                             const SizedBox(width: 8),
                             Text(cur, style: w.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
@@ -814,8 +827,8 @@ class _HeroCard extends StatelessWidget {
                     ),
                     Icon(
                       Directionality.of(context) == TextDirection.rtl
-                          ? Icons.chevron_right_rounded
-                          : Icons.chevron_left_rounded,
+                          ? CupertinoIcons.chevron_right
+                          : CupertinoIcons.chevron_left,
                       color: Colors.white,
                       size: 24,
                     ),

@@ -1,5 +1,6 @@
 import 'ios_list.dart';
 import '../core/security/app_lock.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,7 +69,7 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         IosGroup(rows: [
           IosRow(
-            icon: Icons.lock_rounded,
+            icon: CupertinoIcons.lock_fill,
             color: const Color(0xFF8E8E93),
             label: t('lock_row'),
             value: lockMode(d) == 'pin'
@@ -77,14 +78,14 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => push(const LockSettingsScreen()),
           ),
           IosRow(
-            icon: Icons.group_rounded,
+            icon: CupertinoIcons.person_2_fill,
             color: const Color(0xFF007AFF),
             label: t('set_family'),
             value: profName,
             onTap: () => openProfiles(context),
           ),
           IosRow(
-            icon: Icons.account_balance_wallet_rounded,
+            icon: CupertinoIcons.creditcard_fill,
             color: const Color(0xFF34C759),
             label: t('set_salary'),
             value: salary.isEmpty ? '' : '${salary.first.day}',
@@ -93,7 +94,7 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         IosGroup(rows: [
           IosRow(
-            icon: Icons.cloud_rounded,
+            icon: CupertinoIcons.cloud_fill,
             color: const Color(0xFF5AC8FA),
             label: t('bk_title'),
             value: last ?? t('bk_never'),
@@ -101,13 +102,13 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => openBackup(context),
           ),
           IosRow(
-            icon: Icons.devices_rounded,
+            icon: CupertinoIcons.device_phone_portrait,
             color: const Color(0xFF5856D6),
             label: t('set_transfer'),
             onTap: () => openTransfer(context),
           ),
           IosRow(
-            icon: Icons.mic_rounded,
+            icon: CupertinoIcons.mic_fill,
             color: const Color(0xFFFF9500),
             label: t('set_voice'),
             value: vmCount == 0 ? '' : '$vmCount',
@@ -116,21 +117,21 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         IosGroup(rows: [
           IosRow(
-            icon: Icons.notifications_rounded,
+            icon: CupertinoIcons.bell_fill,
             color: const Color(0xFFFF3B30),
             label: t('set_reminders'),
             value: rem.on ? t('set_on') : t('set_off'),
             onTap: () => openReminders(context),
           ),
           IosRow(
-            icon: Icons.palette_rounded,
+            icon: CupertinoIcons.paintbrush,
             color: const Color(0xFFAF52DE),
             label: t('theme'),
             value: t('mode_$mode'),
             onTap: () => push(const AppearanceScreen()),
           ),
           IosRow(
-            icon: Icons.language_rounded,
+            icon: CupertinoIcons.globe,
             color: const Color(0xFF30B0C7),
             label: t('language'),
             value: s.lang == 'en' ? 'English' : 'العربية',
@@ -159,13 +160,13 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         IosGroup(rows: [
           IosRow(
-            icon: Icons.help_rounded,
+            icon: CupertinoIcons.question_circle_fill,
             color: const Color(0xFF8E8E93),
             label: t('set_help'),
             onTap: () => openHelp(context),
           ),
           IosRow(
-            icon: Icons.info_rounded,
+            icon: CupertinoIcons.info_circle_fill,
             color: const Color(0xFF8E8E93),
             label: t('set_about'),
             onTap: () => openAbout(context),
@@ -348,7 +349,7 @@ class _Stepper extends StatelessWidget {
           child: Text(label,
               style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
         ),
-        btn(Icons.remove_rounded, -step),
+        btn(CupertinoIcons.minus, -step),
         SizedBox(
           width: 52,
           child: Text('$value',
@@ -356,7 +357,7 @@ class _Stepper extends StatelessWidget {
               style: TextStyle(
                   fontSize: 18, fontWeight: FontWeight.w800, color: a.acc[0])),
         ),
-        btn(Icons.add_rounded, step),
+        btn(CupertinoIcons.add, step),
       ],
     );
   }
@@ -389,7 +390,7 @@ class LockSettingsScreen extends ConsumerWidget {
                   child: Text(label,
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
                 ),
-                if (on) Icon(Icons.check_circle_rounded, color: a.acc[0]),
+                if (on) Icon(CupertinoIcons.checkmark_circle_fill, color: a.acc[0]),
               ],
             ),
           ),
@@ -403,8 +404,8 @@ class LockSettingsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 40),
           children: [
             _subHeader(context, a, t('lock_row')),
-            opt('none', Icons.lock_open_rounded, t('lock_none')),
-            opt('pin', Icons.pin_rounded, t('lock_pin')),
+            opt('none', CupertinoIcons.lock_open_fill, t('lock_none')),
+            opt('pin', CupertinoIcons.number, t('lock_pin')),
             opt('bio', Icons.fingerprint_rounded, t('lock_bio')),
             if (cur == 'pin')
               GestureDetector(
@@ -424,7 +425,7 @@ class LockSettingsScreen extends ConsumerWidget {
                     radius: 25,
                     padding: const EdgeInsets.all(16),
                     child: Row(children: [
-                      Icon(Icons.edit_rounded, color: p.mut),
+                      Icon(CupertinoIcons.pencil, color: p.mut),
                       const SizedBox(width: 12),
                       Text(t('lock_change_pin'),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),

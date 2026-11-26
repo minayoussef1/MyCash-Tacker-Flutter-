@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
+import 'ios_list.dart';
 import 'widgets.dart';
 
 void openHelp(BuildContext c) =>
@@ -41,8 +42,7 @@ class HelpScreen extends StatelessWidget {
               for (var i = 1; i <= 5; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: GlassCard(
-                    radius: 22,
+                  child: IosCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

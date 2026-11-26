@@ -524,7 +524,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 children: [
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+                    icon: BackChevron(color: AppScope.of(context).acc[0]),
                   ),
                   Expanded(
                     child: Text(t('add_tx'),
@@ -880,7 +880,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(colors: a.acc),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(27),
                   ),
                   child: Text(t('save'),
                       style: const TextStyle(

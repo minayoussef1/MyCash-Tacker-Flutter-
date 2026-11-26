@@ -28,7 +28,7 @@ class TxRow extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: p.glass,
+          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92)),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: p.line),
         ),

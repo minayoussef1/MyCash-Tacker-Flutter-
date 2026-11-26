@@ -160,7 +160,7 @@ class RemindersScreen extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: p.text))),
-              Switch(value: v, activeColor: a.acc[0], onChanged: f),
+              IosSwitch(value: v, onChanged: f),
             ],
           ),
         );
@@ -193,7 +193,7 @@ class RemindersScreen extends ConsumerWidget {
                 children: [
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+                    icon: BackChevron(color: AppScope.of(context).acc[0]),
                   ),
                   Expanded(
                     child: Text('🔔 ${t('set_reminders')}',

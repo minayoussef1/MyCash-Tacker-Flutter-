@@ -15,6 +15,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
+import 'ios_list.dart';
 import 'widgets.dart';
 
 void openBackup(BuildContext c) => Navigator.of(c)
@@ -102,8 +103,7 @@ Widget _group(AppScope a, String title, List<Widget> kids) => Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
             child: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: a.pal.mut)),
           ),
-          GlassCard(
-            radius: 25,
+          IosCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids),
           ),
         ],

@@ -8,6 +8,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import 'kit.dart';
+import 'ios_list.dart';
 import 'widgets.dart';
 
 /// ترتيب الألوان زي القديم (من اليمين لليسار في RTL)
@@ -42,8 +43,7 @@ Widget _header(BuildContext context, AppScope a, String top, String big, String 
 
 Widget _card(AppScope a, List<Widget> kids) => Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: GlassCard(
-        radius: 28,
+      child: IosCard(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids),
       ),

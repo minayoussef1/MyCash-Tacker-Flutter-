@@ -241,7 +241,7 @@ class DebtsScreen extends ConsumerWidget {
                 children: [
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+                    icon: BackChevron(color: AppScope.of(context).acc[0]),
                   ),
                   Expanded(
                     child: Text(t('debts_title'),

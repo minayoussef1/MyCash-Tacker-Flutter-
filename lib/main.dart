@@ -66,8 +66,14 @@ class MyCashApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: mode,
-      theme: ThemeData(brightness: Brightness.light, useMaterial3: true, fontFamily: family),
-      darkTheme: ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: family),
+      theme: ThemeData(brightness: Brightness.light, useMaterial3: true, fontFamily: family, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        }),),
+      darkTheme: ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: family, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        }),),
       builder: (context, child) {
         final b = Theme.of(context).brightness;
         var key = s.theme;
@@ -82,11 +88,23 @@ class MyCashApp extends ConsumerWidget {
           acc: accentPair(s),
           child: DefaultTextStyle.merge(
             style: TextStyle(color: pal.text),
-            child: child!,
+            child: ScrollConfiguration(behavior: const IosScrollBehavior(), child: child!),
           ),
         );
       },
       home: LockGate(child: const OnboardingGate(child: Shell())),
     );
   }
+}
+
+/// سكرول iOS على الاتنين: ارتداد بدل تأثير أندرويد، وبدون glow
+class IosScrollBehavior extends MaterialScrollBehavior {
+  const IosScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
 }

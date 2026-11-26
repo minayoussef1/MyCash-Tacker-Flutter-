@@ -6,6 +6,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import 'kit.dart';
+import 'ios_list.dart';
 import 'widgets.dart';
 
 void openVoiceMemory(BuildContext c) => Navigator.of(c)
@@ -84,8 +85,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                 child: Text(t('vm_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
               ),
-              GlassCard(
-                radius: 25,
+              IosCard(
                 child: Row(
                   children: [
                     Expanded(
@@ -113,8 +113,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: Text(t('vm_cats'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
                 ),
-                GlassCard(
-                  radius: 25,
+                IosCard(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Column(
                     children: [
@@ -137,8 +136,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: Text(t('vm_wallets'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
                 ),
-                GlassCard(
-                  radius: 25,
+                IosCard(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Column(
                     children: [
