@@ -21,10 +21,69 @@ class Backup {
         m.remove('photos'); // صور النسخة القديمة (ثقيلة) مش بتتنقل دلوقتي
         m.remove('gid');
         m.remove('drive');
+        m.remove('files');
         return AppData.fromJson(m);
       }
     } catch (_) {}
     return null;
+  }
+
+  /// نسخة كاملة فيها المرفقات (صور وصوت) مكتوبة base64 جوه الـ JSON.
+  static Future<String> exportFull(AppData d) async {
+    final j = Map<String, dynamic>.from(d.toJson());
+    final files = <String, String>{};
+    final txs = j['tx'];
+    if (txs is List) {
+      for (final t in txs) {
+        if (t is! Map) continue;
+        for (final k in const ['img', 'voice']) {
+          final p = t[k];
+          if (p is! String) continue;
+          final f = File(p);
+          if (!await f.exists()) continue;
+          final rel = _rel(p);
+          files[rel] = base64Encode(await f.readAsBytes());
+        }
+      }
+    }
+    j['files'] = files;
+    return jsonEncode(j);
+  }
+
+  /// يرجّع المرفقات من النسخة الكاملة لمكانها الجديد، ويصلّح المسارات، وبعدين يعمل parse.
+  static Future<AppData?> parseFull(String text) async {
+    try {
+      final j = jsonDecode(text.trim());
+      if (j is! Map || j['tx'] is! List) return null;
+      final files = j['files'] is Map ? Map<String, dynamic>.from(j['files']) : <String, dynamic>{};
+      if (files.isNotEmpty) {
+        final base = await getApplicationDocumentsDirectory();
+        for (final t in (j['tx'] as List)) {
+          if (t is! Map) continue;
+          for (final k in const ['img', 'voice']) {
+            final old = t[k];
+            if (old is! String) continue;
+            final rel = _rel(old);
+            final data = files[rel];
+            if (data is! String) continue;
+            final dst = File('${base.path}/$rel');
+            await dst.parent.create(recursive: true);
+            await dst.writeAsBytes(base64Decode(data), flush: true);
+            t[k] = dst.path;
+          }
+        }
+      }
+      return parse(jsonEncode(j));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// آخر مجلد + اسم الملف (مثلاً receipts/123.jpg)، عشان المسار يشتغل على أي جهاز.
+  static String _rel(String p) {
+    final seg = p.split(RegExp(r'[\\/]')).where((e) => e.isNotEmpty).toList();
+    if (seg.length < 2) return seg.isEmpty ? p : seg.last;
+    return '${seg[seg.length - 2]}/${seg.last}';
   }
 
   static String exportCsv(AppData d, Tr tr) {
@@ -110,7 +169,7 @@ class Backup {
     try {
       final dir = await _dir('autobackups');
       final name = 'ab-${isoDay(DateTime.now())}.json';
-      await File('${dir.path}/$name').writeAsString(exportJson(d), flush: true);
+      await File('${dir.path}/$name').writeAsString(await exportFull(d), flush: true);
       final all = await listAuto();
       for (var i = 3; i < all.length; i++) {
         try {

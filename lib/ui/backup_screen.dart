@@ -146,7 +146,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final d = ref.read(appProvider);
     final name = 'mycash-backup-${isoDay(DateTime.now())}.json';
     try {
-      final bytes = Uint8List.fromList(utf8.encode(Backup.exportJson(d)));
+      final bytes = Uint8List.fromList(utf8.encode(await Backup.exportFull(d)));
       final p = await FilePicker.platform.saveFile(
         dialogTitle: t('bk_file_save'),
         fileName: name,
@@ -172,7 +172,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         _toast(t('bk_read_err'));
         return;
       }
-      final data = Backup.parse(utf8.decode(bytes, allowMalformed: true));
+      final data = await Backup.parseFull(utf8.decode(bytes, allowMalformed: true));
       if (data == null) {
         _toast(t('bk_read_err'));
         return;

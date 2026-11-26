@@ -7,6 +7,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
@@ -378,7 +379,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: p.glass,
+                      color: iosSurfaceOf(p),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: p.line),
                     ),

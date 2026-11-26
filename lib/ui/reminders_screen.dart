@@ -6,6 +6,7 @@ import '../core/theme/app_icons.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
@@ -35,7 +36,7 @@ class BellButton extends ConsumerWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: p.glass,
+              color: iosSurfaceOf(p),
               shape: BoxShape.circle,
               border: Border.all(color: p.line),
               boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 8, offset: const Offset(0, 2))],
@@ -201,7 +202,7 @@ class RemindersScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              GlassCard(
+              IosCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

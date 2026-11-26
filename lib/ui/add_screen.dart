@@ -14,6 +14,7 @@ import '../core/storage/attach.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'debts_screen.dart';
+import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
@@ -528,7 +529,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   Expanded(
                     child: Text(t('add_tx'),
                         style: TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                            fontSize: 30, fontWeight: FontWeight.w800, color: p.text)),
                   ),
                 ],
               ),
@@ -682,7 +683,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 _drop(a, t('from'), ws, _w, (v) => setState(() => _w = v)),
                 _drop(a, t('to'), ws, _w2, (v) => setState(() => _w2 = v)),
               ] else
-                GlassCard(
+                IosCard(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   child: Column(
                     children: [
@@ -823,7 +824,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
               if (spl) ...[
                 const SizedBox(height: 10),
-                GlassCard(
+                IosCard(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                   child: Column(
                     children: [
@@ -905,7 +906,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
               // تسجيل سريع
               const SizedBox(height: 18),
-              GlassCard(
+              IosCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

@@ -8,6 +8,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
@@ -56,7 +57,7 @@ class _OpenRow extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: p.glass,
+          color: iosSurfaceOf(p),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: p.line),
         ),
@@ -188,7 +189,7 @@ class DebtsScreen extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: p.glass,
+              color: iosSurfaceOf(p),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: p.line),
             ),

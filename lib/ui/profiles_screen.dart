@@ -10,6 +10,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
+import 'ios_list.dart';
 import 'widgets.dart';
 
 void openProfiles(BuildContext c) => Navigator.of(c)
@@ -97,8 +98,7 @@ class ProfilesScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                 child: Text(t('prof_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
               ),
-              GlassCard(
-                radius: 25,
+              IosCard(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 child: Column(
                   children: [
@@ -208,8 +208,7 @@ class ProfilesScreen extends ConsumerWidget {
                     ti += r.$2;
                     te += r.$3;
                   }
-                  return GlassCard(
-                    radius: 25,
+                  return IosCard(
                     child: Column(
                       children: [
                         for (final r in rows)

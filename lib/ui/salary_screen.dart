@@ -6,6 +6,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
+import 'ios_list.dart';
 import 'widgets.dart';
 
 void openSalary(BuildContext c) => Navigator.of(c)
@@ -117,8 +118,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                   ],
                 ),
               ),
-              GlassCard(
-                radius: 25,
+              IosCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
