@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -83,7 +84,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         children: [
           IosGroup(rows: [
             IosRow(
-              icon: Icons.arrow_upward_rounded,
+              icon: CupertinoIcons.arrow_up_right,
               color: const Color(0xFF34C759),
               label: t('rep_income'),
               value: money(sm.income),
@@ -91,7 +92,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               onTap: () => widget.onGo(2),
             ),
             IosRow(
-              icon: Icons.arrow_downward_rounded,
+              icon: CupertinoIcons.arrow_down_left,
               color: const Color(0xFFFF3B30),
               label: t('rep_expense'),
               value: money(sm.expense),
@@ -99,14 +100,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               onTap: () => widget.onGo(2),
             ),
             IosRow(
-              icon: Icons.person_rounded,
+              icon: CupertinoIcons.person_fill,
               color: const Color(0xFFAF52DE),
               label: t('rep_loans'),
               value: money(sm.loan - sm.repay),
               valueColor: Sem.loan,
             ),
             IosRow(
-              icon: Icons.account_balance_wallet_rounded,
+              icon: CupertinoIcons.creditcard_fill,
               color: const Color(0xFF007AFF),
               label: t('rep_left'),
               value: money(sm.bal),
@@ -115,26 +116,26 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ]),
           IosGroup(rows: [
             IosRow(
-              icon: Icons.pie_chart_rounded,
+              icon: CupertinoIcons.chart_pie_fill,
               color: const Color(0xFFFF9500),
               label: subTitles['cat']!,
               value: sm.expense > 0 ? money(sm.expense) : '',
               onTap: () => setState(() => _sub = 'cat'),
             ),
             IosRow(
-              icon: Icons.bar_chart_rounded,
+              icon: CupertinoIcons.chart_bar_fill,
               color: const Color(0xFF5AC8FA),
               label: subTitles['time']!,
               onTap: () => setState(() => _sub = 'time'),
             ),
             IosRow(
-              icon: Icons.compare_arrows_rounded,
+              icon: CupertinoIcons.arrow_left_right,
               color: const Color(0xFF5856D6),
               label: subTitles['cmp']!,
               onTap: () => setState(() => _sub = 'cmp'),
             ),
             IosRow(
-              icon: Icons.lightbulb_rounded,
+              icon: CupertinoIcons.lightbulb_fill,
               color: const Color(0xFF30B0C7),
               label: subTitles['ins']!,
               onTap: () => setState(() => _sub = 'ins'),
@@ -191,7 +192,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   size: 46,
                   circle: false,
                   onTap: () => setState(() => _off--),
-                  child: Icon(Icons.chevron_left_rounded, color: p.text),
+                  child: Icon(CupertinoIcons.chevron_left, color: p.text),
                 ),
                 Text(_mode == 'q' ? t('rep_q') : r.label,
                     style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
@@ -199,7 +200,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   size: 46,
                   circle: false,
                   onTap: () => setState(() => _off++),
-                  child: Icon(Icons.chevron_right_rounded, color: p.text),
+                  child: Icon(CupertinoIcons.chevron_right, color: p.text),
                 ),
               ],
             ),

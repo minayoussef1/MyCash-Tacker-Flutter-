@@ -332,3 +332,61 @@ class BackChevron extends StatelessWidget {
     );
   }
 }
+
+/// شريط تقسيم iOS (Segmented Control): مسار رمادي وزرار أبيض متحرك للمختار
+class IosSegment<T> extends StatelessWidget {
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+  const IosSegment({super.key, required this.items, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    final dark = p.text.computeLuminance() > 0.5;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0x33767680) : const Color(0x1F767680),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        children: [
+          for (final it in items)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onChanged(it.$1);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: it.$1 == value
+                        ? (dark ? const Color(0xFF636366) : Colors.white)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                    boxShadow: it.$1 == value
+                        ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1))]
+                        : null,
+                  ),
+                  child: Text(
+                    it.$2,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: it.$1 == value ? FontWeight.w700 : FontWeight.w500,
+                      color: p.text,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

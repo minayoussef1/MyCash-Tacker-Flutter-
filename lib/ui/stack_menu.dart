@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'ios_list.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -34,13 +36,27 @@ Future<void> showAppSheet(BuildContext context, Widget child) =>
         return Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
             decoration: BoxDecoration(
               color: p.panel,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-              border: Border.all(color: p.line),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             ),
-            child: SingleChildScrollView(child: child),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // مقبض الورقة على طريقة iOS
+                Container(
+                  width: 36,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: p.mut.withValues(alpha: .35),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                Flexible(child: SingleChildScrollView(child: child)),
+              ],
+            ),
           ),
         );
       },
@@ -87,7 +103,7 @@ Future<void> showMenuDialog(
                         if (r == null)
                           Divider(height: 1, color: p.line)
                         else
-                          InkWell(
+                          PressScale(
                             onTap: () {
                               Navigator.pop(ctx);
                               r.onTap();
@@ -137,10 +153,10 @@ void showCardMenu(
   final t = AppScope.of(context).tr.t;
   final n = ref.read(appProvider.notifier);
   showMenuDialog(context, preview, [
-    if (onEdit != null) MenuRow('${t('menu_edit')} “$name”', Icons.info_outline_rounded, onEdit),
-    MenuRow('${t('menu_hide')} “$name”', Icons.remove_circle_outline_rounded,
+    if (onEdit != null) MenuRow('${t('menu_edit')} “$name”', CupertinoIcons.info_circle, onEdit),
+    MenuRow('${t('menu_hide')} “$name”', CupertinoIcons.minus_circle,
         () => n.stkHide(sid, key)),
-    MenuRow('${t('menu_swap')} “$name”', Icons.swap_horiz_rounded, () {
+    MenuRow('${t('menu_swap')} “$name”', CupertinoIcons.arrow_left_right, () {
       showAppSheet(
         context,
         _PickList(
@@ -151,7 +167,7 @@ void showCardMenu(
         ),
       );
     }),
-    MenuRow(t('menu_color'), Icons.palette_outlined, () {
+    MenuRow(t('menu_color'), CupertinoIcons.paintbrush, () {
       showAppSheet(
         context,
         ColorPickSheet(
@@ -164,7 +180,7 @@ void showCardMenu(
       );
     }),
     null,
-    MenuRow(t('menu_edit_stack'), Icons.layers_rounded, () {
+    MenuRow(t('menu_edit_stack'), CupertinoIcons.square_stack_3d_up, () {
       showAppSheet(
         context,
         _PickList(
@@ -176,9 +192,9 @@ void showCardMenu(
         ),
       );
     }),
-    MenuRow(t('menu_reset_cards'), Icons.restart_alt_rounded, n.stkReset),
+    MenuRow(t('menu_reset_cards'), CupertinoIcons.arrow_counterclockwise, n.stkReset),
     null,
-    MenuRow(t('menu_hide_stack'), Icons.remove_rounded,
+    MenuRow(t('menu_hide_stack'), CupertinoIcons.minus,
         () => n.stkHideMany(sid, [for (final c in stackCards) c.$1]),
         red: true),
   ]);
@@ -189,7 +205,7 @@ void showHeroMenu(BuildContext context, WidgetRef ref) {
   final t = AppScope.of(context).tr.t;
   final n = ref.read(appProvider.notifier);
   showMenuDialog(context, null, [
-    MenuRow(t('menu_color'), Icons.palette_outlined, () {
+    MenuRow(t('menu_color'), CupertinoIcons.paintbrush, () {
       showAppSheet(
         context,
         ColorPickSheet(
@@ -201,11 +217,11 @@ void showHeroMenu(BuildContext context, WidgetRef ref) {
         ),
       );
     }),
-    MenuRow(t('menu_parts'), Icons.layers_rounded, () {
+    MenuRow(t('menu_parts'), CupertinoIcons.square_stack_3d_up, () {
       showAppSheet(context, _HeroPartsSheet(title: t('menu_parts')));
     }),
     null,
-    MenuRow(t('menu_reset_all'), Icons.remove_rounded, n.heroReset, red: true),
+    MenuRow(t('menu_reset_all'), CupertinoIcons.minus, n.heroReset, red: true),
   ]);
 }
 
@@ -302,8 +318,8 @@ class _HeroPartsSheet extends ConsumerWidget {
                   ),
                   Icon(
                     prefs.heroShows(k)
-                        ? Icons.check_box_rounded
-                        : Icons.check_box_outline_blank_rounded,
+                        ? CupertinoIcons.checkmark_square_fill
+                        : CupertinoIcons.square,
                     color: prefs.heroShows(k) ? a.acc[0] : p.mut,
                   ),
                 ],

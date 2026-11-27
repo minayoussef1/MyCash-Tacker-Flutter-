@@ -118,11 +118,12 @@ class Seg<T> extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
-                color: it.$1 == value ? a.acc[0] : p.inp,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: it.$1 == value ? Colors.transparent : p.line,
-                ),
+                color: it.$1 == value
+                    ? a.acc[0]
+                    : (p.text.computeLuminance() > 0.5
+                        ? Colors.white.withValues(alpha: .08)
+                        : Colors.white.withValues(alpha: .92)),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Text(
                 it.$2,

@@ -77,23 +77,37 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   void _toast(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  // حقل iOS: سطح مستدير بدون حدود، ونص label فوقه خفيف
   InputDecoration _dec(AppScope a, String label, {String? hint, String? suffix}) =>
       InputDecoration(
         labelText: label,
         hintText: hint,
         suffixText: suffix,
-        labelStyle: TextStyle(color: a.pal.mut),
+        labelStyle: TextStyle(color: a.pal.mut, fontWeight: FontWeight.w600),
         hintStyle: TextStyle(color: a.pal.mut, fontSize: 13),
         filled: true,
-        fillColor: a.pal.inp,
+        fillColor: iosSurfaceOf(a.pal),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: a.pal.line),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: a.pal.line),
+          borderSide: BorderSide.none,
         ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: a.acc[0], width: 1.5),
+        ),
+      );
+
+  // عنوان قسم بخط iOS الصغير الرمادي
+  Widget _secTitle(AppScope a, String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+        child: Text(text,
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut, letterSpacing: .2)),
       );
 
   Future<String?> _askText(String title, String initial) async {
@@ -574,7 +588,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 ),
 
               // النوع
-              Seg<String>(
+              IosSegment<String>(
                 value: isMain ? _type : '',
                 onChanged: _setType,
                 items: [('expense', t('type_expense')), ('income', t('type_income'))],
@@ -679,6 +693,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               ),
               const SizedBox(height: 12),
 
+              _secTitle(a, t('sec_details')),
               if (isT) ...[
                 _drop(a, t('from'), ws, _w, (v) => setState(() => _w = v)),
                 _drop(a, t('to'), ws, _w2, (v) => setState(() => _w2 = v)),

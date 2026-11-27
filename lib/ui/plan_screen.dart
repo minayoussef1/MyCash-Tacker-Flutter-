@@ -186,14 +186,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final t = a.tr.t;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
+      builder: (ctx) => CupertinoAlertDialog(
         content: Text(t('del_bill_q'), style: TextStyle(color: a.pal.text)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
+          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: Text(t('delete'))),
         ],
       ),
     );
@@ -316,10 +313,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   ),
                   Text('${fmtNum(b.amt)} $cur'.trim(),
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Sem.exp)),
-                  IconButton(
-                    icon: Icon(CupertinoIcons.trash, color: p.mut, size: 20),
-                    onPressed: () => _delBill(b),
-                  ),
+                  PressScale(onTap: () => _delBill(b), child: Padding(padding: const EdgeInsets.all(8), child: Icon(CupertinoIcons.trash, color: p.mut, size: 20))),
                 ],
               ),
             ),
@@ -432,11 +426,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               children: [
                 Row(
                   children: [
-                    IconButton(
-                      onPressed: () =>
-                          _sub.isEmpty ? Navigator.of(context).pop() : setState(() => _sub = ''),
-                      icon: BackChevron(color: AppScope.of(context).acc[0]),
-                    ),
+                    PressScale(onTap: () => _sub.isEmpty ? Navigator.of(context).pop() : setState(() => _sub = ''), child: Padding(padding: const EdgeInsets.all(8), child: BackChevron(color: AppScope.of(context).acc[0]))),
                     Expanded(
                       child: Text(title,
                           style: TextStyle(
@@ -652,14 +642,11 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
         _btn(a, '🗑 ${t('delete')}', () async {
           final ok = await showDialog<bool>(
             context: context,
-            builder: (ctx) => AlertDialog(
-              backgroundColor: p.panel,
-              content: Text(t('del_goal_q'), style: TextStyle(color: p.text)),
+            builder: (ctx) => CupertinoAlertDialog(
+        content: Text(t('del_goal_q'), style: TextStyle(color: p.text)),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
+                CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+                CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: Text(t('delete'))),
               ],
             ),
           );

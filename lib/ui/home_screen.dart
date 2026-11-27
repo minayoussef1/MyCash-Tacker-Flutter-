@@ -211,10 +211,6 @@ class HomeScreen extends ConsumerWidget {
         const SizedBox(height: 14),
         if (d.rest['showVerdict'] != false)
           VerdictCard(avail: sm.bal - debtOut - billsDue, income: sm.income, left: left, cur: cur),
-        const UpcomingRow(),
-        const SizedBox(height: 2),
-        const SubsAlert(),
-        if (d.rest['showDebts'] != false) DebtCards(per: per),
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(
@@ -228,6 +224,10 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
+        const UpcomingRow(),
+        const SizedBox(height: 2),
+        const SubsAlert(),
+        if (d.rest['showDebts'] != false) DebtCards(per: per),
         if (d.rest['showForecast'] != false)
           ForecastCard(per: per, L: L, left: left, hero: total),
         const WeekCard(),
@@ -270,7 +270,7 @@ class HomeScreen extends ConsumerWidget {
             ),
           )
         else
-          for (final x in recent.take(4)) TxRow(tx: x, cur: cur),
+          IosGroup(rows: [for (final x in recent.take(4)) TxRow(tx: x, cur: cur)]),
         TipCard(
           per: per,
           L: L,

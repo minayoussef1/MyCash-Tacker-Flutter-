@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -128,7 +129,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   decoration: InputDecoration(
                     hintText: t('search'),
                     hintStyle: TextStyle(color: p.mut, fontSize: 16),
-                    prefixIcon: Icon(Icons.search_rounded, color: p.mut, size: 20),
+                    prefixIcon: Icon(CupertinoIcons.search, color: p.mut, size: 18),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -167,10 +168,31 @@ class _LogScreenState extends ConsumerState<LogScreen> {
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      d.tx.isEmpty ? t('empty_log') : t('no_match'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: p.mut, fontSize: 15),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // نفس شكل الشاشة الفاضية في الرئيسية
+                        Container(
+                          width: 84,
+                          height: 84,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                                colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                          ),
+                          child: Icon(
+                              d.tx.isEmpty ? CupertinoIcons.sparkles : CupertinoIcons.search,
+                              size: 40,
+                              color: Colors.white),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          d.tx.isEmpty ? t('empty_log') : t('no_match'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: p.mut, fontSize: 16, height: 1.5),
+                        ),
+                      ],
                     ),
                   ),
                 )
