@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/commit_logic.dart';
@@ -208,11 +209,12 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        VerdictCard(avail: sm.bal - debtOut - billsDue, income: sm.income, left: left, cur: cur),
+        if (d.rest['showVerdict'] != false)
+          VerdictCard(avail: sm.bal - debtOut - billsDue, income: sm.income, left: left, cur: cur),
         const UpcomingRow(),
         const SizedBox(height: 2),
         const SubsAlert(),
-        DebtCards(per: per),
+        if (d.rest['showDebts'] != false) DebtCards(per: per),
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(
@@ -226,7 +228,8 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
-        ForecastCard(per: per, L: L, left: left, hero: total),
+        if (d.rest['showForecast'] != false)
+          ForecastCard(per: per, L: L, left: left, hero: total),
         const WeekCard(),
         PlanCards(month: L, per: per, startDay: s.startDay),
         const SizedBox(height: 8),
@@ -246,9 +249,25 @@ class HomeScreen extends ConsumerWidget {
         const SizedBox(height: 10),
         if (recent.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(20),
-            child: Text(t('home_empty'),
-                textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+            child: Column(
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  ),
+                  child: const Icon(CupertinoIcons.sparkles, size: 40, color: Colors.white),
+                ),
+                const SizedBox(height: 16),
+                Text(t('home_empty'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, height: 1.5, color: p.mut)),
+              ],
+            ),
           )
         else
           for (final x in recent.take(4)) TxRow(tx: x, cur: cur),

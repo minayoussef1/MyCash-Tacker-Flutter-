@@ -247,10 +247,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ],
                       ),
                     ),
-                    Switch(
-                      value: autoOn,
-                      activeColor: a.acc[0],
-                      onChanged: (v) => ref.read(appProvider.notifier).setRest('autoBak', v),
+                    IosSwitch(value: autoOn, onChanged: (v) => ref.read(appProvider.notifier).setRest('autoBak', v),
                     ),
                   ],
                 ),

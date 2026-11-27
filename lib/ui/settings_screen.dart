@@ -68,6 +68,29 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
         IosGroup(rows: [
+          _ToggleRow(
+            icon: CupertinoIcons.sun_max_fill,
+            color: const Color(0xFFFF9500),
+            label: t('tg_verdict'),
+            value: d.rest['showVerdict'] != false,
+            onChanged: (v) => ref.read(appProvider.notifier).setRest('showVerdict', v),
+          ),
+          _ToggleRow(
+            icon: CupertinoIcons.chart_bar_fill,
+            color: const Color(0xFF5856D6),
+            label: t('tg_forecast'),
+            value: d.rest['showForecast'] != false,
+            onChanged: (v) => ref.read(appProvider.notifier).setRest('showForecast', v),
+          ),
+          _ToggleRow(
+            icon: CupertinoIcons.creditcard_fill,
+            color: const Color(0xFFFF3B30),
+            label: t('tg_debts'),
+            value: d.rest['showDebts'] != false,
+            onChanged: (v) => ref.read(appProvider.notifier).setRest('showDebts', v),
+          ),
+        ]),
+        IosGroup(rows: [
           IosRow(
             icon: CupertinoIcons.lock_fill,
             color: const Color(0xFF8E8E93),
@@ -435,6 +458,47 @@ class LockSettingsScreen extends ConsumerWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// صف فيه مفتاح تشغيل/إطفاء على طريقة iOS
+class _ToggleRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _ToggleRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+            child: Icon(icon, size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(label,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+          ),
+          IosSwitch(value: value, onChanged: onChanged),
+        ],
       ),
     );
   }

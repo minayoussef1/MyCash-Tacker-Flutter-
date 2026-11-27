@@ -756,10 +756,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           a,
                           Icon(Icons.call_split_rounded, size: 20, color: p.mut),
                           t('split'),
-                          Switch(
-                            value: _split,
-                            activeColor: a.acc[0],
-                            onChanged: (v) => setState(() {
+                          IosSwitch(value: _split, onChanged: (v) => setState(() {
                               _split = v;
                               if (!v) _amt.clear();
                             }),

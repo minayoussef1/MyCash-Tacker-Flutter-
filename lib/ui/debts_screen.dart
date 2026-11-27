@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -125,47 +126,49 @@ class DebtCards extends ConsumerWidget {
     if (loans.isEmpty && debts.isEmpty) return const SizedBox.shrink();
     final cur = d.settings.cur;
 
-    Widget group(String title, List<OpenItem> l, bool debt) {
-      if (l.isEmpty) return const SizedBox.shrink();
-      final old = l.where((x) => x.tx.date.compareTo(per.si) < 0).length;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 8),
-            child: Text(title,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
-          ),
-          if (old > 0)
+    // ملخص مضغوط: صف لكل نوع، وضغطة واحدة تفتح شاشة الديون كاملة
+    Widget row(String title, List<OpenItem> l, Color c) {
+      final sum = l.fold<num>(0, (acc, x) => acc + x.rem);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
             Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0x26F59E0B),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '⏰ ${t(debt ? 'old_debts' : 'old_loans').replaceFirst('{n}', '$old')}',
-                style: TextStyle(fontSize: 12, color: p.text),
-              ),
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: c, shape: BoxShape.circle),
             ),
-          for (final it in l)
-            _OpenRow(
-              it: it,
-              cur: cur,
-              periodStart: per.si,
-              onTap: () => showRepaySheet(context, it.tx),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(title,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
             ),
-        ],
+            Text('${l.length} · ${fmtNum(sum.round())} $cur',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.mut)),
+          ],
+        ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        group(t('owed_to_me'), loans, false),
-        group(t('i_owe'), debts, true),
-      ],
+    return IosCard(
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const DebtsScreen())),
+      child: Column(
+        children: [
+          if (loans.isNotEmpty) row(t('owed_to_me'), loans, const Color(0xFF34C759)),
+          if (loans.isNotEmpty && debts.isNotEmpty)
+            Divider(height: 14, thickness: .5, color: p.line),
+          if (debts.isNotEmpty) row(t('i_owe'), debts, const Color(0xFFFF3B30)),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text(t('all'), style: TextStyle(fontSize: 13, color: a.acc[0], fontWeight: FontWeight.w600)),
+              Icon(CupertinoIcons.chevron_forward, size: 14, color: a.acc[0]),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

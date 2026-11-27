@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models/models.dart';
 import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import 'ios_list.dart';
 
 /// أول تشغيل بس: الترحيب، الشكل (فاتح/داكن)، والقفل. بعدها التطبيق بيفتح على طول.
@@ -31,9 +33,16 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _step = 0;
   bool _forward = true;
+  final _nameC = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameC.dispose();
+    super.dispose();
+  }
 
   void _next() {
-    if (_step < 2) {
+    if (_step < 3) {
       setState(() {
         _forward = true;
         _step++;
@@ -87,6 +96,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         );
 
+    Widget swatch(String k) {
+      final c = hexColor(kAccents[k]![0]);
+      final on = d.settings.accent == k;
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          ref.read(appProvider.notifier).setAccent(k);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: c,
+            border: on ? Border.all(color: p.text, width: 3) : null,
+          ),
+          child: on ? const Icon(Icons.check_rounded, color: Colors.white) : null,
+        ),
+      );
+    }
+
     final Widget body = switch (_step) {
       0 => Column(mainAxisSize: MainAxisSize.min, children: [
           hero(),
@@ -95,8 +127,51 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           sub(t('ob_desc')),
         ]),
       1 => Column(mainAxisSize: MainAxisSize.min, children: [
-          title(t('ob_theme_q')),
+          title(t('ob_name_q')),
+          sub(t('ob_name_sub')),
           const SizedBox(height: 24),
+          IosGroup(rows: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: TextField(
+                controller: _nameC,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: p.text),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: t('ob_name_hint'),
+                  hintStyle: TextStyle(color: p.mut),
+                ),
+                onChanged: (v) => ref.read(appProvider.notifier).setName(v.trim()),
+              ),
+            ),
+          ]),
+        ]),
+      2 => Column(mainAxisSize: MainAxisSize.min, children: [
+          title(t('ob_theme_q')),
+          const SizedBox(height: 20),
+          // معاينة حية بلون الاختيار الحالي
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t('total_balance'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+              const SizedBox(height: 6),
+              const Text('12,500', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 14,
+            runSpacing: 12,
+            children: [for (final k in const ['blue', 'teal', 'green', 'purple', 'pink', 'orange']) swatch(k)],
+          ),
+          const SizedBox(height: 22),
           IosGroup(rows: [
             opt(Icons.light_mode_rounded, const Color(0xFFFF9500), t('ob_light'), theme == 'light',
                 () => ref.read(appProvider.notifier).setTheme('light')),
@@ -137,7 +212,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       child: KeyedSubtree(key: ValueKey(_step), child: body),
     );
 
-    final btn = _step == 0 ? t('ob_start') : (_step == 1 ? t('ob_next') : t('ob_finish'));
+    final btn = _step == 0 ? t('ob_start') : (_step < 3 ? t('ob_next') : t('ob_finish'));
 
     return Scaffold(
       body: SafeArea(
@@ -151,7 +226,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < 3; i++)
+                  for (var i = 0; i < 4; i++)
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       curve: Curves.easeOutCubic,
@@ -218,7 +293,10 @@ class _OptRowState extends State<_OptRow> {
       onTapDown: (_) => setState(() => _down = true),
       onTapCancel: () => setState(() => _down = false),
       onTapUp: (_) => setState(() => _down = false),
-      onTap: widget.onTap,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        widget.onTap();
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
         color: _down ? p.line.withValues(alpha: .35) : Colors.transparent,
