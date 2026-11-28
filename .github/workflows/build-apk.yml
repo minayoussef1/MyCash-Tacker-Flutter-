@@ -32,7 +32,7 @@ jobs:
             flutter create --platforms=android --project-name mycash --org com.mycash.app /tmp/gen
             cp -r /tmp/gen/android ./android
           fi
-          sed -i 's/android:label="[^"]*"/android:label="My Cash"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="My Cash: Tracker"/' android/app/src/main/AndroidManifest.xml
 
       - name: Android native patches (mic, notifications, desugaring)
         run: |
@@ -96,6 +96,13 @@ jobs:
         run: |
           rm -rf $ANDROID_HOME/ndk/28.2.13676358
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358"
+
+      - name: Fixed signing key
+        run: |
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
 
       - run: flutter build apk --release
 
