@@ -24,6 +24,7 @@ import 'ios_list.dart';
 import 'kit.dart';
 import 'plan_screen.dart';
 import 'reminders_screen.dart';
+import 'stack_group.dart';
 import 'stack_menu.dart';
 import 'tx_row.dart';
 import 'wallets_screen.dart';
@@ -143,10 +144,14 @@ class HomeScreen extends ConsumerWidget {
             if (e.key.startsWith('$sid:')) e.key.substring('$sid:'.length): '${e.value}'
         };
 
+    final availNow = sm.bal - debtOut - billsDue;
+    final availState = availNow < 0
+        ? 2
+        : (sm.income > 0 && availNow < sm.income * .2 ? 1 : 0);
     final heroGrad = parseCssGradient(prefs.heroCol);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 130),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
       children: staggerList([
         Row(
           children: [
@@ -176,7 +181,7 @@ class HomeScreen extends ConsumerWidget {
             const BellButton(),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         GestureDetector(
           onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
@@ -188,7 +193,8 @@ class HomeScreen extends ConsumerWidget {
             cur: s.hide ? '' : cur,
             hidden: s.hide,
             onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
-            availText: s.hide ? null : '${t('hero_avail')}: ${money(total - debtOut - billsDue)}',
+            availText: s.hide ? null : '${t('hero_avail')}: ${money(availNow)}',
+            availState: s.hide ? 0 : availState,
             chips: s.hide
                 ? const []
                 : [
@@ -202,37 +208,39 @@ class HomeScreen extends ConsumerWidget {
             debtsText: (!s.hide && debtOut > 0) ? '${t('hero_debts')} ${fmtNum(debtOut.round())}' : null,
             pct: pct,
             pctLabel: sm.income > 0 ? t('spent_of').replaceFirst('{p}', '$pct') : null,
-            footer: t('hero_footer'),
             gradient: heroGrad,
             showPill: prefs.heroShows('pill'),
             showWave: prefs.heroShows('wave'),
           ),
         ),
-        const SizedBox(height: 14),
-        if (d.rest['showVerdict'] != false)
-          VerdictCard(avail: sm.bal - debtOut - billsDue, income: sm.income, left: left, cur: cur),
+        const SizedBox(height: 8),
+        // الستاكس على طول تحت الهيرو
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(bottom: 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (resolve(0).isNotEmpty)
                 Expanded(child: _Deck(sid: 0, items: resolve(0), names: names, cols: colsOf(0))),
-              if (resolve(0).isNotEmpty && resolve(1).isNotEmpty) const SizedBox(width: 12),
+              if (resolve(0).isNotEmpty && resolve(1).isNotEmpty) const SizedBox(width: 10),
               if (resolve(1).isNotEmpty)
                 Expanded(child: _Deck(sid: 1, items: resolve(1), names: names, cols: colsOf(1))),
             ],
           ),
         ),
-        const UpcomingRow(),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
+        // الأقسام الثانوية كلها في صفوف سطر واحد
+        HomeQuickRows(
+          per: per,
+          L: L,
+          left: left,
+          hero: total,
+          s: sm,
+          avail: availNow,
+          tithe: titheDue,
+          onPlan: () => openPlan(context),
+        ),
         const SubsAlert(),
-        if (d.rest['showDebts'] != false) DebtCards(per: per),
-        if (d.rest['showForecast'] != false)
-          ForecastCard(per: per, L: L, left: left, hero: total),
-        const WeekCard(),
-        PlanCards(month: L, per: per, startDay: s.startDay),
-        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -246,39 +254,34 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (recent.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
             child: Column(
               children: [
                 Container(
-                  width: 84,
-                  height: 84,
+                  width: 72,
+                  height: 72,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
                   ),
-                  child: const Icon(CupertinoIcons.sparkles, size: 40, color: Colors.white),
+                  child: const Icon(CupertinoIcons.sparkles, size: 34, color: Colors.white),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Text(t('home_empty'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, height: 1.5, color: p.mut)),
+                    style: TextStyle(fontSize: 15, height: 1.5, color: p.mut)),
               ],
             ),
           )
         else
-          IosGroup(rows: [for (final x in recent.take(4)) TxRow(tx: x, cur: cur, inGroup: true)]),
-        TipCard(
-          per: per,
-          L: L,
-          left: left,
-          s: sm,
-          avail: sm.bal - debtOut - billsDue,
-          tithe: titheDue,
-        ),
+          StackGroup(
+            rows: [for (final x in recent.take(3)) TxRow(tx: x, cur: cur, inGroup: true)],
+            moreLabel: t('n_more').replaceFirst('{n}', '${(recent.length < 3 ? recent.length : 3) - 1}'),
+          ),
       ]),
     );
   }
@@ -661,23 +664,24 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(covariant _RingPainter o) => o.frac != frac;
 }
 
-/// كارت الرصيد: بنفس ترتيب التطبيق القديم
+/// كارت الرصيد المختصر: سطر عنوان، الرصيد، المتاح، صف محافظ أفقي، وسطر واحد للديون والشرين
 class _HeroCard extends StatelessWidget {
-  final String label, value, cur, footer;
+  final String label, value, cur;
   final bool hidden, showPill, showWave;
   final VoidCallback onToggle;
   final String? availText, debtsText, pctLabel;
   final List<(String, String, String)> chips;
+  final int availState;
   final int pct;
   final List<Color>? gradient;
   final double? amount;
 
   const _HeroCard({
     this.amount,
+    this.availState = 0,
     required this.label,
     required this.value,
     required this.cur,
-    required this.footer,
     required this.hidden,
     required this.onToggle,
     required this.availText,
@@ -696,160 +700,188 @@ class _HeroCard extends StatelessWidget {
     final low = a.perf == Perf.low;
     final colors = gradient ?? [a.acc[1], a.acc[0]];
     const w = TextStyle(color: Colors.white);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final showRing = pctLabel != null && showPill;
+
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(26),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
         boxShadow: low
             ? null
-            : [BoxShadow(color: colors.last.withValues(alpha: .38), blurRadius: 36, offset: const Offset(0, 16))],
+            : [BoxShadow(color: colors.last.withValues(alpha: .38), blurRadius: 32, offset: const Offset(0, 14))],
       ),
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: const Color(0x38FFFFFF),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const AppIcon('wallet', size: 22, color: Colors.white),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(label, style: w.copyWith(fontWeight: FontWeight.w700, fontSize: 16)),
-                        ),
-                        GestureDetector(
-                          onTap: onToggle,
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x38FFFFFF)),
-                            child: Icon(
-                              hidden ? CupertinoIcons.eye_slash_fill : CupertinoIcons.eye_fill,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // سطر العنوان: أيقونة المحفظة + العنوان + سهم + عين الإخفاء
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0x38FFFFFF),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const AppIcon('wallet', size: 19, color: Colors.white),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: w.copyWith(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
+                ),
+                Icon(
+                  rtl ? CupertinoIcons.chevron_right : CupertinoIcons.chevron_left,
+                  color: const Color(0xB3FFFFFF),
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: onToggle,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x38FFFFFF)),
+                    child: Icon(
+                      hidden ? CupertinoIcons.eye_slash_fill : CupertinoIcons.eye_fill,
+                      color: Colors.white,
+                      size: 19,
                     ),
-                    const SizedBox(height: 10),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            // الرصيد
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  amount == null
+                      ? Text(value, style: w.copyWith(fontSize: 44, fontWeight: FontWeight.w800, height: 1.1))
+                      : CountUp(
+                          value: amount!,
+                          fmt: (v) => fmtNum(v.round()),
+                          style: w.copyWith(fontSize: 44, fontWeight: FontWeight.w800, height: 1.1),
+                        ),
+                  if (cur.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Text(cur, style: w.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
+                  ],
+                ],
+              ),
+            ),
+            if (availText != null) ...[
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  if (availState > 0) ...[
+                    Icon(
+                      availState == 2
+                          ? CupertinoIcons.exclamationmark_triangle_fill
+                          : CupertinoIcons.exclamationmark_circle_fill,
+                      size: 13,
+                      color: availState == 2 ? const Color(0xFFFFD9D4) : const Color(0xFFFFE6BC),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Text(
+                      availText!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: w.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: availState > 0 ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            // المحافظ: صف أفقي واحد بيتسحب بدل صفوف كاملة
+            if (chips.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 32,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.zero,
+                  itemCount: chips.length,
+                  separatorBuilder: (context, i) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final c = chips[i];
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0x38FFFFFF),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
                         children: [
-                          amount == null
-                              ? Text(value, style: w.copyWith(fontSize: 56, fontWeight: FontWeight.w800, height: 1.1))
-                              : CountUp(
-                                  value: amount!,
-                                  fmt: (v) => fmtNum(v.round()),
-                                  style: w.copyWith(fontSize: 56, fontWeight: FontWeight.w800, height: 1.1),
-                                ),
-                          if (cur.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Text(cur, style: w.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
-                          ],
+                          Text(c.$1, style: const TextStyle(fontSize: 13)),
+                          const SizedBox(width: 6),
+                          Text(c.$2, maxLines: 1, style: w.copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 6),
+                          Text(c.$3, style: w.copyWith(fontSize: 12, fontWeight: FontWeight.w800)),
                         ],
                       ),
-                    ),
-                    if (availText != null) ...[
-                      const SizedBox(height: 6),
-                      Text(availText!, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                    ],
-                    if (chips.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      for (final c in chips)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: const Color(0x38FFFFFF),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              Text(c.$1, style: const TextStyle(fontSize: 16)),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(c.$2,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(c.$3, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w800)),
-                            ],
-                          ),
-                        ),
-                    ],
-                    if (debtsText != null) ...[
-                      const SizedBox(height: 10),
-                      Text(debtsText!, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                    ],
-                    if (pctLabel != null && showPill) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                        decoration: BoxDecoration(
-                          color: const Color(0x38FFFFFF),
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              width: 42,
-                              height: 42,
-                              child: CustomPaint(painter: _RingPainter(pct / 100)),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(pctLabel!, style: w.copyWith(fontSize: 14.5, fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Container(
-                height: 54,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                color: const Color(0x38FFFFFF),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(footer, style: w.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600)),
-                    ),
-                    Icon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? CupertinoIcons.chevron_right
-                          : CupertinoIcons.chevron_left,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
             ],
-          ),
-        ],
+            // سطر واحد: الديون على جنب والشرين على الجنب التاني
+            if (debtsText != null || showRing) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (debtsText != null)
+                    Expanded(
+                      child: Text(
+                        debtsText!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: w.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  if (showRing) ...[
+                    if (debtsText != null) const SizedBox(width: 10),
+                    SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: CustomPaint(painter: _RingPainter(pct / 100)),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        pctLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: w.copyWith(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

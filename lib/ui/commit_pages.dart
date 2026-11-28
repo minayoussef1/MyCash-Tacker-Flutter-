@@ -13,6 +13,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'plan_screen.dart' show openPlan;
 import 'stack_menu.dart';
+import 'stack_group.dart';
 import 'widgets.dart';
 
 void _toast(BuildContext c, String m) =>
@@ -231,6 +232,12 @@ class SubsPage extends ConsumerWidget {
               tot(t('sub_total_y'), tm * 12),
             ],
           ),
+          StackGroup(
+            bare: true,
+            frontInset: 8,
+            bandRadius: 16,
+            moreLabel: t('n_more').replaceFirst('{n}', '${subs.length - 1}'),
+            rows: [
           for (final s in subs)
             _box(
               a,
@@ -286,6 +293,8 @@ class SubsPage extends ConsumerWidget {
               ),
               onTap: () => showAppSheet(context, SubForm(sub: s)),
             ),
+            ],
+          ),
         ],
         const SizedBox(height: 6),
         _btn(a, '➕ ${t('sub_add')}', () => showAppSheet(context, const SubForm()), primary: false),
@@ -732,6 +741,12 @@ class GamPage extends ConsumerWidget {
             padding: const EdgeInsets.all(20),
             child: Text(t('gam_none'), style: TextStyle(color: p.mut)),
           ),
+        StackGroup(
+          bare: true,
+          frontInset: 8,
+          bandRadius: 16,
+          moreLabel: t('n_more').replaceFirst('{n}', '${gams.length - 1}'),
+          rows: [
         for (final g in gams)
           () {
             final ms = gamMonths(g, now);
@@ -811,6 +826,8 @@ class GamPage extends ConsumerWidget {
               ),
             );
           }(),
+          ],
+        ),
         const SizedBox(height: 6),
         _btn(a, '➕ ${t('gam_add')}', () => showAppSheet(context, const _GamForm()), primary: false),
       ],

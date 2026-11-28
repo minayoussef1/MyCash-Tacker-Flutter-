@@ -12,6 +12,7 @@ import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
+import 'stack_group.dart';
 import 'widgets.dart';
 
 void openDebts(BuildContext c) => Navigator.of(c)
@@ -222,6 +223,12 @@ class DebtsScreen extends ConsumerWidget {
                     style: TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
               ),
+              StackGroup(
+                bare: true,
+                frontInset: 8,
+                bandRadius: 16,
+                moreLabel: t('n_more').replaceFirst('{n}', '${l.length - 1}'),
+                rows: [
               for (final it in l)
                 _OpenRow(
                   it: it,
@@ -229,6 +236,8 @@ class DebtsScreen extends ConsumerWidget {
                   periodStart: per.si,
                   onTap: () => showRepaySheet(context, it.tx),
                 ),
+                ],
+              ),
             ],
           );
 

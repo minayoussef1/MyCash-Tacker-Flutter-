@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/finance.dart';
 import '../core/logic/home_logic.dart';
+import '../core/logic/plan_logic.dart';
 import '../core/logic/report_logic.dart' show monthName;
 import '../core/models/models.dart';
 import '../core/notify/reminders.dart';
@@ -347,5 +348,145 @@ class VerdictCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+// =====================================================================
+// صفوف الرئيسية المختصرة: القادم، الأسبوع، التوقع، الخطة، النصيحة
+// كل قسم في سطر واحد بدل كارت كامل، عشان الرئيسية تبقى شاشة واحدة
+// =====================================================================
+class HomeQuickRows extends ConsumerWidget {
+  final Period per;
+  final List<Tx> L;
+  final int left;
+  final num hero;
+  final Sums s;
+  final num avail, tithe;
+  final VoidCallback onPlan;
+
+  const HomeQuickRows({
+    super.key,
+    required this.per,
+    required this.L,
+    required this.left,
+    required this.hero,
+    required this.s,
+    required this.avail,
+    required this.tithe,
+    required this.onPlan,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final d = ref.watch(appProvider);
+    final cur = d.settings.cur;
+    final now = DateTime.now();
+    final rows = <Widget>[];
+
+    Widget row(String ic, String label, {String value = '', Color? valueColor, VoidCallback? onTap}) {
+      final p = a.pal;
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: a.acc[0].withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(ic, style: const TextStyle(fontSize: 15)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: p.text)),
+              ),
+              if (value.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 150),
+                  child: Text(value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600, color: valueColor ?? p.mut)),
+                ),
+              ],
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(rtl ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right,
+                    size: 16, color: p.mut),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 1) الجاي قريب
+    final up = remItems(d, a.tr, now).where((i) => !i.key.startsWith('daily')).toList();
+    if (up.isNotEmpty) {
+      final it = up.first;
+      final wds = a.tr.isAr ? _arWd : _enWd;
+      rows.add(row('🔔', it.title,
+          value: '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
+          onTap: () => remRoute.value = (it.to, it.ref)));
+    }
+
+    // 2) ملخص الأسبوع
+    final w = weekSummary(d.tx, now);
+    if (w != null) {
+      var v = t('wk_none');
+      if (w.cur > 0) {
+        v = '${fmtNum(w.cur.round())} $cur'.trim();
+        if (w.prev > 0) {
+          v += w.cur <= w.prev
+              ? ' · −${((1 - w.cur / w.prev) * 100).round()}%'
+              : ' · +${((w.cur / w.prev - 1) * 100).round()}%';
+        }
+      }
+      rows.add(row('📊', t('wk_title'), value: v));
+    }
+
+    // 3) توقع نهاية الشهر
+    if (d.rest['showForecast'] != false) {
+      final f = forecast(d, per, L, left, hero, now);
+      var v = t('fc_need');
+      Color? c;
+      if (f.kind == 'ok') {
+        v = '${fmtNum(f.end.round())} $cur'.trim();
+        c = const Color(0xFF34C759);
+      } else if (f.kind == 'short') {
+        v = t('fc_short');
+        c = const Color(0xFFFF3B30);
+      } else if (f.kind == 'run') {
+        v = '${f.day}/${f.month}';
+        c = const Color(0xFFFF9500);
+      }
+      rows.add(row('🔮', t('fc_title'), value: v, valueColor: c));
+    }
+
+    // 4) الفواتير والخطة
+    final plan = PlanData.from(d.rest);
+    rows.add(row('🧾', plan.bills.isEmpty && plan.budgets.isEmpty ? t('plan_cta') : t('bills_month'),
+        value: plan.bills.isEmpty ? '' : '${plan.bills.length}', onTap: onPlan));
+
+    // 5) نصيحة اليوم
+    final tip = getTip(
+        d: d, tr: a.tr, s: s, avail: avail, p: per, L: L, left: left, tithe: tithe, now: now);
+    rows.add(row(tip.icon, tip.text));
+
+    return IosGroup(rows: rows);
   }
 }

@@ -10,6 +10,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'kit.dart';
+import 'stack_group.dart';
 import 'plan_screen.dart';
 
 /// سجل المعاملات على طريقة iOS: عنوان كبير، بحث، فلتر، ومجموعات باليوم. الضغط المطوّل = حذف.
@@ -201,7 +202,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   children: [
                     for (final e in days.entries) ...[
                       _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
-                      IosGroup(rows: [for (final x in e.value) _row(a, x, cur)]),
+                      if (e.value.length < 2)
+                        IosGroup(rows: [_row(a, e.value.first, cur)])
+                      else
+                        StackGroup(
+                          rows: [for (final x in e.value) _row(a, x, cur)],
+                          moreLabel: t('n_more').replaceFirst('{n}', '${e.value.length - 1}'),
+                        ),
                     ],
                   ],
                 ),
