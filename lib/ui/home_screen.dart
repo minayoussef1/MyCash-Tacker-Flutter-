@@ -270,7 +270,7 @@ class HomeScreen extends ConsumerWidget {
             ),
           )
         else
-          IosGroup(rows: [for (final x in recent.take(4)) TxRow(tx: x, cur: cur)]),
+          IosGroup(rows: [for (final x in recent.take(4)) TxRow(tx: x, cur: cur, inGroup: true)]),
         TipCard(
           per: per,
           L: L,
@@ -613,8 +613,6 @@ fraction: 0.6,
 // تصميم جديد مطابق للتطبيق القديم (v15)
 // =====================================================================
 
-const _ringOuter = Color(0xE6BAC0CC);
-
 /// زرار التراجع عن آخر عملية (بجنب الجرس)
 class _UndoButton extends ConsumerWidget {
   const _UndoButton();
@@ -709,10 +707,6 @@ class _HeroCard extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          if (!low && showWave)
-            const Positioned.fill(
-              child: RepaintBoundary(child: CustomPaint(painter: _WavePainter())),
-            ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -781,30 +775,29 @@ class _HeroCard extends StatelessWidget {
                     ],
                     if (chips.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final c in chips)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0x38FFFFFF),
-                                borderRadius: BorderRadius.circular(20),
+                      for (final c in chips)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: const Color(0x38FFFFFF),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(c.$1, style: const TextStyle(fontSize: 16)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(c.$2,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(c.$1, style: const TextStyle(fontSize: 16)),
-                                  const SizedBox(width: 6),
-                                  Text(c.$2, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                                  const SizedBox(width: 8),
-                                  Text(c.$3, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w800)),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
+                              const SizedBox(width: 8),
+                              Text(c.$3, style: w.copyWith(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                        ),
                     ],
                     if (debtsText != null) ...[
                       const SizedBox(height: 10),
@@ -893,8 +886,7 @@ class _DeckState extends ConsumerState<_Deck> {
     final g = _grad[it.k] ?? _grad['d']!;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(34),
-        border: Border.all(color: _ringOuter, width: 4),
+        borderRadius: BorderRadius.circular(30),
         color: custom,
         gradient: custom != null
             ? null
@@ -999,6 +991,9 @@ class _DeckState extends ConsumerState<_Deck> {
             child: StackCarousel(
               initial: cur,
 fraction: 0.9,
+              // الكروت اللي ورا بتتزاح ناحية الحرف الخارجي، بعيد عن الستاك التاني
+              peekSign: (Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0) *
+                  (widget.sid == 0 ? 1.0 : -1.0),
               count: items.length,
               onPage: (v) => setState(() => _i = v),
               itemBuilder: (ctx, i) {

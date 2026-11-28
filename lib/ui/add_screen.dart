@@ -534,20 +534,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: BackChevron(color: AppScope.of(context).acc[0]),
-                  ),
-                  Expanded(
-                    child: Text(t('add_tx'),
-                        style: TextStyle(
-                            fontSize: 30, fontWeight: FontWeight.w800, color: p.text)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
+              IosSubHeader(title: t('add_tx')),
 
               // قوالب
               if (tpls.isNotEmpty && !isT)

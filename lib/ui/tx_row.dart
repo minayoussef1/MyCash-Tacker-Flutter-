@@ -12,7 +12,10 @@ class TxRow extends StatelessWidget {
   final Tx tx;
   final String cur;
   final VoidCallback? onLongPress;
-  const TxRow({super.key, required this.tx, required this.cur, this.onLongPress});
+
+  /// true = جوّه IosGroup: صف عادي بدون كارت خاص، الفاصل بيجي من الجروب
+  final bool inGroup;
+  const TxRow({super.key, required this.tx, required this.cur, this.onLongPress, this.inGroup = false});
 
   @override
   Widget build(BuildContext context) {
@@ -22,17 +25,7 @@ class TxRow extends StatelessWidget {
     final sign = signOf(x.type);
     final col = typeColor(x.type);
     final title = x.cat.isNotEmpty ? x.cat : a.tr.t('type_${x.type}');
-    return GestureDetector(
-      onLongPress: onLongPress,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92)),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: p.line),
-        ),
-        child: Row(
+    final row = Row(
           children: [
             Container(
               width: 40,
@@ -66,7 +59,27 @@ class TxRow extends StatelessWidget {
                   color: sign > 0 ? Sem.inc : Sem.exp),
             ),
           ],
+        );
+    if (inGroup) {
+      return GestureDetector(
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: row,
         ),
+      );
+    }
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92)),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.line),
+        ),
+        child: row,
       ),
     );
   }

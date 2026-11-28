@@ -63,12 +63,12 @@ Widget _title(AppScope a, String s) => Center(
 Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
       onTap: onTap,
       child: Container(
+        width: double.infinity,
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: a.pal.glass,
+          color: iosSurfaceOf(a.pal),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: a.pal.line),
         ),
         child: child,
       ),

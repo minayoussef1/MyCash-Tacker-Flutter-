@@ -56,21 +56,8 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
   return true;
 }
 
-Widget _screenHeader(BuildContext context, AppScope a, String title) => Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        children: [
-          RoundBtn(onTap: () => Navigator.of(context).pop(), child: chev(context, color: a.pal.text)),
-          Expanded(
-            child: Center(
-              child: Text(title,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: a.pal.text)),
-            ),
-          ),
-          const SizedBox(width: 44),
-        ],
-      ),
-    );
+Widget _screenHeader(BuildContext context, AppScope a, String title) =>
+    IosSubHeader(title: title);
 
 Widget _bigBtn(AppScope a, String label, VoidCallback f, {bool primary = false}) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -424,12 +411,12 @@ class _PasteSheetState extends State<_PasteSheet> {
           final d = await Clipboard.getData(Clipboard.kTextPlain);
           if (d?.text != null) setState(() => _c.text = d!.text!);
         }),
-        btn(t('bk_restore_btn'), () {
+        btn(t('bk_restore_btn'), () async {
           if (_c.text.trim().isEmpty) {
             sm.showSnackBar(SnackBar(content: Text(t('bk_empty_paste'))));
             return;
           }
-          final d = Backup.parse(_c.text);
+          final d = await Backup.parseFull(_c.text);
           if (d == null) {
             sm.showSnackBar(SnackBar(content: Text(t('bk_invalid'))));
             return;

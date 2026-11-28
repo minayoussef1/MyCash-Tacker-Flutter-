@@ -318,6 +318,35 @@ class IosSwitch extends StatelessWidget {
   }
 }
 
+/// هيدر موحّد للشاشات الداخلية: زرار رجوع دايري + عنوان بالنص، وتركيبة اختيارية في الآخر
+class IosSubHeader extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+  const IosSubHeader({super.key, required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          RoundBtn(onTap: () => Navigator.of(context).pop(), child: chev(context, color: p.text)),
+          Expanded(
+            child: Center(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+            ),
+          ),
+          trailing ?? const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+}
+
 /// سهم الرجوع على طريقة iOS، بيتقلب تلقائياً في العربي
 class BackChevron extends StatelessWidget {
   final Color color;

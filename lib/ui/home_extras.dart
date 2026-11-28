@@ -24,12 +24,12 @@ Widget _head(AppScope a, String s) => Padding(
 Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
       onTap: onTap,
       child: Container(
+        width: double.infinity,
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: a.pal.glass,
+          color: iosSurfaceOf(a.pal),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: a.pal.line),
         ),
         child: child,
       ),
@@ -62,55 +62,49 @@ class UpcomingRow extends ConsumerWidget {
       return ('🔔', title);
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _head(a, t('up_title')),
-          SizedBox(
-            height: 112,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (ctx, i) {
-                final it = items[i];
-                final (ic, tx) = split(it.title);
-                return GestureDetector(
-                  onTap: () => remRoute.value = (it.to, it.ref),
-                  child: Container(
-                    width: 150,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: iosSurfaceOf(p),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: p.line),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(ic, style: const TextStyle(fontSize: 22)),
-                        const SizedBox(height: 6),
-                        Text(tx,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head(a, t('up_title')),
+        IosGroup(rows: [
+          for (final it in items)
+            () {
+              final (ic, tx) = split(it.title);
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => remRoute.value = (it.to, it.ref),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: a.acc[0].withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Text(ic, style: const TextStyle(fontSize: 19)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(tx,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                        const SizedBox(height: 4),
-                        Text(
-                            '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11, color: p.mut)),
-                      ],
-                    ),
+                            style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                          '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
+                          style: TextStyle(fontSize: 12, color: p.mut)),
+                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+                ),
+              );
+            }(),
+        ]),
+      ],
     );
   }
 }
@@ -333,9 +327,17 @@ class VerdictCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(8)),
+            child: Icon(
+              danger
+                  ? CupertinoIcons.exclamationmark_triangle_fill
+                  : (care ? CupertinoIcons.exclamationmark_circle_fill : CupertinoIcons.checkmark_circle_fill),
+              size: 18,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(

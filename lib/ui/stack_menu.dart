@@ -24,7 +24,7 @@ const kHeroGrads = [
   'linear-gradient(135deg,#ec4899,#8b5cf6)',
 ];
 /// أجزاء الكارت اللي اتنفذت لحد دلوقتي (الباقي بيتضاف مع الديون والفواتير)
-const kHeroParts = ['pill', 'wave'];
+const kHeroParts = ['pill'];
 
 Future<void> showAppSheet(BuildContext context, Widget child) =>
     showModalBottomSheet<void>(

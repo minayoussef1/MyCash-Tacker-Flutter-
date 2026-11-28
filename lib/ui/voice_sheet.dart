@@ -28,7 +28,6 @@ void showAddChooser(BuildContext context) {
             decoration: BoxDecoration(
               color: p.inp,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: p.line),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -389,7 +388,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 decoration: BoxDecoration(
                   color: p.inp,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: items[i].needsPerson ? Sem.exp : p.line),
+                  border: items[i].needsPerson ? Border.all(color: Sem.exp) : null,
                 ),
                 child: Row(
                   children: [

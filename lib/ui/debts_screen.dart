@@ -10,6 +10,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'kit.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
@@ -60,7 +61,6 @@ class _OpenRow extends StatelessWidget {
         decoration: BoxDecoration(
           color: iosSurfaceOf(p),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: p.line),
         ),
         child: Row(
           children: [
@@ -130,7 +130,7 @@ class DebtCards extends ConsumerWidget {
     Widget row(String title, List<OpenItem> l, Color c) {
       final sum = l.fold<num>(0, (acc, x) => acc + x.rem);
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
             Container(
@@ -153,20 +153,20 @@ class DebtCards extends ConsumerWidget {
     return IosCard(
       onTap: () => Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const DebtsScreen())),
-      child: Column(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Row(
         children: [
-          if (loans.isNotEmpty) row(t('owed_to_me'), loans, const Color(0xFF34C759)),
-          if (loans.isNotEmpty && debts.isNotEmpty)
-            Divider(height: 14, thickness: .5, color: p.line),
-          if (debts.isNotEmpty) row(t('i_owe'), debts, const Color(0xFFFF3B30)),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(t('all'), style: TextStyle(fontSize: 13, color: a.acc[0], fontWeight: FontWeight.w600)),
-              Icon(CupertinoIcons.chevron_forward, size: 14, color: a.acc[0]),
-            ],
+          Expanded(
+            child: Column(
+              children: [
+                if (loans.isNotEmpty) row(t('owed_to_me'), loans, const Color(0xFF34C759)),
+                if (loans.isNotEmpty && debts.isNotEmpty)
+                  Divider(height: 1, thickness: .5, color: p.line),
+                if (debts.isNotEmpty) row(t('i_owe'), debts, const Color(0xFFFF3B30)),
+              ],
+            ),
           ),
+          chev(context, size: 18),
         ],
       ),
     );
@@ -194,7 +194,6 @@ class DebtsScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               color: iosSurfaceOf(p),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: p.line),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,20 +239,7 @@ class DebtsScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: BackChevron(color: AppScope.of(context).acc[0]),
-                  ),
-                  Expanded(
-                    child: Text(t('debts_title'),
-                        style: TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
+              IosSubHeader(title: t('debts_title')),
               Row(
                 children: [
                   total(t('total_loans'), sumRem(loans), const Color(0xFF8B5CF6)),

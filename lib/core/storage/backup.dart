@@ -128,14 +128,14 @@ class Backup {
   static Future<void> savePrev(AppData d) async {
     try {
       final dir = await _dir('backups');
-      await File('${dir.path}/prev.json').writeAsString(exportJson(d), flush: true);
+      await File('${dir.path}/prev.json').writeAsString(await exportFull(d), flush: true);
     } catch (_) {}
   }
 
   static Future<AppData?> readPrev() async {
     try {
       final f = File('${(await _dir('backups')).path}/prev.json');
-      if (await f.exists()) return parse(await f.readAsString());
+      if (await f.exists()) return parseFull(await f.readAsString());
     } catch (_) {}
     return null;
   }
@@ -159,7 +159,7 @@ class Backup {
   static Future<AppData?> readAuto(String name) async {
     try {
       final f = File('${(await _dir('autobackups')).path}/$name');
-      if (await f.exists()) return parse(await f.readAsString());
+      if (await f.exists()) return parseFull(await f.readAsString());
     } catch (_) {}
     return null;
   }

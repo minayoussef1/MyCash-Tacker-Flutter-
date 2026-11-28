@@ -103,21 +103,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
             children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Row(
-                  children: [
-                    RoundBtn(onTap: () => Navigator.of(context).pop(), child: chev(context, color: p.text)),
-                    Expanded(
-                      child: Center(
-                        child: Text(t('salary_title'),
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
-                      ),
-                    ),
-                    const SizedBox(width: 44),
-                  ],
-                ),
-              ),
+              IosSubHeader(title: t('salary_title')),
               IosCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

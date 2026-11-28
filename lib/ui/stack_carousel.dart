@@ -9,6 +9,7 @@ class StackCarousel extends StatefulWidget {
   final int count;
   final int initial;
   final double fraction; // عرض الكارت كنسبة من عرض الشاشة
+  final double peekSign; // اتجاه تزاح الكروت اللي ورا (+1 يمين / -1 شمال)
   final ValueChanged<int> onPage;
   final Widget Function(BuildContext, int) itemBuilder;
 
@@ -17,6 +18,7 @@ class StackCarousel extends StatefulWidget {
     required this.count,
     required this.initial,
     required this.fraction,
+    this.peekSign = 1.0,
     required this.onPage,
     required this.itemBuilder,
   });
@@ -27,7 +29,8 @@ class StackCarousel extends StatefulWidget {
 
 class _StackCarouselState extends State<StackCarousel> with SingleTickerProviderStateMixin {
   static const _lift = 12.0; // المسافة من فوق للكارت القدام
-  static const _peek = 9.0; // كل كارت ورا بيطلع من فوق بالقدر ده
+  static const _peekX = 14.0; // كل كارت ورا بيتزاح ناحية الحرف بالقدر ده
+  static const _down = 8.0; // وبينزل تحت اللي قبله بالقدر ده
 
   late int _front = widget.initial;
   double _dx = 0; // إزاحة الكارت القدام أثناء السحب
@@ -66,11 +69,11 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
   Widget _card(int i, int k, double cardW, double w, double h, double p) {
     final isFront = k == 0;
     final r = isFront ? 0.0 : (k - p);
-    final x = isFront ? _dx : 0.0;
-    final scale = 1 - 0.07 * r;
+    final x = isFront ? _dx : widget.peekSign * _peekX * r;
+    final scale = 1 - 0.06 * r;
     return Positioned(
       left: (w - cardW) / 2 + x,
-      top: _lift - _peek * r,
+      top: _lift + _down * r,
       width: cardW,
       height: h - _lift,
       child: Transform.scale(
@@ -83,7 +86,7 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.16 * r),
+                      color: Colors.black.withValues(alpha: 0.20 * r),
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),

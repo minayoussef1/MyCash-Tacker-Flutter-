@@ -81,13 +81,23 @@ class _AddSheetState extends ConsumerState<AddSheet> {
         decoration: BoxDecoration(
           color: p.panel,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border.all(color: p.line),
         ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: p.mut.withValues(alpha: .35),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
               Center(
                 child: Text(t('add_tx'),
                     style: TextStyle(

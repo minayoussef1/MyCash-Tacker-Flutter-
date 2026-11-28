@@ -148,32 +148,48 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
       children: [
-        Row(
-          children: [
-            RoundBtn(
-              onTap: () => _sub.isEmpty ? widget.onGo(0) : setState(() => _sub = ''),
-              child: chev(context, color: p.text),
+        if (_sub.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              children: [
+                RoundBtn(
+                  onTap: () => setState(() => _sub = ''),
+                  child: chev(context, color: p.text),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Text(subTitles[_sub]!,
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                  ),
+                ),
+                const SizedBox(width: 44),
+              ],
             ),
-            Expanded(
-              child: Center(
-                child: Text(_sub.isEmpty ? t('rep_title') : subTitles[_sub]!,
-                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: p.text)),
-              ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(t('rep_title'),
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: p.text)),
+                ),
+                RoundBtn(
+                  onTap: () async {
+                    await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text(t('bk_csv_copied'))));
+                    }
+                  },
+                  child: AppIcon('bill', size: 22, color: a.acc[0]),
+                ),
+              ],
             ),
-            GestureDetector(
-              onTap: () async {
-                await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(t('bk_csv_copied'))));
-                }
-              },
-              child: SizedBox(width: 44, height: 44, child: Center(child: AppIcon('bill', size: 26, color: a.acc[0]))),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Seg2<String>(
+          ),
+        IosSegment<String>(
           value: _mode,
           onChanged: (v) => setState(() {
             _mode = v;

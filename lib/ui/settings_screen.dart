@@ -200,21 +200,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-Widget _subHeader(BuildContext context, AppScope a, String title) => Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        children: [
-          RoundBtn(onTap: () => Navigator.of(context).pop(), child: chev(context, color: a.pal.text)),
-          Expanded(
-            child: Center(
-              child: Text(title,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: a.pal.text)),
-            ),
-          ),
-          const SizedBox(width: 44),
-        ],
-      ),
-    );
+Widget _subHeader(BuildContext context, AppScope a, String title) => IosSubHeader(title: title);
 
 /// الملف الشخصي والشهر المالي
 class ProfileSettingsScreen extends ConsumerWidget {
@@ -227,18 +213,14 @@ class ProfileSettingsScreen extends ConsumerWidget {
     final p = a.pal;
     final s = ref.watch(appProvider.select((d) => d.settings));
     final n = ref.read(appProvider.notifier);
-    Widget section(String title, List<Widget> kids) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: GlassCard(
-            radius: 22,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.mut)),
-                const SizedBox(height: 10),
-                ...kids,
-              ],
-            ),
+    Widget section(String title, List<Widget> kids) => IosCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.mut)),
+              const SizedBox(height: 10),
+              ...kids,
+            ],
           ),
         );
     return PageBackground(
@@ -400,22 +382,18 @@ class LockSettingsScreen extends ConsumerWidget {
       final on = cur == m;
       return GestureDetector(
         onTap: () => chooseLock(context, ref, m),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: GlassCard(
-            radius: 25,
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Icon(i, color: on ? a.acc[0] : p.mut),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(label,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
-                ),
-                if (on) Icon(CupertinoIcons.checkmark_circle_fill, color: a.acc[0]),
-              ],
-            ),
+        child: IosCard(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(i, color: on ? a.acc[0] : p.mut),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+              ),
+              if (on) Icon(CupertinoIcons.checkmark_circle_fill, color: a.acc[0]),
+            ],
           ),
         ),
       );
@@ -444,8 +422,7 @@ class LockSettingsScreen extends ConsumerWidget {
                 },
                 child: Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: GlassCard(
-                    radius: 25,
+                  child: IosCard(
                     padding: const EdgeInsets.all(16),
                     child: Row(children: [
                       Icon(CupertinoIcons.pencil, color: p.mut),

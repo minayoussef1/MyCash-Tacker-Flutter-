@@ -189,19 +189,7 @@ class RemindersScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: BackChevron(color: AppScope.of(context).acc[0]),
-                  ),
-                  Expanded(
-                    child: Text('🔔 ${t('set_reminders')}',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
+              IosSubHeader(title: t('set_reminders')),
               IosCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
