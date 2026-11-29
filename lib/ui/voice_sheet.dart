@@ -103,21 +103,6 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     _walManual = false;
   }
 
-  Future<String?> _pickLocale(String lang) async {
-    final ls = await _stt.locales();
-    final want = lang == 'en' ? ['en_US', 'en-US', 'en_GB'] : ['ar_EG', 'ar-EG', 'ar_SA', 'ar-SA'];
-    for (final w in want) {
-      for (final l in ls) {
-        if (l.localeId == w) return l.localeId;
-      }
-    }
-    final pref = lang == 'en' ? 'en' : 'ar';
-    for (final l in ls) {
-      if (l.localeId.toLowerCase().startsWith(pref)) return l.localeId;
-    }
-    return null;
-  }
-
   Future<void> _toggle() async {
     final a = AppScope.of(context);
     final t = a.tr.t;
@@ -128,37 +113,50 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       if (mounted) setState(() => _listening = false);
       return;
     }
+    // رد فعل فوري: بنلمس الشكل قبل أي await، عشان لو حصل تعليق في المحرّك
+    // المستخدم يشوف إن الزرار اشتغل
+    setState(() {
+      _listening = true;
+      _err = '';
+    });
     try {
       if (!_ready) {
-        _ready = await _stt.initialize(
-          onError: (e) {
-            if (mounted) {
-              setState(() {
-                _listening = false;
-                _err = e.errorMsg;
-              });
-            }
-          },
-          onStatus: (s) {
-            if ((s == 'done' || s == 'notListening') && mounted) {
-              setState(() => _listening = false);
-            }
-          },
-        );
+        _ready = await _stt
+            .initialize(
+              debugLogging: true,
+              onError: (e) {
+                if (mounted) {
+                  setState(() {
+                    _listening = false;
+                    _err = e.errorMsg;
+                  });
+                }
+              },
+              onStatus: (s) {
+                if ((s == 'done' || s == 'notListening') && mounted) {
+                  setState(() => _listening = false);
+                }
+              },
+            )
+            .timeout(const Duration(seconds: 8), onTimeout: () => false);
       }
       if (!_ready) {
-        if (mounted) setState(() => _err = t('voice_unavailable'));
+        if (mounted) {
+          setState(() {
+            _listening = false;
+            _err = t('voice_unavailable');
+          });
+        }
         return;
       }
+      // بنبعت اللغة على طول زي نسخة الـ HTML (vLang): ar-EG / en-US.
+      // مش بنسأل locales() خالص — النداء ده في speech_to_text 7.0.0 ممكن
+      // ما يرجعش أبدًا على أجهزة معينة (البثّ المرتّب مش بيرد، أو
+      // checkRecognitionSupport بيرجع خطأ من غير ما يبعت نتيجة)، ووقتها
+      // الزرار كان بيبقى ميّت تمامًا.
       final lang = ref.read(appProvider).settings.lang;
-      final loc = await _pickLocale(lang);
+      final loc = lang == 'en' ? 'en-US' : 'ar-EG';
       if (!mounted) return;
-      // لو الجهاز ما عرضش لغة عربية في القائمة، نجرّب ar_EG برضه بدل ما نقفل المايك
-      final useLoc = loc ?? (lang == 'en' ? null : 'ar_EG');
-      setState(() {
-        _listening = true;
-        _err = '';
-      });
       await _stt.listen(
         onResult: (SpeechRecognitionResult r) {
           if (!mounted) return;
@@ -174,7 +172,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             }
           }
         },
-        localeId: useLoc,
+        localeId: loc,
         listenFor: const Duration(seconds: 40),
         pauseFor: const Duration(seconds: 4),
         listenOptions: SpeechListenOptions(

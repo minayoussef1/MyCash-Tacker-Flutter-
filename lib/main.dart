@@ -77,14 +77,14 @@ class MyCashApp extends ConsumerWidget {
       builder: (context, child) {
         final b = Theme.of(context).brightness;
         var key = s.theme;
-        // تلقائي + أداء عالي = زجاج (زي القديم)
-        if (key == 'auto' && s.perf == Perf.high) key = b == Brightness.dark ? 'glass' : 'glasslight';
+        // مفيش مستويات أداء خلاص: تلقائي دايماً = زجاج
+        if (key == 'auto') key = b == Brightness.dark ? 'glass' : 'glasslight';
         var pal = Pal.resolve(key, b);
         if (lg == 'tinted' && pal.glassy) pal = pal.tint();
         return AppScope(
           pal: pal,
           tr: tr,
-          perf: s.perf,
+          perf: Perf.high,
           acc: accentPair(s),
           child: DefaultTextStyle.merge(
             style: TextStyle(color: pal.text),

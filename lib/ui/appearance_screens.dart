@@ -234,14 +234,6 @@ class AppearanceScreen extends ConsumerWidget {
                 _cardLabel(a, t('ap_colors')),
                 _swatchGrid(s.accent == 'custom' ? null : s.accent, n.setAccent),
               ]),
-              _card(a, [
-                _cardLabel(a, t('perf')),
-                Seg2<Perf>(
-                  value: s.perf,
-                  onChanged: n.applyPerf,
-                  items: [for (final k in Perf.values) (k, t('perf_${k.name}'))],
-                ),
-              ]),
             ],
           ),
         ),

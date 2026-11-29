@@ -17,41 +17,46 @@ class PageBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // تدرجات الخلفية (٣ طبقات بحجم الشاشة) معزولة في RepaintBoundary
+        // عشان ما تترسمش تاني مع كل rebuild أو سكرول
         Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: p.pageGrad,
-              ),
+          child: RepaintBoundary(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: p.pageGrad,
+                    ),
+                  ),
+                ),
+                if (a.perf != Perf.low && p.orb1.a > 0) ...[
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0.6, -1.0),
+                        radius: 1.0,
+                        colors: [p.orb1, p.orb1t],
+                      ),
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(-1.0, 1.0),
+                        radius: 1.0,
+                        colors: [p.orb2, p.orb2t],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
-        if (a.perf != Perf.low && p.orb1.a > 0) ...[
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.6, -1.0),
-                  radius: 1.0,
-                  colors: [p.orb1, p.orb1t],
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(-1.0, 1.0),
-                  radius: 1.0,
-                  colors: [p.orb2, p.orb2t],
-                ),
-              ),
-            ),
-          ),
-        ],
         child,
       ],
     );

@@ -22,38 +22,20 @@ class AppNotifier extends StateNotifier<AppData> {
 
   void setTheme(String v) =>
       _set(state.copyWith(settings: state.settings.copyWith(theme: v)));
-  /// النمط (فاتح/داكن/تلقائي) مع الحفاظ على الزجاج لو الأداء "عالي" (زي القديم)
+  /// النمط (فاتح/داكن/تلقائي) — دايماً على نسخة الزجاج بعد ما شيلنا مستويات الأداء
   /// استبدال كل البيانات (تبديل الحساب)
   void replaceAll(AppData x) => _set(x);
 
   void setMode(String m) {
-    final high = state.settings.perf == Perf.high;
-    final th = m == 'auto'
-        ? 'auto'
-        : (m == 'dark' ? (high ? 'glass' : 'dark') : (high ? 'glasslight' : 'light'));
+    // مفيش مستويات أداء خلاص: النمط دايماً بياخد نسخة الزجاج (سلوك High)
+    final th = m == 'auto' ? 'auto' : (m == 'dark' ? 'glass' : 'glasslight');
     setTheme(th);
-  }
-
-  /// الأداء: عالي = زجاج، منخفض/متوسط = ألوان سادة
-  void applyPerf(Perf p) {
-    final th = state.settings.theme;
-    var nt = th;
-    if (p == Perf.high) {
-      if (th == 'dark') nt = 'glass';
-      if (th == 'light') nt = 'glasslight';
-    } else {
-      if (th == 'glass') nt = 'dark';
-      if (th == 'glasslight') nt = 'light';
-    }
-    _set(state.copyWith(settings: state.settings.copyWith(perf: p, theme: nt)));
   }
 
   /// لون مخصص (لونين): بيتحفظ ويتفعّل
   void setAccCustom(List<String> hex2) => _set(state.copyWith(
       settings: state.settings.copyWith(accent: 'custom', accC: hex2)));
 
-  void setPerf(Perf v) =>
-      _set(state.copyWith(settings: state.settings.copyWith(perf: v)));
   void setLang(String v) =>
       _set(state.copyWith(settings: state.settings.copyWith(lang: v)));
   void setAccent(String v) =>

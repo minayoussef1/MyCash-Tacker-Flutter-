@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/notify/reminders.dart';
@@ -22,6 +25,26 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _i = 0;
+
+  /// السكرول بيطفي بلور الدوك: أغلى حاجة في الفريم هي snapshot الباكدروب،
+  /// وبتتكرر كل فريم وانت بتسحب الليست. ValueNotifier عشان الدوك هو اللي
+  /// يتبني من جديد، مش الشاشة كلها.
+  final ValueNotifier<bool> _scrolling = ValueNotifier<bool>(false);
+  Timer? _scrollStop;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n is ScrollStartNotification ||
+        n is ScrollUpdateNotification ||
+        n is OverscrollNotification) {
+      if (!_scrolling.value) _scrolling.value = true;
+      _scrollStop?.cancel();
+      _scrollStop = Timer(const Duration(milliseconds: 140), () => _scrolling.value = false);
+    } else if (n is ScrollEndNotification) {
+      _scrollStop?.cancel();
+      _scrollStop = Timer(const Duration(milliseconds: 140), () => _scrolling.value = false);
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -68,9 +91,16 @@ class _ShellState extends State<Shell> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
-        body: SafeArea(bottom: false, child: body),
+        body: SafeArea(
+          bottom: false,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: body,
+          ),
+        ),
         bottomNavigationBar: AppDock(
           index: _i,
+          scrolling: _scrolling,
           onTap: (i) => setState(() => _i = i),
           onFab: () => showAddChooser(context),
         ),

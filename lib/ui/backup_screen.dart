@@ -13,6 +13,7 @@ import '../core/storage/backup.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'drive_backup_screen.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
@@ -212,6 +213,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 _bigBtn(a, '💾 ${t('bk_file_save')}', _saveFile, primary: true),
                 _bigBtn(a, '📂 ${t('bk_file_pick')}', _pickFile),
                 Text(t('bk_file_hint'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
+                const SizedBox(height: 14),
+                _bigBtn(a, a.tr.isAr ? '☁️ نسخ واسترجاع من جوجل درايف' : '☁️ Back up / restore with Google Drive',
+                    () => openDriveBackup(context)),
                 if (_hasPrev) ...[
                   const SizedBox(height: 12),
                   _bigBtn(a, t('bk_undo'), () async {

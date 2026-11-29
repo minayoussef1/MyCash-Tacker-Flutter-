@@ -1,3 +1,10 @@
+// الدوك نسخة v6.2 — نفس شكل v6 بفلتر واحد بس:
+//  - فقاعة الاختيار ودايرة + بقوا من غير BackdropFilter (كانوا snapshot كامل
+//    للباكدروب كل فريم، والبلور مش باين أصلاً تحت تعبئة شبه معتمة).
+//  - الشريط: blur واحد + مصفوفة لون واحدة (saturate × brightness) بدل اتنين.
+//  - وقت السكرول بنطفي بلور الشريط خالص وبنرجع التعبئة السادة.
+//  - الشادر (shaders/dock_wave.frag) لسه موجود في الريبو لكن مش مستخدم هنا.
+//
 // الدوك نسخة v6 — مطابق لنسخة الـ HTML اللي في index.html:
 //  - شريط زجاج واحد: blur + saturate + brightness، حرف رفيع، لمعة فوق، ظل تحته.
 //  - أيقونات الـ HTML نفسها: مسارات SVG بتاعة الرئيسية والإعدادات، وأقنعة
@@ -9,10 +16,10 @@
 // اللي مش ممكن في فلاتر: فلتر #dockLens (feTurbulence + feDisplacementMap).
 // بندعمه اختياريًا بشادر شظية (shaders/dock_wave.frag) لو المشروع ضافه في
 // pubspec؛ ولو مش موجود بيرجع للبلور والتشبّع عادي.
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,20 +29,28 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/sic_data.dart';
 
+/// fallback لما الشاشة ما تبعتش ValueListenable
+final ValueNotifier<bool> _kNotScrolling = ValueNotifier<bool>(false);
+
 /// منحنى حركة الفقاعة زي الـ CSS: cubic-bezier(.34, 1.4, .5, 1)
 const Cubic _moveCurve = Cubic(0.34, 1.4, 0.5, 1);
 
 /// أيقونة الزرار + زي الـ SVG في الـ HTML (stroke-width 2.4)
 const String _kPlusPath = r'<path d="M12 5v14M5 12h14"/>';
 
-/// مسار الشادر (لازم يكون متسجل في pubspec تحت flutter: shaders:)
-const String _kWaveAsset = 'shaders/dock_wave.frag';
-
 class AppDock extends StatefulWidget {
   final int index;
   final ValueChanged<int> onTap;
   final VoidCallback onFab;
-  const AppDock({super.key, required this.index, required this.onTap, required this.onFab});
+  /// true وقت السكرول: بنطفي بلور الشريط لحد ما السحب يخلص
+  final ValueListenable<bool>? scrolling;
+  const AppDock({
+    super.key,
+    required this.index,
+    required this.onTap,
+    required this.onFab,
+    this.scrolling,
+  });
 
   @override
   State<AppDock> createState() => _AppDockState();
@@ -53,31 +68,6 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 700),
   );
-
-  /// الشادر الاختياري (بيتحمّل مرة واحدة؛ null يعني استخدم البلور)
-  ui.FragmentShader? _wave;
-  bool _waveTried = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadWave());
-  }
-
-  Future<void> _loadWave() async {
-    if (_waveTried) return;
-    _waveTried = true;
-    if (!ui.ImageFilter.isShaderFilterSupported) return;
-    try {
-      final p = await ui.FragmentProgram.fromAsset(_kWaveAsset);
-      final s = p.fragmentShader();
-      s.setFloat(2, 1.0); // u_amp: قوة الموجة (0 = مفيش)
-      if (!mounted) return;
-      setState(() => _wave = s);
-    } catch (_) {
-      // الشادر مش مسجل في pubspec أو الجهاز مش بيدعمه: بنكمل بالبلور
-    }
-  }
 
   @override
   void dispose() {
@@ -156,6 +146,7 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                     height: _barH,
                     child: _BarShell(
                       radius: _radius,
+                      scrolling: widget.scrolling,
                       perf: perf,
                       dark: dark,
                       pal: p,
@@ -174,7 +165,6 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                         perf: perf,
                         dark: dark,
                         accent: a.acc[0],
-                        wave: _wave,
                         liquid: _liquid,
                       ),
                       tabs: tabs,
@@ -211,8 +201,10 @@ class _BarShell extends StatelessWidget {
   final bool dark;
   final Pal pal;
   final Widget glass, bubble, tabs;
+  final ValueListenable<bool>? scrolling;
   const _BarShell({
     required this.radius,
+    required this.scrolling,
     required this.perf,
     required this.dark,
     required this.pal,
@@ -233,9 +225,7 @@ class _BarShell extends StatelessWidget {
               borderRadius: BorderRadius.circular(radius),
               boxShadow: [
                 BoxShadow(
-                  color: dark
-                      ? Colors.black.withValues(alpha: .55)
-                      : const Color(0xFF1E2D5F).withValues(alpha: .20),
+                  color: Colors.black.withValues(alpha: dark ? .55 : .12),
                   blurRadius: dark ? 30 : 34,
                   spreadRadius: -8,
                   offset: Offset(0, dark ? 10 : 14),
@@ -248,9 +238,15 @@ class _BarShell extends StatelessWidget {
           child: RepaintBoundary(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
-              child: glassy
-                  ? BackdropFilter(filter: _barFilter(perf), child: glass)
-                  : glass,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: scrolling ?? _kNotScrolling,
+                builder: (context, moving, child) {
+                  // وانت بتسحب: مفيش snapshot للباكدروب، التعبئة السادة بس
+                  if (!glassy || moving) return child!;
+                  return BackdropFilter(filter: _barFilter(perf), child: child!);
+                },
+                child: glass,
+              ),
             ),
           ),
         ),
@@ -433,15 +429,16 @@ class _SlotState extends State<_Slot> {
   }
 }
 
-/// الفقاعة: كبسولة زجاج ورا التاب المختار، بتنزلق .6s back-out وبتتمطط لما تقف.
-/// بتحت الشادر (لو موجود) بتلوي اللي وراها زي feDisplacementMap في الـ HTML.
+/// الفقاعة: كبسولة ورا التاب المختار، بتنزلق .6s back-out وبتتمطط لما تقف.
+/// من غير فلتر (v6.2): أبيض واضح في الزجاج، وأكسنت خفيف في الأداء المنخفض
+/// زي fallback الـ HTML نفسه.
 class _Bubble extends StatelessWidget {
   final int tab;
   final double left, top, width, height;
+  /// مش بيغيّر شكل الفقاعة (نفس الشكل في High/Mid/Low) — سايبه للتوافق
   final Perf perf;
   final bool dark;
   final Color accent;
-  final ui.FragmentShader? wave;
   final AnimationController liquid;
   const _Bubble({
     required this.tab,
@@ -452,16 +449,16 @@ class _Bubble extends StatelessWidget {
     required this.perf,
     required this.dark,
     required this.accent,
-    required this.wave,
     required this.liquid,
   });
 
   @override
   Widget build(BuildContext context) {
-    final glassy = perf != Perf.low;
-    final rim = dark
-        ? Colors.white.withValues(alpha: glassy ? .34 : .18)
-        : Colors.white.withValues(alpha: glassy ? .90 : .55);
+    // نفس شكل الكبسولة في كل مستويات الأداء (البلور اللي كان بيفرق اتشال في
+    // v6.2، فالمنخفض بقى يقدر يستخدم نفس التدرّج والحرف واللمعة)
+    final Color fillA = dark ? Colors.white.withValues(alpha: .16) : Colors.white.withValues(alpha: .95);
+    final Color fillB = dark ? Colors.white.withValues(alpha: .06) : Colors.white.withValues(alpha: .72);
+    final Color rim = dark ? Colors.white.withValues(alpha: .34) : Colors.white.withValues(alpha: .90);
 
     final body = DecoratedBox(
       decoration: BoxDecoration(
@@ -469,26 +466,16 @@ class _Bubble extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: dark
-              ? [
-                  Colors.white.withValues(alpha: glassy ? .20 : .10),
-                  Colors.white.withValues(alpha: glassy ? .05 : .04),
-                ]
-              : [
-                  Colors.white.withValues(alpha: glassy ? .58 : .42),
-                  Colors.white.withValues(alpha: glassy ? .18 : .22),
-                ],
+          colors: [fillA, fillB],
         ),
         border: Border.all(color: rim, width: 1),
-        boxShadow: glassy
-            ? [
-                BoxShadow(
-                  color: dark ? Colors.black.withValues(alpha: .30) : const Color(0xFF3C508C).withValues(alpha: .20),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : null,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? .30 : .14),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
@@ -508,37 +495,26 @@ class _Bubble extends StatelessWidget {
               ),
             ),
             // inset 0 -6px 12px rgba(120,150,255,.2)
-            if (glassy)
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Container(
-                  height: height * .38,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        accent.withValues(alpha: dark ? .20 : .16),
-                        accent.withValues(alpha: 0),
-                      ],
-                    ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                height: height * .38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [
+                      accent.withValues(alpha: dark ? .20 : .16),
+                      accent.withValues(alpha: 0),
+                    ],
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),
     );
-
-    final glassy2 = glassy
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: BackdropFilter(
-              filter: _bubbleFilter(perf, wave),
-              child: body,
-            ),
-          )
-        : body;
 
     return Stack(
       children: [
@@ -556,7 +532,7 @@ class _Bubble extends StatelessWidget {
                 final s = _liquidScale(liquid.value);
                 return Transform.scale(scaleX: s.$1, scaleY: s.$2, child: child);
               },
-              child: glassy2,
+              child: body,
             ),
           ),
         ),
@@ -631,11 +607,7 @@ class _PlusCircleState extends State<_PlusCircle> {
                     : null,
               ),
             ),
-            ClipOval(
-              child: glassy
-                  ? BackdropFilter(filter: _barFilter(Perf.mid), child: fill)
-                  : fill,
-            ),
+            ClipOval(child: fill),
             // حرف زجاج
             DecoratedBox(
               decoration: BoxDecoration(
@@ -671,32 +643,20 @@ class _PlusCircleState extends State<_PlusCircle> {
 /// فلتر زجاج الشريط: blur ثم saturate ثم brightness (نفس ترتيب الـ CSS)
 ui.ImageFilter _barFilter(Perf perf) {
   final high = perf == Perf.high;
-  final blur = high ? 14.0 : 8.0;
+  final sigma = high ? 10.0 : 6.0;
   return ui.ImageFilter.compose(
-    outer: ui.ColorFilter.matrix(_brightness(high ? 1.08 : 1.04)),
-    inner: ui.ImageFilter.compose(
-      outer: ui.ColorFilter.matrix(_saturate(high ? 2.1 : 1.7)),
-      inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-    ),
+    outer: ui.ColorFilter.matrix(_glassMatrix(high ? 2.1 : 1.7, high ? 1.08 : 1.04)),
+    inner: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
   );
 }
 
-/// فلتر الفقاعة: شادر الموجة (Impeller بس) + بلور خفيف، وإلا بلور عادي.
-ui.ImageFilter _bubbleFilter(Perf perf, ui.FragmentShader? wave) {
-  final sigma = perf == Perf.high ? 4.0 : 6.0;
-  final blur = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
-  if (perf == Perf.high && wave != null && ui.ImageFilter.isShaderFilterSupported) {
-    try {
-      return ui.ImageFilter.compose(
-        // 3.41.0: ImageFilter.shader(FragmentShader) بس — مفيش filterQuality
-        outer: ui.ImageFilter.shader(wave),
-        inner: blur,
-      );
-    } catch (_) {
-      return blur;
-    }
+/// saturate ثم brightness في مصفوفة واحدة — pass واحد بدل اتنين
+List<double> _glassMatrix(double s, double b) {
+  final m = _saturate(s);
+  for (var i = 0; i < 15; i++) {
+    m[i] = m[i] * b;
   }
-  return blur;
+  return m;
 }
 
 /// نفس keyframes liquid: 1 -> 1.18/.86 -> .95/1.07 -> 1.03/.98 -> 1
@@ -728,11 +688,3 @@ List<double> _saturate(double s) {
     0, 0, 0, 1, 0,
   ];
 }
-
-/// مصفوفة سطوع زي brightness() في CSS
-List<double> _brightness(double b) => <double>[
-      b, 0, 0, 0, 0,
-      0, b, 0, 0, 0,
-      0, 0, b, 0, 0,
-      0, 0, 0, 1, 0,
-    ];
