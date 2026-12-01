@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
@@ -13,6 +14,27 @@ class DriveFile {
   const DriveFile(this.id, this.name, this.modified, this.size);
 }
 
+/// خطأ تسجيل الدخول بتفاصيله، عشان الشاشة تعرض الكود الحقيقي بدل رسالة عامة.
+class DriveAuthError implements Exception {
+  /// كود الـ PlatformException (مثلاً sign_in_failed).
+  final String code;
+
+  /// نص الاستثناء زي ما جوجل رجّعته.
+  final String message;
+
+  /// تفاصيل إضافية لو موجودة.
+  final String details;
+
+  /// كود الحالة لو اتقرأ من الرسالة (8 = خطأ داخلي مؤقت، 10 = إعداد OAuth غلط).
+  final int? status;
+
+  const DriveAuthError(this.code, this.message, this.details, [this.status]);
+
+  @override
+  String toString() => '$code${status == null ? '' : ' ($status)'}: $message'
+      '${details.isEmpty ? '' : ' - $details'}';
+}
+
 class DriveSync {
   static const _scope = 'https://www.googleapis.com/auth/drive.appdata';
   static const _api = 'https://www.googleapis.com/drive/v3';
@@ -20,7 +42,23 @@ class DriveSync {
   static const _iters = 60000;
   static const keep = 3;
 
-  static final GoogleSignIn _gs = GoogleSignIn(scopes: [_scope]);
+  /// Web client ID لو حبينا نمرّره كـ serverClientId. فاضي = نفس السلوك الحالي بالظبط.
+  static const webClientId =
+      '5796363879-ei5ietgg03v9rpk70uc7q5905e7vfm43.apps.googleusercontent.com';
+
+  static GoogleSignIn _gs = GoogleSignIn(
+    scopes: const [_scope],
+    serverClientId: webClientId.isEmpty ? null : webClientId,
+  );
+
+  /// بعد أي نسخة تشخيصية: نسخة أساسية جديدة، عشان أول استخدام جاي يعمل init
+  /// بالصلاحيات من جديد (الـ init بيحصل مرة واحدة لكل نسخة).
+  static void _restoreMainConfig() {
+    _gs = GoogleSignIn(
+      scopes: const [_scope],
+      serverClientId: webClientId.isEmpty ? null : webClientId,
+    );
+  }
 
   static String? get email => _gs.currentUser?.email;
 
@@ -35,15 +73,83 @@ class DriveSync {
   }
 
   /// بيرمي استثناء لو فشل (مثلاً OAuth client ناقص). null = اتلغى.
+  /// الاستثناء بقى [DriveAuthError] وفيه كود الحالة وتفاصيله.
   static Future<String?> signIn() async {
-    final u = await _gs.signIn();
-    return u?.email;
+    try {
+      final u = await _gs.signIn();
+      return u?.email;
+    } on PlatformException catch (e) {
+      final msg = e.message ?? '';
+      throw DriveAuthError(
+        e.code,
+        msg,
+        e.details == null ? '' : '${e.details}',
+        _statusFrom(msg),
+      );
+    }
+  }
+
+  /// بيقرا رقم الحالة من نص جوجل. الأسماء بتتغيّر مع R8 (مثلاً "u0.d: 8: ")،
+  /// فمش بنعتمد على اسم الكلاس خالص.
+  static int? _statusFrom(String msg) {
+    final m1 = RegExp(r'^[^:]*:\s*(\d+)\b').firstMatch(msg);
+    if (m1 != null) return int.tryParse(m1.group(1) ?? '');
+    final m2 = RegExp(r'\b(\d{1,5})\b').firstMatch(msg);
+    return m2 == null ? null : int.tryParse(m2.group(1) ?? '');
+  }
+
+  /// هل آخر دخول نجح بعد إعادة محاولة؟ (للتشخيص بس)
+  static bool lastSignInRetried = false;
+
+  /// زي [signIn] بس بيعمل محاولة تانية لو الكود 8 (خطأ داخلي مؤقت من خدمات جوجل).
+  static Future<String?> signInWithRetry() async {
+    lastSignInRetried = false;
+    try {
+      return await signIn();
+    } on DriveAuthError catch (e) {
+      if (e.status != 8) rethrow;
+      lastSignInRetried = true;
+      await signOut();
+      return signIn();
+    }
   }
 
   static Future<void> signOut() async {
     try {
       await _gs.signOut();
     } catch (_) {}
+  }
+
+  /// نسخة تشخيصية بدون صلاحيات، عشان نفصل الهوية عن الصلاحية.
+  static GoogleSignIn? _diag;
+
+  /// تشخيص 1: دخول بالهوية بس، من غير أي صلاحيات.
+  /// لو نجح، يبقى اسم الحزمة والبصمة وخدمات جوجل سليمين، والمشكلة في خطوة الصلاحية.
+  static Future<String?> signInIdentityOnly() async {
+    final g = GoogleSignIn();
+    try {
+      final u = await g.signIn();
+      _diag = g;
+      return u?.email;
+    } on PlatformException catch (e) {
+      final msg = e.message ?? '';
+      throw DriveAuthError(e.code, msg, e.details == null ? '' : '${e.details}', _statusFrom(msg));
+    } finally {
+      _restoreMainConfig();
+    }
+  }
+
+  /// تشخيص 2: طلب صلاحية الدرايف على الحساب اللي دخل في [signInIdentityOnly].
+  static Future<bool> requestDriveScopeAfterIdentity() async {
+    final g = _diag ?? (_diag = GoogleSignIn());
+    try {
+      return await g.requestScopes(const [_scope]);
+    } on PlatformException catch (e) {
+      final msg = e.message ?? '';
+      throw DriveAuthError(e.code, msg, e.details == null ? '' : '${e.details}', _statusFrom(msg));
+    } finally {
+      _restoreMainConfig();
+    }
   }
 
   static Future<Map<String, String>> _headers() async {
