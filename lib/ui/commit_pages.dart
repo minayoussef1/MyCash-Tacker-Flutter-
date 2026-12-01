@@ -108,7 +108,7 @@ Widget _walletDrop(AppScope a, List<Wallet> ws, String? v, ValueChanged<String> 
           style: TextStyle(color: a.pal.text, fontSize: 15),
           items: [
             for (final w in ws)
-              DropdownMenuItem(value: w.id, child: Text('${w.ico} ${w.name}')),
+              DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
           ],
           onChanged: (x) => f(x ?? v ?? ws.first.id),
         ),
@@ -398,7 +398,7 @@ class _SubFormState extends ConsumerState<SubForm> {
         Seg<String>(
           value: _cat,
           onChanged: (v) => setState(() => _cat = v),
-          items: [for (final c in kExpenseCats) (c.$2, '${c.$1} ${c.$2}')],
+          items: [for (final c in kExpenseCats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
         ),
         const SizedBox(height: 14),
         _btn(a, t('save'), _save),
@@ -517,7 +517,7 @@ class RecPage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(r.name, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                      Text('${t('rec_day_line').replaceFirst('{d}', '${r.day}')} • ${r.cat}',
+                      Text('${t('rec_day_line').replaceFirst('{d}', '${r.day}')} • ${catLabel(r.cat)}',
                           style: TextStyle(fontSize: 12, color: p.mut)),
                     ],
                   ),
@@ -590,8 +590,8 @@ class _RecAddState extends ConsumerState<_RecAdd> {
           value: _key,
           onChanged: (v) => setState(() => _key = v),
           items: [
-            for (final c in kExpenseCats) ('expense|${c.$2}', '${c.$1} ${c.$2}'),
-            for (final c in kIncomeCats) ('income|${c.$2}', '${c.$1} ${c.$2} (${t('type_income')})'),
+            for (final c in kExpenseCats) ('expense|${c.$2}', '${c.$1} ${catLabel(c.$2)}'),
+            for (final c in kIncomeCats) ('income|${c.$2}', '${c.$1} ${catLabel(c.$2)} (${t('type_income')})'),
           ],
         ),
         const SizedBox(height: 12),

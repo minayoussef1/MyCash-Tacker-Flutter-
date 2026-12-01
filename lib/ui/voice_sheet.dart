@@ -295,7 +295,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     String? wname;
     if (curW != null) {
       for (final w in d.wallets) {
-        if (w.id == curW) wname = '${w.ico} ${w.name}';
+        if (w.id == curW) wname = '${w.ico} ${walletLabel(w.name)}';
       }
     }
 
@@ -399,11 +399,11 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                           Text(
                               items[i].needsPerson
                                   ? t('voice_need_person')
-                                  : (items[i].note.isNotEmpty ? items[i].note : items[i].cat),
+                                  : (items[i].note.isNotEmpty ? items[i].note : catLabel(items[i].cat)),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   color: items[i].needsPerson ? Sem.exp : p.text)),
-                          Text('${t('type_${items[i].type}')} • ${items[i].cat}',
+                          Text('${t('type_${items[i].type}')} • ${catLabel(items[i].cat)}',
                               style: TextStyle(fontSize: 12, color: p.mut)),
                         ],
                       ),
@@ -430,7 +430,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 _wOverride = v;
                 _walManual = true;
               }),
-              items: [for (final w in d.wallets) (w.id, '${w.ico} ${w.name}')],
+              items: [for (final w in d.wallets) (w.id, '${w.ico} ${walletLabel(w.name)}')],
             ),
             const SizedBox(height: 10),
           ],
@@ -499,7 +499,7 @@ class _ItemEditState extends State<_ItemEdit> {
         Seg<String>(
           value: _cat,
           onChanged: (v) => setState(() => _cat = v),
-          items: [for (final c in cats) (c.$2, '${c.$1} ${c.$2}')],
+          items: [for (final c in cats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
         ),
         const SizedBox(height: 16),
         GestureDetector(

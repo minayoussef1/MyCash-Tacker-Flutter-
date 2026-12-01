@@ -24,7 +24,7 @@ class TxRow extends StatelessWidget {
     final x = tx;
     final sign = signOf(x.type);
     final col = typeColor(x.type);
-    final title = x.cat.isNotEmpty ? x.cat : a.tr.t('type_${x.type}');
+    final title = x.cat.isNotEmpty ? catLabel(x.cat) : a.tr.t('type_${x.type}');
     final row = Row(
           children: [
             Container(

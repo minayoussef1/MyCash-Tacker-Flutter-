@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/finance.dart';
 import '../core/logic/report_logic.dart';
+import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -278,7 +279,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(e.key,
+                          child: Text(catLabel(e.key),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                         ),
@@ -439,7 +440,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         children: [
           Text(t('rep_sum_exp'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 6),
-          for (final e in cats.take(3)) line(e.key, fmtNum(e.value.round())),
+          for (final e in cats.take(3)) line(catLabel(e.key), fmtNum(e.value.round())),
           const SizedBox(height: 10),
           Text(t('rep_most'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 6),

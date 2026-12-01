@@ -6,6 +6,7 @@ import '../core/logic/finance.dart';
 import '../core/logic/home_logic.dart';
 import '../core/logic/plan_logic.dart';
 import '../core/logic/report_logic.dart' show monthName;
+import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/notify/reminders.dart';
 import '../core/state/app_state.dart';
@@ -224,7 +225,7 @@ class WeekCard extends ConsumerWidget {
             ? t('wk_less').replaceFirst('{p}', '${((1 - w.cur / w.prev) * 100).round()}')
             : t('wk_more').replaceFirst('{p}', '${((w.cur / w.prev - 1) * 100).round()}'));
       }
-      if (w.topCat != null) lines.add(t('wk_top').replaceFirst('{c}', w.topCat!));
+      if (w.topCat != null) lines.add(t('wk_top').replaceFirst('{c}', catLabel(w.topCat!)));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

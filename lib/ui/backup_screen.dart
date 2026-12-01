@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,14 +14,14 @@ import '../core/storage/backup.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
-import 'drive_backup_screen.dart';
+import 'backup_hub_screen.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
 
 void openBackup(BuildContext c) => Navigator.of(c)
-    .push(MaterialPageRoute<void>(builder: (_) => const BackupScreen()));
+    .push(MaterialPageRoute<void>(builder: (_) => const BackupHubScreen()));
 
 void openTransfer(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const TransferScreen()));
@@ -178,6 +179,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
+    final ar = a.tr.isAr;
     final d = ref.watch(appProvider);
     final autoOn = d.rest['autoBak'] == true;
     final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
@@ -191,103 +193,150 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
             children: [
-              _screenHeader(context, a, t('bk_title')),
-              _group(a, t('bk_section_data'), [
-                Text(
-                  t('bk_summary')
-                      .replaceFirst('{t}', '${d.tx.length}')
-                      .replaceFirst('{w}', '${d.wallets.length}'),
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.text),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  last == null ? t('bk_never') : t('bk_last').replaceFirst('{d}', last),
-                  style: TextStyle(fontSize: 13, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
-                ),
-                if (stale && d.tx.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(t('bk_stale'), style: TextStyle(fontSize: 12, color: p.mut)),
-                  ),
-                const SizedBox(height: 14),
-                _bigBtn(a, '💾 ${t('bk_file_save')}', _saveFile, primary: true),
-                _bigBtn(a, '📂 ${t('bk_file_pick')}', _pickFile),
-                Text(t('bk_file_hint'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
-                const SizedBox(height: 14),
-                _bigBtn(a, a.tr.isAr ? '☁️ نسخ واسترجاع من جوجل درايف' : '☁️ Back up / restore with Google Drive',
-                    () => openDriveBackup(context)),
-                if (_hasPrev) ...[
-                  const SizedBox(height: 12),
-                  _bigBtn(a, t('bk_undo'), () async {
-                    final x = await Backup.readPrev();
-                    if (x == null) return;
-                    ref.read(appProvider.notifier).restoreData(x);
-                    if (mounted) _toast(t('bk_undo_done'));
-                  }),
-                ],
-              ]),
-              _group(a, t('bk_section_auto'), [
-                Row(
+              _screenHeader(context, a, ar ? 'نسخ واسترجاع من الجهاز' : 'Back up or restore from device'),
+              _iosHdr(a, t('bk_section_data')),
+              IosCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t('bk_auto'), style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                          Text(t('bk_auto_sub'), style: TextStyle(fontSize: 12, color: p.mut)),
-                        ],
+                    Text(
+                      t('bk_summary')
+                          .replaceFirst('{t}', '${d.tx.length}')
+                          .replaceFirst('{w}', '${d.wallets.length}'),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.text),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      last == null ? t('bk_never') : t('bk_last').replaceFirst('{d}', last),
+                      style: TextStyle(fontSize: 13, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
+                    ),
+                    if (stale && d.tx.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(t('bk_stale'), style: TextStyle(fontSize: 12, color: p.mut)),
                       ),
-                    ),
-                    IosSwitch(value: autoOn, onChanged: (v) => ref.read(appProvider.notifier).setRest('autoBak', v),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                _bigBtn(a, t('bk_now'), () async {
-                  final ok = await Backup.saveAuto(ref.read(appProvider));
-                  await _refresh();
-                  if (ok) _toast(t('bk_saved'));
-                }),
-                if (_autos.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(t('bk_none'), textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
-                  ),
-                for (final b in _autos)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: p.inp,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: p.line),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB',
-                              style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            final x = await Backup.readAuto(b.$1);
-                            if (x == null) {
-                              _toast(t('bk_invalid'));
-                              return;
-                            }
-                            if (!mounted) return;
-                            await confirmAndRestore(context, ref, x);
-                            await _refresh();
-                          },
-                          child: Text(t('bk_restore_item')),
-                        ),
-                      ],
-                    ),
+              ),
+              IosGroup(rows: [
+                IosRow(
+                  icon: CupertinoIcons.square_arrow_up,
+                  color: const Color(0xFF007AFF),
+                  label: t('bk_file_save'),
+                  onTap: _saveFile,
+                ),
+                IosRow(
+                  icon: CupertinoIcons.square_arrow_down,
+                  color: const Color(0xFF34C759),
+                  label: t('bk_file_pick'),
+                  onTap: _pickFile,
+                ),
+                if (_hasPrev)
+                  IosRow(
+                    icon: CupertinoIcons.arrow_uturn_left,
+                    color: const Color(0xFFFF9500),
+                    label: t('bk_undo').replaceFirst('↩️ ', ''),
+                    onTap: () async {
+                      final x = await Backup.readPrev();
+                      if (x == null) return;
+                      ref.read(appProvider.notifier).restoreData(x);
+                      if (mounted) _toast(t('bk_undo_done'));
+                    },
                   ),
               ]),
+              _iosFoot(a, t('bk_file_hint')),
+              _iosHdr(a, t('bk_section_auto')),
+              IosGroup(rows: [
+                _SwitchRow(
+                  title: t('bk_auto'),
+                  sub: t('bk_auto_sub'),
+                  value: autoOn,
+                  onChanged: (v) => ref.read(appProvider.notifier).setRest('autoBak', v),
+                ),
+                IosRow(
+                  icon: CupertinoIcons.clock,
+                  color: const Color(0xFF5856D6),
+                  label: t('bk_now'),
+                  onTap: () async {
+                    final ok = await Backup.saveAuto(ref.read(appProvider));
+                    await _refresh();
+                    if (ok) _toast(t('bk_saved'));
+                  },
+                ),
+              ]),
+              if (_autos.isEmpty)
+                _iosFoot(a, t('bk_none'))
+              else
+                IosGroup(rows: [
+                  for (final b in _autos)
+                    IosRow(
+                      icon: CupertinoIcons.doc_text,
+                      color: const Color(0xFF8E8E93),
+                      label: '${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB',
+                      value: t('bk_restore_item'),
+                      onTap: () async {
+                        final x = await Backup.readAuto(b.$1);
+                        if (x == null) {
+                          _toast(t('bk_invalid'));
+                          return;
+                        }
+                        if (!mounted) return;
+                        await confirmAndRestore(context, ref, x);
+                        await _refresh();
+                      },
+                    ),
+                ]),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+Widget _iosHdr(AppScope a, String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut)),
+    );
+
+Widget _iosFoot(AppScope a, String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Text(text, style: TextStyle(fontSize: 12.5, height: 1.6, color: a.pal.mut)),
+    );
+
+/// صف iOS فيه عنوان وسطر صغير تحته وسويتش في الآخر
+class _SwitchRow extends StatelessWidget {
+  final String title, sub;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _SwitchRow({required this.title, required this.sub, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0xFF34C759), borderRadius: BorderRadius.circular(7)),
+            child: const Icon(CupertinoIcons.arrow_2_circlepath, size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut)),
+              ],
+            ),
+          ),
+          IosSwitch(value: value, onChanged: onChanged),
+        ],
       ),
     );
   }

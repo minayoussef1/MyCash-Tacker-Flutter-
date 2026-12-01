@@ -148,7 +148,7 @@ List<RemItem> remItems(AppData d, Tr tr, DateTime now) {
       final w = _at(ds, 9, 0);
       if (w.isAfter(now) && w.isBefore(end)) {
         out.add(RemItem('mb$ds', tr.t('rem_month_bills'),
-            plan.bills.map((b) => b.name).join('، '), w, 'bills', ''));
+            plan.bills.map((b) => b.name).join(tr.isAr ? '، ' : ', '), w, 'bills', ''));
       }
     }
   }

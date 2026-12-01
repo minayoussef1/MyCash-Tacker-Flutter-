@@ -1,4 +1,5 @@
 import '../i18n/strings.dart';
+import '../models/cats.dart';
 import '../models/models.dart';
 import '../util/format.dart';
 import 'commit_logic.dart';
@@ -115,7 +116,7 @@ Tip getTip({
     if (x.type == 'expense') spentBy[x.cat] = (spentBy[x.cat] ?? 0) + x.amt;
   }
   final ov = [for (final e in plan.budgets.entries) if ((spentBy[e.key] ?? 0) > e.value) e.key];
-  if (ov.isNotEmpty) return Tip('🚧', t('tip_budget').replaceFirst('{c}', ov.join(', ')));
+  if (ov.isNotEmpty) return Tip('🚧', t('tip_budget').replaceFirst('{c}', ov.map((k) => catLabel(k, tr.lang)).join(', ')));
   final td0 = isoDay(now);
   final lb = [
     for (final b in plan.bills)
@@ -146,7 +147,7 @@ Tip getTip({
       : (spentBy.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first;
   if (top != null && s.expense > 0 && top.value / s.expense > .4) {
     pool.add(Tip('📊',
-        t('tip_top').replaceFirst('{c}', top.key).replaceFirst('{p}', '${(top.value / s.expense * 100).round()}')));
+        t('tip_top').replaceFirst('{c}', catLabel(top.key, tr.lang)).replaceFirst('{p}', '${(top.value / s.expense * 100).round()}')));
   }
   if (openOf('borrow', d.tx).isNotEmpty) pool.add(Tip('⚖️', t('tip_debts')));
   if (openOf('loan', d.tx).isNotEmpty) pool.add(Tip('🤝', t('tip_loans')));

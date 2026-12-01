@@ -4,6 +4,9 @@ import '../logic/commit_logic.dart';
 import '../notify/reminders.dart';
 import '../logic/plan_logic.dart';
 import '../models/models.dart';
+import '../sms/bank_sms.dart';
+import '../sms/bill_sms.dart';
+import '../sms/sms_inbox.dart';
 import '../util/format.dart';
 import '../storage/store.dart';
 
@@ -55,6 +58,192 @@ class AppNotifier extends StateNotifier<AppData> {
   void setRest(String k, dynamic v) =>
       _set(state.copyWith(rest: {...state.rest, k: v}));
   void addTxs(List<Tx> l) => _set(state.copyWith(tx: [...state.tx, ...l]));
+
+  // ---- رسائل البنك والمحفظة (محلي بالكامل، مفيش أي حاجة بتطلع من الجهاز) ----
+
+  void setSmsOn(bool v) => setRest('smsOn', v);
+
+  /// المصادر اللي المستخدم اختارها: اسم المرسل ونوعه.
+  void setSmsSources(List<SmsSource> list) =>
+      setRest('smsSenders', [for (final s in list) s.toJson()]);
+
+  void addSmsSource(SmsSource s) {
+    final list = SmsInbox.sources(state)
+        .where((e) => e.name.toLowerCase() != s.name.toLowerCase())
+        .toList();
+    setSmsSources([...list, s]);
+  }
+
+  void delSmsSource(String name) => setSmsSources(
+      SmsInbox.sources(state).where((e) => e.name != name).toList());
+
+  void setSmsSourceType(String name, String type) => setSmsSources([
+        for (final e in SmsInbox.sources(state))
+          e.name == name ? SmsSource(e.name, type) : e
+      ]);
+
+  void _smsSeenPush(List<String> ids, Set<String> seen) {
+    final all = [...seen, ...ids];
+    final capped = all.length > SmsInbox.maxSeen
+        ? all.sublist(all.length - SmsInbox.maxSeen)
+        : all;
+    setRest('smsSeen', capped);
+  }
+
+  /// بتضيف عناصر للانتظار بعد ما تشيل المكرر.
+  /// الحركات بتتعلّم "مقروءة" على طول، والفواتير لأ: لازم المستخدم يأكدها أو يتجاهلها.
+  int _smsQueue(List<SmsPending> items, {required bool markSeen}) {
+    if (items.isEmpty) return 0;
+    final seen = <String>{...SmsInbox.seen(state)};
+    final pend = SmsInbox.pending(state);
+    final have = {for (final p in pend) p.pid};
+    final add = <SmsPending>[];
+    for (final it in items) {
+      if (seen.contains(it.pid) || have.contains(it.pid)) continue;
+      add.add(it);
+      have.add(it.pid);
+    }
+    if (add.isEmpty) return 0;
+    final all = [...add, ...pend]..sort((a, b) => b.when.compareTo(a.when));
+    setRest('smsPending', [for (final p in all) p.toJson()]);
+    if (markSeen) _smsSeenPush([for (final a in add) a.pid], seen);
+    return add.length;
+  }
+
+  int smsAdd(List<BankSms> items) =>
+      _smsQueue([for (final b in items) SmsPending.tx(b)], markSeen: true);
+
+  int smsAddBills(List<BillSms> items) =>
+      _smsQueue([for (final b in items) SmsPending.bill(b)], markSeen: false);
+
+  void smsDrop(String pid) => setRest('smsPending',
+      [for (final p in SmsInbox.pending(state)) if (p.pid != pid) p.toJson()]);
+
+  /// تجاهل: بيتشال من الانتظار وبيتفتكر عشان ما يرجعش تاني.
+  void smsDismiss(String pid) {
+    smsDrop(pid);
+    _smsSeenPush([pid], SmsInbox.seen(state));
+  }
+
+  /// تأكيد فاتورة: بقت فاتورة حقيقية في قائمة الفواتير.
+  bool smsConfirmBill(String pid) {
+    final hit =
+        SmsInbox.pending(state).where((p) => p.pid == pid && p.bill != null).toList();
+    if (hit.isEmpty) return false;
+    billFromSms(hit.first.bill!);
+    smsDismiss(pid);
+    return true;
+  }
+
+  void smsClear() => setRest('smsPending', const []);
+
+  /// فاتورة جاية من رسالة: بتتضاف مرة واحدة لكل خط، ولو الرسالة اتكررت
+  /// بيتحدّث المبلغ والميعاد بدل ما تتحط فاتورة تانية.
+  /// بترجع true لو دي أول مرة.
+  bool billFromSms(BillSms b) {
+    final list = _maps('bills');
+    final name = '${b.title} · ${b.line}';
+    final json = Bill(b.id, name, b.amount, b.due.day).toJson();
+    var found = false;
+    final out = <Map<String, dynamic>>[];
+    for (final m in list) {
+      if ('${m['id']}' == b.id) {
+        out.add({...m, ...json});
+        found = true;
+      } else {
+        out.add(m);
+      }
+    }
+    if (!found) out.add(json);
+    setRest('bills', out);
+    final meta = state.rest['billSms'];
+    final map = meta is Map ? Map<String, dynamic>.from(meta) : <String, dynamic>{};
+    map[b.id] = {
+      'due': isoDay(b.due),
+      'days': b.days,
+      'amt': b.amount,
+      'at': DateTime.now().millisecondsSinceEpoch,
+    };
+    setRest('billSms', map);
+    return !found;
+  }
+
+  /// اختيار مصدر رصيد المحفظة (ALEXBANK / VF Cash).
+  void setWalletSource(String walletId, String? src) {
+    final m = state.rest['walletSrc'];
+    final map = m is Map ? Map<String, dynamic>.from(m) : <String, dynamic>{};
+    if (src == null || src.isEmpty) {
+      map.remove(walletId);
+    } else {
+      map[walletId] = src;
+    }
+    setRest('walletSrc', map);
+  }
+
+  void _smsAnchor(String walletId, num amt, int ts, String id) {
+    final m = state.rest['balAnchor'];
+    final map = m is Map ? Map<String, dynamic>.from(m) : <String, dynamic>{};
+    map[walletId] = {'amt': amt, 'ts': ts, 'id': id};
+    setRest('balAnchor', map);
+  }
+
+  void _smsNote(String walletId, num? diff) {
+    final m = state.rest['balNote'];
+    final map = m is Map ? Map<String, dynamic>.from(m) : <String, dynamic>{};
+    if (diff == null) {
+      map.remove(walletId);
+    } else {
+      map[walletId] = {'diff': diff, 'at': DateTime.now().millisecondsSinceEpoch};
+    }
+    setRest('balNote', map);
+  }
+
+  /// ربط رقم حساب بمحفظة عشان الرسائل الجاية تختارها لوحدها.
+  void smsMap(String? account, String walletId) {
+    if (account == null || account.isEmpty || walletId.isEmpty) return;
+    final m = state.rest['smsAcct'];
+    final map = m is Map ? Map<String, dynamic>.from(m) : <String, dynamic>{};
+    map[account] = walletId;
+    setRest('smsAcct', map);
+  }
+
+  /// تحويل رسالة معلّقة لمعاملة عادية بعد ما المستخدم يأكدها.
+  void smsCommit(String id, {
+    required String cat,
+    String note = '',
+    String? walletId,
+    num? amount,
+  }) {
+    final hit = SmsInbox.pending(state)
+        .where((p) => p.kind == 'tx' && p.tx != null && p.tx!.id == id)
+        .toList();
+    if (hit.isEmpty) return;
+    final item = hit.first;
+    final b = item.tx!;
+    final expected = walletId == null ? null : SmsInbox.bankBalance(state, walletId);
+    final now = DateTime.now();
+    addTx(Tx(
+      id: '${now.millisecondsSinceEpoch}',
+      type: b.txType,
+      cat: cat,
+      amt: amount ?? b.amount,
+      note: note.isEmpty ? (b.party ?? '') : note,
+      date: isoDay(b.when),
+      t: b.when.millisecondsSinceEpoch,
+      w: walletId,
+      extra: {'sms': b.id},
+    ));
+    if (walletId != null) {
+      smsMap(b.account, walletId);
+      setWalletSource(walletId, b.source);
+    }
+    if (walletId != null && b.balance != null) {
+      final diff = b.balance! - (expected ?? b.balance!);
+      _smsNote(walletId, diff.abs() < .5 ? null : diff);
+      _smsAnchor(walletId, b.balance!, b.when.millisecondsSinceEpoch, b.id);
+    }
+    smsDismiss(item.pid);
+  }
 
   // ---- الخطة: ميزانيات، فواتير، أهداف ----
   void setBudget(String cat, num? v) {

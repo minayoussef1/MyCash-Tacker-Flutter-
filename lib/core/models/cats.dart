@@ -49,3 +49,42 @@ Color typeColor(String type) {
       return Sem.rep;
   }
 }
+
+/// لغة العرض الحالية — بتتظبط من main قبل بناء الشجرة، عشان الأسماء المخزّنة
+/// بالعربي (زي أسماء الفئات والمحافظ) تتعرض بالإنجليزي في الوضع الإنجليزي.
+String displayLang = 'ar';
+
+const Map<String, String> _enCatLabels = {
+  'أكل': 'Food',
+  'مواصلات': 'Transport',
+  'فواتير': 'Bills',
+  'تسوق': 'Shopping',
+  'صحة': 'Health',
+  'ترفيه': 'Entertainment',
+  'تعليم': 'Education',
+  'أخرى': 'Other',
+  'مرتب': 'Salary',
+  'شغل إضافي': 'Side job',
+  'هدية': 'Gift',
+  'الديون': 'Debts',
+  'سلفة': 'Loan',
+  'استرداد': 'Refund',
+  'عشور': 'Tithe',
+  'زكاة': 'Zakat',
+};
+
+const Map<String, String> _enWalletLabels = {
+  'كاش': 'Cash',
+  'حساب بنكي': 'Bank account',
+  'فودافون كاش': 'Vodafone Cash',
+  'بطاقة': 'Card',
+};
+
+/// اسم الفئة للعرض. القيمة المخزّنة في الداتابيز بتفضل زي ما هي،
+/// وأي اسم كتبه المستخدم بنفسه بيرجع زي ما هو.
+String catLabel(String name, [String? lang]) =>
+    (lang ?? displayLang) == 'en' ? (_enCatLabels[name] ?? name) : name;
+
+/// نفس الفكرة لأسماء المحافظ.
+String walletLabel(String name, [String? lang]) =>
+    (lang ?? displayLang) == 'en' ? (_enWalletLabels[name] ?? name) : name;

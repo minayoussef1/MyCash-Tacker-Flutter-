@@ -495,7 +495,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               style: TextStyle(color: a.pal.text, fontSize: 15),
               items: [
                 for (final w in ws)
-                  DropdownMenuItem(value: w.id, child: Text('${w.ico} ${w.name}')),
+                  DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
               ],
               onChanged: (x) => f(x ?? v ?? ws.first.id),
             ),
@@ -694,7 +694,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           a,
                           Text(catIconStr, style: const TextStyle(fontSize: 20)),
                           t('category'),
-                          Text(_cat.isEmpty ? t('pick_cat') : _cat,
+                          Text(_cat.isEmpty ? t('pick_cat') : catLabel(_cat),
                               style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
                           onTap: () => showAppSheet(
                             context,
@@ -715,7 +715,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                                     Navigator.pop(context);
                                     setState(() => _cat = v);
                                   },
-                                  items: [for (final c in cats) (c.$2, '${c.$1} ${c.$2}')],
+                                  items: [for (final c in cats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
                                 ),
                               ],
                             ),
@@ -726,7 +726,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           a,
                           Icon(Icons.account_balance_wallet_rounded, size: 20, color: p.mut),
                           t('wallet'),
-                          Text(wObj == null ? '' : '${wObj.ico} ${wObj.name}',
+                          Text(wObj == null ? '' : '${wObj.ico} ${walletLabel(wObj.name)}',
                               style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
                           onTap: () => showAppSheet(
                             context,
@@ -747,7 +747,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                                     Navigator.pop(context);
                                     setState(() => _w = v);
                                   },
-                                  items: [for (final w in ws) (w.id, '${w.ico} ${w.name}')],
+                                  items: [for (final w in ws) (w.id, '${w.ico} ${walletLabel(w.name)}')],
                                 ),
                               ],
                             ),
@@ -835,7 +835,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                               Text(w.ico, style: const TextStyle(fontSize: 20)),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: Text(w.name,
+                                child: Text(walletLabel(w.name),
                                     style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
                               ),
                               SizedBox(
@@ -941,7 +941,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Text(
-                          '${t('type_${qkr.type}')} • ${qkr.cat} • ${fmtNum(qkr.amt)} $cur',
+                          '${t('type_${qkr.type}')} • ${catLabel(qkr.cat)} • ${fmtNum(qkr.amt)} $cur',
                           style: TextStyle(fontSize: 12, color: a.acc[0]),
                         ),
                       ),

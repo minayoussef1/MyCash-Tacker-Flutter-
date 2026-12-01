@@ -10,6 +10,7 @@ import 'core/state/app_state.dart';
 import 'core/storage/backup.dart';
 import 'core/storage/profiles.dart';
 import 'core/storage/store.dart';
+import 'core/models/cats.dart';
 import 'core/models/models.dart';
 import 'core/security/app_lock.dart';
 import 'core/theme/app_scope.dart';
@@ -81,6 +82,7 @@ class MyCashApp extends ConsumerWidget {
         if (key == 'auto') key = b == Brightness.dark ? 'glass' : 'glasslight';
         var pal = Pal.resolve(key, b);
         if (lg == 'tinted' && pal.glassy) pal = pal.tint();
+        displayLang = tr.lang;
         return AppScope(
           pal: pal,
           tr: tr,

@@ -241,7 +241,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final p = a.pal;
     final sign = signOf(x.type);
     final col = typeColor(x.type);
-    final title = x.cat.isNotEmpty ? x.cat : a.tr.t('type_${x.type}');
+    final title = x.cat.isNotEmpty ? catLabel(x.cat) : a.tr.t('type_${x.type}');
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: () => _confirmDelete(x),

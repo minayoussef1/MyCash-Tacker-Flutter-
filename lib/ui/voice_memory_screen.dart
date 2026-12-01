@@ -31,7 +31,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
 
     String walletName(dynamic id) {
       for (final w in d.wallets) {
-        if (w.id == id) return '${w.ico} ${w.name}';
+        if (w.id == id) return '${w.ico} ${walletLabel(w.name)}';
       }
       return '?';
     }
@@ -106,7 +106,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                       for (final e in vl.entries)
                         wordRow(
                           e.key,
-                          '${catIcon('${_map(e.value)['cat']}')} ${_map(e.value)['cat']} · ${t('type_${_map(e.value)['type'] ?? 'expense'}')}',
+                          '${catIcon('${_map(e.value)['cat']}')} ${catLabel('${_map(e.value)['cat']}')} · ${t('type_${_map(e.value)['type'] ?? 'expense'}')}',
                           () {
                             final m = {...vl}..remove(e.key);
                             n.setRest('vlearn', m);

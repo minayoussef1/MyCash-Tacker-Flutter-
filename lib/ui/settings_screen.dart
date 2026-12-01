@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models/models.dart';
 import '../core/notify/reminders.dart';
+import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
@@ -22,6 +23,7 @@ import 'voice_memory_screen.dart';
 import 'kit.dart';
 import 'plan_screen.dart';
 import 'reminders_screen.dart';
+import 'sms_screen.dart';
 import 'salary_screen.dart';
 import 'stack_menu.dart';
 import 'wallets_screen.dart';
@@ -46,6 +48,7 @@ class SettingsScreen extends ConsumerWidget {
     final stale = d.tx.isNotEmpty && (lastDt == null || DateTime.now().difference(lastDt).inDays > 14);
     final vmCount = (d.rest['vlearn'] is Map ? (d.rest['vlearn'] as Map).length : 0) +
         (d.rest['vlearnW'] is Map ? (d.rest['vlearnW'] as Map).length : 0);
+    final smsPend = SmsInbox.pending(d).length;
     final mode = s.theme == 'auto' ? 'auto' : ((s.theme == 'dark' || s.theme == 'glass') ? 'dark' : 'light');
     final profName = ps.current.name.isEmpty ? t('prof_me') : ps.current.name;
 
@@ -125,6 +128,13 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => openBackup(context),
           ),
           IosRow(
+            icon: CupertinoIcons.chat_bubble_text_fill,
+            color: const Color(0xFF34C759),
+            label: t('sms_title'),
+            value: smsPend == 0 ? '' : '$smsPend',
+            onTap: () => openBankSms(context),
+          ),
+          IosRow(
             icon: CupertinoIcons.device_phone_portrait,
             color: const Color(0xFF5856D6),
             label: t('set_transfer'),
@@ -174,7 +184,7 @@ class SettingsScreen extends ConsumerWidget {
                       Navigator.pop(context);
                       ref.read(appProvider.notifier).setLang(v);
                     },
-                    items: const [('ar', 'العربية'), ('en', 'English')],
+                    items: [('ar', s.lang == 'en' ? 'Arabic' : 'العربية'), ('en', 'English')],
                   ),
                 ],
               ),

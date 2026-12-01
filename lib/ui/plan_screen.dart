@@ -509,7 +509,7 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.cat,
+                Text(catLabel(widget.cat),
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                 Text(
                     '${a.tr.t('spent')} ${fmtNum(widget.spent)} ${widget.cur}${lim != null ? ' · ${(r * 100).round()}%' : ''}',
@@ -788,7 +788,7 @@ class PlanCards extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('${catIcon(e.key)} ${e.key}',
+                              Text('${catIcon(e.key)} ${catLabel(e.key)}',
                                   style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
                               Text('${fmtNum(sp)} / ${fmtNum(e.value)}',
                                   style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/finance.dart';
+import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -11,7 +12,9 @@ import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
-const _quick = [('💵', 'كاش'), ('🏦', 'حساب بنكي'), ('📱', 'فودافون كاش'), ('💳', 'بطاقة')];
+const _quickAr = [('💵', 'كاش'), ('🏦', 'حساب بنكي'), ('📱', 'فودافون كاش'), ('💳', 'بطاقة')];
+const _quickEn = [('💵', 'Cash'), ('🏦', 'Bank account'), ('📱', 'Vodafone Cash'), ('💳', 'Card')];
+List<(String, String)> _quickFor(bool ar) => ar ? _quickAr : _quickEn;
 const _cardKeys = ['blue', 'teal', 'green', 'purple', 'pink', 'orange'];
 
 void _toast(BuildContext c, String m) =>
@@ -108,7 +111,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final q in _quick)
+              for (final q in _quickFor(a.tr.isAr))
                 GestureDetector(
                   onTap: () => add(q.$1, q.$2),
                   child: Container(
@@ -145,7 +148,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
-            child: Text('${w.ico} ${w.name}',
+            child: Text('${w.ico} ${walletLabel(w.name)}',
                 style: TextStyle(
                     fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
           ),
@@ -297,7 +300,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                                     Text(w.ico, style: const TextStyle(fontSize: 26)),
                                     const SizedBox(width: 10),
                                     Expanded(
-                                      child: Text(w.name,
+                                      child: Text(walletLabel(w.name),
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                               color: Colors.white,
@@ -388,7 +391,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                         Text(w.ico, style: const TextStyle(fontSize: 22)),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(w.name,
+                          child: Text(walletLabel(w.name),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, color: p.text)),
                         ),
@@ -439,7 +442,7 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
             style: TextStyle(color: a.pal.text, fontSize: 15),
             items: [
               for (final w in widget.wallets)
-                DropdownMenuItem(value: w.id, child: Text('${w.ico} ${w.name}')),
+                DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
             ],
             onChanged: (x) => f(x ?? v),
           ),

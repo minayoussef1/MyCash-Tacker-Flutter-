@@ -1,4 +1,5 @@
 import '../i18n/strings.dart';
+import '../models/cats.dart';
 import '../models/models.dart';
 import 'finance.dart';
 
@@ -92,7 +93,7 @@ String? budgetWarning(AppData d, Tr tr, String type, String cat) {
       sp += x.amt;
     }
   }
-  if (sp > lim) return tr.t('bud_over').replaceFirst('{c}', cat);
-  if (sp >= lim * .8) return tr.t('bud_near').replaceFirst('{c}', cat);
+  if (sp > lim) return tr.t('bud_over').replaceFirst('{c}', catLabel(cat, tr.lang));
+  if (sp >= lim * .8) return tr.t('bud_near').replaceFirst('{c}', catLabel(cat, tr.lang));
   return null;
 }

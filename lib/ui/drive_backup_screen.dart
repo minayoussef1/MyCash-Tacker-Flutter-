@@ -383,12 +383,11 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                         ),
                       for (final f in _files)
                         Container(
-                          margin: const EdgeInsets.only(bottom: 8),
+                          margin: const EdgeInsets.only(bottom: 6),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: p.inp,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: p.line),
+                            color: iosSurfaceOf(p),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             children: [

@@ -11,6 +11,7 @@ import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/logic/plan_logic.dart';
+import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -24,6 +25,7 @@ import 'ios_list.dart';
 import 'kit.dart';
 import 'plan_screen.dart';
 import 'reminders_screen.dart';
+import 'sms_home_banner.dart';
 import 'stack_group.dart';
 import 'stack_menu.dart';
 import 'tx_row.dart';
@@ -166,7 +168,7 @@ class HomeScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}، '
+                    '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}${a.tr.isAr ? '، ' : ', '}'
                     '${s.name.isEmpty ? t('friend') : s.name} 👋',
                     style: TextStyle(
                         fontSize: 17, fontWeight: FontWeight.w800, color: p.text),
@@ -201,7 +203,7 @@ class HomeScreen extends ConsumerWidget {
                     for (final w in d.wallets)
                       (
                         w.ico,
-                        w.name,
+                        walletLabel(w.name),
                         fmtNum(walletBalance(w, d.tx, d.wallets.first.id).round()),
                       ),
                   ],
@@ -214,6 +216,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
+        const SmsHomeBanner(),
         // الستاكس على طول تحت الهيرو
         Padding(
           padding: const EdgeInsets.only(bottom: 4),

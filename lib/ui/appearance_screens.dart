@@ -347,7 +347,7 @@ class FontScreen extends ConsumerWidget {
                     children: [
                       Text(name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
                       const SizedBox(height: 4),
-                      Text(ok ? 'أبجد هوز حطي 1234 My Cash' : t('font_missing'),
+                      Text(ok ? (a.tr.isAr ? 'أبجد هوز حطي 1234 My Cash' : 'The quick brown fox 1234 My Cash') : t('font_missing'),
                           style: TextStyle(
                               fontSize: 18,
                               color: p.mut,
