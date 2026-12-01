@@ -25,5 +25,8 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
+          # سطر واحد زايد: جيت هاب بيرفض أي push فيه تعديل على ملفات
+          # .github/workflows لو التوكين بتاع الأكشنز، فبنشيلهم من الكوميت
+          git reset -q -- .github
           git commit -m "Consolidate phase zips into source files"
           git push
