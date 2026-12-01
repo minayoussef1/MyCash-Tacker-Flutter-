@@ -104,10 +104,20 @@ jobs:
         run: |
           mkdir -p ~/.android
           echo "$KS" | base64 -d > ~/.android/debug.keystore
+          ls -l ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name|SHA1|SHA256"
+          KS_SHA1=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep "SHA1:" | head -1 | awk '{print $2}')
+          test "$KS_SHA1" = "2F:A3:B9:58:01:8C:30:04:8C:36:03:FC:0E:7C:48:52:6E:15:23:45" || { echo "KEYSTORE SHA1 MISMATCH: $KS_SHA1"; exit 1; }
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
 
       - run: flutter build apk --release
+
+      - name: Print APK signing certificate
+        run: |
+          grep -n "signingConfig" android/app/build.gradle* || true
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          $AS verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -i "SHA-1\|SHA-256"
 
       - name: Publish APK to release (tag latest)
         env:
