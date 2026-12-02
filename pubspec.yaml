@@ -35,6 +35,11 @@ dependencies:
   workmanager: 0.10.10
   # صف تنبيه توفير البطارية في شاشة درايف (استثناء الخلفية + فتح إعدادات التطبيق)
   permission_handler: 12.0.3
+  # معرفة نوع الشبكة (واي فاي/بيانات) لمفتاح "النسخ على بيانات الموبايل"
+  # مثبّتة على 7.3.1: نسخة 7.3.2 بتسحب nm ^0.6.0 اللي بتطلب dbus ^0.8.0، وده بيتعارض
+  # مع flutter_local_notifications_linux ^6.0.0 (dbus ^0.7.8). الكود والأندرويد نفسهم
+  # حرفيًا في النسختين — الفرق الوحيد هو قيد dbus.
+  connectivity_plus: 7.3.1
 
 dependency_overrides:
   # flutter_secure_storage_windows 4.2+ بيطلب win32 ^6 برضه، فبنثبت 4.1.0 (win32 ^5.5.4)
