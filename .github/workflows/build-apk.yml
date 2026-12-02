@@ -34,24 +34,6 @@ jobs:
           fi
           sed -i 's/android:label="[^"]*"/android:label="MyCash: Tracker"/' android/app/src/main/AndroidManifest.xml
 
-      - name: Launcher icon (PNG only)
-        run: |
-          if [ ! -d assets/branding ]; then
-            echo "no branding assets - keeping flutter default icon"
-            exit 0
-          fi
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            src="assets/branding/mipmap-$d/ic_launcher.png"
-            dst="android/app/src/main/res/mipmap-$d"
-            if [ -f "$src" ] && [ -d "$dst" ]; then
-              cp "$src" "$dst/ic_launcher.png"
-              cp "$src" "$dst/ic_launcher_round.png"
-              echo "icon $d"
-            else
-              echo "skip $d (missing source or res dir)"
-            fi
-          done
-
       - name: Android native patches (mic, notifications, desugaring)
         run: |
           python3 - <<'PY'
@@ -128,3 +110,9 @@ jobs:
         with:
           name: mycash-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Print APK signing certificate (read only)
+        run: |
+          echo "===== Signing certificate of the APK this build just produced ====="
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk
+          echo "===== End of certificate (compare SHA1 above with the OAuth client in Google Cloud) ====="
