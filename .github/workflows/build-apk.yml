@@ -114,5 +114,42 @@ jobs:
       - name: Print APK signing certificate (read only)
         run: |
           echo "===== Signing certificate of the APK this build just produced ====="
-          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk
-          echo "===== End of certificate (compare SHA1 above with the OAuth client in Google Cloud) ====="
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK"
+          else
+            echo "(apksigner not found - reading the APK v2 signing block directly)"
+            python3 - "$APK" <<'CERTPY'
+          import struct, sys, hashlib
+          data = open(sys.argv[1], 'rb').read()
+          eocd = data.rfind(b'PK\x05\x06')
+          cd_off = struct.unpack('<I', data[eocd+16:eocd+20])[0]
+          footer = data[cd_off-24:cd_off]
+          assert footer[8:] == b'APK Sig Block 42', 'no v2 signing block found'
+          size = struct.unpack('<Q', footer[:8])[0]
+          pos = cd_off - (size + 8) + 8
+          cert = None
+          while pos < cd_off - 24:
+              plen, pid = struct.unpack('<QI', data[pos:pos+12])
+              val = data[pos+12:pos+8+plen]
+              if pid == 0x7109871a:
+                  def lp(buf, p):
+                      n = struct.unpack('<I', buf[p:p+4])[0]
+                      return buf[p+4:p+4+n], p+4+n
+                  signers, _ = lp(val, 0)
+                  signer, _ = lp(signers, 0)
+                  sd, _ = lp(signer, 0)
+                  _, sp = lp(sd, 0)
+                  certs, _ = lp(sd, sp)
+                  cert, _ = lp(certs, 0)
+                  break
+              pos += 8 + plen
+          assert cert, 'no certificate in v2 block'
+          open('/tmp/apk-cert.der', 'wb').write(cert)
+          print('SHA-1:  ' + ':'.join(f'{b:02X}' for b in hashlib.sha1(cert).digest()))
+          print('SHA-256:' + ':'.join(f'{b:02X}' for b in hashlib.sha256(cert).digest()))
+          CERTPY
+            openssl x509 -inform DER -in /tmp/apk-cert.der -noout -subject
+          fi
+          echo "===== End of certificate - compare the SHA-1 with the Android OAuth client in Google Cloud (ignore colons and letter case) ====="
