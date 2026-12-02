@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:workmanager/workmanager.dart';
 
 import 'core/i18n/strings.dart';
 import 'core/notify/reminders.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/backup.dart';
+import 'core/storage/drive_auto.dart';
 import 'core/storage/profiles.dart';
 import 'core/storage/store.dart';
 import 'core/models/cats.dart';
@@ -30,6 +32,10 @@ Future<void> main() async {
   await Reminders.init();
   Reminders.syncSoon(data);
   unawaited(Backup.autoIfDue(data)); // نسخة تلقائية أسبوعية لو متفعّلة
+  try {
+    await Workmanager().initialize(driveAutoCallback);
+  } catch (_) {}
+  unawaited(DriveAuto.syncSchedule(data)); // جدولة نسخة درايف في الخلفية لو متفعّلة
   runApp(ProviderScope(
     overrides: [
       profilesProvider.overrideWith((ref) => ProfilesNotifier(ref, meta)),

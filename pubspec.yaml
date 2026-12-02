@@ -31,6 +31,10 @@ dependencies:
   # flutter_secure_storage 11 بيسحب win32 ^6 وده بيتعارض مع file_picker (win32 ^5)
   # فبنستخدم 10.3.4، ونفس الـ API (FlutterSecureStorage + read/write/delete) موجود فيها
   flutter_secure_storage: 10.3.4
+  # نسخة درايف التلقائية في الخلفية (WorkManager) - مفيش أي تعديل يدوي في android/
+  workmanager: 0.10.10
+  # صف تنبيه توفير البطارية في شاشة درايف (استثناء الخلفية + فتح إعدادات التطبيق)
+  permission_handler: 12.0.3
 
 dependency_overrides:
   # flutter_secure_storage_windows 4.2+ بيطلب win32 ^6 برضه، فبنثبت 4.1.0 (win32 ^5.5.4)

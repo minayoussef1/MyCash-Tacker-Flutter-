@@ -27,25 +27,45 @@ void openTransfer(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const TransferScreen()));
 
 /// تأكيد الاستبدال ثم الاسترجاع (مع نسخة أمان قبلها)
-Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData incoming) async {
+Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData incoming,
+    {DateTime? backupDate}) async {
   final a = AppScope.of(context);
   final t = a.tr.t;
   final cur = ref.read(appProvider);
+  final hasLocal = cur.tx.isNotEmpty;
+  final head = backupDate == null
+      ? t('bk_confirm_nodt').replaceFirst('{b}', '${incoming.tx.length}')
+      : t('bk_confirm_dt')
+          .replaceFirst('{dt}', isoDay(backupDate.toLocal()))
+          .replaceFirst('{b}', '${incoming.tx.length}');
+  final tail = hasLocal
+      ? t('bk_confirm_warn').replaceFirst('{a}', '${cur.tx.length}')
+      : t('bk_confirm_empty');
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: a.pal.panel,
-      content: Text(
-        t('bk_confirm')
-            .replaceFirst('{a}', '${cur.tx.length}')
-            .replaceFirst('{b}', '${incoming.tx.length}'),
-        style: TextStyle(color: a.pal.text, height: 1.6),
+      title: Row(
+        children: [
+          if (hasLocal) ...[
+            const Icon(CupertinoIcons.exclamationmark_triangle_fill,
+                size: 20, color: Sem.exp),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Text(t('bk_restore_title'),
+                style: TextStyle(color: a.pal.text, fontSize: 17)),
+          ),
+        ],
       ),
+      content: Text('$head $tail', style: TextStyle(color: a.pal.text, height: 1.6)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
         TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('bk_restore_btn'), style: const TextStyle(color: Sem.exp))),
+            child: Text(t('bk_restore_btn'),
+                style: TextStyle(
+                    color: hasLocal ? Sem.exp : a.acc[0], fontWeight: FontWeight.w700))),
       ],
     ),
   );

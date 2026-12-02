@@ -2,12 +2,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../core/state/app_state.dart';
 import '../core/storage/backup.dart';
 import '../core/storage/drive_auto.dart';
 import '../core/storage/drive_sync.dart';
-import '../core/security/app_lock.dart';
 import 'stack_menu.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
@@ -31,6 +31,10 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   String? _email;
   List<DriveFile> _files = [];
   bool _busy = false;
+  bool _notExempt = false;
+
+  /// تنبيه البطارية اترفض في الجلسة دي - مش هنرجّعه تاني فيها.
+  static bool _batDismissed = false;
 
   @override
   void initState() {
@@ -43,6 +47,19 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     if (!mounted) return;
     setState(() => _email = e);
     if (e != null) await _reload();
+    await _checkBattery();
+  }
+
+  /// هل التطبيق مستثنى من توفير البطارية؟ بيتحدّث بهدوء ومن غير ما يبوظ أي حاجة.
+  Future<void> _checkBattery() async {
+    try {
+      if (DriveAuto.freq(ref.read(appProvider)) == 'off') {
+        if (mounted && _notExempt) setState(() => _notExempt = false);
+        return;
+      }
+      final st = await Permission.ignoreBatteryOptimizations.status;
+      if (mounted) setState(() => _notExempt = !st.isGranted);
+    } catch (_) {}
   }
 
   String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
@@ -270,7 +287,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       }
       if (!mounted) return;
       setState(() => _busy = false);
-      await confirmAndRestore(context, ref, data);
+      await confirmAndRestore(context, ref, data,
+          backupDate: DateTime.tryParse(f.modified));
     } catch (_) {
       if (mounted) _toast(_s('فشل تحميل النسخة', 'Download failed'));
     } finally {
@@ -306,6 +324,83 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// كارت تحذير البطارية: صف هادي بزرارين وإخفاء لآخر الجلسة.
+  /// مبيوقفش أي حاجة وبيختفي تمامًا لما التطبيق يبقى مستثنى.
+  Widget _batteryCard(AppScope a) {
+    final p = a.pal;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      decoration: BoxDecoration(
+        color: a.pal.panel,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(CupertinoIcons.battery_25, size: 20, color: Sem.exp),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _s(
+                      'النسخ في الخلفية ممكن يتأخر بسبب توفير البطارية. اسمح للتطبيق يشتغل في الخلفية عشان النسخة تيجي في معادها. في بعض الأجهزة (شاومي/هواوي/أوبو) محتاج كمان تفعّل «التشغيل التلقائي» من إعدادات التطبيق.',
+                      'Background backups may be delayed by battery saving. Allow the app to run in the background so backups arrive on time. On some phones (Xiaomi/Huawei/OPPO) you also need to enable "Auto-launch" in the app settings.'),
+                  style: TextStyle(fontSize: 12.5, height: 1.6, color: p.text),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () async {
+                        try {
+                          await Permission.ignoreBatteryOptimizations.request();
+                        } catch (_) {}
+                        await _checkBattery();
+                      },
+                      child: Text(_s('اسمح بالخلفية', 'Allow background'),
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700, color: a.acc[0])),
+                    ),
+                    const SizedBox(width: 18),
+                    GestureDetector(
+                      onTap: () async {
+                        try {
+                          await openAppSettings();
+                        } catch (_) {}
+                        await _checkBattery();
+                      },
+                      child: Text(_s('إعدادات التطبيق', 'App settings'),
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700, color: a.acc[0])),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+              _batDismissed = true;
+              _notExempt = false;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(CupertinoIcons.xmark, size: 16, color: p.mut),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _btn(AppScope a, String label, VoidCallback? f, {bool primary = false}) => Padding(
@@ -444,15 +539,9 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     if (f == 'off') {
       await DriveAuto.clearPass();
       n.setRest('driveAuto', 'off');
+      await DriveAuto.syncSchedule(ref.read(appProvider));
+      await _checkBattery();
       if (mounted) _toast(_s('النسخ التلقائي اتقفل', 'Automatic backup is off'));
-      return;
-    }
-    if (!lockOn(ref.read(appProvider))) {
-      if (mounted) {
-        _toast(_s(
-            'لازم تفعّل قفل التطبيق (بصمة أو PIN) الأول من الإعدادات، أو تعمل نسخة يدوي.',
-            'Enable the app lock (fingerprint or PIN) first from settings, or back up manually.'));
-      }
       return;
     }
     var pass = await DriveAuto.savedPass();
@@ -475,6 +564,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       pass = p;
     }
     n.setRest('driveAuto', f);
+    await DriveAuto.syncSchedule(ref.read(appProvider));
+    await _checkBattery();
     if (mounted) _toast(_s('النسخ التلقائي اتفعّل', 'Automatic backup is on'));
     setState(() => _busy = true);
     try {
@@ -598,6 +689,10 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     ],
                   ),
                 ),
+                if (_notExempt &&
+                    !_batDismissed &&
+                    DriveAuto.freq(d) != 'off')
+                  _batteryCard(a),
                 const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
