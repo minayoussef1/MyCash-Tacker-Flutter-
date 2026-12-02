@@ -15,6 +15,7 @@ import 'plan_screen.dart' show openPlan;
 import 'stack_menu.dart';
 import 'stack_group.dart';
 import 'widgets.dart';
+import '../core/i18n/names.dart';
 
 void _toast(BuildContext c, String m) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
@@ -487,6 +488,48 @@ class SubsAlert extends ConsumerWidget {
 // =====================================================================
 // العمليات المتكررة
 // =====================================================================
+
+/// أيام الأسبوع المحفوظة في العملية المتكررة (1 = الاتنين ... 7 = الحد)
+List<int> _daysOf(dynamic v) {
+  if (v is! List) return <int>[];
+  final out = <int>[];
+  for (final x in v) {
+    final wd = x is num ? x.toInt() : (int.tryParse('$x') ?? 0);
+    if (wd >= 1 && wd <= 7 && !out.contains(wd)) out.add(wd);
+  }
+  out.sort();
+  return out;
+}
+
+String _daysLabel(List<int> days, String lang) =>
+    [for (final d in days) wdNames(lang, short: true)[d - 1]].join(' · ');
+
+Widget _wdChips(AppScope a, List<int> sel, void Function(int) onTap) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (var wd = 1; wd <= 7; wd++)
+          GestureDetector(
+            onTap: () => onTap(wd),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: sel.contains(wd)
+                    ? a.acc[0].withValues(alpha: .16)
+                    : a.pal.inp,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: sel.contains(wd) ? a.acc[0] : a.pal.line),
+              ),
+              child: Text(wdNames(a.tr.lang, short: true)[wd - 1],
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: sel.contains(wd) ? a.acc[0] : a.pal.text)),
+            ),
+          ),
+      ],
+    );
+
 class RecPage extends ConsumerWidget {
   const RecPage({super.key});
 
@@ -517,7 +560,10 @@ class RecPage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(r.name, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                      Text('${t('rec_day_line').replaceFirst('{d}', '${r.day}')} • ${catLabel(r.cat)}',
+                      Text(
+                          _daysOf(r.extra['days']).isNotEmpty
+                              ? '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_daysOf(r.extra['days']), a.tr.lang))} • ${catLabel(r.cat)}'
+                              : '${t('rec_day_line').replaceFirst('{d}', '${r.day}')} • ${catLabel(r.cat)}',
                           style: TextStyle(fontSize: 12, color: p.mut)),
                     ],
                   ),
@@ -546,6 +592,8 @@ class _RecAdd extends ConsumerStatefulWidget {
 
 class _RecAddState extends ConsumerState<_RecAdd> {
   String _key = 'expense|${kExpenseCats.first.$2}';
+  bool _week = false;
+  final List<int> _days = [];
   final _name = TextEditingController(), _amt = TextEditingController(), _day = TextEditingController();
 
   @override
@@ -561,7 +609,15 @@ class _RecAddState extends ConsumerState<_RecAdd> {
     final t = a.tr.t;
     final amt = parseAmount(_amt.text);
     final day = parseAmount(_day.text)?.toInt() ?? 0;
-    if (amt == null || amt <= 0 || day < 1 || day > 31) {
+    if (amt == null || amt <= 0) {
+      _toast(context, t('fill_all'));
+      return;
+    }
+    if (_week && _days.isEmpty) {
+      _toast(context, t('rec_days_err'));
+      return;
+    }
+    if (!_week && (day < 1 || day > 31)) {
       _toast(context, t('fill_all'));
       return;
     }
@@ -571,7 +627,11 @@ class _RecAddState extends ConsumerState<_RecAdd> {
     final nx = day > now.day ? now : DateTime(now.year, now.month + 1, 1);
     ref.read(appProvider.notifier).addRec(RecItem(
           'r${now.millisecondsSinceEpoch}', ty, cat,
-          _name.text.trim().isEmpty ? cat : _name.text.trim(), amt, day, ymOf(nx),
+          _name.text.trim().isEmpty ? cat : _name.text.trim(), amt,
+          _week ? 1 : day, ymOf(_week ? now : nx),
+          extra: _week
+              ? {'days': _days, 'from': isoDay(now), 'lastDay': ''}
+              : const {},
         ));
     Navigator.pop(context);
   }
@@ -595,6 +655,12 @@ class _RecAddState extends ConsumerState<_RecAdd> {
           ],
         ),
         const SizedBox(height: 12),
+        Seg<String>(
+          value: _week ? 'w' : 'm',
+          onChanged: (v) => setState(() => _week = v == 'w'),
+          items: [('m', t('rec_mode_month')), ('w', t('rec_mode_days'))],
+        ),
+        const SizedBox(height: 12),
         TextField(
           controller: _name,
           style: TextStyle(color: p.text),
@@ -611,17 +677,34 @@ class _RecAddState extends ConsumerState<_RecAdd> {
                 decoration: _dec(a, t('amount')),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: _day,
-                keyboardType: TextInputType.number,
-                style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-                decoration: _dec(a, t('rec_day')),
+            if (!_week) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _day,
+                  keyboardType: TextInputType.number,
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
+                  decoration: _dec(a, t('rec_day')),
+                ),
               ),
-            ),
+            ],
           ],
         ),
+        if (_week) ...[
+          const SizedBox(height: 12),
+          Text(t('rec_days_hint'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+          const SizedBox(height: 8),
+          _wdChips(a, _days, (wd) {
+            setState(() {
+              if (_days.contains(wd)) {
+                _days.remove(wd);
+              } else {
+                _days.add(wd);
+              }
+            });
+          }),
+        ],
         const SizedBox(height: 14),
         _btn(a, t('save'), _save),
       ],
@@ -641,12 +724,30 @@ class _RecEditState extends ConsumerState<_RecEdit> {
   late final _amt = TextEditingController(
       text: '${widget.rec.amt == widget.rec.amt.truncate() ? widget.rec.amt.toInt() : widget.rec.amt}');
   late final _day = TextEditingController(text: '${widget.rec.day}');
+  late List<int> _days = _daysOf(widget.rec.extra['days']);
 
   @override
   void dispose() {
     _amt.dispose();
     _day.dispose();
     super.dispose();
+  }
+
+  void _applyDays() {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final amt = parseAmount(_amt.text);
+    if (amt == null || amt <= 0) {
+      _toast(context, t('bad_amount'));
+      return;
+    }
+    if (_days.isEmpty) {
+      _toast(context, t('rec_days_err'));
+      return;
+    }
+    ref.read(appProvider.notifier).updateRecDays(widget.rec.id, amt, _days);
+    Navigator.pop(context);
+    _toast(context, t('updated'));
   }
 
   void _apply(bool now) {
@@ -668,6 +769,51 @@ class _RecEditState extends ConsumerState<_RecEdit> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
+    if (_days.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _title(a, '${widget.rec.type == 'income' ? '💰' : '🔁'} ${widget.rec.name}'),
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+                '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_days, a.tr.lang))} · ${t('rec_edit')}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.mut)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _amt,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
+            decoration: _dec(a, t('amount')),
+          ),
+          const SizedBox(height: 12),
+          Text(t('rec_days_hint'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+          const SizedBox(height: 8),
+          _wdChips(a, _days, (wd) {
+            setState(() {
+              if (_days.contains(wd)) {
+                _days.remove(wd);
+              } else {
+                _days.add(wd);
+              }
+            });
+          }),
+          const SizedBox(height: 14),
+          _btn(a, t('save'), _applyDays),
+          const SizedBox(height: 8),
+          _btn(a, '🗑 ${t('delete')}', () async {
+            final ok = await _confirm(context, t('rec_del_q'));
+            if (ok && mounted) {
+              ref.read(appProvider.notifier).delRec(widget.rec.id);
+              Navigator.pop(context);
+            }
+          }, primary: false, fg: Sem.exp),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

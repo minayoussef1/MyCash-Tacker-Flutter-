@@ -80,11 +80,143 @@ const Map<String, String> _enWalletLabels = {
   'بطاقة': 'Card',
 };
 
+const Map<String, Map<String, String>> _catL10n = {
+  'fr': {
+    'أكل': 'Alimentation',
+    'مواصلات': 'Transport',
+    'فواتير': 'Factures',
+    'تسوق': 'Achats',
+    'صحة': 'Santé',
+    'ترفيه': 'Loisirs',
+    'تعليم': 'Éducation',
+    'أخرى': 'Autre',
+    'مرتب': 'Salaire',
+    'شغل إضافي': 'Job à côté',
+    'هدية': 'Cadeau',
+    'الديون': 'Dettes',
+    'سلفة': 'Prêt',
+    'استرداد': 'Remboursement',
+    'عشور': 'Dîme',
+    'زكاة': 'Zakat',
+  },
+  'de': {
+    'أكل': 'Lebensmittel',
+    'مواصلات': 'Transport',
+    'فواتير': 'Rechnungen',
+    'تسوق': 'Einkauf',
+    'صحة': 'Gesundheit',
+    'ترفيه': 'Unterhaltung',
+    'تعليم': 'Bildung',
+    'أخرى': 'Sonstiges',
+    'مرتب': 'Gehalt',
+    'شغل إضافي': 'Nebenjob',
+    'هدية': 'Geschenk',
+    'الديون': 'Schulden',
+    'سلفة': 'Darlehen',
+    'استرداد': 'Erstattung',
+    'عشور': 'Zehnt',
+    'زكاة': 'Zakat',
+  },
+  'it': {
+    'أكل': 'Alimentari',
+    'مواصلات': 'Trasporti',
+    'فواتير': 'Bollette',
+    'تسوق': 'Acquisti',
+    'صحة': 'Salute',
+    'ترفيه': 'Svago',
+    'تعليم': 'Istruzione',
+    'أخرى': 'Altro',
+    'مرتب': 'Stipendio',
+    'شغل إضافي': 'Lavoro extra',
+    'هدية': 'Regalo',
+    'الديون': 'Debiti',
+    'سلفة': 'Prestito',
+    'استرداد': 'Rimborso',
+    'عشور': 'Decima',
+    'زكاة': 'Zakat',
+  },
+  'zh': {
+    'أكل': '餐饮',
+    'مواصلات': '交通',
+    'فواتير': '账单',
+    'تسوق': '购物',
+    'صحة': '健康',
+    'ترفيه': '娱乐',
+    'تعليم': '教育',
+    'أخرى': '其他',
+    'مرتب': '工资',
+    'شغل إضافي': '兼职',
+    'هدية': '礼物',
+    'الديون': '债务',
+    'سلفة': '借款',
+    'استرداد': '退款',
+    'عشور': '什一奉献',
+    'زكاة': '天课',
+  },
+  'ja': {
+    'أكل': '食費',
+    'مواصلات': '交通',
+    'فواتير': '請求',
+    'تسوق': '買い物',
+    'صحة': '健康',
+    'ترفيه': '娯楽',
+    'تعليم': '教育',
+    'أخرى': 'その他',
+    'مرتب': '給料',
+    'شغل إضافي': '副業',
+    'هدية': 'プレゼント',
+    'الديون': '借金',
+    'سلفة': '貸付',
+    'استرداد': '返金',
+    'عشور': '十分の一税',
+    'زكاة': 'ザカート',
+  },
+};
+
+const Map<String, Map<String, String>> _walletL10n = {
+  'fr': {
+    'كاش': 'Espèces',
+    'حساب بنكي': 'Compte bancaire',
+    'فودافون كاش': 'Vodafone Cash',
+    'بطاقة': 'Carte',
+  },
+  'de': {
+    'كاش': 'Bargeld',
+    'حساب بنكي': 'Bankkonto',
+    'فودافون كاش': 'Vodafone Cash',
+    'بطاقة': 'Karte',
+  },
+  'it': {
+    'كاش': 'Contanti',
+    'حساب بنكي': 'Conto bancario',
+    'فودافون كاش': 'Vodafone Cash',
+    'بطاقة': 'Carta',
+  },
+  'zh': {
+    'كاش': '现金',
+    'حساب بنكي': '银行账户',
+    'فودافون كاش': 'Vodafone Cash',
+    'بطاقة': '银行卡',
+  },
+  'ja': {
+    'كاش': '現金',
+    'حساب بنكي': '銀行口座',
+    'فودافون كاش': 'Vodafone Cash',
+    'بطاقة': 'カード',
+  },
+};
+
 /// اسم الفئة للعرض. القيمة المخزّنة في الداتابيز بتفضل زي ما هي،
 /// وأي اسم كتبه المستخدم بنفسه بيرجع زي ما هو.
-String catLabel(String name, [String? lang]) =>
-    (lang ?? displayLang) == 'en' ? (_enCatLabels[name] ?? name) : name;
+String catLabel(String name, [String? lang]) {
+  final l = lang ?? displayLang;
+  if (l == 'ar') return name;
+  return _catL10n[l]?[name] ?? _enCatLabels[name] ?? name;
+}
 
 /// نفس الفكرة لأسماء المحافظ.
-String walletLabel(String name, [String? lang]) =>
-    (lang ?? displayLang) == 'en' ? (_enWalletLabels[name] ?? name) : name;
+String walletLabel(String name, [String? lang]) {
+  final l = lang ?? displayLang;
+  if (l == 'ar') return name;
+  return _walletL10n[l]?[name] ?? _enWalletLabels[name] ?? name;
+}

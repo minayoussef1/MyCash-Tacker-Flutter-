@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/i18n/strings.dart';
 import '../core/models/models.dart';
 import '../core/notify/reminders.dart';
 import '../core/sms/sms_inbox.dart';
@@ -18,6 +19,8 @@ import 'appearance_screens.dart';
 import 'backup_screen.dart';
 import 'debts_screen.dart';
 import 'help_screen.dart';
+import 'month_report_sheet.dart';
+import 'tour_screen.dart';
 import 'profiles_screen.dart';
 import 'voice_memory_screen.dart';
 import 'kit.dart';
@@ -51,6 +54,9 @@ class SettingsScreen extends ConsumerWidget {
     final smsPend = SmsInbox.pending(d).length;
     final mode = s.theme == 'auto' ? 'auto' : ((s.theme == 'dark' || s.theme == 'glass') ? 'dark' : 'light');
     final profName = ps.current.name.isEmpty ? t('prof_me') : ps.current.name;
+    final langName = Tr.langs
+        .firstWhere((l) => l.$1 == s.lang, orElse: () => ('en', 'English'))
+        .$2;
 
     void push(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
@@ -91,6 +97,20 @@ class SettingsScreen extends ConsumerWidget {
             label: t('tg_debts'),
             value: d.rest['showDebts'] != false,
             onChanged: (v) => ref.read(appProvider.notifier).setRest('showDebts', v),
+          ),
+          _ToggleRow(
+            icon: CupertinoIcons.chart_bar_fill,
+            color: const Color(0xFF34C759),
+            label: t('mr_auto'),
+            value: d.rest['monthRep'] != false,
+            onChanged: (v) => ref.read(appProvider.notifier).setRest('monthRep', v),
+          ),
+          IosRow(
+            icon: CupertinoIcons.chart_bar_fill,
+            color: const Color(0xFF007AFF),
+            label: t('mr_row'),
+            value: '',
+            onTap: () => openMonthReport(context),
           ),
         ]),
         IosGroup(rows: [
@@ -167,7 +187,7 @@ class SettingsScreen extends ConsumerWidget {
             icon: CupertinoIcons.globe,
             color: const Color(0xFF30B0C7),
             label: t('language'),
-            value: s.lang == 'en' ? 'English' : 'العربية',
+            value: langName,
             onTap: () => showAppSheet(
               context,
               Column(
@@ -178,20 +198,50 @@ class SettingsScreen extends ConsumerWidget {
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
                   ),
                   const SizedBox(height: 14),
-                  Seg2<String>(
-                    value: s.lang,
-                    onChanged: (v) {
-                      Navigator.pop(context);
-                      ref.read(appProvider.notifier).setLang(v);
-                    },
-                    items: [('ar', s.lang == 'en' ? 'Arabic' : 'العربية'), ('en', 'English')],
-                  ),
+                  for (final l in Tr.langs)
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.pop(context);
+                        ref.read(appProvider.notifier).setLang(l.$1);
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: s.lang == l.$1
+                              ? a.acc[0].withValues(alpha: .14)
+                              : p.inp,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: s.lang == l.$1 ? a.acc[0] : p.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(l.$2,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: p.text)),
+                            ),
+                            if (s.lang == l.$1)
+                              Icon(CupertinoIcons.checkmark_alt,
+                                  size: 18, color: a.acc[0]),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
         ]),
         IosGroup(rows: [
+          IosRow(
+            icon: CupertinoIcons.sparkles,
+            color: const Color(0xFF5856D6),
+            label: t('tour_title'),
+            onTap: () => showTour(context),
+          ),
           IosRow(
             icon: CupertinoIcons.question_circle_fill,
             color: const Color(0xFF8E8E93),

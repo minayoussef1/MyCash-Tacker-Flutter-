@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
@@ -335,6 +337,36 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
     super.dispose();
   }
 
+  /// تذكير واتساب: بيفتح واتساب برسالة جاهزة، وهو اللي يختار مين يبعتها.
+  /// مفيش أي إرسال تلقائي.
+  Future<void> _waRemind(num rem) async {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final sm = ScaffoldMessenger.of(context);
+    final d = ref.read(appProvider);
+    final cur = d.settings.cur;
+    final l = widget.loan;
+    final name = l.note.trim();
+    final due = l.extra['due'] is String ? '${l.extra['due']}' : '';
+    final msg = t('wa_msg')
+        .replaceFirst('{n}', name.isEmpty ? t('friend') : name)
+        .replaceFirst('{r}', '${fmtNum(rem)} $cur'.trim())
+        .replaceFirst('{d}', l.date)
+        .replaceFirst('{due}',
+            due.isEmpty ? '' : t('wa_due').replaceFirst('{d}', due));
+    final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}');
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) {
+      await Clipboard.setData(ClipboardData(text: msg));
+      sm.showSnackBar(SnackBar(content: Text(t('wa_copied'))));
+    }
+  }
+
   void _do(num amt, num rem) {
     final a = AppScope.of(context);
     final t = a.tr.t;
@@ -446,6 +478,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
           const SizedBox(height: 8),
           btn(t('confirm'), () => _do(parseAmount(_amt.text) ?? 0, rem)),
         ],
+        if (!debt) btn('📲 ${t('wa_remind')}', () => _waRemind(rem)),
         btn(t('repay_not_yet'), () {
           final sm = ScaffoldMessenger.of(context);
           Navigator.pop(context);

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart';
 
@@ -11,20 +10,20 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/attach.dart';
+import '../core/storage/receipt_image.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'debts_screen.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
+import '../core/i18n/names.dart';
 
 void openAddScreen(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const AddScreen()));
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
-const _arWd = ['اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت', 'أحد'];
-const _enWd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// شاشة الإضافة الكاملة: أنواع، شريط الأيام، فئة، محفظة، تقسيم، قوالب، تسجيل سريع.
 class AddScreen extends ConsumerStatefulWidget {
@@ -45,6 +44,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   final _note = TextEditingController();
   final _qk = TextEditingController();
   String? _img, _voice;
+  bool _imgBusy = false;
   final AudioRecorder _rec = AudioRecorder();
   bool _recOn = false;
   final Map<String, TextEditingController> _sp = {};
@@ -272,12 +272,20 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     });
   }
 
-  Future<void> _pickImg() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.image);
-    final src = r?.files.single.path;
-    if (src == null) return;
-    final p = await saveAttachment(src, 'receipts', 'jpg');
-    if (mounted) setState(() => _img = p);
+  Future<void> _pickImg(bool camera) async {
+    setState(() => _imgBusy = true);
+    try {
+      final p = await ReceiptImage.pick(camera: camera);
+      if (p != null && mounted) setState(() => _img = p);
+    } catch (_) {
+      if (mounted) {
+        final t = AppScope.of(context).tr.t;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t('att_img_fail'))));
+      }
+    } finally {
+      if (mounted) setState(() => _imgBusy = false);
+    }
   }
 
   Future<void> _toggleRec() async {
@@ -521,7 +529,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         ? (ws.isEmpty ? null : ws.first)
         : ws.firstWhere((w) => w.id == _w);
     final qkr = qkParse(_qk.text);
-    final isAr = a.tr.isAr;
     final catIconStr = cats.where((c) => c.$2 == _cat).isEmpty
         ? '🏷️'
         : cats.firstWhere((c) => c.$2 == _cat).$1;
@@ -614,7 +621,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                         itemBuilder: (ctx, i) {
                           final day = _day(DateTime.now().subtract(Duration(days: i)));
                           final sel = day == _date;
-                          final wd = (isAr ? _arWd : _enWd)[day.weekday - 1];
+                          final wd = wdNames(a.tr.lang, short: true)[day.weekday - 1];
                           return GestureDetector(
                             onTap: () => setState(() => _date = day),
                             child: Container(
@@ -779,11 +786,25 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       if (!isDebt && _type != 'transfer')
                         _row(
                           a,
-                          Icon(Icons.receipt_long_rounded, size: 20, color: p.mut),
-                          t('att_img'),
+                          Icon(Icons.photo_camera_rounded, size: 20, color: p.mut),
+                          t('att_camera'),
+                          Text(
+                              _imgBusy
+                                  ? t('img_busy')
+                                  : (_img == null ? '—' : t('att_done')),
+                              style: TextStyle(
+                                  color: _img == null ? p.mut : a.acc[0],
+                                  fontWeight: FontWeight.w700)),
+                          onTap: _imgBusy ? null : () => _pickImg(true),
+                        ),
+                      if (!isDebt && _type != 'transfer')
+                        _row(
+                          a,
+                          Icon(Icons.photo_library_rounded, size: 20, color: p.mut),
+                          t('att_gallery'),
                           Text(_img == null ? '—' : t('att_done'),
                               style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
-                          onTap: _pickImg,
+                          onTap: _imgBusy ? null : () => _pickImg(false),
                         ),
                       if (!isDebt && _type != 'transfer')
                         _row(

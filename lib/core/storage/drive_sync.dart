@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
@@ -34,6 +35,11 @@ class DriveAuthError implements Exception {
   String toString() => '$code${status == null ? '' : ' ($status)'}: $message'
       '${details.isEmpty ? '' : ' - $details'}';
 }
+
+/// عدد الرفعات الشغالة على درايف دلوقتي (ممكن يكون أكتر من واحدة في نفس الوقت).
+/// شاشة النسخ بتسمع على الرقم ده عشان أيقونة السحابة تتحرّك وقت الرفع الحقيقي بس،
+/// سواء الرفع اتبدأ من الشاشة أو من النسخ التلقائي.
+final ValueNotifier<int> driveUploads = ValueNotifier<int>(0);
 
 class DriveSync {
   static const _scope = 'https://www.googleapis.com/auth/drive.appdata';
@@ -231,28 +237,41 @@ class DriveSync {
 
   /// بيرفع النسخة المشفّرة ويسيب آخر [keep] نسخ بس
   static Future<void> upload(String name, String content) async {
-    final h = await _headers();
-    const b = 'mycashboundary7f3a9c';
-    final meta = jsonEncode({'name': name, 'parents': ['appDataFolder']});
-    final body = utf8.encode('--$b\r\n'
-        'Content-Type: application/json; charset=UTF-8\r\n\r\n'
-        '$meta\r\n'
-        '--$b\r\n'
-        'Content-Type: application/json\r\n\r\n'
-        '$content\r\n'
-        '--$b--');
-    final r = await http.post(
-      Uri.parse('$_up/files?uploadType=multipart'),
-      headers: {...h, 'Content-Type': 'multipart/related; boundary=$b'},
-      body: body,
-    );
-    _check(r);
+    driveUploads.value = driveUploads.value + 1;
     try {
-      final all = await list();
-      for (var i = keep; i < all.length; i++) {
-        await http.delete(Uri.parse('$_api/files/${all[i].id}'), headers: await _headers());
-      }
-    } catch (_) {}
+      final h = await _headers();
+      const b = 'mycashboundary7f3a9c';
+      final meta = jsonEncode({'name': name, 'parents': ['appDataFolder']});
+      final body = utf8.encode('--$b\r\n'
+          'Content-Type: application/json; charset=UTF-8\r\n\r\n'
+          '$meta\r\n'
+          '--$b\r\n'
+          'Content-Type: application/json\r\n\r\n'
+          '$content\r\n'
+          '--$b--');
+      final r = await http.post(
+        Uri.parse('$_up/files?uploadType=multipart'),
+        headers: {...h, 'Content-Type': 'multipart/related; boundary=$b'},
+        body: body,
+      );
+      _check(r);
+      try {
+        final all = await list();
+        for (var i = keep; i < all.length; i++) {
+          await http.delete(Uri.parse('$_api/files/${all[i].id}'), headers: await _headers());
+        }
+      } catch (_) {}
+    } finally {
+      final left = driveUploads.value - 1;
+      driveUploads.value = left < 0 ? 0 : left;
+    }
+  }
+
+  /// بيمسح نسخة من درايف. الحماية (كلمة السر) بتتحقق في الشاشة قبل النداء ده.
+  static Future<void> remove(String id) async {
+    final h = await _headers();
+    final r = await http.delete(Uri.parse('$_api/files/$id'), headers: h);
+    if (r.statusCode != 204) _check(r);
   }
 
   static Future<String> download(String id) async {

@@ -10,12 +10,8 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
+import 'wallet_accounts.dart';
 import 'widgets.dart';
-
-const _quickAr = [('💵', 'كاش'), ('🏦', 'حساب بنكي'), ('📱', 'فودافون كاش'), ('💳', 'بطاقة')];
-const _quickEn = [('💵', 'Cash'), ('🏦', 'Bank account'), ('📱', 'Vodafone Cash'), ('💳', 'Card')];
-List<(String, String)> _quickFor(bool ar) => ar ? _quickAr : _quickEn;
-const _cardKeys = ['blue', 'teal', 'green', 'purple', 'pink', 'orange'];
 
 void _toast(BuildContext c, String m) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
@@ -50,7 +46,8 @@ Widget _primaryBtn(AppScope a, String label, VoidCallback f) => GestureDetector(
       ),
     );
 
-/// شاشة المحافظ: إجمالي + كروت بالسحب + تحويل + إضافة/تعديل/حذف.
+/// الحسابات والمحافظ على طريقة Apple Wallet: كروت فوق بعض، اللي قدام
+/// بيتفتح بكبر وتفاصيله بتبان، ودوسة تانية تفتح التعديل. والقايمة تحت.
 class WalletsScreen extends ConsumerStatefulWidget {
   const WalletsScreen({super.key});
 
@@ -59,146 +56,12 @@ class WalletsScreen extends ConsumerStatefulWidget {
 }
 
 class _WalletsScreenState extends ConsumerState<WalletsScreen> {
-  final _pc = PageController(viewportFraction: .86);
   int _sel = 0;
 
-  @override
-  void dispose() {
-    _pc.dispose();
-    super.dispose();
-  }
+  Future<void> _newWallet() => openAccountSheet(context);
 
-  Future<void> _newWallet() async {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final c = TextEditingController();
-    void add(String ico, String name) {
-      final n = name.trim();
-      if (n.isEmpty) return;
-      final d = ref.read(appProvider);
-      if (d.wallets.any((w) => w.name == n)) {
-        _toast(context, t('wal_exists'));
-        return;
-      }
-      Navigator.pop(context);
-      ref.read(appProvider.notifier).addWallet(
-          Wallet(id: 'w${DateTime.now().millisecondsSinceEpoch}', name: n, ico: ico));
-    }
-
-    await showAppSheet(
-      context,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Text(t('wal_add'),
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: c,
-            autofocus: true,
-            style: TextStyle(color: a.pal.text),
-            decoration: _dec(a, t('wal_name')),
-            onSubmitted: (v) => add('👛', v),
-          ),
-          const SizedBox(height: 12),
-          Text(t('wal_quick'),
-              style: TextStyle(fontWeight: FontWeight.w700, color: a.pal.mut)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final q in _quickFor(a.tr.isAr))
-                GestureDetector(
-                  onTap: () => add(q.$1, q.$2),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: a.pal.inp,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: a.pal.line),
-                    ),
-                    child: Text('${q.$1} ${q.$2}',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, color: a.pal.text)),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _primaryBtn(a, t('save'), () => add('👛', c.text)),
-        ],
-      ),
-    );
-    c.dispose();
-  }
-
-  Future<void> _editWallet(Wallet w, num bal) async {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final d = ref.read(appProvider);
-    final c = TextEditingController(text: '${bal == bal.truncate() ? bal.toInt() : bal}');
-    await showAppSheet(
-      context,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Text('${w.ico} ${walletLabel(w.name)}',
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: c,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-            style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.w800, color: a.pal.text),
-            decoration: _dec(a, t('wal_actual')),
-          ),
-          const SizedBox(height: 14),
-          _primaryBtn(a, t('save'), () {
-            final v = parseAmount(c.text);
-            if (v == null) return;
-            Navigator.pop(context);
-            ref.read(appProvider.notifier).updateWallet(Wallet(
-                  id: w.id,
-                  name: w.name,
-                  ico: w.ico,
-                  open: w.open + (v - bal),
-                  extra: w.extra,
-                ));
-          }),
-          if (d.wallets.length > 1) ...[
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () {
-                Navigator.pop(context);
-                ref.read(appProvider.notifier).deleteWallet(w.id);
-              },
-              child: Container(
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Sem.exp),
-                ),
-                child: Text('🗑 ${t('wal_delete')}',
-                    style: const TextStyle(
-                        color: Sem.exp, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-    c.dispose();
-  }
+  Future<void> _editWallet(Wallet w, num bal) =>
+      openAccountSheet(context, edit: w, bal: bal);
 
   Future<void> _transfer() async {
     final a = AppScope.of(context);
@@ -211,6 +74,50 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     await showAppSheet(context, _TransferSheet(wallets: ws));
   }
 
+  /// كروت متراكبة: اللي مختار فوق بالكامل، والباقي بتبان منه حتة تحت
+  Widget _stack(List<Wallet> ws, Map<String, num> bal, String cur) {
+    const cardH = 172.0;
+    const peek = 56.0;
+    final n = ws.length;
+    final sel = _sel >= n ? 0 : _sel;
+    final others = [for (var i = 0; i < n; i++) if (i != sel) i];
+    final order = [...others, sel];
+    return SizedBox(
+      height: cardH + peek * (n - 1) + 10,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final i in order)
+            AnimatedPositioned(
+              key: ValueKey(ws[i].id),
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              top: i == sel ? 0 : peek * (1 + others.indexOf(i)),
+              left: 0,
+              right: 0,
+              height: cardH,
+              child: GestureDetector(
+                onTap: () {
+                  if (i == sel) {
+                    _editWallet(ws[i], bal[ws[i].id] ?? 0);
+                  } else {
+                    setState(() => _sel = i);
+                  }
+                },
+                child: AccountFace(
+                  w: ws[i],
+                  bal: bal[ws[i].id] ?? 0,
+                  cur: cur,
+                  idx: i,
+                  expanded: i == sel,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -221,7 +128,6 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     final first = d.wallets.isEmpty ? '' : d.wallets.first.id;
     final bal = {for (final w in d.wallets) w.id: walletBalance(w, d.tx, first)};
     final total = bal.values.fold<num>(0, (x, y) => x + y);
-    final sel = d.wallets.isEmpty ? 0 : (_sel >= d.wallets.length ? 0 : _sel);
 
     return PageBackground(
       child: Scaffold(
@@ -245,7 +151,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Center(
                 child: Column(
                   children: [
@@ -259,7 +165,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
               if (d.wallets.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
@@ -268,91 +174,16 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                       style: TextStyle(color: p.mut, fontSize: 15)),
                 )
               else ...[
-                SizedBox(
-                  height: 150,
-                  child: PageView.builder(
-                    controller: _pc,
-                    itemCount: d.wallets.length,
-                    onPageChanged: (v) => setState(() => _sel = v),
-                    itemBuilder: (ctx, i) {
-                      final w = d.wallets[i];
-                      final g = kAccents[_cardKeys[i % _cardKeys.length]]!;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: GestureDetector(
-                          onTap: () => _editWallet(w, bal[w.id] ?? 0),
-                          child: Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(24),
-                              gradient: LinearGradient(
-                                begin: Alignment.topRight,
-                                end: Alignment.bottomLeft,
-                                colors: [hexColor(g[0]), hexColor(g[1])],
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(w.ico, style: const TextStyle(fontSize: 26)),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(walletLabel(w.name),
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 16)),
-                                    ),
-                                  ],
-                                ),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Text(
-                                      '${fmtNum((bal[w.id] ?? 0).round())} $cur'.trim(),
-                                      style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 30)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                _stack(d.wallets, bal, cur),
                 if (d.wallets.length > 1)
                   Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var k = 0; k < d.wallets.length; k++)
-                          GestureDetector(
-                            onTap: () => _pc.animateToPage(k,
-                                duration: const Duration(milliseconds: 250),
-                                curve: Curves.easeOut),
-                            child: Container(
-                              width: k == sel ? 16 : 6,
-                              height: 6,
-                              margin: const EdgeInsets.symmetric(horizontal: 3),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(3),
-                                color: k == sel ? a.acc[0] : p.line,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(t('wal_stack_hint'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: p.mut)),
                   ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               _primaryBtn(a, t('wal_transfer'), _transfer),
               const SizedBox(height: 18),
               Text(t('wal_mine'),
@@ -388,12 +219,29 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     ),
                     child: Row(
                       children: [
-                        Text(w.ico, style: const TextStyle(fontSize: 22)),
+                        Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                                colors: accFace(w, d.wallets.indexOf(w))),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(w.ico, style: const TextStyle(fontSize: 16)),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(walletLabel(w.name),
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, color: p.text)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(accLabel(w),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700, color: p.text)),
+                              Text(accKindName(accKind(w), t),
+                                  style: TextStyle(fontSize: 11, color: p.mut)),
+                            ],
+                          ),
                         ),
                         Text('${fmtNum((bal[w.id] ?? 0).round())} $cur'.trim(),
                             style: TextStyle(

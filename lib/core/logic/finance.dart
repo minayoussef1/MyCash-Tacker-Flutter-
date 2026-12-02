@@ -1,5 +1,6 @@
 import '../models/cats.dart';
 import '../models/models.dart';
+import '../i18n/names.dart';
 
 String _iso(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -93,20 +94,5 @@ num outstandingLoans(List<Tx> tx) {
   return l > r ? l - r : 0;
 }
 
-const _arDays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
-const _arMonths = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
-];
-const _enDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _enMonths = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
-];
 
-String longDate(DateTime d, String lang) {
-  final ar = lang != 'en';
-  final wd = (ar ? _arDays : _enDays)[d.weekday - 1];
-  final mo = (ar ? _arMonths : _enMonths)[d.month - 1];
-  return ar ? '$wd ${d.day} $mo ${d.year}' : '$wd, $mo ${d.day}, ${d.year}';
-}
+String longDate(DateTime d, String lang) => longDateIn(d, lang);

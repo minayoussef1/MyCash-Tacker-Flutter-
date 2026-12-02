@@ -34,8 +34,7 @@ class AttachIcons extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (img != null)
         _btn(Icons.receipt_long_rounded, () => showDialog(
-            context: context,
-            builder: (_) => Dialog(child: Image.file(File(img))))),
+            context: context, builder: (_) => ImgView(path: img))),
       if (voice != null)
         _btn(Icons.play_circle_rounded, () async {
           await _player.stop();
@@ -51,4 +50,59 @@ class AttachIcons extends StatelessWidget {
           child: Icon(i, size: 18, color: color),
         ),
       );
+}
+
+/// عارض صورة بكامل الشاشة: زوم بالإصبع ودبل تاب للتقريب.
+/// بيستخدم في أي مكان بنفتح فيه إيصال.
+class ImgView extends StatefulWidget {
+  final String path;
+  const ImgView({super.key, required this.path});
+
+  @override
+  State<ImgView> createState() => _ImgViewState();
+}
+
+class _ImgViewState extends State<ImgView> {
+  final TransformationController _tc = TransformationController();
+  Offset _tapAt = Offset.zero;
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  void _zoom() {
+    final zoomed = _tc.value.getMaxScaleOnAxis() > 1.2;
+    if (zoomed) {
+      _tc.value = Matrix4.identity();
+      return;
+    }
+    const scale = 2.6;
+    final m = Matrix4.identity();
+    m[0] = scale;
+    m[5] = scale;
+    m[10] = scale;
+    m[12] = -_tapAt.dx * (scale - 1);
+    m[13] = -_tapAt.dy * (scale - 1);
+    _tc.value = m;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.all(6),
+      backgroundColor: Colors.black,
+      child: GestureDetector(
+        onDoubleTapDown: (d) => _tapAt = d.localPosition,
+        onDoubleTap: _zoom,
+        child: InteractiveViewer(
+          transformationController: _tc,
+          minScale: 0.8,
+          maxScale: 8,
+          child: Center(child: Image.file(File(widget.path))),
+        ),
+      ),
+    );
+  }
 }

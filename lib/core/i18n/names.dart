@@ -1,0 +1,62 @@
+/// أسماء الأيام والشهور في كل لغة، عشان كل الشاشات تعرضها بنفس الشكل.
+/// أي لغة مش موجودة بترجع إنجليزي.
+const Map<String, List<String>> wdLong = {
+  'ar': ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'],
+  'en': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  'fr': ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+  'de': ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+  'it': ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'],
+  'zh': ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+  'ja': ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日'],
+};
+
+const Map<String, List<String>> wdShort = {
+  'ar': ['اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت', 'أحد'],
+  'en': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  'fr': ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'],
+  'de': ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+  'it': ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'],
+  'zh': ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+  'ja': ['月', '火', '水', '木', '金', '土', '日'],
+};
+
+const Map<String, List<String>> mnLong = {
+  'ar': ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+  'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  'fr': ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+  'de': ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+  'it': ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'],
+  'zh': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  'ja': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+};
+
+const Map<String, List<String>> mnShort = {
+  'ar': ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+  'en': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  'fr': ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+  'de': ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'],
+  'it': ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
+  'zh': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  'ja': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+};
+
+List<String> wdNames(String lang, {bool short = false}) =>
+    (short ? wdShort : wdLong)[lang] ?? (short ? wdShort : wdLong)['en']!;
+
+List<String> monthNames(String lang, {bool short = false}) =>
+    (short ? mnShort : mnLong)[lang] ?? (short ? mnShort : mnLong)['en']!;
+
+/// التاريخ الطويل. الصيني والياباني بالأرقام، والباقي بنفس شكل العربي/الإنجليزي.
+String longDateIn(DateTime d, String lang) {
+  if (lang == 'zh' || lang == 'ja') return '${d.year}年${d.month}月${d.day}日';
+  final wd = wdNames(lang)[d.weekday - 1];
+  final mo = monthNames(lang)[d.month - 1];
+  return lang == 'ar' ? '$wd ${d.day} $mo ${d.year}' : '$wd, $mo ${d.day}, ${d.year}';
+}
+
+/// شهر + سنة (سنة ممكن تكون نص أو رقم).
+String monthYearIn(int month, Object year, String lang) {
+  final m = month <= 0 ? 1 : (month > 12 ? 12 : month);
+  if (lang == 'zh' || lang == 'ja') return '${year}年${m}月';
+  return '${monthNames(lang)[m - 1]} $year';
+}

@@ -2,11 +2,12 @@ import 'package:flutter/services.dart';
 
 import 'bank_sms.dart';
 
-/// قناة اختيارية للجانب الأندرويدي. لو الجانب ده مش موجود (زي دلوقتي)
+/// قناة الجانب الأندرويدي. لو الجانب ده مش موجود (نسخة أقدم أو بلاتفورم تاني)
 /// بترجع فاضي والتطبيق بيكمل عادي من غير أي كراش.
 class SmsBridge {
   static const MethodChannel _ch = MethodChannel('mycash/bank_sms');
 
+  /// هل الجانب الأندرويدي موجود وعنده إذن قراءة الرسائل؟
   static Future<bool> available() async {
     try {
       final v = await _ch.invokeMethod<bool>('available');
@@ -16,24 +17,43 @@ class SmsBridge {
     }
   }
 
-  /// بتسحب الرسائل اللي الجانب الأندرويدي حطها في الطابور.
-  static Future<List<BankSms>> drain() async {
+  /// بيطلب إذن قراءة/استقبال الرسائل. بيرجع true لو الطلب اتبعت،
+  /// والنتيجة الحقيقية بتتعرف من available() بعد ما المستخدم يرد.
+  static Future<bool> request() async {
     try {
-      final r = await _ch.invokeMethod<List<dynamic>>('drain');
+      final v = await _ch.invokeMethod<bool>('request');
+      return v == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// الرسائل الخام من المرسلين المعلنين (الطابور + صندوق الوارد).
+  static Future<List<Map<String, dynamic>>> messages(
+      {List<String> senders = const []}) async {
+    try {
+      final r = await _ch.invokeMethod<List<dynamic>>('drain', {'senders': senders});
       if (r == null) return const [];
-      final out = <BankSms>[];
+      final out = <Map<String, dynamic>>[];
       for (final e in r) {
-        if (e is Map) {
-          final b = BankSmsParser.parse(
-            '${e['body'] ?? ''}',
-            sender: e['sender'] == null ? null : '${e['sender']}',
-          );
-          if (b != null) out.add(b);
-        }
+        if (e is Map) out.add(Map<String, dynamic>.from(e));
       }
       return out;
     } catch (_) {
       return const [];
     }
+  }
+
+  /// نفس الرسائل بعد ما تتحوّل لحركات بنك.
+  static Future<List<BankSms>> drain({List<String> senders = const []}) async {
+    final out = <BankSms>[];
+    for (final e in await messages(senders: senders)) {
+      final b = BankSmsParser.parse(
+        '${e['body'] ?? ''}',
+        sender: e['sender'] == null ? null : '${e['sender']}',
+      );
+      if (b != null) out.add(b);
+    }
+    return out;
   }
 }

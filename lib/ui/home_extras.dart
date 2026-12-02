@@ -14,9 +14,8 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import '../core/i18n/names.dart';
 
-const _arWd = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
-const _enWd = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 Widget _head(AppScope a, String s) => Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 8),
@@ -54,7 +53,7 @@ class UpcomingRow extends ConsumerWidget {
         .take(4)
         .toList();
     if (items.isEmpty) return const SizedBox.shrink();
-    final wds = a.tr.isAr ? _arWd : _enWd;
+    final wds = wdNames(a.tr.lang);
 
     (String, String) split(String title) {
       final sp = title.indexOf(' ');
@@ -439,7 +438,7 @@ class HomeQuickRows extends ConsumerWidget {
     final up = remItems(d, a.tr, now).where((i) => !i.key.startsWith('daily')).toList();
     if (up.isNotEmpty) {
       final it = up.first;
-      final wds = a.tr.isAr ? _arWd : _enWd;
+      final wds = wdNames(a.tr.lang);
       rows.add(row('🔔', it.title,
           value: '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
           onTap: () => remRoute.value = (it.to, it.ref)));

@@ -1,30 +1,76 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/models/models.dart';
-import '../core/security/app_lock.dart';
+import '../core/data/accounts_data.dart';
+import '../core/i18n/strings.dart';
+import '../core/legal/legal.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
+import 'consent_screen.dart';
 import 'ios_list.dart';
+import 'stack_menu.dart';
 
-/// أول تشغيل بس: الترحيب، الشكل (فاتح/داكن)، والقفل. بعدها التطبيق بيفتح على طول.
-class OnboardingGate extends ConsumerWidget {
+/// بوابة أول تشغيل:
+/// اللغة والبلد ← الموافقة على الخصوصية والشروط ← الشكل ← عرض متحرك سريع
+/// للتطبيق، وبعدها التطبيق بيفتح.
+/// المستخدم القديم اللي إصدار الوثائق عنده قديم بيشوف خطوة الموافقة بس.
+class OnboardingGate extends ConsumerStatefulWidget {
   final Widget child;
   const OnboardingGate({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // المستخدم القديم (عنده عمليات أو محافظ) مش هيشوف الترحيب
+  ConsumerState<OnboardingGate> createState() => _OnboardingGateState();
+}
+
+class _OnboardingGateState extends ConsumerState<OnboardingGate> {
+  bool? _legalOk;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final ok = await Legal.accepted();
+    if (mounted) setState(() => _legalOk = ok);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // المستخدم القديم (عنده عمليات أو محافظ) مش هيشوف الأونبوردينج تاني
     final done = ref.watch(appProvider.select(
         (d) => d.rest['obDone'] == true || d.tx.isNotEmpty || d.wallets.isNotEmpty));
-    return done ? child : const OnboardingScreen();
+    if (_legalOk == null) {
+      // لثانية واحدة بس: خلفية فاضية بدل ما نرمي الأونبوردينج في وش المستخدم
+      return const Scaffold(body: SizedBox.shrink());
+    }
+    if (!done) {
+      return OnboardingScreen(
+        onDone: () async {
+          // الموافقة اتحفظت في خطوة الخصوصية، فمش محتاجين نقرا الملف تاني
+          if (mounted) setState(() => _legalOk = true);
+        },
+      );
+    }
+    if (!_legalOk!) {
+      return ConsentScreen(
+        onAgreed: () async {
+          if (mounted) setState(() => _legalOk = true);
+        },
+      );
+    }
+    return widget.child;
   }
 }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  final Future<void> Function()? onDone;
+  const OnboardingScreen({super.key, this.onDone});
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -33,168 +79,209 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _step = 0;
   bool _forward = true;
-  final _nameC = TextEditingController();
+  bool _agree = false;
 
-  @override
-  void dispose() {
-    _nameC.dispose();
-    super.dispose();
-  }
+  /// وقت آخر نقرة انتقال، عشان النقرتين السريعتين ورا بعض مايقفزوش خطوتين.
+  int _lastTap = 0;
 
-  void _next() {
-    if (_step < 3) {
+  static const _steps = 4;
+
+  String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
+
+  Future<void> _next() async {
+    if (_step == 1) {
+      if (!_agree) return;
+      await Legal.accept(); // الموافقة بتتخزن مع رقم إصدار الوثائق
+    }
+    if (_step < _steps - 1) {
       setState(() {
         _forward = true;
         _step++;
       });
-    } else {
-      ref.read(appProvider.notifier).setRest('obDone', true);
+      return;
     }
+    ref.read(appProvider.notifier).setRest('obDone', true);
+    await widget.onDone?.call();
+  }
+
+  void _back() {
+    if (_step == 0) return;
+    setState(() {
+      _forward = false;
+      _step--;
+    });
+  }
+
+  /// نقرة في أي حتة على الشاشة = الكارت اللي بعده، بنفس شروط زرار «التالي»
+  /// بالظبط. يعني:
+  ///  - في كارت الموافقة (الخصوصية والشروط) مفيش نقرة بتعدّيها من غير ما
+  ///    المربع يتعلّم، زي الزرار المعطّل بالظبط.
+  ///  - في آخر كارت مفيش نقرة بتخلّص، عشان نقرة غلط متقفلش الأونبوردينج —
+  ///    الإنهاء بزرار «يلا نبدأ» بس.
+  void _tapAdvance() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastTap < 400) return; // نقرة واحدة لكل انتقال
+    _lastTap = now;
+    if (_step == 1 && !_agree) return; // بوابة الموافقة زي ما هي
+    if (_step >= _steps - 1) return; // آخر كارت: الزرار هو اللي بيخلّص
+    unawaited(_next());
   }
 
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
-    final t = a.tr.t;
     final p = a.pal;
     final acc = a.acc[0];
     final d = ref.watch(appProvider);
-    final theme = d.settings.theme;
-    final lock = lockMode(d);
 
     Widget title(String s) => Text(s,
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: p.text));
+        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text));
 
     Widget sub(String s) => Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(top: 8),
           child: Text(s,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, height: 1.5, color: p.mut)),
+              style: TextStyle(fontSize: 14.5, height: 1.55, color: p.mut)),
         );
 
-    // صف اختيار على طريقة iOS: أيقونة ملونة، والعلامة على الطرف لو متحدد
-    Widget opt(IconData i, Color c, String label, bool on, VoidCallback onTap) =>
-        _OptRow(icon: i, color: c, label: label, on: on, onTap: onTap);
-
-    Widget hero() => TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.4, end: 1.0),
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.elasticOut,
-          builder: (context, v, child) => Transform.scale(scale: v, child: child),
+    // رسمة صغيرة فوق الكارت — هي اللي بتعوم في الهوا بهدوء.
+    Widget badge(IconData icon, Color color) => _Float(
           child: Container(
-            width: 120,
-            height: 120,
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
-              boxShadow: [
-                BoxShadow(color: acc.withValues(alpha: .35), blurRadius: 30, offset: const Offset(0, 12)),
-              ],
-            ),
-            child: const Icon(Icons.account_balance_wallet_rounded, size: 60, color: Colors.white),
+                shape: BoxShape.circle, color: color.withValues(alpha: .14)),
+            child: Icon(icon, size: 32, color: color),
           ),
         );
 
-    Widget swatch(String k) {
-      final c = hexColor(kAccents[k]![0]);
-      final on = d.settings.accent == k;
-      return GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          ref.read(appProvider.notifier).setAccent(k);
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: c,
-            border: on ? Border.all(color: p.text, width: 3) : null,
-          ),
-          child: on ? const Icon(Icons.check_rounded, color: Colors.white) : null,
-        ),
+    // ---------- 1) اللغة والبلد ----------
+    Widget langStep() {
+      final lang = d.settings.lang;
+      final country = accCountry('${d.rest['country'] ?? 'eg'}');
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          badge(Icons.translate_rounded, const Color(0xFF007AFF)),
+          const SizedBox(height: 14),
+          title(_s('اللغة والبلد', 'Language and country')),
+          sub(_s('تقدر تغيّرهم في أي وقت من الإعدادات.', 'You can change both later in settings.')),
+          const SizedBox(height: 18),
+          IosGroup(rows: [
+            for (final l in Tr.langs)
+              _OptRow(
+                icon: Icons.translate_rounded,
+                color: const Color(0xFF007AFF),
+                label: l.$2,
+                on: lang == l.$1,
+                onTap: () => ref.read(appProvider.notifier).setLang(l.$1),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          IosGroup(rows: [
+            _OptRow(
+              icon: Icons.public_rounded,
+              color: const Color(0xFF34C759),
+              label: '${country.flag}  ${country.name(a.tr.isAr)} · ${country.cur}',
+              on: false,
+              onTap: () => _pickCountry(country.code),
+            ),
+          ]),
+        ],
       );
     }
 
-    final Widget body = switch (_step) {
-      0 => Column(mainAxisSize: MainAxisSize.min, children: [
-          hero(),
-          const SizedBox(height: 28),
-          title(t('ob_title')),
-          sub(t('ob_desc')),
-        ]),
-      1 => Column(mainAxisSize: MainAxisSize.min, children: [
-          title(t('ob_name_q')),
-          sub(t('ob_name_sub')),
-          const SizedBox(height: 24),
-          IosGroup(rows: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: TextField(
-                controller: _nameC,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: p.text),
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  hintText: t('ob_name_hint'),
-                  hintStyle: TextStyle(color: p.mut),
-                ),
-                onChanged: (v) => ref.read(appProvider.notifier).setName(v.trim()),
-              ),
-            ),
-          ]),
-        ]),
-      2 => Column(mainAxisSize: MainAxisSize.min, children: [
-          title(t('ob_theme_q')),
-          const SizedBox(height: 20),
-          // معاينة حية بلون الاختيار الحالي
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('total_balance'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
-              const SizedBox(height: 6),
-              const Text('12,500', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
-            ]),
-          ),
+    // ---------- 2) الخصوصية والشروط ----------
+    Widget consentStep() => ConsentBody(
+          initial: _agree,
+          onChanged: (v) => setState(() => _agree = v),
+        );
+
+    // ---------- 3) الشكل ----------
+    Widget themeStep() {
+      final th = d.settings.theme;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          badge(Icons.palette_rounded, const Color(0xFF5856D6)),
+          const SizedBox(height: 14),
+          title(_s('شكل التطبيق', 'App appearance')),
+          sub(_s('الشكل التلقائي بيتبع إعداد جهازك.', "Automatic follows your device setting.")),
           const SizedBox(height: 18),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 14,
-            runSpacing: 12,
-            children: [for (final k in const ['blue', 'teal', 'green', 'purple', 'pink', 'orange']) swatch(k)],
-          ),
-          const SizedBox(height: 22),
           IosGroup(rows: [
-            opt(Icons.light_mode_rounded, const Color(0xFFFF9500), t('ob_light'), theme == 'light',
-                () => ref.read(appProvider.notifier).setTheme('light')),
-            opt(Icons.dark_mode_rounded, const Color(0xFF5856D6), t('ob_dark'), theme == 'dark',
-                () => ref.read(appProvider.notifier).setTheme('dark')),
+            _OptRow(
+              icon: Icons.light_mode_rounded,
+              color: const Color(0xFFFF9500),
+              label: _s('فاتح', 'Light'),
+              on: th == 'glasslight',
+              onTap: () => ref.read(appProvider.notifier).setMode('light'),
+            ),
+            _OptRow(
+              icon: Icons.dark_mode_rounded,
+              color: const Color(0xFF5856D6),
+              label: _s('داكن', 'Dark'),
+              on: th == 'glass' || th == 'dark',
+              onTap: () => ref.read(appProvider.notifier).setMode('dark'),
+            ),
+            _OptRow(
+              icon: Icons.brightness_auto_rounded,
+              color: const Color(0xFF8E8E93),
+              label: _s('تلقائي', 'Automatic'),
+              on: th == 'auto',
+              onTap: () => ref.read(appProvider.notifier).setMode('auto'),
+            ),
           ]),
-        ]),
-      _ => Column(mainAxisSize: MainAxisSize.min, children: [
-          title(t('ob_lock_q')),
-          sub(t('ob_later')),
-          const SizedBox(height: 24),
-          IosGroup(rows: [
-            opt(Icons.lock_open_rounded, const Color(0xFF8E8E93), t('lock_none'), lock == 'none',
-                () => chooseLock(context, ref, 'none')),
-            opt(Icons.pin_rounded, const Color(0xFF007AFF), t('lock_pin'), lock == 'pin',
-                () => chooseLock(context, ref, 'pin')),
-            opt(Icons.fingerprint_rounded, const Color(0xFF34C759), t('lock_bio'), lock == 'bio',
-                () => chooseLock(context, ref, 'bio')),
-          ]),
-        ]),
+        ],
+      );
+    }
+
+    // ---------- 4) عرض متحرك ----------
+    Widget reelStep() => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            title(_s('إيه اللي التطبيق بيعمله', 'What the app does')),
+            const SizedBox(height: 16),
+            _FeatureReel(
+              items: [
+                (
+                  Icons.account_balance_wallet_rounded,
+                  acc,
+                  _s('سجّل مصروفك في ثانية', 'Log an expense in a second'),
+                  _s('اكتب المبلغ وخلاص، والباقي التطبيق بيحسبه.', 'Type the amount; the app does the rest.'),
+                ),
+                (
+                  Icons.mic_rounded,
+                  const Color(0xFF34C759),
+                  _s('أو اتكلم وهيتسجل', 'Or just say it'),
+                  _s('الإدخال بالصوت بيحوّل كلامك لعملية.', 'Voice entry turns what you say into an entry.'),
+                ),
+                (
+                  Icons.sms_rounded,
+                  const Color(0xFF007AFF),
+                  _s('رسائل البنك بتقترح عليك', 'Bank messages suggest entries'),
+                  _s('الاقتراحات بتظهرلك، ومفيش حاجة بتتسجل من غير موافقتك.',
+                      'Suggestions appear for you; nothing is saved without your OK.'),
+                ),
+                (
+                  Icons.cloud_upload_rounded,
+                  const Color(0xFF5856D6),
+                  _s('نسخة مشفّرة على درايف', 'Encrypted backup on Drive'),
+                  _s('بكلمة سرك انت، وتقدر ترجّعها في أي وقت.', 'With your own password, restorable any time.'),
+                ),
+              ],
+            ),
+          ],
+        );
+
+    final Widget body = switch (_step) {
+      0 => langStep(),
+      1 => consentStep(),
+      2 => themeStep(),
+      _ => reelStep(),
     };
 
-    // انتقال بين الخطوات: الجديدة تدخل من اليمين (أو الشمال في العربي) والقديمة تطلع
     final Widget content = AnimatedSwitcher(
       duration: const Duration(milliseconds: 380),
       switchInCurve: Curves.easeOutCubic,
@@ -212,21 +299,40 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       child: KeyedSubtree(key: ValueKey(_step), child: body),
     );
 
-    final btn = _step == 0 ? t('ob_start') : (_step < 3 ? t('ob_next') : t('ob_finish'));
+    final String btn = switch (_step) {
+      1 => _s('أوافق وأكمل', 'Agree and continue'),
+      3 => _s('يلا نبدأ', "Let's start"),
+      _ => _s('التالي', 'Next'),
+    };
+    final bool canNext = !(_step == 1 && !_agree);
 
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _tapAdvance,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
             children: [
-              Expanded(
-                child: Center(child: SingleChildScrollView(child: content)),
+              SizedBox(
+                height: 44,
+                child: Row(
+                  children: [
+                    if (_step > 0)
+                      _RoundIcon(
+                        icon: CupertinoIcons.chevron_back,
+                        onTap: _back,
+                      ),
+                    const Spacer(),
+                  ],
+                ),
               ),
+              Expanded(child: Center(child: SingleChildScrollView(child: content))),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < 4; i++)
+                  for (var i = 0; i < _steps; i++)
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       curve: Curves.easeOutCubic,
@@ -245,18 +351,213 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 width: double.infinity,
                 height: 52,
                 child: FilledButton(
-                  onPressed: _next,
+                  onPressed: canNext ? _next : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: acc,
+                    disabledBackgroundColor: p.mut.withValues(alpha: .35),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
                   ),
-                  child: Text(btn,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                    child: Text(btn,
+                        style:
+                            const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// اختيار البلد: بيحفظ كود البلد ويظبط العملة الافتراضية على عملة البلد.
+  Future<void> _pickCountry(String cur) async {
+    String? picked;
+    await showAppSheet(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Text(_s('البلد', 'Country'),
+                style: TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w800, color: AppScope.of(context).pal.text)),
+          ),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  for (final c in kAccCountries)
+                    GestureDetector(
+                      onTap: () {
+                        picked = c.code;
+                        Navigator.pop(context);
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: c.code == cur
+                              ? AppScope.of(context).acc[0].withValues(alpha: .14)
+                              : AppScope.of(context).pal.inp,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: c.code == cur
+                                  ? AppScope.of(context).acc[0]
+                                  : AppScope.of(context).pal.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text('${c.flag}  ${c.name(AppScope.of(context).tr.isAr)} · ${c.cur}',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppScope.of(context).pal.text)),
+                            ),
+                            if (c.code == cur)
+                              Icon(CupertinoIcons.checkmark_alt,
+                                  size: 18, color: AppScope.of(context).acc[0]),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final n = ref.read(appProvider.notifier);
+    n.setRest('country', picked);
+    n.setCur(accCountry(picked).cur);
+  }
+}
+
+/// عرض متحرك بيلف لوحده: بيعرض ميزة كل كام ثانية من غير أي لمس.
+class _FeatureReel extends StatefulWidget {
+  final List<(IconData, Color, String, String)> items;
+  const _FeatureReel({required this.items});
+
+  @override
+  State<_FeatureReel> createState() => _FeatureReelState();
+}
+
+class _FeatureReelState extends State<_FeatureReel> {
+  int _i = 0;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 2400), (_) {
+      if (!mounted) return;
+      setState(() => _i = (_i + 1) % widget.items.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final it = widget.items[_i];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 520),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, anim) => FadeTransition(
+            opacity: anim,
+            child: ScaleTransition(scale: Tween<double>(begin: .94, end: 1).animate(anim), child: child),
+          ),
+          child: Container(
+            key: ValueKey(_i),
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: iosSurfaceOf(p),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Float(
+                  child: Container(
+                    width: 74,
+                    height: 74,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: it.$2.withValues(alpha: .16),
+                    ),
+                    child: Icon(it.$1, size: 38, color: it.$2),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(it.$3,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                const SizedBox(height: 8),
+                Text(it.$4,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, height: 1.55, color: p.mut)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var k = 0; k < widget.items.length; k++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: k == _i ? 18 : 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  color: k == _i ? a.acc[0] : p.mut.withValues(alpha: .3),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// زرار أيقونة صغير (رجوع).
+class _RoundIcon extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _RoundIcon({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: iosSurfaceOf(p),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 19, color: p.text),
       ),
     );
   }
@@ -316,7 +617,7 @@ class _OptRowState extends State<_OptRow> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(widget.label,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.text)),
             ),
             AnimatedScale(
               scale: widget.on ? 1 : 0,
@@ -327,6 +628,78 @@ class _OptRowState extends State<_OptRow> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// حركة «طفو» هادية لرسمة الكارت: مش عايزين حاجة ملفتة، بس إحساس إن الرسمة
+/// عايمة في الهوا — طلوع ونزول بطيء مع ميلان خفيف جداً، بيلف ويرجع من غير توقف.
+///
+/// - الرسمة متحركة بـ Transform بس، فمقاسها في الـ layout ثابت ومفيش اهتزاز
+///   في المحتوى حواليها.
+/// - بتقف لو الجهاز طالب تقليل الحركة (Reduce Motion): بترجع تثبت في نص
+///   الحركة من غير أي تحريك.
+/// - بتقف لوحدها وبتتنضف أول ما الكارت بيسيب الشاشة (dispose للكونترولر)،
+///   فمفيش تحريك شغال برّه الشاشة.
+class _Float extends StatefulWidget {
+  final Widget child;
+
+  /// أقصى طفو لفوق ولتحت بالبكسل.
+  final double dy;
+
+  /// أقصى ميلان بالراديان.
+  final double rot;
+
+  /// مدة الاتجاه الواحد (طلوع أو نزول). كله 3.6 ثانية.
+  final Duration period;
+
+  const _Float({
+    required this.child,
+    this.dy = 5,
+    this.rot = 0.012,
+    this.period = const Duration(milliseconds: 3600),
+  });
+
+  @override
+  State<_Float> createState() => _FloatState();
+}
+
+class _FloatState extends State<_Float> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: widget.period);
+  late final Animation<double> _t =
+      CurvedAnimation(parent: _c, curve: Curves.easeInOut);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduce) {
+      if (_c.isAnimating) _c.stop();
+      _c.value = 0.5; // وضع ثابت في نص الحركة
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (context, child) {
+        final v = _t.value * 2 - 1; // -1 .. 1
+        return Transform.translate(
+          offset: Offset(0, v * widget.dy),
+          child: Transform.rotate(angle: v * widget.rot, child: child),
+        );
+      },
+      child: widget.child,
     );
   }
 }

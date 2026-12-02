@@ -2,6 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/logic/finance.dart';
+import '../core/security/app_lock.dart';
+import '../core/state/app_state.dart';
 
 import '../core/notify/reminders.dart';
 import '../core/theme/app_scope.dart';
@@ -9,21 +14,23 @@ import 'debts_screen.dart';
 import 'dock.dart';
 import 'home_screen.dart';
 import 'log_screen.dart';
+import 'month_report_sheet.dart';
 import 'plan_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
+import 'tour_screen.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
 
 /// الهيكل: 4 تابات + زرار + في النص (الدوك)
-class Shell extends StatefulWidget {
+class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
 
   @override
-  State<Shell> createState() => _ShellState();
+  ConsumerState<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends ConsumerState<Shell> {
   int _i = 0;
 
   /// السكرول بيطفي بلور الدوك: أغلى حاجة في الفريم هي snapshot الباكدروب،
@@ -31,6 +38,7 @@ class _ShellState extends State<Shell> {
   /// يتبني من جديد، مش الشاشة كلها.
   final ValueNotifier<bool> _scrolling = ValueNotifier<bool>(false);
   Timer? _scrollStop;
+
 
   bool _onScroll(ScrollNotification n) {
     if (n is ScrollStartNotification ||
@@ -50,7 +58,21 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     remRoute.addListener(_onRoute);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onRoute());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onRoute();
+      _maybeTour();
+      if (mounted) maybeMonthReport(context, ref);
+    });
+  }
+
+  /// الجولة بتظهر لوحدها أول مرة بعد الترحيب، وبعدها لازم يتطلبها من الإعدادات
+  void _maybeTour() {
+    if (!mounted) return;
+    final d = ref.read(appProvider);
+    if (!d.settings.done) return;
+    if (d.rest['tourDone'] == true) return;
+    if (lockOn(d)) return; // القفل بيتفتح الأول، والجولة موجودة في الإعدادات
+    showTour(context);
   }
 
   @override

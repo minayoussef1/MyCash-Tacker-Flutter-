@@ -1,0 +1,49 @@
+import '../models/models.dart';
+import '../state/app_state.dart';
+import 'bank_sms.dart';
+import 'bill_sms.dart';
+import 'sms_bridge.dart';
+import 'sms_inbox.dart';
+
+/// سحب رسائل البنك من الجانب الأندرويدي وتحويلها لعناصر في قائمة الانتظار.
+/// القاعدة الأساسية: مفيش تسجيل تلقائي. الرسالة بتتحوّل لاقتراح،
+/// والمستخدم هو اللي بيقول "سجّل" أو "تجاهل".
+class SmsAuto {
+  static DateTime? _last;
+
+  /// بيسحب ويضيف لقائمة الانتظار. بيرجع عدد العناصر الجديدة.
+  /// force = الضغط اليدوي على الزرار (بيتجاهل مفتاح القراءة التلقائية).
+  static Future<int> sync(AppData d, AppNotifier n, {bool force = false}) async {
+    if (!force && !SmsInbox.isOn(d)) return 0;
+    final now = DateTime.now();
+    if (_last != null && now.difference(_last!) < const Duration(seconds: 45)) return 0;
+    _last = now;
+    if (!await SmsBridge.available()) return 0;
+    final senders = <String>[for (final s in SmsInbox.sources(d)) s.name];
+    if (senders.isEmpty) return 0;
+    final msgs = await SmsBridge.messages(senders: senders);
+    if (msgs.isEmpty) return 0;
+    final banks = <BankSms>[];
+    final bills = <BillSms>[];
+    for (final m in msgs) {
+      final body = '${m['body'] ?? ''}';
+      final sender = m['sender'] == null ? null : '${m['sender']}';
+      if (body.trim().isEmpty) continue;
+      if (sender != null && sender.isNotEmpty) {
+        final type = SmsInbox.typeOf(d, sender);
+        if (type == null) continue; // مش من مرسل معلن: منقراهوش
+        if (type == 'bills') {
+          final b = BillSmsParser.parse(body, sender: sender);
+          if (b != null) bills.add(b);
+          continue;
+        }
+      }
+      final b = BankSmsParser.parse(body, sender: sender);
+      if (b != null) banks.add(b);
+    }
+    var added = 0;
+    if (bills.isNotEmpty) added += n.smsAddBills(bills);
+    if (banks.isNotEmpty) added += n.smsAdd(banks);
+    return added;
+  }
+}

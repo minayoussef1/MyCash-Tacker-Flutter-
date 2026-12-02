@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/export/report_pdf.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/report_logic.dart';
 import '../core/models/cats.dart';
@@ -15,6 +16,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import '../core/storage/backup.dart';
 import '../core/theme/app_icons.dart';
+import '../core/theme/fonts.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
@@ -177,6 +179,32 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   child: Text(t('rep_title'),
                       style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: p.text)),
                 ),
+                RoundBtn(
+                  onTap: () async {
+                    final tt = a.tr.t;
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(tt('pdf_busy'))));
+                    try {
+                      final bytes =
+                          await ReportPdf.month(d, a.tr, font: resolveFont(d.rest['font']));
+                      final ok = await ReportPdf.save(
+                          bytes, 'mycash-report-${isoDay(DateTime.now())}.pdf');
+                      if (ok && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(tt('pdf_saved'))));
+                      }
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(tt('pdf_err'))));
+                      }
+                    }
+                  },
+                  child: Text('PDF',
+                      style: TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w800, color: a.acc[0])),
+                ),
+                const SizedBox(width: 8),
                 RoundBtn(
                   onTap: () async {
                     await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));

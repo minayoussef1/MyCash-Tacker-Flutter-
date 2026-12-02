@@ -1,6 +1,7 @@
 import '../models/models.dart';
 import 'finance.dart';
 import 'plan_logic.dart';
+import '../i18n/names.dart';
 
 num _n(dynamic v) => v is num ? v : (num.tryParse('$v') ?? 0);
 String _s(dynamic v) => v == null ? '' : '$v';
@@ -132,14 +133,12 @@ String? gamNextMonth(Gam g, List<Tx> tx, DateTime now) {
 num gamDueNow(List<Gam> gams, List<Tx> tx, DateTime now) =>
     gams.fold<num>(0, (a, g) => a + (gamNextMonth(g, tx, now) != null ? g.pay : 0));
 
-const _arM = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const _enM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 String monthLabel(String ym, String lang) {
   final p = ym.split('-');
   if (p.length < 2) return ym;
   final m = (int.tryParse(p[1]) ?? 1).clamp(1, 12).toInt();
-  return '${(lang == 'en' ? _enM : _arM)[m - 1]} ${p[0]}';
+  return monthYearIn(m, p[0], lang);
 }
 
 // ---------- الاشتراكات ----------

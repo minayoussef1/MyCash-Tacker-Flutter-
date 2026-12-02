@@ -11,9 +11,12 @@ import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'stack_group.dart';
+import 'widgets.dart';
 import 'plan_screen.dart';
+import '../core/i18n/names.dart';
 
-/// سجل المعاملات على طريقة iOS: عنوان كبير، بحث، فلتر، ومجموعات باليوم. الضغط المطوّل = حذف.
+/// سجل المعاملات على طريقة iOS: عنوان كبير، بحث، شريط أسبوع بالنقط، فلتر متقدم،
+/// ومجموعات باليوم. الضغط المطوّل = حذف.
 class LogScreen extends ConsumerStatefulWidget {
   const LogScreen({super.key});
 
@@ -25,15 +28,112 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   String _q = '';
   String _f = 'all';
 
-  bool _match(Tx x) {
+  // الفلتر المتقدم
+  String _w = '';
+  String _cat = '';
+  String _period = 'all';
+  String _min = '';
+  String _max = '';
+
+  // شريط الأسبوع
+  String _day = '';
+  int _wk = 0;
+
+
+  int _filters() {
+    var n = 0;
+    if (_w.isNotEmpty) n++;
+    if (_cat.isNotEmpty) n++;
+    if (_period != 'all') n++;
+    if (_min.isNotEmpty) n++;
+    if (_max.isNotEmpty) n++;
+    return n;
+  }
+
+  /// حدود الفترة المختارة، فاضية = من غير حد
+  (String, String) _bounds(DateTime now) {
+    switch (_period) {
+      case 'month':
+        return (
+          isoDay(DateTime(now.year, now.month, 1)),
+          isoDay(DateTime(now.year, now.month + 1, 0)),
+        );
+      case 'last':
+        return (
+          isoDay(DateTime(now.year, now.month - 1, 1)),
+          isoDay(DateTime(now.year, now.month, 0)),
+        );
+      case 'week':
+        final e = DateTime(now.year, now.month, now.day);
+        return (isoDay(e.subtract(const Duration(days: 6))), isoDay(e));
+      default:
+        return ('', '');
+    }
+  }
+
+  bool _match(Tx x, DateTime now) {
     if (_f == 'expense' && x.type != 'expense') return false;
     if (_f == 'income' && x.type != 'income') return false;
     if (_f == 'other' && (x.type == 'expense' || x.type == 'income')) return false;
+    if (_w.isNotEmpty && x.w != _w && x.w2 != _w) return false;
+    if (_cat.isNotEmpty && x.cat != _cat) return false;
+    if (_day.isNotEmpty && x.date != _day) return false;
+    final b = _bounds(now);
+    if (b.$1.isNotEmpty && x.date.compareTo(b.$1) < 0) return false;
+    if (b.$2.isNotEmpty && x.date.compareTo(b.$2) > 0) return false;
+    final mn = double.tryParse(_min);
+    if (mn != null && x.amt < mn) return false;
+    final mx = double.tryParse(_max);
+    if (mx != null && x.amt > mx) return false;
     if (_q.isEmpty) return true;
     final q = _q.toLowerCase();
     return x.cat.toLowerCase().contains(q) ||
         x.note.toLowerCase().contains(q) ||
         '${x.amt}'.contains(q);
+  }
+
+  Future<void> _openFilter(AppData d) async {
+    final cats = <String>{for (final x in d.tx) if (x.cat.isNotEmpty) x.cat}.toList()..sort();
+    final r = await showModalBottomSheet<(String, String, String, String, String)>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = AppScope.of(ctx).pal;
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            decoration: BoxDecoration(
+              color: p.panel,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: _FilterSheet(
+              wallets: d.wallets,
+              cats: cats,
+              init: (_w, _cat, _period, _min, _max),
+            ),
+          ),
+        );
+      },
+    );
+    if (r == null) return;
+    setState(() {
+      _w = r.$1;
+      _cat = r.$2;
+      _period = r.$3;
+      _min = r.$4;
+      _max = r.$5;
+    });
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _w = '';
+      _cat = '';
+      _period = 'all';
+      _min = '';
+      _max = '';
+    });
   }
 
   Future<void> _confirmDelete(Tx x) async {
@@ -45,9 +145,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         backgroundColor: a.pal.panel,
         content: Text(t('delete_q'), style: TextStyle(color: a.pal.text)),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(t('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
@@ -64,8 +162,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     final cur = d.settings.cur;
+    final now = DateTime.now();
 
-    final list = d.tx.where(_match).toList()
+    final list = d.tx.where((x) => _match(x, now)).toList()
       ..sort((x, y) {
         final c = y.date.compareTo(x.date);
         return c != 0 ? c : y.t.compareTo(x.t);
@@ -79,13 +178,16 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       net[x.date] = (net[x.date] ?? 0) + signOf(x.type) * x.amt;
     }
 
-    final now = DateTime.now();
+    // الأيام اللي فيها عمليات (للنقط في شريط الأسبوع)
+    final has = <String>{for (final x in d.tx) x.date};
+
     final today = isoDay(now);
     final yest = isoDay(now.subtract(const Duration(days: 1)));
     String dayLabel(String iso) =>
         iso == today ? t('today') : (iso == yest ? t('yesterday') : iso);
 
     final total = list.fold<num>(0, (s, x) => s + signOf(x.type) * x.amt);
+    final nf = _filters();
 
     return Column(
       children: [
@@ -148,19 +250,24 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   ('other', t('others')),
                 ],
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('${list.length} ${t('nav_log')}',
-                      style: TextStyle(fontSize: 13, color: p.mut)),
-                  Text('${t('net')}: ${fmtNum(total)} $cur',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: total >= 0 ? Sem.inc : Sem.exp)),
-                ],
-              ),
+            ],
+          ),
+        ),
+        _weekStrip(a, d, has, now),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+          child: Row(
+            children: [
+              Text('${list.length} ${t('nav_log')}',
+                  style: TextStyle(fontSize: 13, color: p.mut)),
+              const SizedBox(width: 10),
+              Text('${t('net')}: ${fmtNum(total)} $cur',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: total >= 0 ? Sem.inc : Sem.exp)),
+              const Spacer(),
+              _filterChip(a, nf),
             ],
           ),
         ),
@@ -214,6 +321,195 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 ),
         ),
       ],
+    );
+  }
+
+  /// شريط الأسبوع: ٧ أيام، نقطة على كل يوم فيه عمليات، سحب بالأسهم بين الأسابيع،
+  /// والضغط على يوم بيفلتر السجل عليه.
+  Widget _weekStrip(AppScope a, AppData d, Set<String> has, DateTime now) {
+    final p = a.pal;
+    final t = a.tr.t;
+    final ar = a.tr.isAr;
+    final today = DateTime(now.year, now.month, now.day);
+    final start = today
+        .subtract(Duration(days: today.weekday % 7))
+        .add(Duration(days: _wk * 7));
+    final mid = start.add(const Duration(days: 3));
+    final label = monthYearIn(mid.month, mid.year, a.tr.lang);
+    final wd = wdNames(a.tr.lang, short: true);
+    final prevIcon = ar ? CupertinoIcons.chevron_forward : CupertinoIcons.chevron_back;
+    final nextIcon = ar ? CupertinoIcons.chevron_back : CupertinoIcons.chevron_forward;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _wkBtn(prevIcon, () => setState(() => _wk -= 1), a),
+              Expanded(
+                child: Center(
+                  child: GestureDetector(
+                    onTap: _wk == 0 ? null : () => setState(() => _wk = 0),
+                    child: Text(
+                      _wk == 0 ? label : '$label · ${t('log_this_week')}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _wk == 0 ? p.mut : a.acc[0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              _wkBtn(nextIcon, () => setState(() => _wk += 1), a),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (int i = 0; i < 7; i++)
+                Expanded(
+                  child: _dayCell(
+                    a,
+                    start.add(Duration(days: i)),
+                    wd[i],
+                    has,
+                    today,
+                  ),
+                ),
+            ],
+          ),
+          if (_day.isNotEmpty) _daySum(a, d),
+        ],
+      ),
+    );
+  }
+
+  Widget _wkBtn(IconData ico, VoidCallback onTap, AppScope a) => GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Icon(ico, size: 16, color: a.pal.mut),
+        ),
+      );
+
+  Widget _dayCell(AppScope a, DateTime day, String wdl, Set<String> has, DateTime today) {
+    final p = a.pal;
+    final k = isoDay(day);
+    final on = _day == k;
+    final isToday = k == isoDay(today);
+    final dot = has.contains(k);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _day = _day == k ? '' : k),
+      child: Column(
+        children: [
+          Text(wdl,
+              style: TextStyle(
+                  fontSize: 10.5, fontWeight: FontWeight.w600, color: on ? a.acc[0] : p.mut)),
+          const SizedBox(height: 4),
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: on ? a.acc[0] : Colors.transparent,
+              border: isToday && !on ? Border.all(color: a.acc[0], width: 1.2) : null,
+            ),
+            child: Text('${day.day}',
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: on ? Colors.white : p.text)),
+          ),
+          const SizedBox(height: 3),
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: dot ? (on ? a.acc[0] : p.mut.withValues(alpha: .55)) : Colors.transparent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// ملخص اليوم المختار: مصروف ودخل وزرار الرجوع لكل العمليات
+  Widget _daySum(AppScope a, AppData d) {
+    final p = a.pal;
+    final t = a.tr.t;
+    num out = 0;
+    num inn = 0;
+    for (final x in d.tx) {
+      if (x.date != _day) continue;
+      if (x.type == 'expense') out += x.amt;
+      if (x.type == 'income') inn += x.amt;
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+      child: Row(
+        children: [
+          Text('${t('log_day_out')} ',
+              style: TextStyle(fontSize: 12, color: p.mut)),
+          Text(fmtNum(out),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Sem.exp)),
+          const SizedBox(width: 10),
+          Text('${t('log_day_in')} ', style: TextStyle(fontSize: 12, color: p.mut)),
+          Text(fmtNum(inn),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Sem.inc)),
+          const Spacer(),
+          GestureDetector(
+            onTap: () => setState(() => _day = ''),
+            child: Text(t('log_day_all'),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: a.acc[0])),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(AppScope a, int n) {
+    final p = a.pal;
+    final t = a.tr.t;
+    final on = n > 0;
+    return GestureDetector(
+      onTap: () => _openFilter(ref.read(appProvider)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: on ? a.acc[0].withValues(alpha: .16) : p.text.withValues(alpha: .07),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('🎛', style: const TextStyle(fontSize: 12)),
+            const SizedBox(width: 5),
+            Text('${t('log_filter')}${on ? ' ($n)' : ''}',
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: on ? a.acc[0] : p.mut)),
+            if (on) ...[
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: _clearFilters,
+                child: Icon(CupertinoIcons.xmark_circle_fill, size: 14, color: a.acc[0]),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -283,6 +579,181 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// ورقة الفلتر المتقدم: محفظة، بند، فترة، وأقل/أكبر مبلغ.
+class _FilterSheet extends StatefulWidget {
+  final List<Wallet> wallets;
+  final List<String> cats;
+  final (String, String, String, String, String) init;
+
+  const _FilterSheet({required this.wallets, required this.cats, required this.init});
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late String _w = widget.init.$1;
+  late String _cat = widget.init.$2;
+  late String _period = widget.init.$3;
+  late final TextEditingController _minC = TextEditingController(text: widget.init.$4);
+  late final TextEditingController _maxC = TextEditingController(text: widget.init.$5);
+
+  @override
+  void dispose() {
+    _minC.dispose();
+    _maxC.dispose();
+    super.dispose();
+  }
+
+  Widget _lab(AppScope a, String s) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(s,
+            style: TextStyle(
+                fontSize: 12.5, fontWeight: FontWeight.w600, color: a.pal.mut)),
+      );
+
+  Widget _amt(AppScope a, TextEditingController c, String hint) {
+    final p = a.pal;
+    return Expanded(
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: p.text.withValues(alpha: .07),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: TextField(
+          controller: c,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(color: p.text, fontSize: 15),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(color: p.mut, fontSize: 14),
+            border: InputBorder.none,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 11),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 38,
+              height: 5,
+              decoration: BoxDecoration(
+                  color: p.mut.withValues(alpha: .35),
+                  borderRadius: BorderRadius.circular(3)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(t('log_filter'),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+          _lab(a, t('wallet')),
+          DropdownButton<String>(
+            value: widget.wallets.any((w) => w.id == _w) ? _w : '',
+            isExpanded: true,
+            dropdownColor: p.panel,
+            underline: const SizedBox.shrink(),
+            style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+            items: [
+              DropdownMenuItem(value: '', child: Text(t('all'))),
+              for (final w in widget.wallets)
+                DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
+            ],
+            onChanged: (v) => setState(() => _w = v ?? ''),
+          ),
+          _lab(a, t('category')),
+          DropdownButton<String>(
+            value: widget.cats.contains(_cat) ? _cat : '',
+            isExpanded: true,
+            dropdownColor: p.panel,
+            underline: const SizedBox.shrink(),
+            style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+            items: [
+              DropdownMenuItem(value: '', child: Text(t('all'))),
+              for (final c in widget.cats)
+                DropdownMenuItem(value: c, child: Text('${catIcon(c)} ${catLabel(c)}')),
+            ],
+            onChanged: (v) => setState(() => _cat = v ?? ''),
+          ),
+          _lab(a, t('log_period')),
+          Seg<String>(
+            value: _period,
+            onChanged: (v) => setState(() => _period = v),
+            items: [
+              ('all', t('log_p_all')),
+              ('month', t('log_p_month')),
+              ('last', t('log_p_last')),
+              ('week', t('log_p_week')),
+            ],
+          ),
+          _lab(a, t('log_min')),
+          Row(
+            children: [
+              _amt(a, _minC, t('log_min')),
+              const SizedBox(width: 10),
+              _amt(a, _maxC, t('log_max')),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(
+                      context, ('', '', 'all', '', '')),
+                  child: Container(
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.text.withValues(alpha: .07),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(t('clear'),
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700, color: p.mut)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(context,
+                      (_w, _cat, _period, _minC.text.trim(), _maxC.text.trim())),
+                  child: Container(
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: a.acc[0],
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(t('log_apply'),
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

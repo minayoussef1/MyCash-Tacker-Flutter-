@@ -235,7 +235,10 @@ class AppNotifier extends StateNotifier<AppData> {
     ));
     if (walletId != null) {
       smsMap(b.account, walletId);
-      setWalletSource(walletId, b.source);
+      // بنربط المحفظة بالمصدر أول مرة بس، عشان ما نكسرش ربط قديم بمصدر تاني.
+      if (SmsInbox.sourceOf(state, walletId) == null) {
+        setWalletSource(walletId, b.source);
+      }
     }
     if (walletId != null && b.balance != null) {
       final diff = b.balance! - (expected ?? b.balance!);
@@ -308,7 +311,7 @@ class AppNotifier extends StateNotifier<AppData> {
     ));
   }
 
-  void payBill(Bill b) {
+  void payBill(Bill b, {String? img}) {
     final now = DateTime.now();
     addTx(Tx(
       id: '${now.millisecondsSinceEpoch}',
@@ -319,8 +322,31 @@ class AppNotifier extends StateNotifier<AppData> {
       bill: b.id,
       date: isoDay(now),
       t: now.millisecondsSinceEpoch,
+      extra: img == null ? const {} : {'img': img},
     ));
   }
+
+  /// بيربط صورة إيصال بعملية موجودة (زي فاتورة اتدفعت قبل كده).
+  void setTxImg(String id, String path) => _set(state.copyWith(tx: [
+        for (final x in state.tx)
+          x.id == id
+              ? Tx(
+                  id: x.id,
+                  type: x.type,
+                  cat: x.cat,
+                  amt: x.amt,
+                  note: x.note,
+                  date: x.date,
+                  t: x.t,
+                  w: x.w,
+                  w2: x.w2,
+                  ref: x.ref,
+                  bill: x.bill,
+                  goal: x.goal,
+                  extra: {...x.extra, 'img': path},
+                )
+              : x
+      ]));
 
   /// سداد/استرداد مربوط بالسلفة أو الدين الأصلي (ref)
   void addRepay(Tx loan, num amt) {
@@ -354,6 +380,48 @@ class AppNotifier extends StateNotifier<AppData> {
     var seq = 0;
     final base = DateTime.now().millisecondsSinceEpoch;
     for (final r in recs) {
+      // أيام الأسبوع: بيوم محدد من كل أسبوع (مثلاً الشغل كل يوم ما عدا الجمعة)
+      final daysRaw = r['days'];
+      if (daysRaw is List && daysRaw.isNotEmpty) {
+        final days = <int>{};
+        for (final x in daysRaw) {
+          final wd = x is num ? x.toInt() : (int.tryParse('$x') ?? 0);
+          if (wd >= 1 && wd <= 7) days.add(wd);
+        }
+        if (days.isEmpty) continue;
+        final amt = r['amt'] is num ? r['amt'] as num : (num.tryParse('${r['amt']}') ?? 0);
+        if (amt <= 0) continue;
+        final from = '${r['from'] ?? ''}';
+        final lastDay = '${r['lastDay'] ?? ''}';
+        final parsed = DateTime.tryParse(lastDay.isNotEmpty ? lastDay : from);
+        if (parsed == null) continue;
+        var dt = lastDay.isNotEmpty
+            ? DateTime(parsed.year, parsed.month, parsed.day + 1)
+            : parsed;
+        final wid = '${r['w'] ?? ''}';
+        final w = state.wallets.any((x) => x.id == wid) ? wid : firstW;
+        var guard = 0;
+        while (guard++ < 400) {
+          final ds = isoDay(dt);
+          if (ds.compareTo(today) > 0) break;
+          if (days.contains(dt.weekday)) {
+            newTx.add(Tx(
+              id: '$base${seq++}',
+              type: '${r['type'] ?? 'expense'}',
+              cat: '${r['cat'] ?? ''}',
+              amt: amt,
+              note: '${r['name'] ?? ''}',
+              date: ds,
+              t: base + seq,
+              w: w,
+              extra: {'rec': '${r['id']}'},
+            ));
+            r['lastDay'] = ds;
+          }
+          dt = DateTime(dt.year, dt.month, dt.day + 1);
+        }
+        continue;
+      }
       var y = 0, m = 0;
       final last = '${r['last'] ?? ''}';
       final src = last.isNotEmpty ? last : '${r['start'] ?? ''}';
@@ -423,6 +491,15 @@ class AppNotifier extends StateNotifier<AppData> {
     _set(state.copyWith(tx: tx, rest: {...state.rest, 'rec': recs}));
   }
 
+  /// تعديل عملية يومية: المبلغ + أيام الأسبوع (1 = الاتنين ... 7 = الحد)
+  void updateRecDays(String id, num amt, List<int> days) {
+    final recs = [
+      for (final m in _maps('rec'))
+        '${m['id']}' == id ? {...m, 'amt': amt, 'days': days} : m
+    ];
+    _set(state.copyWith(rest: {...state.rest, 'rec': recs}));
+  }
+
   void addGam(Gam g) => setRest('gams', [..._maps('gams'), g.toJson()]);
   void delGam(String id) =>
       setRest('gams', [for (final m in _maps('gams')) if ('${m['id']}' != id) m]);
@@ -480,11 +557,21 @@ class AppNotifier extends StateNotifier<AppData> {
   /// استرجاع بيانات (من نسخة احتياطية أو من التطبيق القديم). مستوى الأداء بيفضل بتاع الجهاز ده.
   void restoreData(AppData x) {
     final keep = state.settings.perf;
+    // إعدادات القفل (PIN/بصمة) بتفضل زي ما هي على الجهاز ده:
+    // استرجاع نسخة قديمة ما يقفلش التطبيق برقم نسيناه.
+    final rest = Map<String, dynamic>.from(x.rest);
+    for (final k in const ['lockMode', 'pinS', 'pinH']) {
+      if (state.rest.containsKey(k)) {
+        rest[k] = state.rest[k];
+      } else {
+        rest.remove(k);
+      }
+    }
     _set(AppData(
       settings: x.settings.copyWith(perf: keep),
       tx: x.tx,
       wallets: x.wallets,
-      rest: x.rest,
+      rest: rest,
     ));
     runRecurring();
   }
@@ -569,6 +656,29 @@ class AppNotifier extends StateNotifier<AppData> {
   void addTx(Tx t) => _set(state.copyWith(tx: [...state.tx, t]));
   void deleteTx(String id) =>
       _set(state.copyWith(tx: [for (final t in state.tx) if (t.id != id) t]));
+
+  /// يمسح صورة الإيصال بس من العملية (شاشة الإيصالات)
+  void clearTxImg(String id) => _set(state.copyWith(tx: [
+        for (final t in state.tx)
+          if (t.id != id)
+            t
+          else
+            Tx(
+              id: t.id,
+              type: t.type,
+              cat: t.cat,
+              note: t.note,
+              date: t.date,
+              amt: t.amt,
+              t: t.t,
+              w: t.w,
+              w2: t.w2,
+              ref: t.ref,
+              bill: t.bill,
+              goal: t.goal,
+              extra: {...t.extra}..remove('img'),
+            )
+      ]));
 
   // أدوات اختبار المرحلة 0 (هتتشال بعدين)
   void addTestTx() {

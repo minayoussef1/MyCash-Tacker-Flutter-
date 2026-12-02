@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/commit_logic.dart';
+import 'receipts_screen.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
@@ -13,9 +14,11 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'commit_pages.dart';
 import 'ios_list.dart';
+import 'rule_screen.dart';
 import 'stack_menu.dart';
 import 'wallets_screen.dart';
 import 'widgets.dart';
+import '../core/storage/receipt_image.dart';
 
 void openPlan(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const PlanScreen()));
@@ -330,6 +333,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     } else if (_sub == 'gam') {
       title = t('plan_gam');
       body = const GamPage();
+    } else if (_sub == 'rule') {
+      title = t('rule_title');
+      body = const RulePage();
     } else if (_sub == 'goals') {
       title = t('plan_goals');
       body = Column(
@@ -383,12 +389,17 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         ],
       );
     } else {
+      final ruleM = d.rest['rule'] is Map
+          ? Map<String, dynamic>.from(d.rest['rule'] as Map)
+          : <String, dynamic>{};
       body = Column(
         children: [
           const FixedCard(),
           _group(a, t('plan_planning'), [
             _menuRow(a, CupertinoIcons.flag_fill, t('plan_bud'),
                 plan.budgets.isEmpty ? '' : '${plan.budgets.length}', () => setState(() => _sub = 'bud')),
+            _menuRow(a, CupertinoIcons.chart_bar_fill, t('rule_title'),
+                ruleM['on'] == true ? '50/30/20' : '', () => setState(() => _sub = 'rule')),
           ]),
           _group(a, t('plan_commit'), [
             _menuRow(a, CupertinoIcons.doc_text_fill, t('plan_bills'),
@@ -406,6 +417,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             _menuRow(a, CupertinoIcons.creditcard_fill, t('plan_wal'),
                 '${d.wallets.length}', () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const WalletsScreen()))),
+            _menuRow(a, CupertinoIcons.doc_text_fill, t('receipts'),
+                '${d.tx.where((x) => (x.extra['img'] as String?)?.isNotEmpty == true).length}',
+                () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const ReceiptsScreen()))),
           ]),
         ],
       );
@@ -768,7 +783,12 @@ class PlanCards extends ConsumerWidget {
                     ),
                   ],
                 ),
-                onTap: paid ? null : () => showAppSheet(context, _PayBillSheet(bill: b)),
+                onTap: () => showAppSheet(
+                    context,
+                    paid
+                        ? _PaidBillSheet(
+                            bill: b, tx: month.firstWhere((x) => x.bill == b.id))
+                        : _PayBillSheet(bill: b)),
               );
             }(),
         ],
@@ -819,16 +839,39 @@ class PlanCards extends ConsumerWidget {
   }
 }
 
-class _PayBillSheet extends ConsumerWidget {
+class _PayBillSheet extends ConsumerStatefulWidget {
   final Bill bill;
   const _PayBillSheet({required this.bill});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PayBillSheet> createState() => _PayBillSheetState();
+}
+
+class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
+  String? _img;
+  bool _busy = false;
+
+  Future<void> _pick(bool camera) async {
+    if (_busy) return;
+    final t = AppScope.of(context).tr.t;
+    setState(() => _busy = true);
+    try {
+      final path = await ReceiptImage.pick(camera: camera);
+      if (path != null && mounted) setState(() => _img = path);
+    } catch (_) {
+      if (mounted) _toast(context, t('att_img_fail'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
     final cur = ref.read(appProvider).settings.cur;
+    final bill = widget.bill;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -845,14 +888,114 @@ class _PayBillSheet extends ConsumerWidget {
           child: Text('${fmtNum(bill.amt)} $cur'.trim(),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.text)),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _btn(
+                  a,
+                  _busy
+                      ? t('img_busy')
+                      : (_img == null ? '📷 ${t('att_camera')}' : '✅ ${t('bill_photo')}'),
+                  () => _pick(true),
+                  primary: false),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _btn(a, '🖼️ ${t('att_gallery')}',
+                  () => _pick(false),
+                  primary: false),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         _btn(a, t('pay_now'), () {
           final n = ref.read(appProvider.notifier);
-          n.payBill(bill);
+          n.payBill(bill, img: _img);
           final w = budgetWarning(ref.read(appProvider), a.tr, 'expense', 'فواتير');
           Navigator.pop(context);
           _toast(context, w ?? t('paid_toast'));
         }),
+        const SizedBox(height: 8),
+        _btn(a, t('cancel'), () => Navigator.pop(context), primary: false),
+      ],
+    );
+  }
+}
+
+/// فاتورة اتدفعت خلاص: بنقدر نضيف صورتها من غير ما نمسح الدفعة.
+class _PaidBillSheet extends ConsumerStatefulWidget {
+  final Bill bill;
+  final Tx tx;
+  const _PaidBillSheet({required this.bill, required this.tx});
+
+  @override
+  ConsumerState<_PaidBillSheet> createState() => _PaidBillSheetState();
+}
+
+class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
+  bool _busy = false;
+
+  Future<void> _pick(bool camera) async {
+    if (_busy) return;
+    final t = AppScope.of(context).tr.t;
+    setState(() => _busy = true);
+    try {
+      final path = await ReceiptImage.pick(camera: camera);
+      if (path == null || !mounted) return;
+      ref.read(appProvider.notifier).setTxImg(widget.tx.id, path);
+      _toast(context, t('photo_saved'));
+      Navigator.pop(context);
+    } catch (_) {
+      if (mounted) _toast(context, t('att_img_fail'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final cur = ref.read(appProvider).settings.cur;
+    final bill = widget.bill;
+    final has = (widget.tx.extra['img'] as String?)?.isNotEmpty == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(child: Text('✅', style: TextStyle(fontSize: 30))),
+        const SizedBox(height: 6),
+        Center(
+          child: Text(bill.name,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: Text('${fmtNum(bill.amt)} $cur'.trim(),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.mut)),
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Text(t(has ? 'bill_photo' : 'bill_photo_add'),
+              style: TextStyle(color: p.mut, fontSize: 13)),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _btn(a, '📷 ${t('att_camera')}',
+                  () => _pick(true),
+                  primary: false),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _btn(a, '🖼️ ${t('att_gallery')}',
+                  () => _pick(false),
+                  primary: false),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         _btn(a, t('cancel'), () => Navigator.pop(context), primary: false),
       ],

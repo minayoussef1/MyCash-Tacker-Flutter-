@@ -7,6 +7,7 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/sms/bank_sms.dart';
 import '../core/sms/bill_sms.dart';
+import '../core/sms/sms_auto.dart';
 import '../core/sms/sms_bridge.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
@@ -35,6 +36,7 @@ class BankSmsScreen extends ConsumerStatefulWidget {
 
 class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
   bool _bridge = false;
+  bool _native = true;
   bool _busy = false;
 
   @override
@@ -84,13 +86,35 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     final t = AppScope.of(context).tr.t;
     setState(() => _busy = true);
     try {
-      final got = await SmsBridge.drain();
+      final n = await SmsAuto.sync(
+          ref.read(appProvider), ref.read(appProvider.notifier),
+          force: true);
       if (!mounted) return;
-      final n = ref.read(appProvider.notifier).smsAdd(got);
       _toast(n > 0 ? t('sms_added') : t('sms_dup'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// بيطلب إذن قراءة الرسائل، وبعدها بيستنى المستخدم يرد ويجيب الرسائل.
+  Future<void> _askPerm() async {
+    final t = AppScope.of(context).tr.t;
+    final sent = await SmsBridge.request();
+    if (!sent) {
+      // مفيش جانب أندرويدي في النسخة دي
+      if (mounted) setState(() => _native = false);
+      return;
+    }
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      if (await SmsBridge.available()) {
+        setState(() => _bridge = true);
+        await _check();
+        return;
+      }
+    }
+    if (mounted) _toast(t('sms_perm_no'));
   }
 
   Widget _btn(AppScope a, String label, VoidCallback? f, {bool primary = false}) => Padding(
@@ -375,6 +399,13 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                 for (final it in pend)
                   it.kind == 'bill' ? _billCard(a, it, cur) : _card(a, it.tx!, cur),
               const SizedBox(height: 6),
+              if (!_bridge && _native)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  child: Text(t('sms_perm_sub'),
+                      style: TextStyle(fontSize: 12, color: p.mut, height: 1.5)),
+                ),
+              if (!_bridge && _native) _btn(a, t('sms_perm_btn'), _askPerm),
               _btn(a, t('sms_paste'), _paste, primary: true),
               if (_bridge) _btn(a, t('sms_check'), _check),
               if (pend.isNotEmpty)

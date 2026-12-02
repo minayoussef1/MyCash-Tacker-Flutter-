@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../models/models.dart';
 import 'commit_logic.dart' show ymOf;
 import 'finance.dart';
+import '../i18n/names.dart';
 
 class ReportRange {
   final DateTime s, e;
@@ -13,10 +14,9 @@ class ReportRange {
 String _iso(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-const _arM = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const _enM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-String monthName(int m, String lang) => (lang == 'en' ? _enM : _arM)[(m - 1).clamp(0, 11).toInt()];
+String monthName(int m, String lang) =>
+    monthNames(lang, short: true)[(m - 1).clamp(0, 11).toInt()];
 
 /// نطاق التقرير: m = الشهر المالي، q = آخر 3 أشهر، y = السنة. label فاضي للـ q (الواجهة بتترجمه).
 ReportRange reportRange(String mode, int off, int startDay, DateTime now, String lang) {
@@ -30,10 +30,7 @@ ReportRange reportRange(String mode, int off, int startDay, DateTime now, String
     final s = DateTime(b.s.year, b.s.month - 2, b.s.day);
     return ReportRange(s, b.e, _iso(s), b.ei, '');
   }
-  const months = _arM;
-  final label = lang == 'en'
-      ? '${_enM[b.s.month - 1]} ${b.s.year}'
-      : '${months[b.s.month - 1]} ${b.s.year}';
+  final label = monthYearIn(b.s.month, b.s.year, lang);
   return ReportRange(b.s, b.e, b.si, b.ei, label);
 }
 

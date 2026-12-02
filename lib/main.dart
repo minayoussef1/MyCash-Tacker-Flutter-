@@ -18,6 +18,8 @@ import 'core/theme/fonts.dart';
 import 'core/theme/palette.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/shell.dart';
+import 'ui/sms_watcher.dart';
+import 'ui/backup_watcher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,7 +62,10 @@ class MyCashApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       title: tr.t('app_name'),
       locale: Locale(s.lang),
-      supportedLocales: const [Locale('ar'), Locale('en')],
+      supportedLocales: const [
+        Locale('ar'), Locale('en'), Locale('fr'), Locale('de'),
+        Locale('it'), Locale('zh'), Locale('ja'),
+      ],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -90,7 +95,8 @@ class MyCashApp extends ConsumerWidget {
           acc: accentPair(s),
           child: DefaultTextStyle.merge(
             style: TextStyle(color: pal.text),
-            child: ScrollConfiguration(behavior: const IosScrollBehavior(), child: child!),
+            child: ScrollConfiguration(
+                behavior: const IosScrollBehavior(), child: SmsWatcher(child: BackupWatcher(child: child!))),
           ),
         );
       },
