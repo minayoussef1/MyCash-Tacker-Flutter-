@@ -34,74 +34,23 @@ jobs:
           fi
           sed -i 's/android:label="[^"]*"/android:label="MyCash: Tracker"/' android/app/src/main/AndroidManifest.xml
 
-      - name: Brand assets (icon + splash)
+      - name: Launcher icon (PNG only)
         run: |
-          python3 - <<'PY'
-          import os, re, shutil
-          B = 'assets/branding'
-          R = 'android/app/src/main/res'
-          if not os.path.isdir(B):
-              print('branding assets missing - keeping flutter default icon')
-              raise SystemExit(0)
-          for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
-              src = f'{B}/mipmap-{d}/ic_launcher.png'
-              dst = f'{R}/mipmap-{d}'
-              if os.path.exists(src) and os.path.isdir(dst):
-                  shutil.copy(src, f'{dst}/ic_launcher.png')
-                  shutil.copy(src, f'{dst}/ic_launcher_round.png')
-                  print('launcher icon', d)
-          fg = f'{B}/ic_launcher_foreground.png'
-          if os.path.exists(fg):
-              os.makedirs(f'{R}/drawable', exist_ok=True)
-              shutil.copy(fg, f'{R}/drawable/ic_launcher_foreground.png')
-              os.makedirs(f'{R}/mipmap-anydpi-v26', exist_ok=True)
-              ad = ('<?xml version="1.0" encoding="utf-8"?>\n'
-                    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                    '    <background android:drawable="@color/ic_launcher_background"/>\n'
-                    '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
-                    '</adaptive-icon>\n')
-              for n in ('ic_launcher.xml', 'ic_launcher_round.xml'):
-                  open(f'{R}/mipmap-anydpi-v26/{n}', 'w', encoding='utf-8').write(ad)
-              print('adaptive icon written')
-          cp = f'{R}/values/colors.xml'
-          cur = open(cp, encoding='utf-8').read() if os.path.exists(cp) else '<resources>\n</resources>\n'
-          add = ''
-          if 'ic_launcher_background' not in cur:
-              add += '    <color name="ic_launcher_background">#F5F7FA</color>\n'
-          if 'splash_bg' not in cur:
-              add += '    <color name="splash_bg">#47C5FB</color>\n'
-          if add:
-              os.makedirs(f'{R}/values', exist_ok=True)
-              open(cp, 'w', encoding='utf-8').write(cur.replace('</resources>', add + '</resources>'))
-              print('colors written')
-          sp = f'{B}/splash_logo.png'
-          if os.path.exists(sp):
-              os.makedirs(f'{R}/drawable-xxhdpi', exist_ok=True)
-              shutil.copy(sp, f'{R}/drawable-xxhdpi/splash_logo.png')
-              launch = ('<?xml version="1.0" encoding="utf-8"?>\n'
-                        '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                        '    <item>\n'
-                        '        <shape android:shape="rectangle">\n'
-                        '            <gradient android:startColor="#47C5FB" android:endColor="#1E88E5" android:angle="270"/>\n'
-                        '        </shape>\n'
-                        '    </item>\n'
-                        '    <item>\n'
-                        '        <bitmap android:gravity="center" android:src="@drawable/splash_logo"/>\n'
-                        '    </item>\n'
-                        '</layer-list>\n')
-              for p in (f'{R}/drawable/launch_background.xml', f'{R}/drawable-v21/launch_background.xml'):
-                  os.makedirs(os.path.dirname(p), exist_ok=True)
-                  open(p, 'w', encoding='utf-8').write(launch)
-              print('splash written')
-              v31 = f'{R}/values-v31/styles.xml'
-              if os.path.exists(v31):
-                  t = open(v31, encoding='utf-8').read()
-                  if 'windowSplashScreenBackground' in t:
-                      t = re.sub(r'<item name="android:windowSplashScreenBackground">[^<]*</item>',
-                                 '<item name="android:windowSplashScreenBackground">@color/splash_bg</item>', t)
-                      open(v31, 'w', encoding='utf-8').write(t)
-                      print('android 12 splash colour set')
-          PY
+          if [ ! -d assets/branding ]; then
+            echo "no branding assets - keeping flutter default icon"
+            exit 0
+          fi
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            src="assets/branding/mipmap-$d/ic_launcher.png"
+            dst="android/app/src/main/res/mipmap-$d"
+            if [ -f "$src" ] && [ -d "$dst" ]; then
+              cp "$src" "$dst/ic_launcher.png"
+              cp "$src" "$dst/ic_launcher_round.png"
+              echo "icon $d"
+            else
+              echo "skip $d (missing source or res dir)"
+            fi
+          done
 
       - name: Android native patches (mic, notifications, desugaring)
         run: |
