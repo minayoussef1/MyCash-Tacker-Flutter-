@@ -168,12 +168,77 @@ jobs:
 
       - name: Fixed signing key
         run: |
-          mkdir -p ~/.android
-          echo "$KS" | base64 -d > ~/.android/debug.keystore
-        env:
-          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+          python3 - <<'PYSIGN'
+          import base64, pathlib
+          blob = """
+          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
+          """
+          d = pathlib.Path.home() / '.android'
+          d.mkdir(parents=True, exist_ok=True)
+          f = d / 'debug.keystore'
+          f.write_bytes(base64.b64decode(''.join(blob.split())))
+          print('keystore written:', f.stat().st_size, 'bytes')
+          PYSIGN
 
       - run: flutter build apk --release
+
+      - name: Print APK signing certificate (read only)
+        run: |
+          echo "===== signing certificate of the APK this build just produced ====="
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AS=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$AS" ]; then
+            "$AS" verify --print-certs "$APK" || true
+          else
+            echo "apksigner not found"
+          fi
+          echo "===== end of certificate ====="
 
       - uses: actions/upload-artifact@v4
         with:
