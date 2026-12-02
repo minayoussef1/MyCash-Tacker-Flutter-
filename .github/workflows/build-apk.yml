@@ -169,7 +169,7 @@ jobs:
       - name: Fixed signing key
         run: |
           python3 - <<'PYSIGN'
-          import base64, pathlib
+          import base64, pathlib, os
           blob = """
           MIIKZgIBAzCCChAGCSqGSIb3DQEHAaCCCgEEggn9MIIJ+TCCBcAGCSqGSIb3DQEHAaCCBbEEggWt
           MIIFqTCCBaUGCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUM
@@ -219,14 +219,35 @@ jobs:
           oGcdbm/TU5DnmfVKbo6xp+w1dcN5TzBNMDEwDQYJYIZIAWUDBAIBBQAEIGuSx835R8l5btIcGs+l
           NnsKWtD3XawUh6/oyCemldhoBBSrXiohRBn3P5Aoq5Jwu3h13X9FqAICJxA=
           """
-          d = pathlib.Path.home() / '.android'
-          d.mkdir(parents=True, exist_ok=True)
-          f = d / 'debug.keystore'
-          f.write_bytes(base64.b64decode(''.join(blob.split())))
-          print('keystore written:', f.stat().st_size, 'bytes')
+          raw = base64.b64decode(''.join(blob.split()))
+          home = pathlib.Path(os.environ.get('HOME', '/home/runner'))
+          targets = [home / '.android' / 'debug.keystore']
+          for var in ('ANDROID_SDK_HOME', 'ANDROID_USER_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT'):
+              v = os.environ.get(var)
+              if v:
+                  targets.append(pathlib.Path(v) / '.android' / 'debug.keystore')
+          for t in targets:
+              try:
+                  t.parent.mkdir(parents=True, exist_ok=True)
+                  t.write_bytes(raw)
+                  print('wrote', t, len(raw), 'bytes')
+              except Exception as e:
+                  print('skipped', t, e)
           PYSIGN
+          echo "HOME=$HOME"
+          echo "ANDROID_SDK_HOME=$ANDROID_SDK_HOME"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          for f in "$HOME/.android/debug.keystore" "$ANDROID_SDK_HOME/.android/debug.keystore" "$ANDROID_USER_HOME/debug.keystore"; do
+            if [ -f "$f" ]; then
+              echo "--- $f"
+              keytool -list -v -keystore "$f" -alias androiddebugkey -storepass android 2>/dev/null | grep -E "SHA1:" || echo "  (could not read)"
+            fi
+          done
 
       - run: flutter build apk --release
+        env:
+          ANDROID_SDK_HOME: /home/runner
 
       - name: Print APK signing certificate (read only)
         run: |
@@ -239,6 +260,13 @@ jobs:
             echo "apksigner not found"
           fi
           echo "===== end of certificate ====="
+          echo "===== debug.keystore files present on this runner ====="
+          find /home /usr/local/lib/android -name debug.keystore 2>/dev/null | while read -r f; do
+            echo "--- $f"
+            ls -l "$f" || true
+            keytool -list -v -keystore "$f" -alias androiddebugkey -storepass android 2>/dev/null | grep -E "SHA1:" || echo "  (could not read)"
+          done
+          echo "===== end of keystore scan ====="
 
       - uses: actions/upload-artifact@v4
         with:
