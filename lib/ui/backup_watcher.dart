@@ -7,6 +7,8 @@ import '../core/storage/drive_sync.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'drive_backup_screen.dart';
+import 'stack_menu.dart';
+import 'ios_feedback.dart';
 
 /// بيتأكد إن النسخة التلقائية على درايف اتعملت لو مستحقة:
 /// أول ما التطبيق يفتح، وكل ما يرجع من الخلفية. من غير أي خدمة في الخلفية.
@@ -57,8 +59,7 @@ class _BackupWatcherState extends ConsumerState<BackupWatcher>
             : (ar
                 ? 'النسخة التلقائية فشلت — هنجرب تاني بعدين'
                 : 'Automatic backup failed - will retry later');
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 4)));
+        toast(context, msg, duration: const Duration(seconds: 4));
       }
     } catch (_) {}
     await _maybeOfferRestore();
@@ -80,29 +81,20 @@ class _BackupWatcherState extends ConsumerState<BackupWatcher>
       final dt = DateTime.tryParse(newest.modified)?.toLocal();
       final day = dt == null ? newest.modified : isoDay(dt);
       final ar = AppScope.of(context).tr.isAr;
-      final yes = await showDialog<bool>(
-        context: context,
-        builder: (ctx) {
-          final a = AppScope.of(ctx);
-          return AlertDialog(
-            backgroundColor: a.pal.panel,
-            title: Text(ar ? 'فيه نسخ احتياطية على درايف' : 'Backups found on Drive',
-                style: TextStyle(color: a.pal.text, fontSize: 17)),
-            content: Text(
-                ar
-                    ? 'لقينا ${files.length} نسخة مشفّرة على جوجل درايف، أحدثها $day. الجهاز ده فاضي - تحب تسترجعها دلوقتي؟'
-                    : 'Found ${files.length} encrypted backups on Google Drive, newest from $day. This device is empty - restore them now?',
-                style: TextStyle(color: a.pal.text, height: 1.6)),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(ar ? 'لاحقًا' : 'Later')),
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(ar ? 'استرجاع' : 'Restore')),
-            ],
-          );
-        },
+      final pal0 = AppScope.of(context).pal;
+      final yes = await showIosAlert<bool>(
+        context,
+        title: Text(ar ? 'فيه نسخ احتياطية على درايف' : 'Backups found on Drive',
+            style: TextStyle(color: pal0.text, fontSize: 17)),
+        content: Text(
+            ar
+                ? 'لقينا ${d2a(files.length)} نسخة مشفّرة على جوجل درايف، أحدثها ${d2a(day)}. الجهاز ده فاضي - تحب تسترجعها دلوقتي؟'
+                : 'Found ${files.length} encrypted backups on Google Drive, newest from $day. This device is empty - restore them now?',
+            style: TextStyle(color: pal0.text, height: 1.6)),
+        actions: [
+          IosAlertAction(ar ? 'لاحقًا' : 'Later', null),
+          IosAlertAction(ar ? 'استرجاع' : 'Restore', true, bold: true),
+        ],
       );
       // الموافقة بتفتح شاشة درايف - نفس مسار القايمة وفك التشفير والتأكيد الموجود.
       if (yes == true && mounted) openDriveBackup(context);

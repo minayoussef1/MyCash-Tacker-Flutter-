@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -39,6 +40,39 @@ Widget _header(BuildContext context, AppScope a, String top, String big, String 
         Text(sub, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: a.pal.mut)),
         const SizedBox(height: 22),
       ],
+    );
+
+/// صف اختيار iOS: عنوان + سطر وصف اختياري + علامة صح عادية (بدون دايرة) على المختار
+Widget _selRow(AppScope a, String title, String sub, bool sel, VoidCallback? onTap,
+        {TextStyle? subStyle}) =>
+    PressHighlight(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: a.pal.text)),
+                  if (sub.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(sub, style: subStyle ?? TextStyle(fontSize: 14, color: a.pal.mut)),
+                  ],
+                ],
+              ),
+            ),
+            if (sel) Icon(CupertinoIcons.checkmark_alt, size: 20, color: a.acc[0]),
+          ],
+        ),
+      ),
+    );
+
+Widget _footnote(AppScope a, String s) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Text(s, style: TextStyle(fontSize: 13, color: a.pal.mut, height: 1.5)),
     );
 
 Widget _card(AppScope a, List<Widget> kids) => Padding(
@@ -256,54 +290,25 @@ class GlassStyleScreen extends ConsumerWidget {
     final d = ref.watch(appProvider);
     final lg = d.rest['lg'] == 'tinted' ? 'tinted' : 'clear';
     final n = ref.read(appProvider.notifier);
-    Widget opt(String k, String title, String sub) {
-      final sel = lg == k;
-      return GestureDetector(
-        onTap: () => n.setRest('lg', k),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: sel ? a.acc[0].withValues(alpha: .12) : p.inp,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: sel ? a.acc[0] : p.line, width: sel ? 2.5 : 1),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
-                    const SizedBox(height: 4),
-                    Text(sub, style: TextStyle(fontSize: 14, color: p.mut)),
-                  ],
-                ),
-              ),
-              if (sel)
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(color: a.acc[0], shape: BoxShape.circle),
-                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
+          child: LargeTitlePage(
+            title: t('ap_glass'),
+            leading: const IosBackButton(),
+            body: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
             children: [
-              _header(context, a, t('theme'), t('ap_glass'), t('glass_sub')),
-              opt('clear', t('glass_clear'), t('glass_clear_sub')),
-              opt('tinted', t('glass_tint'), t('glass_tint_sub')),
+              IosGroup(dividerIndent: 16, rows: [
+                _selRow(a, t('glass_clear'), t('glass_clear_sub'), lg == 'clear',
+                    () => n.setRest('lg', 'clear')),
+                _selRow(a, t('glass_tint'), t('glass_tint_sub'), lg == 'tinted',
+                    () => n.setRest('lg', 'tinted')),
+              ]),
+              _footnote(a, t('glass_sub')),
             ],
+          ),
           ),
         ),
       ),
@@ -326,45 +331,18 @@ class FontScreen extends ConsumerWidget {
     final current = resolveFont(d.rest['font']) ?? 'system';
     final n = ref.read(appProvider.notifier);
     Widget opt(String key, String name, bool ok) {
-      final sel = current == key;
-      return GestureDetector(
-        onTap: ok ? () => n.setRest('font', key) : null,
-        child: Opacity(
-          opacity: ok ? 1 : .45,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: sel ? a.acc[0].withValues(alpha: .12) : p.inp,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: sel ? a.acc[0] : p.line, width: sel ? 2.5 : 1),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
-                      const SizedBox(height: 4),
-                      Text(ok ? (a.tr.isAr ? 'أبجد هوز حطي 1234 My Cash' : 'The quick brown fox 1234 My Cash') : t('font_missing'),
-                          style: TextStyle(
-                              fontSize: 18,
-                              color: p.mut,
-                              fontFamily: (ok && key != 'system') ? key : null)),
-                    ],
-                  ),
-                ),
-                if (sel)
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(color: a.acc[0], shape: BoxShape.circle),
-                    child: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
-                  ),
-              ],
-            ),
-          ),
+      return Opacity(
+        opacity: ok ? 1 : .45,
+        child: _selRow(
+          a,
+          name,
+          ok ? (a.tr.isAr ? 'أبجد هوز حطي 1234 My Cash' : 'The quick brown fox 1234 My Cash') : t('font_missing'),
+          current == key,
+          ok ? () => n.setRest('font', key) : null,
+          subStyle: TextStyle(
+              fontSize: 17,
+              color: p.mut,
+              fontFamily: (ok && key != 'system') ? key : null),
         ),
       );
     }
@@ -373,17 +351,20 @@ class FontScreen extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
+          child: LargeTitlePage(
+            title: t('ap_font'),
+            leading: const IosBackButton(),
+            body: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
             children: [
-              _header(context, a, t('theme'), t('ap_font'), t('font_sub')),
-              opt('system', t('font_system'), true),
-              for (final k in kFontFiles.keys) opt(k, k, loadedFonts.contains(k)),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(t('font_hint'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
-              ),
+              IosGroup(dividerIndent: 16, rows: [
+                opt('system', t('font_system'), true),
+                for (final k in kFontFiles.keys) opt(k, k, loadedFonts.contains(k)),
+              ]),
+              _footnote(a, t('font_sub')),
+              _footnote(a, t('font_hint')),
             ],
+          ),
           ),
         ),
       ),

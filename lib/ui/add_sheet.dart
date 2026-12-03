@@ -7,13 +7,17 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'widgets.dart';
+import 'stack_menu.dart';
 
-Future<void> showAddSheet(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const AddSheet(),
-    );
+Future<void> showAddSheet(BuildContext context) {
+  sheetDepth.value++;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const AddSheet(),
+  ).whenComplete(() => sheetDepth.value--);
+}
 
 /// نسخة أولية بسيطة (مصروف/دخل). الإدخال الكامل وشريط الأيام والصوت في مراحل لاحقة.
 class AddSheet extends ConsumerStatefulWidget {
@@ -141,11 +145,11 @@ class _AddSheetState extends ConsumerState<AddSheet> {
               GestureDetector(
                 onTap: _save,
                 child: Container(
-                  height: 50,
+                  height: 52,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: a.acc),
-                    borderRadius: BorderRadius.circular(16),
+                    color: a.acc[0],
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(t('save'),
                       style: const TextStyle(

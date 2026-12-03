@@ -15,6 +15,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 /// الإيصالات: كل العمليات اللي عليها صورة، مجموعة بالشهر، في شبكة مصغّرات.
 /// الضغط بيفتح الصورة، والضغط المطوّل بيمسحها.
@@ -74,25 +75,10 @@ class ReceiptsScreen extends ConsumerWidget {
                   ),
                   if (items.isNotEmpty)
                     GestureDetector(
-                      onTap: () async {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(t('pdf_busy'))));
-                        try {
-                          final bytes = await ReportPdf.receipts(d, a.tr,
-                              font: resolveFont(d.rest['font']));
-                          final ok = await ReportPdf.save(
-                              bytes, 'mycash-receipts-${isoDay(DateTime.now())}.pdf');
-                          if (ok && context.mounted) {
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(SnackBar(content: Text(t('pdf_saved'))));
-                          }
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(SnackBar(content: Text(t('pdf_err'))));
-                          }
-                        }
-                      },
+                      onTap: () => showShareSheet(context,
+                          name: 'mycash-receipts-${isoDay(DateTime.now())}.pdf',
+                          build: () => ReportPdf.receipts(d, a.tr,
+                              font: resolveFont(d.rest['font']))),
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 8),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -108,7 +94,7 @@ class ReceiptsScreen extends ConsumerWidget {
                       ),
                     ),
                   if (items.isNotEmpty)
-                    Text('${items.length}',
+                    Text(d2a(items.length),
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w700, color: p.mut)),
                 ],
@@ -117,30 +103,8 @@ class ReceiptsScreen extends ConsumerWidget {
               if (items.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 60),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 84,
-                        height: 84,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                              colors: a.acc,
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight),
-                        ),
-                        child: const Text('🧾', style: TextStyle(fontSize: 38)),
-                      ),
-                      const SizedBox(height: 16),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 30),
-                        child: Text(t('rc_empty'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: p.mut, fontSize: 15, height: 1.6)),
-                      ),
-                    ],
-                  ),
+                  child: EmptyState(
+                      a: a, icon: CupertinoIcons.doc_text, title: t('rc_empty')),
                 )
               else
                 for (final k in keys) ...[
@@ -169,7 +133,7 @@ class ReceiptsScreen extends ConsumerWidget {
             child: Text(_month(a, ym),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.mut)),
           ),
-          Text('${list.length} ${t('rc_photo')}',
+          Text('${d2a(list.length)} ${t('rc_photo')}',
               style: TextStyle(fontSize: 12, color: p.mut)),
           if (out > 0) ...[
             const SizedBox(width: 8),

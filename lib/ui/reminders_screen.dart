@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,10 +7,12 @@ import '../core/theme/app_icons.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 void openReminders(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen()));
@@ -51,7 +54,7 @@ class BellButton extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(color: Sem.exp, borderRadius: BorderRadius.circular(10)),
-                child: Text('$near',
+                child: Text(d2a(near),
                     style: const TextStyle(
                         color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
               ),
@@ -93,10 +96,7 @@ class _BellSheet extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Text(t('bell_empty'), textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
-          ),
+          EmptyState(a: a, icon: CupertinoIcons.bell, title: t('bell_empty')),
         for (final it in items)
           GestureDetector(
             onTap: () {
@@ -154,7 +154,7 @@ class RemindersScreen extends ConsumerWidget {
     final r = RemPrefs.from(d.rest);
     final n = ref.read(appProvider.notifier);
     void put(RemPrefs x) => n.setRest('rem', x.toJson());
-    final sm = ScaffoldMessenger.of(context);
+    final sm = Overlay.of(context, rootOverlay: true);
 
     Widget switchRow(String label, bool v, ValueChanged<bool> f) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -171,14 +171,16 @@ class RemindersScreen extends ConsumerWidget {
           child: GestureDetector(
             onTap: f,
             child: Container(
-              height: 48,
+              height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: p.inp,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: p.line),
               ),
-              child: Text(l, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+              child: Text(l,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16, color: p.text)),
             ),
           ),
         );
@@ -199,10 +201,10 @@ class RemindersScreen extends ConsumerWidget {
                       if (v) {
                         final ok = await Reminders.requestPermission();
                         if (!ok) {
-                          sm.showSnackBar(SnackBar(content: Text(t('rem_denied'))));
+                          toastOv(sm, t('rem_denied'));
                           return;
                         }
-                        sm.showSnackBar(SnackBar(content: Text(t('rem_enabled'))));
+                        toastOv(sm, t('rem_enabled'));
                       }
                       put(r.copy(on: v));
                     }),

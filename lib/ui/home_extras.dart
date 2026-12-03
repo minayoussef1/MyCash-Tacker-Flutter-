@@ -394,7 +394,7 @@ class HomeQuickRows extends ConsumerWidget {
     Widget row(String ic, String label,
         {String value = '', Color? valueColor, VoidCallback? onTap, bool muted = false}) {
       final p = a.pal;
-      return PressScale(
+      return PressHighlight(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),

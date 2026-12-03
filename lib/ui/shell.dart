@@ -10,6 +10,7 @@ import '../core/state/app_state.dart';
 
 import '../core/notify/reminders.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import 'debts_screen.dart';
 import 'dock.dart';
 import 'home_screen.dart';
@@ -38,6 +39,38 @@ class _ShellState extends ConsumerState<Shell> {
   /// يتبني من جديد، مش الشاشة كلها.
   final ValueNotifier<bool> _scrolling = ValueNotifier<bool>(false);
   Timer? _scrollStop;
+
+  /// مفتاح جسم التاب الحالي (175): الضغط على التاب المفتوح أصلًا بيلفّه لفوق.
+  final GlobalKey _bodyKey = GlobalKey();
+
+  /// ضغطة على التاب اللي مفتوح بالفعل = ارجع لفوق (iOS). بيدور على أول
+  /// Scrollable رأسي في شجرة الشاشة الحالية ويعمل animateTo(0) — أو jumpTo
+  /// لو noAnim شغال. الأفقي (PageView الكروت مثلًا) بيتتجاهل عمدًا.
+  void _retapScroll() {
+    final el = _bodyKey.currentContext as Element?;
+    if (el == null) return;
+    ScrollableState? found;
+    void walk(Element e) {
+      if (found != null) return;
+      final w = e.widget;
+      if (w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical) {
+        found = (e as StatefulElement).state as ScrollableState;
+        return;
+      }
+      e.visitChildren(walk);
+    }
+    el.visitChildren(walk);
+    final s = found;
+    if (s == null || !s.mounted) return;
+    final pos = s.position;
+    if (pos.pixels <= 0) return;
+    if (noAnim) {
+      pos.jumpTo(0);
+    } else {
+      pos.animateTo(0,
+          duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    }
+  }
 
 
   bool _onScroll(ScrollNotification n) {
@@ -116,6 +149,7 @@ class _ShellState extends ConsumerState<Shell> {
         body: SafeArea(
           bottom: false,
           child: NotificationListener<ScrollNotification>(
+            key: _bodyKey,
             onNotification: _onScroll,
             child: body,
           ),
@@ -123,7 +157,13 @@ class _ShellState extends ConsumerState<Shell> {
         bottomNavigationBar: AppDock(
           index: _i,
           scrolling: _scrolling,
-          onTap: (i) => setState(() => _i = i),
+          onTap: (i) {
+            if (i == _i) {
+              _retapScroll();
+            } else {
+              setState(() => _i = i);
+            }
+          },
           onFab: () => showAddChooser(context),
         ),
       ),

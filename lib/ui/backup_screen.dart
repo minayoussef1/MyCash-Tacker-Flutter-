@@ -19,6 +19,7 @@ import 'kit.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 void openBackup(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const BackupHubScreen()));
@@ -41,39 +42,32 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
   final tail = hasLocal
       ? t('bk_confirm_warn').replaceFirst('{a}', d2a(cur.tx.length))
       : t('bk_confirm_empty');
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: a.pal.panel,
-      title: Row(
-        children: [
-          if (hasLocal) ...[
-            const Icon(CupertinoIcons.exclamationmark_triangle_fill,
-                size: 20, color: Sem.exp),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Text(t('bk_restore_title'),
-                style: TextStyle(color: a.pal.text, fontSize: 17)),
-          ),
+  final ok = await showIosAlert<bool>(
+    context,
+    title: Row(
+      children: [
+        if (hasLocal) ...[
+          const Icon(CupertinoIcons.exclamationmark_triangle_fill,
+              size: 20, color: Sem.exp),
+          const SizedBox(width: 8),
         ],
-      ),
-      content: Text('$head $tail', style: TextStyle(color: a.pal.text, height: 1.6)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-        TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('bk_restore_btn'),
-                style: TextStyle(
-                    color: hasLocal ? Sem.exp : a.acc[0], fontWeight: FontWeight.w700))),
+        Expanded(
+          child: Text(t('bk_restore_title'),
+              style: TextStyle(color: a.pal.text, fontSize: 17)),
+        ),
       ],
     ),
+    content: Text('$head $tail', style: TextStyle(color: a.pal.text, height: 1.6)),
+    actions: [
+      IosAlertAction(t('cancel'), null),
+      IosAlertAction(t('bk_restore_btn'), true, destructive: hasLocal, bold: !hasLocal),
+    ],
   );
   if (ok != true) return false;
   await Backup.savePrev(cur);
   ref.read(appProvider.notifier).restoreData(incoming);
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('bk_done'))));
+    toast(context, t('bk_done'));
   }
   return true;
 }
@@ -89,15 +83,14 @@ Widget _bigBtn(AppScope a, String label, VoidCallback f, {bool primary = false})
           height: 52,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: primary ? LinearGradient(colors: a.acc) : null,
-            color: primary ? null : a.pal.inp,
-            borderRadius: BorderRadius.circular(16),
+            color: primary ? a.acc[0] : a.pal.inp,
+            borderRadius: BorderRadius.circular(14),
             border: primary ? null : Border.all(color: a.pal.line),
           ),
           child: Text(label,
               style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 15.5,
+                  fontSize: 16,
                   color: primary ? Colors.white : a.pal.text)),
         ),
       ),
@@ -148,7 +141,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   void _toast(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+      toast(context, m);
 
   Future<void> _saveFile() async {
     final t = AppScope.of(context).tr.t;
@@ -292,7 +285,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     IosRow(
                       icon: CupertinoIcons.doc_text,
                       color: const Color(0xFF8E8E93),
-                      label: '${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB',
+                      label: d2a('${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB'),
                       value: t('bk_restore_item'),
                       onTap: () async {
                         final x = await Backup.readAuto(b.$1);
@@ -372,8 +365,8 @@ class TransferScreen extends ConsumerWidget {
     final t = a.tr.t;
     final p = a.pal;
     final d = ref.watch(appProvider);
-    void toast(String m) =>
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    void _toastLocal(String m) =>
+        toast(context, m);
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -385,7 +378,7 @@ class TransferScreen extends ConsumerWidget {
               _group(a, t('bk_section_data'), [
                 _bigBtn(a, t('bk_copy'), () async {
                   await Clipboard.setData(ClipboardData(text: Backup.exportJson(d)));
-                  toast(t('bk_copied'));
+                  _toastLocal(t('bk_copied'));
                 }, primary: true),
                 _bigBtn(a, t('bk_restore_text'), () {
                   showAppSheet(
@@ -398,7 +391,7 @@ class TransferScreen extends ConsumerWidget {
                 }),
                 _bigBtn(a, t('bk_csv'), () async {
                   await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
-                  toast(t('bk_csv_copied'));
+                  _toastLocal(t('bk_csv_copied'));
                 }),
                 Text(t('bk_howto'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
               ]),
@@ -432,23 +425,24 @@ class _PasteSheetState extends State<_PasteSheet> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
-    final sm = ScaffoldMessenger.of(context);
+    final sm = Overlay.of(context, rootOverlay: true);
     Widget btn(String l, VoidCallback f, {bool primary = false}) => Padding(
           padding: const EdgeInsets.only(top: 8),
           child: GestureDetector(
             onTap: f,
             child: Container(
-              height: 48,
+              height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: primary ? LinearGradient(colors: a.acc) : null,
-                color: primary ? null : p.inp,
-                borderRadius: BorderRadius.circular(16),
+                color: primary ? a.acc[0] : p.inp,
+                borderRadius: BorderRadius.circular(14),
                 border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(l,
                   style: TextStyle(
-                      fontWeight: FontWeight.w800, color: primary ? Colors.white : p.text)),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: primary ? Colors.white : p.text)),
             ),
           ),
         );
@@ -486,12 +480,12 @@ class _PasteSheetState extends State<_PasteSheet> {
         }),
         btn(t('bk_restore_btn'), () async {
           if (_c.text.trim().isEmpty) {
-            sm.showSnackBar(SnackBar(content: Text(t('bk_empty_paste'))));
+            toastOv(sm, t('bk_empty_paste'));
             return;
           }
           final d = await Backup.parseFull(_c.text);
           if (d == null) {
-            sm.showSnackBar(SnackBar(content: Text(t('bk_invalid'))));
+            toastOv(sm, t('bk_invalid'));
             return;
           }
           widget.onRestore(d);

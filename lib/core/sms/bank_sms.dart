@@ -29,6 +29,13 @@ class BankSms {
   /// مصدر الرسالة: 'alexbank' أو 'vfcash'.
   final String source;
 
+  /// عملة المبلغ زي ما اتقرت من الرسالة (EGP، SAR...). null = عملة التطبيق.
+  /// مفيش تحويل: لو مختلفة بنعرضها بس.
+  final String? currency;
+
+  /// true = اتقرت بالمفكّك العام (مش قالب معروف) ومحتاجة مراجعة.
+  final bool guess;
+
   const BankSms({
     required this.id,
     required this.kind,
@@ -40,6 +47,8 @@ class BankSms {
     this.balance,
     this.fee,
     this.source = 'alexbank',
+    this.currency,
+    this.guess = false,
   });
 
   bool get isIn => kind == 'in' || kind == 'refund';
@@ -61,6 +70,8 @@ class BankSms {
         if (terminal != null && terminal!.isNotEmpty) 'term': terminal,
         if (balance != null) 'bal': balance,
         if (fee != null) 'fee': fee,
+        if (currency != null && currency!.isNotEmpty) 'cur': currency,
+        if (guess) 'guess': true,
       };
 
   static BankSms? fromJson(Map<String, dynamic> j) {
@@ -82,6 +93,8 @@ class BankSms {
       balance: bal is num ? bal : num.tryParse('$bal'),
       fee: fee is num ? fee : num.tryParse('$fee'),
       source: '${j['src'] ?? 'alexbank'}',
+      currency: j['cur'] == null ? null : '${j['cur']}',
+      guess: j['guess'] == true,
     );
   }
 }
@@ -178,11 +191,15 @@ class BankSmsParser {
   static String _stamp(DateTime d) =>
       '${d.year}-${d.month}-${d.day}_${d.hour}:${d.minute.toString().padLeft(2, '0')}';
 
-  static BankSms? parse(String raw, {String? sender, DateTime? now}) {
-    if (sender != null && sender.isNotEmpty && !isBank(sender)) return null;
+  /// family: 'alexbank' | 'vfcash' بيفرض قوالب مصدر معيّن (192) من غير فحص المرسل،
+  /// وبيستخدمه SmsRoute لما المصدر معروف من النص أو من اختيار المستخدم.
+  static BankSms? parse(String raw, {String? sender, DateTime? now, String? family}) {
+    if (family == null && sender != null && sender.isNotEmpty && !isBank(sender)) return null;
     final s = trimTail(normalize(raw));
     if (s.length < 12) return null;
-    final vf = s.contains('فودافون كاش') || s.contains('محفظتك') || s.contains('تاريخ العملية');
+    final vf = family != null
+        ? family == 'vfcash'
+        : (s.contains('فودافون كاش') || s.contains('محفظتك') || s.contains('تاريخ العملية'));
     return vf ? _vf(s, now) : _alex(s, now);
   }
 
@@ -243,6 +260,7 @@ class BankSmsParser {
   static BankSms? _vf(String s, DateTime? now) {
     final refund = s.contains('استرداد') || s.contains('استرجاع');
     final out = s.contains('تم تحويل');
+    final pay = s.contains('تم دفع');
     String kind;
     num? amount;
     num? fee;
@@ -258,6 +276,12 @@ class BankSmsParser {
           RegExp(r'تم\s*تحويل\s*([0-9][0-9,]*(?:\.[0-9]+)?)').firstMatch(s)?.group(1));
       fee = _numOf(
           RegExp(r'مصاريف\s*الخدمة\s*([0-9][0-9,]*(?:\.[0-9]+)?)').firstMatch(s)?.group(1));
+    } else if (pay) {
+      // دفع لتاجر (192): «تم دفع مبلغ 30.34جنية ل7assal. رصيد محفظتك الحالي 69.63 ...»
+      kind = 'out';
+      amount = _numOf(
+          RegExp(r'تم\s*دفع\s*(?:مبلغ)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)').firstMatch(s)?.group(1));
+      party = RegExp(r'(?:جنيه|جنية|جم)\s*ل\s*([^\s.,:]+)').firstMatch(s)?.group(1);
     } else {
       return null;
     }
@@ -266,19 +290,36 @@ class BankSmsParser {
     final bal = _numOf(_balVf.firstMatch(s)?.group(1));
 
     var when = now ?? DateTime.now();
+    int? hh, mm, d1, d2, y;
+    // الترتيب الأول (الاسترداد والتحويل): «تاريخ العملية 13:30 28-11-26»
     final dt = RegExp(
             r'تاريخ\s*العملية\s*([0-9]{1,2}):([0-9]{2})\s*([0-9]{1,2})-([0-9]{1,2})-([0-9]{2,4})')
         .firstMatch(s);
     if (dt != null) {
-      final hh = int.parse(dt.group(1)!);
-      final mm = int.parse(dt.group(2)!);
-      final d1 = int.parse(dt.group(3)!);
-      final d2 = int.parse(dt.group(4)!);
-      var y = int.parse(dt.group(5)!);
-      if (y < 100) y += 2000;
+      hh = int.parse(dt.group(1)!);
+      mm = int.parse(dt.group(2)!);
+      d1 = int.parse(dt.group(3)!);
+      d2 = int.parse(dt.group(4)!);
+      y = int.parse(dt.group(5)!);
+    } else {
+      // الترتيب التاني (الدفع لتاجر): «تاريخ العملية 28-11-26 13:29»
+      final dt2 = RegExp(
+              r'تاريخ\s*العملية\s*([0-9]{1,2})-([0-9]{1,2})-([0-9]{2,4})\s*([0-9]{1,2}):([0-9]{2})')
+          .firstMatch(s);
+      if (dt2 != null) {
+        d1 = int.parse(dt2.group(1)!);
+        d2 = int.parse(dt2.group(2)!);
+        y = int.parse(dt2.group(3)!);
+        hh = int.parse(dt2.group(4)!);
+        mm = int.parse(dt2.group(5)!);
+      }
+    }
+    if (hh != null && mm != null && d1 != null && d2 != null && y != null) {
+      var yy = y;
+      if (yy < 100) yy += 2000;
       // فودافون بتكتب يوم-شهر-سنة.
       if (d1 < 1 || d1 > 31 || d2 < 1 || d2 > 12 || hh > 23 || mm > 59) return null;
-      when = DateTime(y, d2, d1, hh, mm);
+      when = DateTime(yy, d2, d1, hh, mm);
     }
 
     final id = RegExp(r'(?:رقم\s*العملية|العملية\s*رقم)\s*:?\s*([0-9]{6,})')

@@ -560,7 +560,7 @@ class AppNotifier extends StateNotifier<AppData> {
     // إعدادات القفل (PIN/بصمة) بتفضل زي ما هي على الجهاز ده:
     // استرجاع نسخة قديمة ما يقفلش التطبيق برقم نسيناه.
     final rest = Map<String, dynamic>.from(x.rest);
-    for (final k in const ['lockMode', 'pinS', 'pinH']) {
+    for (final k in const ['lockMode', 'pinS', 'pinH', 'pinLen']) {
       if (state.rest.containsKey(k)) {
         rest[k] = state.rest[k];
       } else {
@@ -656,6 +656,10 @@ class AppNotifier extends StateNotifier<AppData> {
   void addTx(Tx t) => _set(state.copyWith(tx: [...state.tx, t]));
   void deleteTx(String id) =>
       _set(state.copyWith(tx: [for (final t in state.tx) if (t.id != id) t]));
+
+  /// تعديل معاملة موجودة: بيستبدل اللي ليها نفس الـ id (مرحلة 166).
+  void updateTx(Tx t) => _set(state.copyWith(
+      tx: [for (final x in state.tx) if (x.id == t.id) t else x]));
 
   /// يمسح صورة الإيصال بس من العملية (شاشة الإيصالات)
   void clearTxImg(String id) => _set(state.copyWith(tx: [

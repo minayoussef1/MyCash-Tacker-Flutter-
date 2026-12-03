@@ -20,6 +20,7 @@ import '../core/theme/fonts.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 const _catColors = <String, int>{
   'الديون': 0xFF8B5CF6,
@@ -90,7 +91,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               icon: CupertinoIcons.arrow_up_right,
               color: const Color(0xFF34C759),
               label: t('rep_income'),
-              value: money(sm.income),
+              count: sm.income.toDouble(),
+              countFmt: money,
               valueColor: Sem.inc,
               onTap: () => widget.onGo(2),
             ),
@@ -98,7 +100,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               icon: CupertinoIcons.arrow_down_left,
               color: const Color(0xFFFF3B30),
               label: t('rep_expense'),
-              value: money(sm.expense),
+              count: sm.expense.toDouble(),
+              countFmt: money,
               valueColor: Sem.exp,
               onTap: () => widget.onGo(2),
             ),
@@ -106,14 +109,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               icon: CupertinoIcons.person_fill,
               color: const Color(0xFFAF52DE),
               label: t('rep_loans'),
-              value: money(sm.loan - sm.repay),
+              count: (sm.loan - sm.repay).toDouble(),
+              countFmt: money,
               valueColor: Sem.loan,
             ),
             IosRow(
               icon: CupertinoIcons.creditcard_fill,
               color: const Color(0xFF007AFF),
               label: t('rep_left'),
-              value: money(sm.bal),
+              count: sm.bal.toDouble(),
+              countFmt: money,
               valueColor: sm.bal >= 0 ? Sem.inc : Sem.exp,
             ),
           ]),
@@ -148,7 +153,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       );
     }
 
-    return ListView(
+    final bodyList = ListView(
       padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
       children: [
         if (_sub.isNotEmpty)
@@ -167,54 +172,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ),
                 ),
                 const SizedBox(width: 44),
-              ],
-            ),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(t('rep_title'),
-                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: p.text)),
-                ),
-                RoundBtn(
-                  onTap: () async {
-                    final tt = a.tr.t;
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(tt('pdf_busy'))));
-                    try {
-                      final bytes =
-                          await ReportPdf.month(d, a.tr, font: resolveFont(d.rest['font']));
-                      final ok = await ReportPdf.save(
-                          bytes, 'mycash-report-${isoDay(DateTime.now())}.pdf');
-                      if (ok && context.mounted) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(tt('pdf_saved'))));
-                      }
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(tt('pdf_err'))));
-                      }
-                    }
-                  },
-                  child: Text('PDF',
-                      style: TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w800, color: a.acc[0])),
-                ),
-                const SizedBox(width: 8),
-                RoundBtn(
-                  onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(t('bk_csv_copied'))));
-                    }
-                  },
-                  child: AppIcon('bill', size: 22, color: a.acc[0]),
-                ),
               ],
             ),
           ),
@@ -251,8 +208,34 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ),
           ),
         ),
+        if (_sub.isEmpty) ..._perfCards(d, now, cur),
         body,
       ],
+    );
+    if (_sub.isNotEmpty) return bodyList; // صفحة فرعية: شريطها الحالي كما هو
+    return LargeTitlePage(
+      title: t('rep_title'),
+      trailing: [
+        RoundBtn(
+          onTap: () => showShareSheet(context,
+              name: 'mycash-report-${isoDay(DateTime.now())}.pdf',
+              build: () => ReportPdf.month(d, a.tr, font: resolveFont(d.rest['font']))),
+          child: Text('PDF',
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w800, color: a.acc[0])),
+        ),
+        const SizedBox(width: 8),
+        RoundBtn(
+          onTap: () async {
+            await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
+            if (context.mounted) {
+              toast(context, t('bk_csv_copied'));
+            }
+          },
+          child: AppIcon('bill', size: 22, color: a.acc[0]),
+        ),
+      ],
+      body: bodyList,
     );
   }
 
@@ -283,8 +266,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(fmtNum(total.round()),
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.text)),
+                    CountUp(
+                        value: total.toDouble(),
+                        fmt: (v) => fmtNum(v.round()),
+                        style:
+                            TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.text)),
                     Text(cur, style: TextStyle(fontSize: 11, color: p.mut)),
                   ],
                 ),
@@ -311,7 +297,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                         ),
-                        Text('${(e.value / total * 100).round()}%',
+                        Text(d2a('${(e.value / total * 100).round()}%'),
                             style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
                       ],
                     ),
@@ -428,12 +414,151 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(t('rep_vs_prev'), style: TextStyle(color: p.mut, fontSize: 13)),
-                Text('${ch > 0 ? '↑' : (ch < 0 ? '↓' : '')} ${ch.abs()}%',
+                Text(d2a('${ch > 0 ? '↑' : (ch < 0 ? '↓' : '')} ${ch.abs()}%'),
                     style: TextStyle(fontWeight: FontWeight.w800, color: ch > 0 ? Sem.exp : Sem.inc)),
               ],
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  // ---------- تحليل الأداء (182): الشهر مقارنة بعادة المستخدم ----------
+
+  /// كروت «الشهر عامل إزاي»: بتوصّف سلوك الشهر مش مجرد إجماليات.
+  List<Widget> _perfCards(AppData d, DateTime now, String cur) {
+    final a = AppScope.of(context);
+    final en = !a.tr.isAr;
+    final s = d.settings;
+    final out = <Widget>[];
+    final cur0 = reportRange('m', 0, s.startDay, now, s.lang);
+    final elapsed = now
+            .difference(DateTime(cur0.s.year, cur0.s.month, cur0.s.day))
+            .inDays +
+        1;
+
+    num expBetween(String si, String ei) {
+      num v = 0;
+      for (final x in d.tx) {
+        if (x.type != 'expense') continue;
+        if (x.date.compareTo(si) >= 0 && x.date.compareTo(ei) <= 0) v += x.amt;
+      }
+      return v;
+    }
+
+    // أ) أخف/أتقل من العادة: مصاريف نفس المدة المنقضية من آخر ٣ شهور
+    if (elapsed >= 3) {
+      final curExp = expBetween(cur0.si, cur0.ei);
+      var prevSum = 0.0;
+      var prevN = 0;
+      for (var k = 1; k <= 3; k++) {
+        final pr = reportRange('m', -k, s.startDay, now, s.lang);
+        var e = pr.s.add(Duration(days: elapsed - 1));
+        if (e.isAfter(pr.e)) e = pr.e;
+        final v = expBetween(pr.si, isoDay(e));
+        if (v > 0) {
+          prevSum += v;
+          prevN++;
+        }
+      }
+      if (curExp > 0 && prevN > 0 && prevSum > 0) {
+        final avg = prevSum / prevN;
+        final ratio = curExp / avg;
+        if (ratio <= 0.85 || ratio >= 1.15) {
+          final light = ratio <= 0.85;
+          final pct = ((ratio - 1) * 100).abs().round();
+          out.add(_perfRow(
+            icon: light
+                ? CupertinoIcons.arrow_down_right
+                : CupertinoIcons.arrow_up_right,
+            color: light ? const Color(0xFF34C759) : const Color(0xFFFF9500),
+            title: light
+                ? (en
+                    ? 'This month is lighter than your usual'
+                    : 'الشهر ده أخف من عادتك')
+                : (en
+                    ? 'This month is heavier than your usual'
+                    : 'الشهر ده أتقل من عادتك'),
+            line: light
+                ? (en
+                    ? 'You have spent ${fmtNum(curExp)} $cur so far - about $pct% below your monthly average'
+                    : 'مصاريفك ${fmtNum(curExp)} $cur لحد النهارده، أقل من متوسطك الشهري بحوالي ${d2a('$pct%')}')
+                : (en
+                    ? 'You have spent ${fmtNum(curExp)} $cur so far - about $pct% above your monthly average'
+                    : 'مصاريفك ${fmtNum(curExp)} $cur لحد النهارده، أعلى من متوسطك الشهري بحوالي ${d2a('$pct%')}'),
+          ));
+        }
+      }
+    }
+
+    // ب) فواتير ناقصة: كان بيسجلها في الشهرين اللي فاتوا والشهر ده لسه
+    if (elapsed >= 5) {
+      final hasNow = inRange(d.tx, cur0)
+          .any((x) => x.type == 'expense' && x.cat == 'فواتير');
+      if (!hasNow) {
+        var prevHad = 0;
+        for (var k = 1; k <= 2; k++) {
+          final pr = reportRange('m', -k, s.startDay, now, s.lang);
+          if (inRange(d.tx, pr)
+              .any((x) => x.type == 'expense' && x.cat == 'فواتير')) {
+            prevHad++;
+          }
+        }
+        if (prevHad == 2) {
+          out.add(_perfRow(
+            icon: CupertinoIcons.bell_fill,
+            color: const Color(0xFF30B0C7),
+            title: en ? 'No bills added this month yet' : 'لسه مضفتش فواتير الشهر ده',
+            line: en
+                ? 'You logged bills in each of the last two months - if they are just late, no action needed'
+                : 'بتسجلها كل شهر قبل كده، لو اتأجلت متعملش حاجة',
+          ));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// صف كارت الأداء: أيقونة ملوّنة + عنوان + سطر توضيحي (نفس ستايل كروت الملف).
+  Widget _perfRow(
+      {required IconData icon,
+      required Color color,
+      required String title,
+      required String line}) {
+    final p = AppScope.of(context).pal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _Card(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: color, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, size: 22, color: const Color(0xFFFFFFFF)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: p.text)),
+                  const SizedBox(height: 3),
+                  Text(line,
+                      style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

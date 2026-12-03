@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/logic/commit_logic.dart';
 import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
+import '../core/logic/daily_questions.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
@@ -21,6 +22,7 @@ import 'commit_pages.dart';
 import 'debts_screen.dart';
 import '../core/theme/app_icons.dart';
 import 'home_extras.dart';
+import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'plan_screen.dart';
@@ -30,6 +32,7 @@ import 'stack_group.dart';
 import 'stack_menu.dart';
 import 'tx_row.dart';
 import 'wallets_screen.dart';
+import 'ios_feedback.dart';
 
 const _grad = <String, List<int>>{
   'd': [0xFF3B82F6, 0xFF6366F1],
@@ -48,6 +51,11 @@ class _Stat {
   final VoidCallback? onTap;
   const _Stat(this.k, this.icon, this.label, this.value, this.hint, [this.onTap]);
 }
+
+/// سحب لتحت للتحديث (178): البيانات محلية ومباشرة، فده بيورّي سبينر آيفون
+/// وبيستنى لحظة والبروفايدر بيعيد الرسم لوحده لو في جديد.
+Future<void> _homeRefresh() =>
+    Future<void>.delayed(const Duration(milliseconds: 600));
 
 /// الرئيسية: ترحيب + كارت الرصيد + ستاكين + آخر العمليات.
 /// الضغط المطوّل على الكارت أو الستاك = قايمة التخصيص.
@@ -103,16 +111,20 @@ class HomeScreen extends ConsumerWidget {
 
     final all = <String, _Stat>{
       'd': _Stat('d', CupertinoIcons.calendar, t('days_left'),
-          '$left ${t('days_unit')}', t('until_end')),
+          '${d2a(left)} ${t('days_unit')}', t('until_end')),
       'y': _Stat('y', CupertinoIcons.money_dollar_circle_fill, t('daily_avail'), money(daily),
           t('approx_daily')),
       if (plan.goals.isNotEmpty)
         'v': _Stat('v', CupertinoIcons.flag_fill, t('savings'), money(savedTotal),
-            t('from_goals').replaceFirst('{n}', '${plan.goals.length}'),
+            t('from_goals').replaceFirst('{n}', d2a(plan.goals.length)),
             () => openPlan(context)),
       if (s.tithe > 0)
-        't': _Stat('t', CupertinoIcons.heart_fill, t('tithe'), money(titheDue),
-            '${s.tithe.toInt()}% ${t('of_income')}'),
+        't': _Stat(
+            't',
+            CupertinoIcons.heart_fill,
+            titheKindOf(d.rest, s.tithe) == 'zakat' ? t('zakat_label') : t('tithe'),
+            money(titheDue),
+            '${fmtPct(s.tithe)} ${t('of_income')}'),
       'i': _Stat('i', CupertinoIcons.arrow_up_right, t('total_income'),
           money(sm.income), t('tap_details'), () => onGo(2)),
       'e': _Stat('e', CupertinoIcons.arrow_down_right, t('total_expense'),
@@ -121,7 +133,7 @@ class HomeScreen extends ConsumerWidget {
           money(loansTotal), t('tap_details'), () => openDebts(context)),
       if (unpaid.isNotEmpty)
         'b': _Stat('b', CupertinoIcons.doc_text_fill, t('unpaid_bills'),
-            money(billsDue), t('n_bills').replaceFirst('{n}', '${unpaid.length}'),
+            money(billsDue), t('n_bills').replaceFirst('{n}', d2a(unpaid.length)),
             () => openPlan(context)),
     };
     final names = {for (final e in all.entries) e.key: e.value.label};
@@ -152,9 +164,14 @@ class HomeScreen extends ConsumerWidget {
         : (sm.income > 0 && availNow < sm.income * .2 ? 1 : 0);
     final heroGrad = parseCssGradient(prefs.heroCol);
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
-      children: staggerList([
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      slivers: [
+        CupertinoSliverRefreshControl(onRefresh: _homeRefresh),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate(staggerList([
         Row(
           children: [
             RoundBtn(
@@ -217,6 +234,7 @@ class HomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         const SmsHomeBanner(),
+        const _DailyQCard(),
         // الستاكس على طول تحت الهيرو
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
@@ -259,34 +277,16 @@ class HomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         if (recent.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-            child: Column(
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                  ),
-                  child: const Icon(CupertinoIcons.sparkles, size: 34, color: Colors.white),
-                ),
-                const SizedBox(height: 12),
-                Text(t('home_empty'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 15, height: 1.5, color: p.mut)),
-              ],
-            ),
-          )
+          EmptyState(a: a, icon: CupertinoIcons.tray, title: t('home_empty'))
         else
           StackGroup(
             rows: [for (final x in recent.take(3)) TxRow(tx: x, cur: cur, inGroup: true)],
-            moreLabel: t('n_more').replaceFirst('{n}', '${(recent.length < 3 ? recent.length : 3) - 1}'),
+            moreLabel: t('n_more').replaceFirst('{n}', d2a((recent.length < 3 ? recent.length : 3) - 1)),
           ),
-      ]),
-    );
+            ]))),
+          ),
+        ],
+      );
   }
 }
 
@@ -635,9 +635,19 @@ class _UndoButton extends ConsumerWidget {
         final last = d.tx.reduce((x, y) => y.t >= x.t ? y : x);
         final n = ref.read(appProvider.notifier);
         n.deleteTx(last.id);
+        // التراجع الوحيد اللي فاضل SnackBar عشان محتاج زرار إجراء جواه — بنفس شكل الكبسولة
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(t('undo_done')),
-          action: SnackBarAction(label: t('undo_redo'), onPressed: () => n.addTx(last)),
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(40, 0, 40, dockBottomPad(context)),
+          shape: const StadiumBorder(),
+          backgroundColor: const Color(0xF21C1C1E),
+          content: Text(t('undo_done'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          action: SnackBarAction(
+              label: t('undo_redo'),
+              textColor: const Color(0xFF64D2FF),
+              onPressed: () => n.addTx(last)),
         ));
       },
       child: PngIcon('undo', size: 24, color: a.pal.text),
@@ -1029,6 +1039,9 @@ fraction: 0.9,
               // الكروت اللي ورا بتتزاح ناحية الحرف الخارجي، بعيد عن الستاك التاني
               peekSign: (Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0) *
                   (widget.sid == 0 ? 1.0 : -1.0),
+              // (189) والسحب كمان للخارج بس: الكارت اليمين يتسحب يمين والشمال
+              // شمال، ومحدش يقدر يسحب كارت فوق الستاك التاني.
+              oneWay: true,
               count: items.length,
               onPage: (v) => setState(() => _i = v),
               itemBuilder: (ctx, i) {
@@ -1055,6 +1068,111 @@ fraction: 0.9,
           ],
         ),
       ],
+    );
+  }
+}
+
+/// كارت السؤال اليومي (182): مرة واحدة في اليوم على الرئيسية —
+/// «آه، سجّلها» بتسجل العملية بالمبلغ والبند، «لأ» بتخفي السؤال للنهارده بس.
+class _DailyQCard extends ConsumerWidget {
+  const _DailyQCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final today = isoDay(DateTime.now());
+    DailyQ? q;
+    for (final x in dailyQuestions(d)) {
+      if (x.on && x.lastDone != today) {
+        q = x;
+        break;
+      }
+    }
+    if (q == null) return const SizedBox.shrink();
+    final qq = q;
+    final cur = d.settings.cur;
+
+    void answer(bool yes) {
+      final n = ref.read(appProvider.notifier);
+      final now = DateTime.now();
+      if (yes) {
+        n.addTx(Tx(
+          id: '${now.millisecondsSinceEpoch}',
+          type: 'expense',
+          cat: qq.cat,
+          amt: qq.amt,
+          note: qq.q,
+          date: isoDay(now),
+          t: now.millisecondsSinceEpoch,
+          extra: {'dailyQ': qq.id},
+        ));
+        toast(context, t('dq_logged'), icon: CupertinoIcons.checkmark);
+      }
+      n.setRest(
+          'dailyQs',
+          dailyQsToJson([
+            for (final x in dailyQuestions(d))
+              x.id == qq.id ? x.copyWith(lastDone: today) : x,
+          ]));
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: IosCard(
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFA56E3C),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(catIcon(qq.cat), style: const TextStyle(fontSize: 22)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(qq.q,
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: p.text)),
+                      const SizedBox(height: 3),
+                      Text(
+                        t('dq_will_log')
+                            .replaceFirst('{a}', '${fmtNum(qq.amt)} $cur')
+                            .replaceFirst('{c}', qq.cat),
+                        style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                    child: primaryBtn(a, t('dq_yes'), () => answer(true))),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: primaryBtn(a, t('dq_no'), () => answer(false),
+                        primary: false)),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

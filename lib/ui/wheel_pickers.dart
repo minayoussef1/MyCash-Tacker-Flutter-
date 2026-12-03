@@ -52,6 +52,7 @@ Future<bool> _wheelSheet(BuildContext context, Widget wheel) async {
   await showAppSheet(
     context,
     _WheelBody(wheel: wheel, onResult: (v) => ok = v),
+    compact: true,
   );
   return ok;
 }

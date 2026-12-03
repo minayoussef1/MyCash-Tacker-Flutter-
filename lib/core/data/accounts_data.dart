@@ -143,3 +143,21 @@ AccItem? accItemOf(List<AccItem> list, String id) {
   }
   return null;
 }
+
+/// جدول العملات لشيت الاختيار (181): الكود + الرمز المختصر + الاسم الكامل
+/// بالعربي والإنجليزي + العلم. الرمز هو اللي بيتخزن في settings.cur (زي ما
+/// المستخدم كان بيكتبه يدوي)، فالعرض في كل التطبيق مابيتغيرش.
+class CurInfo {
+  final String code, sym, nameAr, nameEn, flag;
+  const CurInfo(this.code, this.sym, this.nameAr, this.nameEn, this.flag);
+}
+
+const List<CurInfo> kCurrencies = [
+  CurInfo('EGP', 'ج.م', 'جنيه مصري', 'Egyptian Pound', '🇪🇬'),
+  CurInfo('SAR', 'ر.س', 'ريال سعودي', 'Saudi Riyal', '🇸🇦'),
+  CurInfo('AED', 'د.إ', 'درهم إماراتي', 'UAE Dirham', '🇦🇪'),
+  CurInfo('USD', r'$', 'دولار أمريكي', 'US Dollar', '🇺🇸'),
+  CurInfo('EUR', '€', 'يورو', 'Euro', '🇪🇺'),
+  CurInfo('GBP', '£', 'جنيه إسترليني', 'British Pound', '🇬🇧'),
+  CurInfo('KWD', 'د.ك', 'دينار كويتي', 'Kuwaiti Dinar', '🇰🇼'),
+];

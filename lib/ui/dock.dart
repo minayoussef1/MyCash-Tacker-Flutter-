@@ -17,6 +17,7 @@
 // بندعمه اختياريًا بشادر شظية (shaders/dock_wave.frag) لو المشروع ضافه في
 // pubspec؛ ولو مش موجود بيرجع للبلور والتشبّع عادي.
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -81,6 +82,8 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
   void _select(int i) {
     if (i == widget.index) {
       _pop();
+      // ضغطة على التاب المفتوح أصلًا بتوصل للشل عشان يلفّ الشاشة لفوق (175)
+      widget.onTap(i);
       return;
     }
     HapticFeedback.selectionClick();
@@ -118,6 +121,11 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
               // بنحشر الفقاعة جوه الشريط 2px عشان ما تطلعش بره الحرف المدوّر
               final left = math.max(2.0, math.min(barW - bw - 2, cx - bw / 2));
 
+              // (189) بلور حقيقي تحت الشريط لما يكون مسموح (مش أداء منخفض و
+              // التمويه مش مقفول) ومش في نص سكرول: المحتوى اللي وراه بيبقى
+              // مموّه ناعم بدل ما يبان شارب من تحت تعبئة شفافة (الشبح اللي كان
+              // بيبان كأنه خط/كتابة غريبة فوق الشريط).
+              final canBlur = perf != Perf.low && blurScale > 0;
               final tabs = Row(
                 children: [
                   for (var i = 0; i < 4; i++)
@@ -147,12 +155,24 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                       perf: perf,
                       dark: dark,
                       pal: p,
-                      glass: _GlassBar(
-                        radius: _radius,
-                        perf: perf,
-                        dark: dark,
-                        pal: p,
-                      ),
+                      glass: widget.scrolling == null
+                          ? _GlassBar(
+                              radius: _radius,
+                              perf: perf,
+                              dark: dark,
+                              pal: p,
+                              blurOn: canBlur,
+                            )
+                          : ValueListenableBuilder<bool>(
+                              valueListenable: widget.scrolling!,
+                              builder: (context, scrolling, _) => _GlassBar(
+                                radius: _radius,
+                                perf: perf,
+                                dark: dark,
+                                pal: p,
+                                blurOn: canBlur && !scrolling,
+                              ),
+                            ),
                       bubble: _Bubble(
                         tab: widget.index,
                         left: left,
@@ -249,7 +269,8 @@ class _GlassBar extends StatelessWidget {
   final Perf perf;
   final bool dark;
   final Pal pal;
-  const _GlassBar({required this.radius, required this.perf, required this.dark, required this.pal});
+  final bool blurOn;
+  const _GlassBar({required this.radius, required this.perf, required this.dark, required this.pal, this.blurOn = false});
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +285,7 @@ class _GlassBar extends StatelessWidget {
         ? Colors.white.withValues(alpha: perf == Perf.low ? .16 : .30)
         : Colors.white.withValues(alpha: perf == Perf.low ? .60 : .95);
 
-    return DecoratedBox(
+    final content = DecoratedBox(
       decoration: BoxDecoration(color: base),
       child: Stack(
         fit: StackFit.expand,
@@ -326,6 +347,12 @@ class _GlassBar extends StatelessWidget {
             ),
         ],
       ),
+    );
+    // البلور تحت التعبئة: اللي ورا الشريط يتموّه، والتعبئة فوقه تظبط اللون.
+    if (!blurOn) return content;
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 10 * blurScale, sigmaY: 10 * blurScale),
+      child: content,
     );
   }
 }

@@ -40,6 +40,10 @@ dependencies:
   # مع flutter_local_notifications_linux ^6.0.0 (dbus ^0.7.8). الكود والأندرويد نفسهم
   # حرفيًا في النسختين — الفرق الوحيد هو قيد dbus.
   connectivity_plus: 7.3.1
+  # شيت المشاركة الأصلي لتصدير PDF (178). مثبّتة على 12.0.1: نسخة 13.x بتسحب
+  # win32 ^6 اللي بتتعارض مع file_picker (win32 ^5)، وجرادلها بالشكل القديم
+  # (apply plugin + kotlinOptions، من غير بلوك kotlin {} بتاع AGP 9)، وminSdk 19.
+  share_plus: 12.0.1
 
 dependency_overrides:
   # flutter_secure_storage_windows 4.2+ بيطلب win32 ^6 برضه، فبنثبت 4.1.0 (win32 ^5.5.4)

@@ -89,7 +89,7 @@ class SmsHomeBanner extends ConsumerWidget {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: a.acc),
+                      color: a.acc[0],
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: Text(t('sms_yes'),
@@ -120,7 +120,7 @@ class SmsHomeBanner extends ConsumerWidget {
           ),
           if (items.length > 1) ...[
             const SizedBox(height: 8),
-            Text(t('sms_home_more').replaceFirst('{n}', '${items.length - 1}'),
+            Text(t('sms_home_more').replaceFirst('{n}', d2a(items.length - 1)),
                 style: TextStyle(fontSize: 12, color: p.mut)),
           ],
         ],

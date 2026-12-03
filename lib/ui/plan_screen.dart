@@ -19,12 +19,13 @@ import 'stack_menu.dart';
 import 'wallets_screen.dart';
 import 'widgets.dart';
 import '../core/storage/receipt_image.dart';
+import 'ios_feedback.dart';
 
 void openPlan(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const PlanScreen()));
 
 void _toast(BuildContext c, String m) =>
-    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+    toast(c, m);
 
 InputDecoration _dec(AppScope a, String label, {String? hint}) => InputDecoration(
       labelText: label,
@@ -47,18 +48,17 @@ Widget _btn(AppScope a, String label, VoidCallback f, {bool primary = true, Colo
     GestureDetector(
       onTap: f,
       child: Container(
-        height: 48,
+        height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          gradient: primary ? LinearGradient(colors: a.acc) : null,
-          color: primary ? null : a.pal.inp,
-          borderRadius: BorderRadius.circular(16),
+          color: primary ? a.acc[0] : a.pal.inp,
+          borderRadius: BorderRadius.circular(14),
           border: primary ? null : Border.all(color: border ?? a.pal.line),
         ),
         child: Text(label,
             style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 15,
+                fontSize: 16,
                 color: primary ? Colors.white : (border ?? a.pal.text))),
       ),
     );
@@ -370,7 +370,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                             child: Text(g.name,
                                 style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                           ),
-                          Text('${(r * 100).round()}%',
+                          Text(d2a('${(r * 100).round()}%'),
                               style: TextStyle(fontWeight: FontWeight.w800, color: a.acc[0])),
                         ],
                       ),
@@ -397,28 +397,28 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           const FixedCard(),
           _group(a, t('plan_planning'), [
             _menuRow(a, CupertinoIcons.flag_fill, t('plan_bud'),
-                plan.budgets.isEmpty ? '' : '${plan.budgets.length}', () => setState(() => _sub = 'bud')),
+                plan.budgets.isEmpty ? '' : d2a(plan.budgets.length), () => setState(() => _sub = 'bud')),
             _menuRow(a, CupertinoIcons.chart_bar_fill, t('rule_title'),
                 ruleM['on'] == true ? '50/30/20' : '', () => setState(() => _sub = 'rule')),
           ]),
           _group(a, t('plan_commit'), [
             _menuRow(a, CupertinoIcons.doc_text_fill, t('plan_bills'),
-                plan.bills.isEmpty ? '' : '${plan.bills.length}', () => setState(() => _sub = 'bills')),
+                plan.bills.isEmpty ? '' : d2a(plan.bills.length), () => setState(() => _sub = 'bills')),
             _menuRow(a, CupertinoIcons.tv, t('plan_subs'),
-                cd.subs.isEmpty ? '' : '${cd.subs.length}', () => setState(() => _sub = 'subs')),
+                cd.subs.isEmpty ? '' : d2a(cd.subs.length), () => setState(() => _sub = 'subs')),
             _menuRow(a, CupertinoIcons.arrow_2_squarepath, t('plan_rec'),
-                cd.recs.isEmpty ? '' : '${cd.recs.length}', () => setState(() => _sub = 'rec')),
+                cd.recs.isEmpty ? '' : d2a(cd.recs.length), () => setState(() => _sub = 'rec')),
             _menuRow(a, CupertinoIcons.person_2_fill, t('plan_gam'),
-                cd.gams.isEmpty ? '' : '${cd.gams.length}', () => setState(() => _sub = 'gam')),
+                cd.gams.isEmpty ? '' : d2a(cd.gams.length), () => setState(() => _sub = 'gam')),
           ]),
           _group(a, t('plan_goals_w'), [
             _menuRow(a, CupertinoIcons.star_circle_fill, t('plan_goals'),
-                plan.goals.isEmpty ? '' : '${plan.goals.length}', () => setState(() => _sub = 'goals')),
+                plan.goals.isEmpty ? '' : d2a(plan.goals.length), () => setState(() => _sub = 'goals')),
             _menuRow(a, CupertinoIcons.creditcard_fill, t('plan_wal'),
-                '${d.wallets.length}', () => Navigator.of(context).push(
+                d2a(d.wallets.length), () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const WalletsScreen()))),
             _menuRow(a, CupertinoIcons.doc_text_fill, t('receipts'),
-                '${d.tx.where((x) => (x.extra['img'] as String?)?.isNotEmpty == true).length}',
+                d2a(d.tx.where((x) => (x.extra['img'] as String?)?.isNotEmpty == true).length),
                 () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const ReceiptsScreen()))),
           ]),

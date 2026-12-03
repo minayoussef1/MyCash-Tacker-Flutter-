@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,15 +10,19 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'stack_group.dart';
+import 'stack_menu.dart';
 import 'widgets.dart';
 import 'plan_screen.dart';
 import '../core/i18n/names.dart';
+import '../core/theme/display_prefs.dart';
+import 'tx_actions.dart';
 
 /// سجل المعاملات على طريقة iOS: عنوان كبير، بحث، شريط أسبوع بالنقط، فلتر متقدم،
-/// ومجموعات باليوم. الضغط المطوّل = حذف.
+/// ومجموعات باليوم. سحب = تعديل/حذف، ضغطة مطوّلة = قائمة أكشنز (166).
 class LogScreen extends ConsumerStatefulWidget {
   const LogScreen({super.key});
 
@@ -94,6 +100,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
   Future<void> _openFilter(AppData d) async {
     final cats = <String>{for (final x in d.tx) if (x.cat.isNotEmpty) x.cat}.toList()..sort();
+    sheetDepth.value++;
     final r = await showModalBottomSheet<(String, String, String, String, String)>(
       context: context,
       isScrollControlled: true,
@@ -115,7 +122,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           ),
         );
       },
-    );
+    ).whenComplete(() => sheetDepth.value--);
     if (r == null) return;
     setState(() {
       _w = r.$1;
@@ -124,6 +131,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _min = r.$4;
       _max = r.$5;
     });
+  }
+
+  /// سحب لتحت للتحديث (178): البيانات محلية ومباشرة، فالتحديث بيعيد رسم الصفحة.
+  Future<void> _refresh() async {
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (mounted) setState(() {});
   }
 
   void _clearFilters() {
@@ -136,24 +149,6 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     });
   }
 
-  Future<void> _confirmDelete(Tx x) async {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
-        content: Text(t('delete_q'), style: TextStyle(color: a.pal.text)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
-        ],
-      ),
-    );
-    if (ok == true) ref.read(appProvider.notifier).deleteTx(x.id);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,35 +184,31 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final total = list.fold<num>(0, (s, x) => s + signOf(x.type) * x.amt);
     final nf = _filters();
 
-    return Column(
+    return LargeTitlePage(
+      title: t('nav_log'),
+      trailing: [
+        GestureDetector(
+          onTap: () => openPlan(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Row(
+              children: [
+                Text('🧾', style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 4),
+                Text(t('log_plan'),
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w600, color: a.acc[0])),
+              ],
+            ),
+          ),
+        ),
+      ],
+      body: Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(t('nav_log'),
-                        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: p.text)),
-                  ),
-                  GestureDetector(
-                    onTap: () => openPlan(context),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                      child: Row(
-                        children: [
-                          Text('🧾', style: const TextStyle(fontSize: 16)),
-                          const SizedBox(width: 4),
-                          Text(t('log_plan'),
-                              style: TextStyle(
-                                  fontSize: 17, fontWeight: FontWeight.w600, color: a.acc[0])),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
               const SizedBox(height: 10),
               // شريط بحث iOS: رمادي مستدير بدون حدود
               Container(
@@ -258,7 +249,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
           child: Row(
             children: [
-              Text('${list.length} ${t('nav_log')}',
+              Text('${d2a(list.length)} ${t('nav_log')}',
                   style: TextStyle(fontSize: 13, color: p.mut)),
               const SizedBox(width: 10),
               Text('${t('net')}: ${fmtNum(total)} $cur',
@@ -273,54 +264,38 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         ),
         Expanded(
           child: list.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // نفس شكل الشاشة الفاضية في الرئيسية
-                        Container(
-                          width: 84,
-                          height: 84,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                                colors: a.acc, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                          ),
-                          child: Icon(
-                              d.tx.isEmpty ? CupertinoIcons.sparkles : CupertinoIcons.search,
-                              size: 40,
-                              color: Colors.white),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          d.tx.isEmpty ? t('empty_log') : t('no_match'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: p.mut, fontSize: 16, height: 1.5),
-                        ),
-                      ],
+              ? EmptyState(
+                  a: a,
+                  icon: d.tx.isEmpty ? CupertinoIcons.tray : CupertinoIcons.search,
+                  title: d.tx.isEmpty ? t('empty_log') : t('no_match'))
+              : CustomScrollView(
+                  physics:
+                      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                  slivers: [
+                    CupertinoSliverRefreshControl(onRefresh: _refresh),
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(14, 0, 14, dockBottomPad(context)),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          for (final e in days.entries) ...[
+                            _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
+                            if (e.value.length < 2)
+                              IosGroup(rows: [_row(a, e.value.first, cur)])
+                            else
+                              StackGroup(
+                                rows: [for (final x in e.value) _row(a, x, cur)],
+                                moreLabel: t('n_more')
+                                    .replaceFirst('{n}', d2a(e.value.length - 1)),
+                              ),
+                          ],
+                        ]),
+                      ),
                     ),
-                  ),
-                )
-              : ListView(
-                  padding: EdgeInsets.fromLTRB(14, 0, 14, dockBottomPad(context)),
-                  children: [
-                    for (final e in days.entries) ...[
-                      _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
-                      if (e.value.length < 2)
-                        IosGroup(rows: [_row(a, e.value.first, cur)])
-                      else
-                        StackGroup(
-                          rows: [for (final x in e.value) _row(a, x, cur)],
-                          moreLabel: t('n_more').replaceFirst('{n}', '${e.value.length - 1}'),
-                        ),
-                    ],
                   ],
                 ),
         ),
       ],
+      ),
     );
   }
 
@@ -424,7 +399,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
               color: on ? a.acc[0] : Colors.transparent,
               border: isToday && !on ? Border.all(color: a.acc[0], width: 1.2) : null,
             ),
-            child: Text('${day.day}',
+            child: Text(d2a(day.day),
                 style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -495,7 +470,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           children: [
             Text('🎛', style: const TextStyle(fontSize: 12)),
             const SizedBox(width: 5),
-            Text('${t('log_filter')}${on ? ' ($n)' : ''}',
+            Text('${t('log_filter')}${on ? ' (${d2a(n)})' : ''}',
                 style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -532,16 +507,21 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     );
   }
 
-  /// صف معاملة: أيقونة مربعة ملونة + اسم + ملاحظة + مبلغ. الضغط المطوّل = حذف.
+  /// صف معاملة: أيقونة مربعة ملونة + اسم + ملاحظة + مبلغ.
+  /// سحب ناحية البداية = تعديل، ناحية النهاية = حذف (بتأكيد)، ضغطة مطوّلة = قائمة
+  /// سياق iOS (176): الصف بيطلع من مكانه والخلفية بتتغبّش، بنفس الأفعال الثلاثة.
+  /// لو noAnim شغال (164) السحب بيتقفل والقايمة بتفضل.
   Widget _row(AppScope a, Tx x, String cur) {
     final p = a.pal;
     final sign = signOf(x.type);
     final col = typeColor(x.type);
     final title = x.cat.isNotEmpty ? catLabel(x.cat) : a.tr.t('type_${x.type}');
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onLongPress: () => _confirmDelete(x),
-      child: Padding(
+    // (186) المحتوى بيتبنى من نفس الدالة للصف وللبريفيو: البريفيو بيتبنى
+    // طازة وقت الفتح، فالأرقام بتتبع اختيار شكل الأرقام الحالي دايمًا.
+    // خلفية معتمة بنفس لون القروب: البريفيو بياخد الصف لوحده من غير القروب.
+    Widget content() => Container(
+        color: p.panel,
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
@@ -579,9 +559,175 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             ),
           ],
         ),
+        ),
+      );
+    // (186) قائمة سياق مخصصة بدل CupertinoContextMenu: كارت واحد متصل
+    // (بريفيو + أفعال من غير فاصل ولا فراغ)، جنب الصف نفسه.
+    final child = Builder(
+      builder: (rowCtx) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPress: () {
+          final rb = rowCtx.findRenderObject();
+          final rect = rb is RenderBox
+              ? rb.localToGlobal(Offset.zero) & rb.size
+              : null;
+          _txMenu(a, x, cur, content(), rect);
+        },
+        child: content(),
       ),
     );
+    if (noAnim) return child; // وقف الحركة (164): من غير سحب، القايمة كفاية
+    // (184) سحب-للكشف بدل Dismissible: السحب بيكشّف الزرار بس وبيستقر مفتوح
+    // عليه — مفيش تنفيذ تلقائي مهما السحب طوّل، التنفيذ بضغطة الزرار نفسه.
+    return _SwipeReveal(
+      // حذف: يتكشّف شمال الصف بالسحب لليمين (نفس اتجاه 176)
+      leftAction: _SwipeAction(
+        icon: CupertinoIcons.trash,
+        label: a.tr.t('delete'),
+        color: Sem.exp,
+        onTap: () async {
+          if (await confirmTxDelete(context, x)) {
+            ref.read(appProvider.notifier).deleteTx(x.id);
+          }
+        },
+      ),
+      // تعديل: يتكشّف يمين الصف بالسحب للشمال
+      rightAction: _SwipeAction(
+        icon: CupertinoIcons.pencil,
+        label: a.tr.t('edit'),
+        color: a.acc[0],
+        onTap: () => showTxEdit(context, x, cur: cur),
+      ),
+      child: child,
+    );
   }
+
+  /// قائمة سياق الصف (186): كارت واحد متصل — بريفيو الصف فوق وأفعاله متصلة
+  /// تحته من غير فراغ، بزوايا خارجية واحدة. بلور/تعتيم زي الشيتات بالظبط،
+  /// والكارت بيرث خط التطبيق صراحة (DefaultTextStyle من شاشة السجل) فمفيش
+  /// أي ستايل ناقص (التحديد الأصفر اللي كان بيطلع في بريفيو النظام).
+  Future<void> _txMenu(
+      AppScope a, Tx x, String cur, Widget preview, Rect? rect) {
+    final t = a.tr.t;
+    final p = a.pal;
+    // خط التطبيق من سياق الشاشة (فيه العائلة الصح)، مع التأكيد إن مفيش decoration.
+    final baseText = DefaultTextStyle.of(context)
+        .style
+        .copyWith(decoration: TextDecoration.none);
+    final amt = blurScale;
+    final blurOk = a.perf != Perf.low && amt > 0;
+    final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel:
+          MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: blurOk
+          ? Colors.black.withValues(alpha: .10)
+          : Colors.black.withValues(alpha: .30),
+      transitionDuration: dur,
+      pageBuilder: (ctx, _, __) {
+        final mq = MediaQuery.of(ctx);
+        const actsH = 3 * 52.0; // ٣ أفعال
+        final totalH =
+            (rect?.height ?? 60) + 2 + actsH; // بريفيو + فواصل + أفعال
+        var top = rect?.top ?? (mq.size.height - totalH) / 2;
+        if (top + totalH > mq.size.height - 16) {
+          top = mq.size.height - 16 - totalH;
+        }
+        if (top < mq.padding.top + 8) top = mq.padding.top + 8;
+        final card = Container(
+          decoration: BoxDecoration(
+            color: p.panel.withValues(alpha: 1),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: p.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: DefaultTextStyle(
+            style: baseText,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                preview,
+                Divider(height: 1, thickness: 1, color: p.line),
+                _mi(p, t('edit'), CupertinoIcons.pencil, () {
+                  Navigator.pop(ctx);
+                  showTxEdit(context, x, cur: cur);
+                }),
+                Divider(height: 1, thickness: 1, color: p.line),
+                _mi(p, t('duplicate'), CupertinoIcons.plus_square_on_square,
+                    () {
+                  Navigator.pop(ctx);
+                  duplicateTx(ref, x);
+                }),
+                Divider(height: 1, thickness: 1, color: p.line),
+                _mi(p, t('delete'), CupertinoIcons.trash, () async {
+                  Navigator.pop(ctx);
+                  if (await confirmTxDelete(context, x)) {
+                    ref.read(appProvider.notifier).deleteTx(x.id);
+                  }
+                }, red: true),
+              ],
+            ),
+          ),
+        );
+        if (rect == null) {
+          return Center(child: SizedBox(width: 340, child: card));
+        }
+        return Stack(children: [
+          Positioned(
+              left: rect.left, top: top, width: rect.width, child: card),
+        ]);
+      },
+      transitionBuilder: (ctx, anim, _, page) {
+        final t =
+            CurvedAnimation(parent: anim, curve: Curves.easeOutCubic).value;
+        return Stack(
+          children: [
+            if (blurOk)
+              Positioned.fill(
+                top: MediaQuery.of(ctx).padding.top,
+                child: IgnorePointer(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                        sigmaX: 8 * amt * t, sigmaY: 8 * amt * t),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            Opacity(
+              opacity: t,
+              child: Transform.scale(scale: .94 + .06 * t, child: page),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// سطر فعل في قائمة السياق: الكلمة يمين والأيقونة طرف الشمال زي iOS.
+  Widget _mi(Pal p, String label, IconData icon, VoidCallback onTap,
+          {bool red = false}) =>
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: red ? Sem.exp : p.text)),
+              ),
+              Icon(icon, size: 19, color: red ? Sem.exp : p.mut),
+            ],
+          ),
+        ),
+      );
+
 }
 
 /// ورقة الفلتر المتقدم: محفظة، بند، فترة، وأقل/أكبر مبلغ.
@@ -752,6 +898,145 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// أكشن سحب-للكشف (184): أيقونة + كلمة + لون + اللي بيحصل لما يتضغط.
+class _SwipeAction {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _SwipeAction(
+      {required this.icon,
+      required this.label,
+      required this.color,
+      required this.onTap});
+}
+
+/// سحب-للكشف على طريقة iOS (184) بديل Dismissible: السحب بيحرك الصف ويكشّف
+/// زرار الأكشن بس، ومابينفّذش أي حاجة لوحده مهما السحب طوّل. لو عدّيت نص عرض
+/// الزرار (أو عملت قذفة سريعة) الصف بيستقر مفتوح عليه؛ أقل من كده بيرجع.
+/// التنفيذ بضغطة على الزرار نفسه، وضغطة على الصف وهو مفتوح بترجعه مكانه.
+class _SwipeReveal extends StatefulWidget {
+  final Widget child;
+  final _SwipeAction leftAction; // يتكشّف بالسحب لليمين
+  final _SwipeAction rightAction; // يتكشّف بالسحب للشمال
+  final double actionWidth;
+  const _SwipeReveal({
+    required this.child,
+    required this.leftAction,
+    required this.rightAction,
+    this.actionWidth = 104,
+  });
+
+  @override
+  State<_SwipeReveal> createState() => _SwipeRevealState();
+}
+
+class _SwipeRevealState extends State<_SwipeReveal>
+    with SingleTickerProviderStateMixin {
+  double _dx = 0; // إزاحة المحتوى بالبكسل: موجب = كشف زرار الشمال
+  late final AnimationController _ac = AnimationController(
+      vsync: this,
+      duration: noAnim ? Duration.zero : const Duration(milliseconds: 180));
+
+  @override
+  void dispose() {
+    _ac.dispose();
+    super.dispose();
+  }
+
+  void _settle(double target) {
+    _ac.stop();
+    final anim = Tween<double>(begin: _dx, end: target)
+        .animate(CurvedAnimation(parent: _ac, curve: Curves.easeOut));
+    anim.addListener(() {
+      if (mounted) setState(() => _dx = anim.value);
+    });
+    _ac.forward(from: 0);
+  }
+
+  void _onUpdate(DragUpdateDetails d) {
+    _ac.stop();
+    final w = widget.actionWidth;
+    setState(
+        () => _dx = (_dx + (d.primaryDelta ?? 0)).clamp(-w * 1.3, w * 1.3));
+  }
+
+  void _onEnd(DragEndDetails d) {
+    final w = widget.actionWidth;
+    final v = d.primaryVelocity ?? 0;
+    var target = 0.0;
+    if (v > 280) {
+      target = w; // قذفة لليمين تفتح زرار الشمال
+    } else if (v < -280) {
+      target = -w; // قذفة للشمال تفتح زرار اليمين
+    } else if (_dx > w * .5) {
+      target = w;
+    } else if (_dx < -w * .5) {
+      target = -w;
+    }
+    _settle(target);
+  }
+
+  void _fire(_SwipeAction a) {
+    _settle(0); // يقفل الأول، وبعدين ينفّذ — لو الحذف شال الصف مفيش مشكلة
+    a.onTap();
+  }
+
+  Widget _btn(_SwipeAction a) => Center(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _fire(a),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: a.color,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(a.icon, color: Colors.white, size: 20),
+                const SizedBox(height: 3),
+                Text(a.label,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget.actionWidth;
+    return ClipRect(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: _dx >= 0
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(width: w, child: _btn(widget.leftAction)))
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(width: w, child: _btn(widget.rightAction))),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: _onUpdate,
+            onHorizontalDragEnd: _onEnd,
+            onTap: _dx != 0 ? () => _settle(0) : null,
+            child: Transform.translate(
+                offset: Offset(_dx, 0), child: widget.child),
           ),
         ],
       ),

@@ -12,6 +12,9 @@ import '../core/util/format.dart';
 import 'kit.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
+import 'stack_menu.dart';
+import 'package:flutter/cupertino.dart';
+import 'ios_feedback.dart';
 
 void openProfiles(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const ProfilesScreen()));
@@ -23,20 +26,32 @@ class ProfilesScreen extends ConsumerWidget {
   Future<String?> _ask(BuildContext context, String title, String initial) async {
     final a = AppScope.of(context);
     final c = TextEditingController(text: initial);
-    final r = await showDialog<String>(
+    final r = await showCupertinoDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
+      builder: (ctx) => CupertinoAlertDialog(
         title: Text(title, style: TextStyle(color: a.pal.text, fontSize: 17)),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          style: TextStyle(color: a.pal.text),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: CupertinoTextField(
+            controller: c,
+            autofocus: true,
+            style: TextStyle(color: a.pal.text),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              color: a.pal.inp,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: a.pal.line, width: .5),
+            ),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(a.tr.t('cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(a.tr.t('save'))),
+          CupertinoDialogAction(
+              onPressed: () => Navigator.pop(ctx), child: Text(a.tr.t('cancel'))),
+          CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.pop(ctx, c.text),
+              child: Text(a.tr.t('save'))),
         ],
       ),
     );
@@ -94,9 +109,9 @@ class ProfilesScreen extends ConsumerWidget {
                         behavior: HitTestBehavior.opaque,
                         onTap: () async {
                           if (ps.list[i].id == ps.active) return;
-                          final sm = ScaffoldMessenger.of(context);
+                          final sm = Overlay.of(context, rootOverlay: true);
                           await n.switchTo(ps.list[i].id);
-                          sm.showSnackBar(SnackBar(content: Text(t('prof_switched'))));
+                          toastOv(sm, t('prof_switched'));
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -138,19 +153,13 @@ class ProfilesScreen extends ConsumerWidget {
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Sem.exp),
                                   onPressed: () async {
-                                    final ok = await showDialog<bool>(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                        backgroundColor: p.panel,
-                                        content: Text(t('prof_del_q'), style: TextStyle(color: p.text)),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-                                          TextButton(
-                                              onPressed: () => Navigator.pop(ctx, true),
-                                              child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
-                                        ],
-                                      ),
+                                    final ok = await showIosAlert<bool>(
+                                      context,
+                                      content: Text(t('prof_del_q'), style: TextStyle(color: p.text)),
+                                      actions: [
+                                        IosAlertAction(t('cancel'), null),
+                                        IosAlertAction(t('delete'), true, destructive: true),
+                                      ],
                                     );
                                     if (ok == true) await n.remove(ps.list[i].id);
                                   },
@@ -173,11 +182,11 @@ class ProfilesScreen extends ConsumerWidget {
                   height: 52,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: a.acc),
-                    borderRadius: BorderRadius.circular(16),
+                    color: a.acc[0],
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text('➕ ${t('prof_add')}',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15.5)),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ),
               const SizedBox(height: 18),

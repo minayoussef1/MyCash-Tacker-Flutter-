@@ -19,20 +19,13 @@ import 'wheel_pickers.dart';
 Future<bool> confirmTxDelete(BuildContext context, Tx x) async {
   final a = AppScope.of(context);
   final t = a.tr.t;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: a.pal.panel,
-      content: Text(t('delete_q'), style: TextStyle(color: a.pal.text)),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t('cancel'))),
-        TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
-      ],
-    ),
+  final ok = await showIosAlert<bool>(
+    context,
+    content: Text(t('delete_q'), style: TextStyle(color: a.pal.text)),
+    actions: [
+      IosAlertAction(t('cancel'), null),
+      IosAlertAction(t('delete'), true, destructive: true),
+    ],
   );
   return ok == true;
 }
@@ -55,73 +48,6 @@ void duplicateTx(WidgetRef ref, Tx x) {
         goal: x.goal,
         extra: x.extra,
       ));
-}
-
-/// قائمة الضغط المطوّل: تعديل / تكرار / حذف (شيت سفلي على طريقة iOS).
-Future<void> showTxActions(BuildContext context, WidgetRef ref, Tx x,
-        {required String cur}) =>
-    showAppSheet(context, _TxActions(parent: context, ref: ref, x: x, cur: cur));
-
-class _TxActions extends StatelessWidget {
-  final BuildContext parent;
-  final WidgetRef ref;
-  final Tx x;
-  final String cur;
-  const _TxActions(
-      {required this.parent, required this.ref, required this.x, required this.cur});
-
-  @override
-  Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-
-    Widget act(IconData ic, String label, Color col, void Function() onTap) =>
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: BoxDecoration(
-              color: p.inp,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.line),
-            ),
-            child: Row(
-              children: [
-                Icon(ic, color: col, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(label,
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, color: col)),
-                ),
-              ],
-            ),
-          ),
-        );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        act(CupertinoIcons.pencil, t('edit'), p.text, () {
-          Navigator.pop(context);
-          showTxEdit(parent, x, cur: cur);
-        }),
-        act(CupertinoIcons.plus_square_on_square, t('duplicate'), p.text, () {
-          Navigator.pop(context);
-          duplicateTx(ref, x);
-        }),
-        act(CupertinoIcons.trash, t('delete'), Sem.exp, () async {
-          Navigator.pop(context);
-          if (await confirmTxDelete(parent, x)) {
-            ref.read(appProvider.notifier).deleteTx(x.id);
-          }
-        }),
-      ],
-    );
-  }
 }
 
 /// شيت التعديل: مبلغ + ملاحظة + فئة (للمصروف/الدخل) + تاريخ. باقي الحقول بتفضل

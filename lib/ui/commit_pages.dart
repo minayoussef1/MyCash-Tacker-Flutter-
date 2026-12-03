@@ -17,9 +17,10 @@ import 'stack_menu.dart';
 import 'stack_group.dart';
 import 'widgets.dart';
 import '../core/i18n/names.dart';
+import 'ios_feedback.dart';
 
 void _toast(BuildContext c, String m) =>
-    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+    toast(c, m);
 
 InputDecoration _dec(AppScope a, String label) => InputDecoration(
       labelText: label,
@@ -42,18 +43,17 @@ Widget _btn(AppScope a, String label, VoidCallback f,
     GestureDetector(
       onTap: f,
       child: Container(
-        height: 48,
+        height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          gradient: primary && color == null ? LinearGradient(colors: a.acc) : null,
-          color: primary ? color : a.pal.inp,
-          borderRadius: BorderRadius.circular(16),
+          color: primary ? (color ?? a.acc[0]) : a.pal.inp,
+          borderRadius: BorderRadius.circular(14),
           border: primary ? null : Border.all(color: a.pal.line),
         ),
         child: Text(label,
             style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 15,
+                fontSize: 16,
                 color: fg ?? (primary ? Colors.white : a.pal.text))),
       ),
     );
@@ -80,18 +80,13 @@ Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
 Future<bool> _confirm(BuildContext context, String q) async {
   final a = AppScope.of(context);
   final t = a.tr.t;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: a.pal.panel,
-      content: Text(q, style: TextStyle(color: a.pal.text)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-        TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
-      ],
-    ),
+  final ok = await showIosAlert<bool>(
+    context,
+    content: Text(q, style: TextStyle(color: a.pal.text)),
+    actions: [
+      IosAlertAction(t('cancel'), null),
+      IosAlertAction(t('delete'), true, destructive: true),
+    ],
   );
   return ok == true;
 }

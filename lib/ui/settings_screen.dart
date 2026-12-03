@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'ios_list.dart';
 import '../core/security/app_lock.dart';
 import 'package:flutter/cupertino.dart';
@@ -14,6 +15,8 @@ import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/logic/commit_logic.dart';
+import '../core/logic/daily_questions.dart';
+import '../core/models/cats.dart';
 import '../core/storage/profiles.dart';
 import 'about_screen.dart';
 import 'appearance_screens.dart';
@@ -25,6 +28,7 @@ import 'tour_screen.dart';
 import 'profiles_screen.dart';
 import 'voice_memory_screen.dart';
 import 'kit.dart';
+import 'ios_feedback.dart';
 import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'reminders_screen.dart';
@@ -65,14 +69,11 @@ class SettingsScreen extends ConsumerWidget {
     void push(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
 
-    return ListView(
+    return LargeTitlePage(
+      title: t('nav_settings'),
+      body: ListView(
       padding: EdgeInsets.fromLTRB(14, 8, 14, dockBottomPad(context)),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-          child: Text(t('nav_settings'),
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: p.text)),
-        ),
         IosGroup(rows: [
           _CProfile(
             name: s.name.isEmpty ? t('friend') : s.name,
@@ -159,6 +160,23 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
         IosGroup(rows: [
+          for (final q in dailyQuestions(d))
+            _CRow(
+              icon: CupertinoIcons.question_circle_fill,
+              color: const Color(0xFFA56E3C),
+              label: q.q,
+              sub: '${fmtNum(q.amt)} ${s.cur} · ${q.cat}',
+              value: q.on ? t('set_on') : t('set_off'),
+              onTap: () => showAppSheet(context, _DailyQSheet(edit: q)),
+            ),
+          _CRow(
+            icon: CupertinoIcons.plus_circle_fill,
+            color: const Color(0xFF34C759),
+            label: t('dq_add'),
+            onTap: () => showAppSheet(context, const _DailyQSheet()),
+          ),
+        ]),
+        IosGroup(rows: [
           _CRow(
             icon: CupertinoIcons.info_circle_fill,
             color: const Color(0xFF8E8E93),
@@ -167,6 +185,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
       ],
+    ),
     );
   }
 }
@@ -183,62 +202,85 @@ class LockSettingsScreen extends ConsumerWidget {
     final p = a.pal;
     final cur = lockMode(ref.watch(appProvider));
 
-    Widget opt(String m, IconData i, String label) {
+    Widget opt(String m, IconData i, Color c, String label) {
       final on = cur == m;
-      return GestureDetector(
+      return PressHighlight(
         onTap: () => chooseLock(context, ref, m),
-        child: IosCard(
-          padding: const EdgeInsets.all(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
             children: [
-              Icon(i, color: on ? a.acc[0] : p.mut),
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(7)),
+                child: Icon(i, size: 18, color: Colors.white),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(label,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
               ),
-              if (on) Icon(CupertinoIcons.checkmark_circle_fill, color: a.acc[0]),
+              if (on) Icon(CupertinoIcons.checkmark_alt, size: 20, color: a.acc[0]),
             ],
           ),
         ),
       );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 40),
-          children: [
-            _subHeader(context, a, t('lock_row')),
-            opt('none', CupertinoIcons.lock_open_fill, t('lock_none')),
-            opt('pin', CupertinoIcons.number, t('lock_pin')),
-            opt('bio', Icons.fingerprint_rounded, t('lock_bio')),
-            if (cur == 'pin')
-              GestureDetector(
-                onTap: () async {
-                  final n = ref.read(appProvider.notifier);
-                  final pin = await askPin(context, t('lock_enter_pin'));
-                  if (pin == null) return;
-                  if (!checkPin(ref.read(appProvider), pin)) {
-                    lockMsg(context, t('lock_wrong'));
-                    return;
-                  }
-                  await setNewPin(context, n, t);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: IosCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(children: [
-                      Icon(CupertinoIcons.pencil, color: p.mut),
-                      const SizedBox(width: 12),
-                      Text(t('lock_change_pin'),
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
-                    ]),
-                  ),
-                ),
+    Widget act(String label, VoidCallback onTap) => PressHighlight(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(children: [
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: a.acc[0])),
               ),
-          ],
+            ]),
+          ),
+        );
+
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: LargeTitlePage(
+            title: t('lock_row'),
+            leading: const IosBackButton(),
+            body: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
+            children: [
+              IosGroup(rows: [
+                opt('none', CupertinoIcons.lock_open_fill, const Color(0xFF8E8E93), t('lock_none')),
+                opt('pin', CupertinoIcons.number, const Color(0xFF007AFF), t('lock_pin')),
+                opt('bio', Icons.fingerprint_rounded, const Color(0xFF34C759), t('lock_bio')),
+              ]),
+              if (cur == 'pin') ...[
+                IosGroup(dividerIndent: 16, rows: [
+                  act(t('lock_change_pin'), () async {
+                    final n = ref.read(appProvider.notifier);
+                    final pin = await askPin(context, t('lock_enter_pin'),
+                        length: pinLength(ref.read(appProvider)));
+                    if (pin == null) return;
+                    if (!checkPin(ref.read(appProvider), pin)) {
+                      lockMsg(context, t('lock_wrong'));
+                      return;
+                    }
+                    await setNewPin(context, n, t);
+                  }),
+                  act(t('lock_turn_off'), () => chooseLock(context, ref, 'none')),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Text(t('lock_foot'),
+                      style: TextStyle(fontSize: 13, height: 1.5, color: p.mut)),
+                ),
+              ],
+            ],
+          ),
+          ),
         ),
       ),
     );
@@ -274,7 +316,7 @@ class _CRow extends StatelessWidget {
     }
     // الصف الوحيد اللي ليه سطر وصفي: نفس مقاسات IosRow بالظبط + السطر التاني
     final p = AppScope.of(context).pal;
-    return PressScale(
+    return PressHighlight(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -369,7 +411,7 @@ class _CProfile extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    return PressScale(
+    return PressHighlight(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -479,6 +521,7 @@ class _LookScreen extends ConsumerWidget {
         (double.tryParse('${d.rest[k] ?? ''}') ?? 1.0).clamp(lo, hi).toDouble();
     final fontScale = sc('fontScale', 0.85, 1.40);
     final uiZoom = sc('uiZoom', 0.85, 1.15);
+    final blurAmt = sc('blurScale', 0, 2);
     void setScale(String k, double v) =>
         ref.read(appProvider.notifier).setRest(k, v.toStringAsFixed(2));
 
@@ -526,22 +569,36 @@ class _LookScreen extends ConsumerWidget {
                   max: 1.15,
                   onChanged: (v) => setScale('uiZoom', v),
                 ),
+                // (185) قوة التمويه: نفس السلايدر بقية صفوف الحجم + معاينة حية
+                _ScaleRow(
+                  icon: CupertinoIcons.drop_fill,
+                  color: const Color(0xFF64D2FF),
+                  label: t('look_blur'),
+                  value: blurAmt,
+                  min: 0,
+                  max: 2,
+                  onChanged: (v) => setScale('blurScale', v),
+                ),
+                _BlurPreview(value: blurAmt),
                 _CRow(
                   icon: CupertinoIcons.arrow_counterclockwise,
                   color: const Color(0xFF8E8E93),
-                  label: t('look_reset'),
+                  label: d2a(t('look_reset')),
                   onTap: () {
                     setScale('fontScale', 1.0);
                     setScale('uiZoom', 1.0);
+                    setScale('blurScale', 1.0); // (185) التمويه برضه يرجع ١٠٠٪
                   },
                 ),
               ]),
-              IosGroup(rows: [
-                _DigitsPicker(
-                  value: d.rest['digits'] == 'arabic' ? 'arabic' : 'western',
-                  onPick: (v) => ref.read(appProvider.notifier).setRest('digits', v),
-                ),
-              ]),
+              // كارت شكل الأرقام للعربي بس (171) — باقي اللغات أرقامهم غربية دايمًا
+              if (d.settings.lang == 'ar')
+                IosGroup(rows: [
+                  _DigitsPicker(
+                    value: d.rest['digits'] == 'arabic' ? 'arabic' : 'western',
+                    onPick: (v) => ref.read(appProvider.notifier).setRest('digits', v),
+                  ),
+                ]),
               IosGroup(rows: [
                 _CToggle(
                   icon: CupertinoIcons.bolt_slash_fill,
@@ -711,34 +768,31 @@ void _pickLang(BuildContext context, WidgetRef ref) {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 14),
-        for (final l in Tr.langs)
-          GestureDetector(
-            onTap: () {
-              Navigator.pop(context);
-              ref.read(appProvider.notifier).setLang(l.$1);
-            },
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              decoration: BoxDecoration(
-                color: s.lang == l.$1 ? a.acc[0].withValues(alpha: .14) : p.inp,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: s.lang == l.$1 ? a.acc[0] : p.line),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(l.$2,
-                        style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                  ),
-                  if (s.lang == l.$1)
-                    Icon(CupertinoIcons.checkmark_alt, size: 18, color: a.acc[0]),
-                ],
+        IosGroup(dividerIndent: 16, rows: [
+          for (final l in Tr.langs)
+            PressHighlight(
+              onTap: () {
+                Navigator.pop(context);
+                ref.read(appProvider.notifier).setLang(l.$1);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(l.$2,
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                    ),
+                    if (s.lang == l.$1)
+                      Icon(CupertinoIcons.checkmark_alt, size: 20, color: a.acc[0]),
+                  ],
+                ),
               ),
             ),
-          ),
+        ]),
       ],
     ),
+    compact: true,
   );
 }
 
@@ -781,6 +835,287 @@ class _AboutHubScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// شيت إضافة/تعديل سؤال يومي (182): السؤال + المبلغ + البند + تشغيل/إيقاف،
+/// وحذف بتأكيد iOS لو في وضع التعديل. بيفتح كشيت نصفي (showAppSheet).
+class _DailyQSheet extends ConsumerStatefulWidget {
+  final DailyQ? edit;
+  const _DailyQSheet({this.edit});
+
+  @override
+  ConsumerState<_DailyQSheet> createState() => _DailyQSheetState();
+}
+
+class _DailyQSheetState extends ConsumerState<_DailyQSheet> {
+  late final TextEditingController _q =
+      TextEditingController(text: widget.edit?.q ?? '');
+  late final TextEditingController _amt = TextEditingController(
+      text: widget.edit == null ? '' : '${widget.edit!.amt}');
+  late String _cat = widget.edit?.cat ?? kExpenseCats.first.$2;
+  late bool _on = widget.edit?.on ?? true;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    _amt.dispose();
+    super.dispose();
+  }
+
+  InputDecoration _dec(String label, Pal p, {String? hint}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        labelStyle: TextStyle(color: p.mut),
+        hintStyle: TextStyle(color: p.mut),
+        filled: true,
+        fillColor: p.inp,
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none),
+      );
+
+  void _save() {
+    final t = AppScope.of(context).tr.t;
+    final q = _q.text.trim();
+    final amt = parseAmount(_amt.text) ?? 0;
+    if (q.isEmpty || amt <= 0) return;
+    final n = ref.read(appProvider.notifier);
+    final d = ref.read(appProvider);
+    final item = DailyQ(
+      id: widget.edit?.id ?? 'dq${DateTime.now().millisecondsSinceEpoch}',
+      q: q,
+      cat: _cat,
+      amt: amt,
+      on: _on,
+      lastDone: widget.edit?.lastDone ?? '',
+    );
+    n.setRest(
+        'dailyQs',
+        dailyQsToJson([
+          for (final x in dailyQuestions(d))
+            if (x.id != item.id) x,
+          item,
+        ]));
+    Navigator.of(context).pop();
+    toast(context, t('save'), icon: CupertinoIcons.checkmark);
+  }
+
+  Future<void> _delete() async {
+    final t = AppScope.of(context).tr.t;
+    final sure = await showIosAlert<bool>(context,
+        content: Text(widget.edit?.q ?? ''),
+        actions: [
+          IosAlertAction(t('cancel'), false),
+          IosAlertAction(t('delete'), true, destructive: true, bold: true),
+        ]);
+    if (sure != true) return;
+    final n = ref.read(appProvider.notifier);
+    final d = ref.read(appProvider);
+    n.setRest(
+        'dailyQs',
+        dailyQsToJson([
+          for (final x in dailyQuestions(d))
+            if (x.id != widget.edit!.id) x,
+        ]));
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(widget.edit == null ? t('dq_add') : t('dq_edit'),
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _q,
+          style: TextStyle(color: p.text),
+          decoration: _dec(t('dq_q'), p, hint: t('dq_q_hint')),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _amt,
+          keyboardType: TextInputType.number,
+          style: TextStyle(color: p.text),
+          decoration: _dec(t('dq_amt'), p),
+        ),
+        const SizedBox(height: 12),
+        Text(t('dq_cat'),
+            style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in kExpenseCats)
+              GestureDetector(
+                onTap: () => setState(() => _cat = c.$2),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _cat == c.$2
+                        ? a.acc[0].withValues(alpha: .15)
+                        : p.inp,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: _cat == c.$2 ? a.acc[0] : p.line),
+                  ),
+                  child: Text('${c.$1} ${c.$2}',
+                      style: TextStyle(fontSize: 13.5, color: p.text)),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Text(t('dq_enabled'),
+                  style:
+                      TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+            ),
+            IosSwitch(value: _on, onChanged: (v) => setState(() => _on = v)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        primaryBtn(a, t('save'), _save),
+        if (widget.edit != null) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _delete,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(t('delete'),
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFFF3B30))),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// معاينة حية لقوة التمويه (185): محتوى ملوّن ورا بلور حقيقي بنفس معادلة
+/// الشيتات (sigma = 8 × قيمة السلايدر)، وشكل مصمت في النص يبيّن العمق.
+/// بتتحدث لحظيًا لأنها بتتبنى من rest['blurScale'] اللي السلايدر بيكتبه.
+class _BlurPreview extends StatelessWidget {
+  final double value;
+  const _BlurPreview({required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 88,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // (189) صف معاملة شكلي ورا البلور: حاجة حقيقية من التطبيق
+                  // بتتموّه وترجع شارب مع السلايدر، بدل الأشكال اللونية
+                  // المجرّدة اللي كانت بتسيح لحد ما تختفي.
+                  ColoredBox(color: p.inp),
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 30),
+                      child: Container(
+                        height: 56,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: p.panel.withValues(alpha: 1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: const Color(0x1AFF9500),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(CupertinoIcons.cart,
+                                  size: 18, color: Color(0xFFFF9500)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 72,
+                                    height: 9,
+                                    decoration: BoxDecoration(
+                                      color: p.text.withValues(alpha: .80),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    width: 44,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: p.mut.withValues(alpha: .55),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              width: 42,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: Sem.exp.withValues(alpha: .85),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (value > 0)
+                    BackdropFilter(
+                      filter: ImageFilter.blur(
+                          sigmaX: 8 * value, sigmaY: 8 * value),
+                      child: const ColoredBox(color: Colors.transparent),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(t('look_blur_live'),
+              style: TextStyle(fontSize: 12, color: p.mut)),
+        ],
       ),
     );
   }

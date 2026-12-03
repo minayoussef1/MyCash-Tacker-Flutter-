@@ -14,6 +14,7 @@ import '../core/util/format.dart';
 import 'add_screen.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 /// اختيار طريقة الإضافة (زي الدوك القديم): صوتي أو يدوي
 void showAddChooser(BuildContext context) {
@@ -224,9 +225,9 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     if (r == null || r.items.isEmpty) return;
     final d = ref.read(appProvider);
     final n = ref.read(appProvider.notifier);
-    final sm = ScaffoldMessenger.of(context);
+    final sm = Overlay.of(context, rootOverlay: true);
     if (r.items.any((x) => x.needsPerson)) {
-      sm.showSnackBar(SnackBar(content: Text(t('voice_need_person'))));
+      toastOv(sm, t('voice_need_person'));
       return;
     }
     final last = d.rest['lastW'];
@@ -278,8 +279,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       warn ??= budgetWarning(ref.read(appProvider), a.tr, x.type, x.cat);
     }
     Navigator.pop(context);
-    sm.showSnackBar(SnackBar(
-        content: Text(warn ?? t('voice_saved').replaceFirst('{n}', '${txs.length}'))));
+    toastOv(sm, warn ?? t('voice_saved').replaceFirst('{n}', d2a(txs.length)));
   }
 
   @override
@@ -367,7 +367,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         if (items.isNotEmpty) ...[
           Row(
             children: [
-              Text(t('voice_found').replaceFirst('{n}', '${items.length}'),
+              Text(t('voice_found').replaceFirst('{n}', d2a(items.length)),
                   style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
               const Spacer(),
               if (r!.dOff != 0)
@@ -438,13 +438,13 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           GestureDetector(
             onTap: _save,
             child: Container(
-              height: 50,
+              height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: a.acc),
-                borderRadius: BorderRadius.circular(16),
+                color: a.acc[0],
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Text(t('voice_save').replaceFirst('{n}', '${items.length}'),
+              child: Text(t('voice_save').replaceFirst('{n}', d2a(items.length)),
                   style: const TextStyle(
                       color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
             ),
@@ -508,11 +508,11 @@ class _ItemEditState extends State<_ItemEdit> {
             Navigator.pop(context);
           },
           child: Container(
-            height: 48,
+            height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: a.acc),
-              borderRadius: BorderRadius.circular(16),
+              color: a.acc[0],
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text(t('ok'),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),

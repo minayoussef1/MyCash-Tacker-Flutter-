@@ -147,7 +147,7 @@ Tip getTip({
       : (spentBy.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first;
   if (top != null && s.expense > 0 && top.value / s.expense > .4) {
     pool.add(Tip('📊',
-        t('tip_top').replaceFirst('{c}', catLabel(top.key, tr.lang)).replaceFirst('{p}', '${(top.value / s.expense * 100).round()}')));
+        t('tip_top').replaceFirst('{c}', catLabel(top.key, tr.lang)).replaceFirst('{p}', d2a('${(top.value / s.expense * 100).round()}'))));
   }
   if (openOf('borrow', d.tx).isNotEmpty) pool.add(Tip('⚖️', t('tip_debts')));
   if (openOf('loan', d.tx).isNotEmpty) pool.add(Tip('🤝', t('tip_loans')));

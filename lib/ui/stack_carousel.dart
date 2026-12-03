@@ -10,6 +10,9 @@ class StackCarousel extends StatefulWidget {
   final int initial;
   final double fraction; // عرض الكارت كنسبة من عرض الشاشة
   final double peekSign; // اتجاه تزاح الكروت اللي ورا (+1 يمين / -1 شمال)
+  /// (189) سحب في اتجاه واحد بس: ناحية peekSign (للخارج). السحب للداخل
+  /// بيترفض تمامًا فالكارت مستحيل يتزحلق فوق الستاك المجاور.
+  final bool oneWay;
   final ValueChanged<int> onPage;
   final Widget Function(BuildContext, int) itemBuilder;
 
@@ -19,6 +22,7 @@ class StackCarousel extends StatefulWidget {
     required this.initial,
     required this.fraction,
     this.peekSign = 1.0,
+    this.oneWay = false,
     required this.onPage,
     required this.itemBuilder,
   });
@@ -50,8 +54,12 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
   }
 
   void _release(double vx, double w) {
-    final fly = _dx.abs() > w * 0.22 || vx.abs() > 700;
-    final dir = (vx.abs() > 700 ? vx : _dx) < 0 ? -1.0 : 1.0;
+    // oneWay: القرار من مسافة السحب بس (مفيش طيران بسرعة عكسية)، والاتجاه
+    // دايمًا للخارج. غير كده: السلوك القديم (اتجاهين).
+    final fly = _dx.abs() > w * 0.22 || (!widget.oneWay && vx.abs() > 700);
+    final dir = widget.oneWay
+        ? (widget.peekSign >= 0 ? 1.0 : -1.0)
+        : ((vx.abs() > 700 ? vx : _dx) < 0 ? -1.0 : 1.0);
     _tween = Tween(begin: _dx, end: fly ? dir * w * 1.1 : 0.0);
     _anim.forward(from: 0).then((_) {
       if (!mounted) return;
@@ -115,7 +123,15 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onHorizontalDragStart: (_) => _anim.stop(),
-          onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
+          onHorizontalDragUpdate: (d) => setState(() {
+            _dx += d.delta.dx;
+            // oneWay: الكارت يتحرك للخارج بس — أي سحب عكسي بيتقصّ على الصفر.
+            if (widget.oneWay) {
+              _dx = widget.peekSign >= 0
+                  ? math.max(0.0, _dx)
+                  : math.min(0.0, _dx);
+            }
+          }),
           onHorizontalDragEnd: (d) => _release(d.primaryVelocity ?? 0, cardW),
           child: Stack(clipBehavior: Clip.none, children: children),
         );

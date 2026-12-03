@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/data/accounts_data.dart';
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
 import '../core/models/models.dart';
@@ -98,7 +99,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               IosCard(
                 child: Row(
                   children: [
-                    _stat(context, '${d.tx.length}',
+                    _stat(context, d2a(d.tx.length),
                         _s(context, 'عملية', 'transactions')),
                     _vline(p),
                     _stat(context, '${fmtNum(totalExp)} ${s.cur}',
@@ -118,24 +119,37 @@ class ProfileSettingsScreen extends ConsumerWidget {
                   color: const Color(0xFF8E8E93),
                   label: t('set_cur'),
                   value: s.cur,
-                  onTap: () =>
-                      _editField(context, t('set_cur'), t('set_cur'), s.cur, n.setCur),
+                  onTap: () => showAppSheet(context, const _CurrencySheet(), compact: true),
                 ),
                 _PRow(
                   icon: CupertinoIcons.calendar_today,
                   color: const Color(0xFF007AFF),
                   label: t('set_startday'),
-                  value: '${s.startDay}',
+                  value: d2a(s.startDay),
                   onTap: () => _editStepper(context, t('set_startday'), s.startDay,
                       n.setStartDay, 1, 28, 1),
                 ),
                 _PRow(
                   icon: CupertinoIcons.percent,
                   color: const Color(0xFF34C759),
-                  label: t('set_tithe'),
-                  value: '${s.tithe.toInt()}%',
-                  onTap: () => _editStepper(context, t('set_tithe'), s.tithe.toInt(),
-                      (v) => n.setTithe(v), 0, 100, 5),
+                  label: titheKindOf(d.rest, s.tithe) == 'zakat'
+                      ? t('set_zakat')
+                      : (titheKindOf(d.rest, s.tithe) == 'custom'
+                          ? t('tithe_custom_label')
+                          : t('set_tithe')),
+                  value: fmtPct(s.tithe),
+                  onTap: () => showAppSheet(
+                    context,
+                    _TitheSheet(
+                      kind: titheKindOf(d.rest, s.tithe),
+                      value: s.tithe,
+                      onChange: (k, v) {
+                        n.setRest('titheKind', k);
+                        n.setTithe(v);
+                      },
+                    ),
+                    compact: true,
+                  ),
                 ),
               ]),
 
@@ -249,8 +263,8 @@ class ProfileSettingsScreen extends ConsumerWidget {
     if (en) return 'Using the app for ${months == 1 ? '1 month' : '$months months'}';
     if (months <= 1) return 'بتستخدم التطبيق من شهر';
     if (months == 2) return 'بتستخدم التطبيق من شهرين';
-    if (months <= 10) return 'بتستخدم التطبيق من $months شهور';
-    return 'بتستخدم التطبيق من $months شهر';
+    if (months <= 10) return 'بتستخدم التطبيق من ${d2a(months)} شهور';
+    return 'بتستخدم التطبيق من ${d2a(months)} شهر';
   }
 
   void _editField(BuildContext context, String title, String label, String value,
@@ -269,26 +283,24 @@ class ProfileSettingsScreen extends ConsumerWidget {
           _Field(label: label, value: value, onSave: onSave),
         ],
       ),
+      compact: true,
     );
   }
 
   void _editStepper(BuildContext context, String title, int value,
-      ValueChanged<int> onChanged, int min, int max, int step) {
-    final p = AppScope.of(context).pal;
+      ValueChanged<int> onChanged, int min, int max, int step,
+      {String suffix = ''}) {
     showAppSheet(
       context,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Text(title,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
-          ),
-          const SizedBox(height: 14),
-          _Stepper(
-              label: title, value: value, onChanged: onChanged, min: min, max: max, step: step),
-        ],
-      ),
+      _StepperSheet(
+          title: title,
+          value: value,
+          onChanged: onChanged,
+          min: min,
+          max: max,
+          step: step,
+          suffix: suffix),
+      compact: true,
     );
   }
 }
@@ -311,7 +323,7 @@ class _PRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
-    return PressScale(
+    return PressHighlight(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -403,11 +415,15 @@ List<_Insight> _insights(AppData d, String lang) {
         icon: CupertinoIcons.flame_fill,
         color: const Color(0xFFFF9500),
         title: growth != null && growth >= 25
-            ? (en ? '${top.key} up $growth%' : '${top.key} زادت $growth%')
-            : (en ? '${top.key} is your top category' : '${top.key} أكبر بند الشهر ده'),
+            ? (en
+                ? '${top.key} - you spent $growth% more than last month'
+                : '${top.key} — مصاريفك عليه زادت ${d2a('$growth%')} عن الشهر اللي فات')
+            : (en
+                ? '${top.key} - the category you spend most on this month'
+                : '${top.key} — أكتر بند بتصرف عليه الشهر ده'),
         line: en
-            ? '${(share * 100).round()}% of this month - cut it by a quarter and save about ${fmtNum(save)} $cur'
-            : '${(share * 100).round()}% من مصروفك الشهر ده · لو قللتها الربع توفر حوالي ${fmtNum(save)} $cur',
+            ? '${(share * 100).round()}% of this month\'s spending went to it - cut it by a quarter and save about ${fmtNum(save)} $cur'
+            : '${d2a('${(share * 100).round()}%')} من مصاريفك الشهر ده رايحة لبند ${top.key} · لو قللته الربع توفر حوالي ${fmtNum(save)} $cur',
         stake: top.value,
       ));
     }
@@ -435,14 +451,18 @@ List<_Insight> _insights(AppData d, String lang) {
       final samples = byDay[topDay.key]!.length;
       if (mult >= 1.5 && samples >= 3) {
         final dayName = wdNames(lang)[topDay.key - 1];
-        final m = mult >= 10 ? mult.round().toString() : mult.toStringAsFixed(1);
+        final m = mult >= 10 || mult == mult.roundToDouble()
+            ? mult.round().toString()
+            : mult.toStringAsFixed(1);
         out.add(_Insight(
           icon: CupertinoIcons.calendar_today,
           color: const Color(0xFF007AFF),
-          title: en ? '$dayName is your priciest day' : '$dayName هو يومك الغالي',
+          title: en
+              ? '$dayName - the day you spend most'
+              : '$dayName — أغلى يوم بتصرف فيه',
           line: en
-              ? 'You spend about ${m}x other days - try a cap for that day'
-              : 'بتصرف فيه حوالي $m× قد باقي الأيام · جرّب سقف لليوم ده',
+              ? 'You spend about ${m}x what a normal day costs you - try a cap for that day'
+              : 'بتصرف فيه حوالي ${d2a('$m×')} قد اليوم العادي عندك · جرّب تحط سقف لليوم ده',
           stake: byDay[topDay.key]!.fold<num>(0, (v, x) => v + x),
         ));
       }
@@ -460,12 +480,20 @@ List<_Insight> _insights(AppData d, String lang) {
         out.add(_Insight(
           icon: CupertinoIcons.arrow_up_right_circle_fill,
           color: const Color(0xFF34C759),
-          title: en ? 'You saved ${rate.round()}% this month' : 'وفرت ${rate.round()}% الشهر ده',
+          title: en
+              ? 'You saved ${rate.round()}% of your income this month'
+              : 'وفرت ${d2a('${rate.round()}%')} من دخلك الشهر ده',
           line: prevRate == null
-              ? (en ? 'Your first month with a surplus - keep going' : 'أول شهر بتحقق فيه فائض · كمّل كده')
+              ? (en
+                  ? 'Your first month where income covered spending with some left over - keep going'
+                  : 'أول شهر دخلك يغطّي مصاريفك ويفضل منه فلوس · كمّل كده')
               : (rate >= prevRate
-                  ? (en ? 'Better than last month (${prevRate.round()}%) - keep going' : 'أحسن من الشهر اللي فات (${prevRate.round()}%) · كمّل كده')
-                  : (en ? 'Below last month (${prevRate.round()}%)' : 'أقل من الشهر اللي فات (${prevRate.round()}%)')),
+                  ? (en
+                      ? 'Better than last month, when you saved ${prevRate.round()}% - keep going'
+                      : 'أحسن من الشهر اللي فات (وفرت فيه ${d2a('${prevRate.round()}%')} من دخلك) · كمّل كده')
+                  : (en
+                      ? 'Less than last month, when you saved ${prevRate.round()}%'
+                      : 'أقل من الشهر اللي فات (وفرت فيه ${d2a('${prevRate.round()}%')} من دخلك)')),
           stake: inc - curExp,
         ));
       } else {
@@ -496,12 +524,14 @@ List<_Insight> _insights(AppData d, String lang) {
           ? ''
           : (en
               ? ' on ${dt.day} ${monthNames('en', short: true)[dt.month - 1]}'
-              : ' يوم ${dt.day} ${monthNames('ar', short: true)[dt.month - 1]}');
+              : ' يوم ${d2a(dt.day)} ${monthNames('ar', short: true)[dt.month - 1]}');
       out.add(_Insight(
         icon: CupertinoIcons.tag_fill,
         color: const Color(0xFFFF3B30),
-        title: en ? 'Biggest expense: ${fmtNum(mx.amt)} $cur' : 'أكبر مصروف: ${fmtNum(mx.amt)} $cur',
-        line: (en ? 'on ${mx.cat}$when' : 'على ${mx.cat}$when'),
+        title: en
+            ? 'Biggest single expense: ${fmtNum(mx.amt)} $cur'
+            : 'أكبر مصروف لوحده: ${fmtNum(mx.amt)} $cur',
+        line: (en ? 'went to ${mx.cat}$when' : 'راح على بند ${mx.cat}$when'),
         stake: mx.amt,
       ));
     }
@@ -524,10 +554,12 @@ List<_Insight> _insights(AppData d, String lang) {
       out.add(_Insight(
         icon: CupertinoIcons.chart_pie_fill,
         color: const Color(0xFF30B0C7),
-        title: en ? '${best.key} dropped a lot' : '${best.key} قلّت كتير الشهر ده',
+        title: en
+            ? '${best.key} - you spent much less on it this month'
+            : '${best.key} — مصاريفك عليه قلّت كتير الشهر ده',
         line: en
-            ? 'From ${fmtNum(best.value)} to ${fmtNum(now0)} $cur - that is ${fmtNum(saved)} $cur saved'
-            : 'من ${fmtNum(best.value)} لـ ${fmtNum(now0)} $cur · مكسب ${fmtNum(saved)} $cur',
+            ? 'From ${fmtNum(best.value)} down to ${fmtNum(now0)} $cur - that is ${fmtNum(saved)} $cur saved'
+            : 'من ${fmtNum(best.value)} لـ ${fmtNum(now0)} $cur · يعني وفّرت ${fmtNum(saved)} $cur',
         stake: saved,
       ));
     }
@@ -592,51 +624,317 @@ class _FieldState extends State<_Field> {
   }
 }
 
-class _Stepper extends StatelessWidget {
-  final String label;
-  final int value, min, max, step;
-  final ValueChanged<int> onChanged;
-  const _Stepper({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    required this.min,
-    required this.max,
-    required this.step,
-  });
+/// شيت العشور والزكاة (191): مقسوم 3 (عشور 10 | زكاة 2.5 | مخصص)، القيمة كبيرة،
+/// وفي المخصص ستيبر − | + بخطوة 0.5. الاختيار بيتطبق فوراً (زي باقي الإعدادات)
+/// وزر تمام بيقفل. القيمة القديمة (10 مثلاً) بتظهر على قسم العشور من غير ترحيل.
+class _TitheSheet extends StatefulWidget {
+  final String kind;
+  final num value;
+  final void Function(String kind, num value) onChange;
+  const _TitheSheet({required this.kind, required this.value, required this.onChange});
+
+  @override
+  State<_TitheSheet> createState() => _TitheSheetState();
+}
+
+class _TitheSheetState extends State<_TitheSheet> {
+  late String _k = widget.kind;
+  late num _v = widget.value;
+
+  void _set(String k, num v) {
+    setState(() {
+      _k = k;
+      _v = v;
+    });
+    widget.onChange(k, v);
+  }
+
+  void _bump(double d) {
+    final n = (((_v + d) * 2).round() / 2).clamp(0.0, 100.0);
+    if (n == _v) return;
+    _set('custom', n);
+  }
 
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    Widget btn(IconData i, int d) => GestureDetector(
-          onTap: () => onChanged((value + d).clamp(min, max).toInt()),
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: p.inp,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: p.line),
+    final t = a.tr.t;
+    final seg = <(String, String, num?)>[
+      ('tithe', '${t('tithe_kind_tithe')} ${fmtPct(10)}', 10),
+      ('zakat', '${t('tithe_kind_zakat')} ${fmtPct(2.5)}', 2.5),
+      ('custom', t('tithe_kind_custom'), null),
+    ];
+    Widget half(IconData i, double d, bool on) => Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: on ? () => _bump(d) : null,
+            child: Opacity(
+              opacity: on ? 1 : .35,
+              child: SizedBox(
+                height: 40,
+                child: Center(child: Icon(i, size: 20, color: p.text)),
+              ),
             ),
-            child: Icon(i, size: 20, color: p.text),
           ),
         );
-    return Row(
+    final kindLabel = t('tithe_kind_$_k');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Text(label,
-              style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+        Center(
+          child: Text(t('tithe_title'),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
         ),
-        btn(CupertinoIcons.minus, -step),
-        SizedBox(
-          width: 52,
-          child: Text('$value',
-              textAlign: TextAlign.center,
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(9)),
+          child: Row(
+            children: [
+              for (final e in seg)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => e.$3 == null ? _set('custom', _v) : _set(e.$1, e.$3!),
+                    child: Container(
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _k == e.$1 ? p.panel.withValues(alpha: 1) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(e.$2,
+                            style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: _k == e.$1 ? FontWeight.w700 : FontWeight.w500,
+                                color: p.text)),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Center(
+          child: Text(fmtPct(_v),
+              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: a.acc[0])),
+        ),
+        const SizedBox(height: 2),
+        Center(
+          child: Text(t('tithe_of_income').replaceFirst('{k}', _k == 'custom' ? t('tithe_custom_label') : kindLabel),
+              style: TextStyle(fontSize: 13, color: p.mut)),
+        ),
+        if (_k == 'custom') ...[
+          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              width: 156,
+              decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(10)),
+              child: Row(
+                children: [
+                  half(CupertinoIcons.minus, -0.5, _v > 0),
+                  Container(width: .5, height: 22, color: p.line),
+                  half(CupertinoIcons.add, 0.5, _v < 100),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: Text(t('tithe_step').replaceFirst('{s}', fmtPctNum(0.5)),
+                style: TextStyle(fontSize: 12, color: p.mut)),
+          ),
+        ],
+        const SizedBox(height: 16),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(14)),
+            child: Text(t('ok'),
+                style: const TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// شيت قيمة واحدة بستايل iOS (190): العنوان مرة واحدة، القيمة كبيرة في النص،
+/// ستيبر مقسوم مدوّر (− | +) وزر تمام. القيمة محلية للشيت فبتتحدّث قدام عينه،
+/// وبتتطبق على طول عن طريق onChanged. الأرقام بإعداد شكل الأرقام (d2a).
+class _StepperSheet extends StatefulWidget {
+  final String title;
+  final int value, min, max, step;
+  final String suffix;
+  final ValueChanged<int> onChanged;
+  const _StepperSheet({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    required this.min,
+    required this.max,
+    required this.step,
+    this.suffix = '',
+  });
+
+  @override
+  State<_StepperSheet> createState() => _StepperSheetState();
+}
+
+class _StepperSheetState extends State<_StepperSheet> {
+  late int _v = widget.value;
+
+  void _bump(int d) {
+    final n = (_v + d).clamp(widget.min, widget.max).toInt();
+    if (n == _v) return;
+    setState(() => _v = n);
+    widget.onChanged(n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final t = a.tr.t;
+    Widget half(IconData i, int d, bool on) => Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: on ? () => _bump(d) : null,
+            child: Opacity(
+              opacity: on ? 1 : .35,
+              child: SizedBox(
+                height: 40,
+                child: Center(child: Icon(i, size: 20, color: p.text)),
+              ),
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(widget.title,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 18),
+        Center(
+          child: Text(d2a('$_v${widget.suffix}'),
+              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: a.acc[0])),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: Container(
+            width: 156,
+            decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(10)),
+            child: Row(
+              children: [
+                half(CupertinoIcons.minus, -widget.step, _v > widget.min),
+                Container(width: .5, height: 22, color: p.line),
+                half(CupertinoIcons.add, widget.step, _v < widget.max),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(14)),
+            child: Text(t('ok'),
+                style: const TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// شيت اختيار العملة (181): عجلة iOS فيها العلم + الاسم الكامل + الرمز لكل عملة
+/// من kCurrencies. الاختيار بيتطبق أول ما العجلة توقف على سطر (ستايل iOS).
+/// الرمز المختصر هو اللي بيتخزن (زي ج.م)، فشكل الفلوس في التطبيق مابيتكسرش.
+class _CurrencySheet extends ConsumerStatefulWidget {
+  const _CurrencySheet();
+
+  @override
+  ConsumerState<_CurrencySheet> createState() => _CurrencySheetState();
+}
+
+class _CurrencySheetState extends ConsumerState<_CurrencySheet> {
+  late final FixedExtentScrollController _c;
+
+  int _initial() {
+    final cur = ref.read(appProvider).settings.cur;
+    final i = kCurrencies.indexWhere((c) => c.sym == cur || c.code == cur);
+    return i < 0 ? 0 : i;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _c = FixedExtentScrollController(initialItem: _initial());
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final ar = a.tr.isAr;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Text(t('set_cur'),
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: a.acc[0])),
+                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
         ),
-        btn(CupertinoIcons.add, step),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 200,
+          child: CupertinoPicker(
+            scrollController: _c,
+            itemExtent: 42,
+            onSelectedItemChanged: (i) =>
+                ref.read(appProvider.notifier).setCur(kCurrencies[i].sym),
+            children: [
+              for (final c in kCurrencies)
+                Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(c.flag, style: const TextStyle(fontSize: 22)),
+                      const SizedBox(width: 10),
+                      Text(ar ? c.nameAr : c.nameEn,
+                          style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: p.text)),
+                      const SizedBox(width: 8),
+                      Text(c.sym, style: TextStyle(fontSize: 14, color: p.mut)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }

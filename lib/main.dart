@@ -25,6 +25,76 @@ import 'ui/onboarding_screen.dart';
 import 'ui/shell.dart';
 import 'ui/sms_watcher.dart';
 import 'ui/backup_watcher.dart';
+import 'ui/stack_menu.dart';
+
+/// سحب لتحت والكيبورد مفتوحة يقفلها (175) — بستايل iOS. Listener على الأحداث
+/// الخام فمش بيدخل سباق الإيماءات: سحب رأسي لتحت واضح (أكتر من الأفقي) وهي
+/// مفتوحة = unfocus. بيتكررش لأن primaryFocus بيبقى null بعد أول مرة.
+class _KeyboardDragDismiss extends StatelessWidget {
+  final Widget child;
+  const _KeyboardDragDismiss({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerMove: (e) {
+        if (e.delta.dy > 6 &&
+            e.delta.dy > e.delta.dx.abs() &&
+            MediaQuery.of(context).viewInsets.bottom > 0) {
+          FocusManager.instance.primaryFocus?.unfocus();
+        }
+      },
+      child: child,
+    );
+  }
+}
+
+/// عمق الشيت على طريقة iOS (174): لما شيت يتفتح (sheetDepth > 0) الشاشة كلها
+/// بتتصغّر شوية، وترجع لما يتقفل. بيحترم noAnim (مدة صفر = من غير حركة).
+/// التعتيم مش هنا: هو في حاجز راوت الشيت (186) عشان يفضل تحت الشيت دايمًا.
+class _SheetBackdrop extends StatelessWidget {
+  final Widget child;
+  // الأداء المنخفض (مفتاح إيقاف التمويه): مفيش تصغير للشاشة خالص.
+  final bool lowPerf;
+  // (186) خلفية التطبيق ورا الشاشة وهي متصغرة: الشرايط اللي بتتكشّف حوالين
+  // الشاشة بتبقى بلون/تدرج خلفية التطبيق مش أسود. والتعتيم اتحال لحاجز راوت
+  // الشيت نفسه عشان يفضل دايمًا تحت الشيت (كان بيترسَم فوق النافيجيتور كله
+  // ويغطي الشيت نفسه ويخليه رمادي مع قفل البلور).
+  final Pal pal;
+  const _SheetBackdrop(
+      {required this.child, required this.pal, this.lowPerf = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = pal.pageGrad.isNotEmpty
+        ? BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: pal.pageGrad))
+        : BoxDecoration(color: pal.page);
+    return ValueListenableBuilder<int>(
+      valueListenable: sheetDepth,
+      builder: (context, depth, child) {
+        final down = depth > 0;
+        final dur = noAnim ? Duration.zero : const Duration(milliseconds: 340);
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(child: DecoratedBox(decoration: bg)),
+            AnimatedScale(
+              scale: down && !lowPerf ? 0.95 : 1.0,
+              duration: dur,
+              curve: Curves.easeOut,
+              child: child,
+            ),
+          ],
+        );
+      },
+      child: child,
+    );
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,10 +134,21 @@ class MyCashApp extends ConsumerWidget {
     // تكبير الخط وتكبير الواجهة (صفحة المظهر) — بيتحفظوا في rest وبيتحمّلوا قبل runApp
     double sc(String k) =>
         double.tryParse('${ref.watch(appProvider.select((d) => d.rest[k])) ?? ''}') ?? 1.0;
-    digitStyle =
-        ref.watch(appProvider.select((d) => d.rest['digits'])) == 'arabic' ? 'arabic' : 'western';
+    // شكل الأرقام العربي للعربي بس (171): أي لغة تانية = أرقام غربية دايمًا،
+    // والتفضيل المحفوظ في rest['digits'] ما بيتمسش فبيرجع مع الرجوع للعربي.
+    // s متتابَع فوق، فتغيير اللغة بيأثر فورًا بدون إعادة تشغيل.
+    digitStyle = s.lang == 'ar' &&
+            ref.watch(appProvider.select((d) => d.rest['digits'])) == 'arabic'
+        ? 'arabic'
+        : 'western';
     noAnim = ref.watch(appProvider.select((d) => d.rest['noAnim'])) == true;
     final noBlur = ref.watch(appProvider.select((d) => d.rest['noBlur'])) == true;
+    // (184) قوة التمويه من سلايدر الإعدادات — 0 = مفيش بلور خالص
+    blurScale = (double.tryParse(
+                '${ref.watch(appProvider.select((d) => d.rest['blurScale'])) ?? ''}') ??
+            1.0)
+        .clamp(0.0, 2.0)
+        .toDouble();
     final fontScale = sc('fontScale').clamp(0.85, 1.40).toDouble();
     final uiZoom = sc('uiZoom').clamp(0.85, 1.15).toDouble();
     final mode = switch (s.theme) {
@@ -114,7 +195,11 @@ class MyCashApp extends ConsumerWidget {
         final textScaler = fontScale == 1.0
             ? mq.textScaler
             : TextScaler.linear(mq.textScaler.scale(1.0) * fontScale);
-        final appTree = Stack(
+        final appTree = _KeyboardDragDismiss(
+          child: _SheetBackdrop(
+            lowPerf: noBlur,
+            pal: pal,
+            child: Stack(
           fit: StackFit.passthrough,
           children: [
             AppScope(
@@ -132,7 +217,7 @@ class MyCashApp extends ConsumerWidget {
             // يتترجم صح عند أي نسبة، وبيتخبى على الرئيسية
             const Positioned(left: 0, top: 0, bottom: 0, width: 24, child: EdgeBack()),
           ],
-        );
+        )));
         if (uiZoom == 1.0) {
           return MediaQuery(data: mq.copyWith(textScaler: textScaler), child: appTree);
         }
@@ -146,22 +231,44 @@ class MyCashApp extends ConsumerWidget {
           builder: (context, constraints) {
             final w = constraints.maxWidth / uiZoom;
             final h = constraints.maxHeight / uiZoom;
-            return Transform.scale(
-              scale: uiZoom,
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: w,
-                height: h,
-                child: MediaQuery(
-                  data: mq.copyWith(
-                    size: Size(w, h),
-                    devicePixelRatio: mq.devicePixelRatio * uiZoom,
-                    textScaler: textScaler,
-                    viewInsets: mq.viewInsets / uiZoom,
-                    padding: mq.padding / uiZoom,
-                    viewPadding: mq.viewPadding / uiZoom,
+            // ليه OverflowBox مش SizedBox: الـ LayoutBuilder بيدي قيود TIGHT (مقاس
+            // الشاشة بالظبط)، والـ SizedBox بيتجبّر عليها فالطفل كان بيترتّب على
+            // مقاس الشاشة الكامل والـ Transform كان بيصغّر/يكبّر البيكسلز بس
+            // (وده اللي باين في السكرينشوتس: شرايط سودا عند 86% وقصّ عند 110%).
+            // RenderConstrainedOverflowBox بيبني للطفل قيوده الخاصة من min/max
+            // اللي تحت — مش بيمرر قيود الأب — فالطفل فعلًا بيترتّب على w×h،
+            // والـ OverflowBox نفسه بيفضل على مقاس الشاشة، وTransform.scale حوالين
+            // الركن الشمال-فوق (فيزيائي) بيحوّل المنطقة w×h لـ (w×زوم)×(h×زوم) =
+            // الشاشة بالظبط.
+            // (189) الضغطات: RenderBox.hitTest بيرفض أي نقطة بره مقاس العنصر نفسه
+            // قبل ما يوصّلها للطفل. الترتيب القديم (Transform بره) كان بيحوّل نقطة
+            // الضغط لـ نقطة/زوم — أكبر من مقاس الـ OverflowBox نفسه عند زوم < 1 —
+            // فالفحص كان بيرفضها وشرايط يمين وتحت الشاشة بتموت (زرار الرجوع
+            // والدوك وأزرار السحب). RenderTransform بالذات ماعندوش الفحص ده
+            // (بيعكس المصفوفة على طول)، فالترتيب الصح: OverflowBox بره (بيستقبل
+            // النقطة الخام — دايمًا جوه مقاسه) وTransform جوه (بيعكسها لمدى w×h
+            // اللي الطفل مترتب عليه). بكده الضغط صح في الاتجاهين: أقل وأكتر من 100%.
+            return ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: w,
+                maxWidth: w,
+                minHeight: h,
+                maxHeight: h,
+                child: Transform.scale(
+                  scale: uiZoom,
+                  alignment: Alignment.topLeft,
+                  child: MediaQuery(
+                    data: mq.copyWith(
+                      size: Size(w, h),
+                      devicePixelRatio: mq.devicePixelRatio * uiZoom,
+                      textScaler: textScaler,
+                      viewInsets: mq.viewInsets / uiZoom,
+                      padding: mq.padding / uiZoom,
+                      viewPadding: mq.viewPadding / uiZoom,
+                    ),
+                    child: appTree,
                   ),
-                  child: appTree,
                 ),
               ),
             );

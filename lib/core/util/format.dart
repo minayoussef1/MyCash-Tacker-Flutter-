@@ -18,6 +18,28 @@ String d2a(Object s) {
   return b.toString();
 }
 
+/// نسبة مئوية بدون علامة %: 10 -> "10"، 2.5 -> "2.5" (وبالأرقام العربية "٢٫٥").
+/// بتحافظ على الكسر عشان الزكاة 2.5٪ ما تتحولش 2.
+String fmtPctNum(num v) {
+  final x = (v * 10).round() / 10;
+  final s = x == x.truncate() ? x.toInt().toString() : x.toStringAsFixed(1);
+  final out = d2a(s);
+  return digitStyle == 'arabic' ? out.replaceAll('.', '٫') : out;
+}
+
+String fmtPct(num v) => '${fmtPctNum(v)}%';
+
+/// نوع النسبة: 'tithe' | 'zakat' | 'custom'. القيمة المخزنة في rest['titheKind']
+/// لو موجودة، وغير كده بتتستنتج من النسبة (10 عشور، 2.5 زكاة، غيرهم مخصص)
+/// فالبيانات القديمة بتفضل شغالة من غير ترحيل.
+String titheKindOf(Map<String, dynamic> rest, num rate) {
+  final k = '${rest['titheKind'] ?? ''}';
+  if (k == 'tithe' || k == 'zakat' || k == 'custom') return k;
+  if (rate == 10) return 'tithe';
+  if (rate == 2.5) return 'zakat';
+  return 'custom';
+}
+
 /// 12345.5 -> "12,345.50" ، 1200 -> "1,200"
 String fmtNum(num v) {
   final neg = v < 0;

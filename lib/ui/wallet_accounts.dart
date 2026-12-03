@@ -9,6 +9,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
+import 'ios_feedback.dart';
 
 /// أنواع الحسابات (نفس ترتيب النسخة القديمة: محفظة / بنك / كاش / فيزا)
 const kAccKinds = <(String, String, String)>[
@@ -343,7 +344,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
   void _save() {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final sm = ScaffoldMessenger.of(context);
+    final sm = Overlay.of(context, rootOverlay: true);
     final n = ref.read(appProvider.notifier);
     final label = _label.text.trim();
     // التعديل ما يغيّرش اسم الحساب القديم غير لو كتب اسم مخصص
@@ -381,7 +382,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
 
     if (widget.edit == null) {
       if (ref.read(appProvider).wallets.any((w) => w.name == name)) {
-        sm.showSnackBar(SnackBar(content: Text(t('wal_exists'))));
+        toastOv(sm, t('wal_exists'));
         return;
       }
       n.addWallet(Wallet(
@@ -550,11 +551,11 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         GestureDetector(
           onTap: _save,
           child: Container(
-            height: 50,
+            height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: a.acc),
-              borderRadius: BorderRadius.circular(16),
+              color: a.acc[0],
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text(edit == null ? t('acc_add') : t('save'),
                 style: const TextStyle(

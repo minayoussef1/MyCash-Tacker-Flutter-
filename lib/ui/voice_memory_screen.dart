@@ -8,6 +8,7 @@ import '../core/theme/palette.dart';
 import 'kit.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
+import 'stack_menu.dart';
 
 void openVoiceMemory(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const VoiceMemoryScreen()));
@@ -139,18 +140,13 @@ class VoiceMemoryScreen extends ConsumerWidget {
               if (!empty)
                 GestureDetector(
                   onTap: () async {
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        backgroundColor: p.panel,
-                        content: Text(t('vm_clear_q'), style: TextStyle(color: p.text)),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-                          TextButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: Text(t('delete'), style: const TextStyle(color: Sem.exp))),
-                        ],
-                      ),
+                    final ok = await showIosAlert<bool>(
+                      context,
+                      content: Text(t('vm_clear_q'), style: TextStyle(color: p.text)),
+                      actions: [
+                        IosAlertAction(t('cancel'), null),
+                        IosAlertAction(t('delete'), true, destructive: true),
+                      ],
                     );
                     if (ok == true) {
                       n.setRest('vlearn', <String, dynamic>{});

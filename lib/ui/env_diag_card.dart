@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/env_diag.dart';
 import 'ios_list.dart';
+import 'ios_feedback.dart';
 
 /// كارت تشخيص البيئة: بيقرا بس، ومفيش تسجيل دخول.
 class EnvDiagCard extends StatefulWidget {
@@ -69,8 +70,7 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: _out));
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(ar ? 'اتنسخت' : 'Copied')));
+                      toast(context, ar ? 'اتنسخت' : 'Copied');
                     }
                   },
                   child: Text(ar ? 'نسخ' : 'Copy'),

@@ -13,9 +13,10 @@ import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'wallet_accounts.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 void _toast(BuildContext c, String m) =>
-    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+    toast(c, m);
 
 InputDecoration _dec(AppScope a, String label) => InputDecoration(
       labelText: label,
@@ -35,11 +36,11 @@ InputDecoration _dec(AppScope a, String label) => InputDecoration(
 Widget _primaryBtn(AppScope a, String label, VoidCallback f) => GestureDetector(
       onTap: f,
       child: Container(
-        height: 50,
+        height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: a.acc),
-          borderRadius: BorderRadius.circular(16),
+          color: a.acc[0],
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Text(label,
             style: const TextStyle(

@@ -13,6 +13,7 @@ import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
+import 'ios_feedback.dart';
 
 /// ملخص الشهر اللي فات. بيظهر لوحده أول ما الشهر الجديد يبدأ (مرة واحدة)،
 /// وكمان من الإعدادات لو حبيت تشوفه في أي وقت.
@@ -101,37 +102,30 @@ class MonthReportSheet extends ConsumerWidget {
           child: GestureDetector(
             onTap: f,
             child: Container(
-              height: 48,
+              height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: primary ? LinearGradient(colors: a.acc) : null,
-                color: primary ? null : p.inp,
-                borderRadius: BorderRadius.circular(16),
+                color: primary ? a.acc[0] : p.inp,
+                borderRadius: BorderRadius.circular(14),
                 border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
+                      fontSize: 16,
                       color: primary ? Colors.white : p.text)),
             ),
           ),
         );
 
     Future<void> exportPdf() async {
-      final sm = ScaffoldMessenger.of(context);
       final curPer = periodOf(d.settings.startDay, now);
       final off = (r.s.year - curPer.s.year) * 12 + (r.s.month - curPer.s.month);
-      Navigator.pop(context);
-      sm.showSnackBar(SnackBar(content: Text(t('pdf_busy'))));
-      try {
-        final bytes =
-            await ReportPdf.month(d, a.tr, font: resolveFont(d.rest['font']), off: off);
-        final ok = await ReportPdf.save(
-            bytes, 'mycash-report-${isoDay(DateTime.now())}.pdf');
-        sm.showSnackBar(SnackBar(content: Text(t(ok ? 'pdf_saved' : 'pdf_err'))));
-      } catch (_) {
-        sm.showSnackBar(SnackBar(content: Text(t('pdf_err'))));
-      }
+      // الشيت بيفضل مفتوح وشيت المشاركة بيطلع فوقه (زي آيفون)
+      await showShareSheet(context,
+          name: 'mycash-report-${isoDay(DateTime.now())}.pdf',
+          build: () =>
+              ReportPdf.month(d, a.tr, font: resolveFont(d.rest['font']), off: off));
     }
 
     return Column(
@@ -182,8 +176,8 @@ class MonthReportSheet extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              '${ch > 0 ? '↑ +$ch%' : '↓ ${ch.abs()}%'} '
-              '${t(ch > 0 ? 'mr_more' : 'mr_less')}',
+              d2a('${ch > 0 ? '↑ +$ch%' : '↓ ${ch.abs()}%'} ') +
+                  '${t(ch > 0 ? 'mr_more' : 'mr_less')}',
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: 13,

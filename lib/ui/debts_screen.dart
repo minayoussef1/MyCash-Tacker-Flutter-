@@ -16,6 +16,7 @@ import 'kit.dart';
 import 'stack_menu.dart';
 import 'stack_group.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 void openDebts(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const DebtsScreen()));
@@ -260,10 +261,11 @@ class DebtsScreen extends ConsumerWidget {
               ),
               if (loans.isEmpty && debts.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.all(30),
-                  child: Text(t('no_debts_yet'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: p.mut, fontSize: 15)),
+                  padding: const EdgeInsets.only(top: 40),
+                  child: EmptyState(
+                      a: a,
+                      icon: CupertinoIcons.checkmark_circle,
+                      title: t('no_debts_yet')),
                 ),
               section(t('owed_to_me'), loans),
               section(t('i_owe'), debts),
@@ -342,7 +344,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
   Future<void> _waRemind(num rem) async {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final sm = ScaffoldMessenger.of(context);
+    final sm = Overlay.of(context, rootOverlay: true);
     final d = ref.read(appProvider);
     final cur = d.settings.cur;
     final l = widget.loan;
@@ -363,22 +365,22 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
     }
     if (!ok) {
       await Clipboard.setData(ClipboardData(text: msg));
-      sm.showSnackBar(SnackBar(content: Text(t('wa_copied'))));
+      toastOv(sm, t('wa_copied'));
     }
   }
 
   void _do(num amt, num rem) {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final sm = ScaffoldMessenger.of(context);
+    final sm = Overlay.of(context, rootOverlay: true);
     if (amt <= 0 || amt > rem + 0.001) {
-      sm.showSnackBar(SnackBar(content: Text(t('bad_amount'))));
+      toastOv(sm, t('bad_amount'));
       return;
     }
     final debt = widget.loan.type == 'borrow';
     ref.read(appProvider.notifier).addRepay(widget.loan, amt);
     Navigator.pop(context);
-    sm.showSnackBar(SnackBar(content: Text(t(debt ? 'settled_toast' : 'repaid_toast'))));
+    toastOv(sm, t(debt ? 'settled_toast' : 'repaid_toast'));
     widget.onDone?.call();
   }
 
@@ -400,17 +402,17 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
           child: GestureDetector(
             onTap: f,
             child: Container(
-              height: 48,
+              height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: primary ? LinearGradient(colors: a.acc) : null,
-                color: primary ? null : p.inp,
-                borderRadius: BorderRadius.circular(16),
+                color: primary ? a.acc[0] : p.inp,
+                borderRadius: BorderRadius.circular(14),
                 border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
+                      fontSize: 16,
                       color: primary ? Colors.white : p.text)),
             ),
           ),
@@ -480,9 +482,9 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
         ],
         if (!debt) btn('📲 ${t('wa_remind')}', () => _waRemind(rem)),
         btn(t('repay_not_yet'), () {
-          final sm = ScaffoldMessenger.of(context);
+          final sm = Overlay.of(context, rootOverlay: true);
           Navigator.pop(context);
-          sm.showSnackBar(SnackBar(content: Text(t('not_yet_toast'))));
+          toastOv(sm, t('not_yet_toast'));
         }),
       ],
     );

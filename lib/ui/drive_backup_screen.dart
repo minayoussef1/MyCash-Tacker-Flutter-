@@ -17,6 +17,7 @@ import 'backup_screen.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 Future<void> openDriveBackup(BuildContext c, {bool autoBackup = false, DriveFile? restore}) =>
     Navigator.of(c, rootNavigator: true).push(MaterialPageRoute<void>(
@@ -105,7 +106,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
 
   void _toast(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+      toast(context, m);
 
   Future<void> _reload() async {
     try {
@@ -170,13 +171,13 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         'message: ${e.message.isEmpty ? '-' : e.message}\n'
         'details: ${e.details.isEmpty ? '-' : e.details}';
     final hint = _hint(e.status);
-    final retry = await showDialog<bool>(
+    final retry = await showCupertinoDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
+      builder: (ctx) => CupertinoAlertDialog(
         title: Text(_s('فشل تسجيل الدخول', 'Sign-in failed'),
             style: TextStyle(color: a.pal.text, fontSize: 17)),
-        content: SingleChildScrollView(
+        content: Material(
+          type: MaterialType.transparency,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,7 +191,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
           ),
         ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: detail));
               if (ctx.mounted) Navigator.pop(ctx, false);
@@ -198,11 +199,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
             },
             child: Text(_s('نسخ', 'Copy')),
           ),
-          TextButton(
+          CupertinoDialogAction(
+            isDefaultAction: true,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_s('حاول تاني', 'Try again')),
           ),
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(a.tr.t('cancel')),
           ),
@@ -238,13 +240,14 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final h = (await DriveAuto.savedHint())?.trim() ?? '';
       if (h.isNotEmpty) hint = h;
     }
-    final r = await showDialog<String>(
+    final r = await showCupertinoDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
+      builder: (ctx) => CupertinoAlertDialog(
         title: Text(_s('كلمة سر النسخة', 'Backup password'),
             style: TextStyle(color: a.pal.text, fontSize: 17)),
-        content: Column(
+        content: Material(
+          type: MaterialType.transparency,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (note != null)
@@ -377,10 +380,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               ),
             ),
           ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(a.tr.t('cancel'))),
-          TextButton(
+          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx), child: Text(a.tr.t('cancel'))),
+          CupertinoDialogAction(
+            isDefaultAction: true,
             onPressed: () async {
               final p = c1.text;
               err.value = null;
@@ -429,10 +434,9 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   /// "نسيت الباسورد؟" - توضيح صادق من غير أي وهم استرجاع + طريق واحد مفيد.
   Future<void> _forgotInfo(BuildContext passCtx) async {
     final a = AppScope.of(context);
-    final make = await showDialog<bool>(
+    final make = await showCupertinoDialog<bool>(
       context: passCtx,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
+      builder: (ctx) => CupertinoAlertDialog(
         title: Text(_s('نسيت الباسورد؟', 'Forgot the password?'),
             style: TextStyle(color: a.pal.text, fontSize: 17)),
         content: Text(
@@ -441,11 +445,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
           style: TextStyle(color: a.pal.mut, fontSize: 13.5, height: 1.6),
         ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.pop(ctx),
             child: Text(_s('رجوع', 'Back')),
           ),
-          TextButton(
+          CupertinoDialogAction(
+            isDefaultAction: true,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_s('نسخة جديدة بكلمة جديدة', 'New backup, new password')),
           ),
@@ -523,7 +528,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     final act = await showCupertinoModalPopup<String>(
       context: context,
       builder: (ctx) => CupertinoActionSheet(
-        title: Text('${_day(f.modified)} • ${(f.size / 1024).ceil()} KB'),
+        title: Text(d2a('${_day(f.modified)} • ${(f.size / 1024).ceil()} KB')),
         actions: [
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(ctx, 'restore'),
@@ -661,15 +666,14 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: primary ? LinearGradient(colors: a.acc) : null,
-                color: primary ? null : a.pal.inp,
-                borderRadius: BorderRadius.circular(16),
+                color: primary ? a.acc[0] : a.pal.inp,
+                borderRadius: BorderRadius.circular(14),
                 border: primary ? null : Border.all(color: a.pal.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 15.5,
+                      fontSize: 16,
                       color: primary ? Colors.white : a.pal.text)),
             ),
           ),
@@ -919,7 +923,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                       newest == null
                           ? _s('اعمل نسخة تحمي بياناتك لو الجهاز ضاع أو اتبدّل',
                               'Make a backup so your data survives a lost or new phone')
-                          : '${_s('آخر نسخة', 'Last backup')}: ${_day(newest.modified)} · ${(newest.size / 1024).ceil()} KB',
+                          : '${_s('آخر نسخة', 'Last backup')}: ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}',
                       style: TextStyle(fontSize: 12.5, color: p.mut)),
                 ),
                 const SizedBox(height: 6),
@@ -1047,7 +1051,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                           icon: CupertinoIcons.cloud_fill,
                           color: a.acc[0],
                           label: _day(f.modified),
-                          value: '${(f.size / 1024).ceil()} KB',
+                          value: d2a('${(f.size / 1024).ceil()} KB'),
                           onTap: _busy ? null : () => _fileActions(f),
                         ),
                     ],

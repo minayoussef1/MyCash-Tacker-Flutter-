@@ -11,7 +11,8 @@ import '../core/theme/display_prefs.dart';
 /// مجموعة صفوف على طريقة iOS Settings: كارت أبيض مستدير، وفاصل بيبدأ بعد الأيقونة.
 class IosGroup extends StatelessWidget {
   final List<Widget> rows;
-  const IosGroup({super.key, required this.rows});
+  final double dividerIndent;
+  const IosGroup({super.key, required this.rows, this.dividerIndent = 56});
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +20,7 @@ class IosGroup extends StatelessWidget {
     final p = AppScope.of(context).pal;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
+      clipBehavior: Clip.antiAlias, // عشان غسالة الضغط (172) ما تعدّيش الزوايا المدوّرة
       decoration: BoxDecoration(
         color: dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92),
         borderRadius: BorderRadius.circular(14),
@@ -26,7 +28,7 @@ class IosGroup extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: .5, indent: 56, color: p.line),
+            if (i > 0) Divider(height: 1, thickness: .5, indent: dividerIndent, color: p.line),
             rows[i],
           ],
         ],
@@ -60,7 +62,7 @@ class IosRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
-    return PressScale(
+    return PressHighlight(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -116,7 +118,7 @@ class IosProfileRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    return PressScale(
+    return PressHighlight(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -212,6 +214,152 @@ class _PressScaleState extends State<PressScale> {
                 HapticFeedback.lightImpact();
                 widget.onTap!();
               },
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// عنوان iOS كبير قابل للطي (173): العنوان 34 بيصغَر ويختفي تدريجيًا مع السكرول
+/// (بـ NotificationListener — من غير ScrollController)، وعنوان صغير 17 في نص
+/// الشريط العلوي بيظهر مكانه مع خط رفيع تحته، والأزرار (trailing) بتفضل شغالة
+/// دايمًا. noAnim (164): الطي لحظي (عتبة) من غير أي حركة.
+class LargeTitlePage extends StatefulWidget {
+  final String title;
+  final List<Widget> trailing;
+  final Widget? leading; // زر رجوع للصفحات المفتوحة بـ push (بداية الشريط)
+  final Widget body;
+  const LargeTitlePage(
+      {super.key,
+      required this.title,
+      this.trailing = const [],
+      this.leading,
+      required this.body});
+
+  @override
+  State<LargeTitlePage> createState() => _LargeTitlePageState();
+}
+
+class _LargeTitlePageState extends State<LargeTitlePage> {
+  double _f = 0; // 0 = مفتوح، 1 = مطوي
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final f = noAnim
+        ? (n.metrics.pixels > 30 ? 1.0 : 0.0)
+        : (n.metrics.pixels / 60).clamp(0.0, 1.0).toDouble();
+    if (f != _f) setState(() => _f = f);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 44,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: AnimatedOpacity(
+                    opacity: _f,
+                    duration: noAnim
+                        ? Duration.zero
+                        : const Duration(milliseconds: 150),
+                    child: Center(
+                      child: Text(widget.title,
+                          style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: p.text)),
+                    ),
+                  ),
+                ),
+                if (widget.leading != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: widget.leading,
+                    ),
+                  ),
+                if (widget.trailing.isNotEmpty)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: widget.trailing),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1 - _f,
+              child: Opacity(
+                opacity: 1 - _f,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(widget.title,
+                        style: TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w800,
+                            color: p.text)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Container(
+              height: .5, color: Color.lerp(Colors.transparent, p.line, _f)),
+          Expanded(child: widget.body),
+        ],
+      ),
+    );
+  }
+}
+
+/// تأثير ضغط صفوف iOS (172): غسالة رمادية خفيفة لحظة الضغط بدل التصغير،
+/// وبدون أي أنيميشن لما noAnim شغال. للصفوف بس — الكروت والأزرار PressScale.
+class PressHighlight extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  const PressHighlight({super.key, required this.child, this.onTap});
+
+  @override
+  State<PressHighlight> createState() => _PressHighlightState();
+}
+
+class _PressHighlightState extends State<PressHighlight> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown:
+          widget.onTap == null ? null : (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              HapticFeedback.lightImpact();
+              widget.onTap!();
+            },
+      child: AnimatedContainer(
+        duration: noAnim ? Duration.zero : const Duration(milliseconds: 120),
+        color: _down ? p.text.withValues(alpha: .08) : Colors.transparent,
         child: widget.child,
       ),
     );
@@ -393,6 +541,24 @@ class IosSubHeader extends StatelessWidget {
           ),
           trailing ?? const SizedBox(width: 44),
         ],
+      ),
+    );
+  }
+}
+
+/// زر رجوع iOS بسيط (سهم أزرق بدون دايرة) لـ LargeTitlePage.leading
+class IosBackButton extends StatelessWidget {
+  const IosBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.of(context).pop(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: BackChevron(color: a.acc[0]),
       ),
     );
   }

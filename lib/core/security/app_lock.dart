@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
@@ -9,10 +10,15 @@ import 'package:local_auth/local_auth.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_scope.dart';
+import '../theme/display_prefs.dart';
+import '../../ui/ios_feedback.dart';
 
 /// وضع القفل للحساب الحالي: none | pin | bio
 String lockMode(AppData d) => '${d.rest['lockMode'] ?? 'none'}';
 bool lockOn(AppData d) => lockMode(d) != 'none';
+
+/// طول الـ PIN المحفوظ: 4 (الافتراضي، وأي PIN قديم) أو 6. بيتخزن في rest['pinLen'].
+int pinLength(AppData d) => '${d.rest['pinLen'] ?? '4'}' == '6' ? 6 : 4;
 
 String _hash(String pin, String salt) =>
     sha256.convert(utf8.encode('$salt:$pin')).toString();
@@ -22,6 +28,7 @@ void savePin(AppNotifier n, String pin) {
   final salt = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   n.setRest('pinS', salt);
   n.setRest('pinH', _hash(pin, salt));
+  n.setRest('pinLen', pin.length == 6 ? '6' : '4');
 }
 
 bool checkPin(AppData d, String pin) {
@@ -55,13 +62,13 @@ Future<String?> bioAuth(String reason) async {
 }
 
 /// نافذة إدخال PIN. بترجع الرقم أو null لو اتلغت.
-Future<String?> askPin(BuildContext context, String title) {
+Future<String?> askPin(BuildContext context, String title, {int length = 4}) {
   return showDialog<String>(
     context: context,
     builder: (c) => Dialog(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: PinPad(title: title, onComplete: (v) => Navigator.pop(c, v)),
+        child: PinPad(title: title, length: length, onComplete: (v) => Navigator.pop(c, v)),
       ),
     ),
   );
@@ -70,8 +77,14 @@ Future<String?> askPin(BuildContext context, String title) {
 class PinPad extends StatefulWidget {
   final String title;
   final String? error;
+  final int length;
   final ValueChanged<String> onComplete;
-  const PinPad({super.key, required this.title, this.error, required this.onComplete});
+  const PinPad(
+      {super.key,
+      required this.title,
+      this.error,
+      this.length = 4,
+      required this.onComplete});
 
   @override
   State<PinPad> createState() => _PinPadState();
@@ -85,9 +98,9 @@ class _PinPadState extends State<PinPad> {
       setState(() => _v = _v.isEmpty ? '' : _v.substring(0, _v.length - 1));
       return;
     }
-    if (_v.length >= 4) return;
+    if (_v.length >= widget.length) return;
     setState(() => _v += k);
-    if (_v.length == 4) {
+    if (_v.length == widget.length) {
       final v = _v;
       Future.delayed(const Duration(milliseconds: 120), () {
         if (!mounted) return;
@@ -103,23 +116,6 @@ class _PinPadState extends State<PinPad> {
     final p = a.pal;
     final acc = a.acc[0];
 
-    Widget kb(String k, {IconData? icon}) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(40),
-            onTap: () => _key(k),
-            child: SizedBox(
-              height: 62,
-              child: Center(
-                child: icon != null
-                    ? Icon(icon, color: p.text)
-                    : Text(k, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: p.text)),
-              ),
-            ),
-          ),
-        );
-
-    Widget line(List<Widget> c) => Row(children: c);
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -129,7 +125,7 @@ class _PinPadState extends State<PinPad> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i < widget.length; i++)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 8),
                 width: 16,
@@ -151,6 +147,39 @@ class _PinPadState extends State<PinPad> {
           ),
         ),
         const SizedBox(height: 6),
+        PinKeys(onKey: _key),
+      ],
+    );
+  }
+}
+
+/// لوحة أرقام PIN (مشتركة بين نافذة الإدخال وشيت إعداد الـ PIN).
+/// بترجع '0'..'9' أو '<' للمسح.
+class PinKeys extends StatelessWidget {
+  final ValueChanged<String> onKey;
+  const PinKeys({super.key, required this.onKey});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    Widget kb(String k, {IconData? icon}) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(40),
+            onTap: () => onKey(k),
+            child: SizedBox(
+              height: 62,
+              child: Center(
+                child: icon != null
+                    ? Icon(icon, color: p.text)
+                    : Text(k, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: p.text)),
+              ),
+            ),
+          ),
+        );
+    Widget line(List<Widget> c) => Row(children: c);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         line([kb('1'), kb('2'), kb('3')]),
         line([kb('4'), kb('5'), kb('6')]),
         line([kb('7'), kb('8'), kb('9')]),
@@ -237,13 +266,16 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
   }
 
   Future<void> _forgot(BuildContext c, String Function(String) t) async {
-    final ok = await showDialog<bool>(
+    final ok = await showCupertinoDialog<bool>(
       context: c,
-      builder: (d) => AlertDialog(
+      builder: (d) => CupertinoAlertDialog(
         content: Text(t('lock_forgot_msg')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(t('lock_cancel'))),
-          TextButton(onPressed: () => Navigator.pop(d, true), child: Text(t('lock_delete'))),
+          CupertinoDialogAction(onPressed: () => Navigator.pop(d, false), child: Text(t('lock_cancel'))),
+          CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(d, true),
+              child: Text(t('lock_delete'))),
         ],
       ),
     );
@@ -260,6 +292,7 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     final t = a.tr.t;
     final p = a.pal;
     final bio = lockMode(ref.watch(appProvider)) == 'bio';
+    final pinLen = pinLength(ref.watch(appProvider));
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -273,6 +306,7 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
                 if (!bio)
                   PinPad(
                     title: t('lock_enter_pin'),
+                    length: pinLen,
                     error: _err.isEmpty ? null : _err,
                     onComplete: (v) => _onPin(v, t('lock_wrong')),
                   ),
@@ -306,21 +340,227 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
 }
 
 void lockMsg(BuildContext c, String m) =>
-    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+    toast(c, m);
 
-/// إعداد PIN جديد (مرتين). بيرجع true لو اتحفظ.
+/// إعداد PIN جديد: شيت كامل (أيقونة قفل + إدخال + تأكيد، و4 أو 6 أرقام).
+/// بيرجع true لو اتحفظ.
 Future<bool> setNewPin(BuildContext c, AppNotifier n, String Function(String) t) async {
-  final p1 = await askPin(c, t('lock_new_pin'));
-  if (p1 == null) return false;
-  final p2 = await askPin(c, t('lock_repeat_pin'));
-  if (p2 == null) return false;
-  if (p1 != p2) {
-    lockMsg(c, t('lock_mismatch'));
-    return false;
-  }
-  savePin(n, p1);
+  final r = await showModalBottomSheet<String>(
+    context: c,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    sheetAnimationStyle: noAnim ? AnimationStyle.noAnimation : null,
+    builder: (_) => const PinSetupSheet(),
+  );
+  if (r == null) return false;
+  savePin(n, r);
   n.setRest('lockMode', 'pin');
   return true;
+}
+
+class PinSetupSheet extends StatefulWidget {
+  const PinSetupSheet({super.key});
+
+  @override
+  State<PinSetupSheet> createState() => _PinSetupSheetState();
+}
+
+class _PinSetupSheetState extends State<PinSetupSheet> {
+  int _len = 4;
+  String _v = '';
+  String? _first; // الإدخال الأول (لحد ما نأكده)
+  String _err = '';
+  bool _menu = false;
+  bool _busy = false;
+
+  void _key(String k) {
+    if (_busy) return;
+    if (k == '<') {
+      if (_v.isNotEmpty) setState(() => _v = _v.substring(0, _v.length - 1));
+      return;
+    }
+    if (_v.length >= _len) return;
+    setState(() {
+      _v += k;
+      _err = '';
+    });
+    if (_v.length != _len) return;
+    _busy = true;
+    Future.delayed(const Duration(milliseconds: 120), () {
+      if (!mounted) return;
+      _busy = false;
+      final v = _v;
+      final first = _first;
+      if (first == null) {
+        setState(() {
+          _first = v;
+          _v = '';
+        });
+      } else if (v == first) {
+        Navigator.pop(context, v);
+      } else {
+        final t = AppScope.of(context).tr.t;
+        setState(() {
+          _first = null;
+          _v = '';
+          _err = t('lock_mismatch');
+        });
+      }
+    });
+  }
+
+  void _pickLen(int n) {
+    setState(() {
+      _len = n;
+      _v = '';
+      _menu = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final acc = a.acc[0];
+    final confirm = _first != null;
+
+    Widget pill(int n, String label) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _pickLen(n),
+          child: Container(
+            height: 50,
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(25)),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                if (_len == n)
+                  PositionedDirectional(
+                    end: 16,
+                    child: Icon(CupertinoIcons.checkmark_alt, size: 20, color: acc),
+                  ),
+              ],
+            ),
+          ),
+        );
+
+    return SizedBox.expand(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        child: Material(
+          color: p.page,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: Align(
+                        alignment: AlignmentDirectional.topEnd,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: p.panel, shape: BoxShape.circle),
+                            child: Icon(CupertinoIcons.xmark, size: 18, color: p.text),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Icon(CupertinoIcons.lock, size: 56, color: acc),
+                    const SizedBox(height: 28),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t(confirm ? 'lock_confirm_title' : 'lock_set_title'),
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                          const SizedBox(height: 8),
+                          Text(t(confirm ? 'lock_confirm_body' : 'lock_set_body'),
+                              style: TextStyle(fontSize: 16, height: 1.45, color: p.mut)),
+                          const SizedBox(height: 28),
+                          Row(
+                            children: [
+                              for (var i = 0; i < _len; i++)
+                                Container(
+                                  margin: const EdgeInsetsDirectional.only(end: 22),
+                                  width: 16,
+                                  height: 16,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: i < _v.length ? p.text : Colors.transparent,
+                                    border: Border.all(color: i < _v.length ? p.text : p.mut, width: 1.5),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          SizedBox(
+                            height: 30,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: _err.isEmpty
+                                  ? null
+                                  : Text(_err, style: const TextStyle(color: Color(0xFFE5484D))),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          if (!confirm)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _menu = true),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Text(t('lock_options'),
+                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: acc)),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: PinKeys(onKey: _key),
+                    ),
+                  ],
+                ),
+              ),
+              if (_menu) ...[
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _menu = false),
+                    child: const ColoredBox(color: Color(0x33000000)),
+                  ),
+                ),
+                Align(
+                  alignment: const Alignment(0, -0.1),
+                  child: Container(
+                    width: 300,
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                    decoration: BoxDecoration(color: p.page, borderRadius: BorderRadius.circular(26)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [pill(4, t('lock_len4')), pill(6, t('lock_len6'))],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
@@ -331,7 +571,8 @@ Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
 
   // أي تغيير من PIN لازم يتأكد بالـ PIN الأول
   if (cur == 'pin') {
-    final pin = await askPin(context, t('lock_enter_pin'));
+    final pin = await askPin(context, t('lock_enter_pin'),
+        length: pinLength(ref.read(appProvider)));
     if (pin == null) return;
     if (!checkPin(ref.read(appProvider), pin)) {
       lockMsg(context, t('lock_wrong'));
@@ -351,6 +592,7 @@ Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
     n.setRest('lockMode', 'none');
     n.setRest('pinH', null);
     n.setRest('pinS', null);
+    n.setRest('pinLen', null);
     return;
   }
   if (m == 'bio') {
@@ -365,6 +607,7 @@ Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
     }
     n.setRest('pinH', null);
     n.setRest('pinS', null);
+    n.setRest('pinLen', null);
     n.setRest('lockMode', 'bio');
     return;
   }

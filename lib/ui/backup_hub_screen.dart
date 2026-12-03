@@ -192,7 +192,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                                 _loading
                                     ? ' '
                                     : (hasBackup
-                                        ? '${_s('آخر نسخة:', 'Latest:')} ${_day(newest.modified)} · ${(newest.size / 1024).ceil()} KB'
+                                        ? '${_s('آخر نسخة:', 'Latest:')} ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}'
                                         : _s('لو الموبايل ضاع أو اتفرمت، نسخة على درايف بترجّع كل حاجة',
                                             'If your phone is lost or reset, a Drive backup brings everything back')),
                                 style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut),
@@ -286,7 +286,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                                   tileColor: _blue.withValues(alpha: .12),
                                   iconColor: _blue,
                                   title: _day(_files[i].modified),
-                                  sub: '${(_files[i].size / 1024).ceil()} KB',
+                                  sub: d2a('${(_files[i].size / 1024).ceil()} KB'),
                                   onTap: () async {
                                     await openDriveBackup(context, restore: _files[i]);
                                     _load();

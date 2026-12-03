@@ -141,6 +141,17 @@ class SmsInbox {
     return null;
   }
 
+  /// المحفظة المربوطة بمصدر معيّن (ALEXBANK / VF Cash) من شاشة "محافظ البنك".
+  static String? walletForSource(AppData d, String source) {
+    if (source.isEmpty) return null;
+    final m = d.rest['walletSrc'];
+    if (m is! Map) return null;
+    for (final w in d.wallets) {
+      if ('${m[w.id] ?? ''}' == source) return w.id;
+    }
+    return null;
+  }
+
   static num? _n(dynamic v) => v is num ? v : num.tryParse('$v');
 
   /// المصدر اللي المحفظة بتتابع رصيدها منه.

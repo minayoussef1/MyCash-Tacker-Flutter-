@@ -10,6 +10,8 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'stack_menu.dart';
+import 'ios_feedback.dart';
 
 const _defWants = ['تسوق', 'ترفيه', 'أخرى'];
 
@@ -97,26 +99,19 @@ class _RulePageState extends ConsumerState<RulePage> {
   Future<void> _apply(num base) async {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final sm = ScaffoldMessenger.of(context);
+    final sm = Overlay.of(context, rootOverlay: true);
     if (base <= 0) {
-      sm.showSnackBar(SnackBar(content: Text(t('rule_no_income'))));
+      toastOv(sm, t('rule_no_income'));
       return;
     }
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
-        title: Text(t('rule_apply'), style: TextStyle(color: a.pal.text)),
-        content: Text(t('rule_confirm'), style: TextStyle(color: a.pal.mut)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(t('cancel'))),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t('confirm'))),
-        ],
-      ),
+    final ok = await showIosAlert<bool>(
+      context,
+      title: Text(t('rule_apply'), style: TextStyle(color: a.pal.text)),
+      content: Text(t('rule_confirm'), style: TextStyle(color: a.pal.mut)),
+      actions: [
+        IosAlertAction(t('cancel'), null),
+        IosAlertAction(t('confirm'), true, bold: true),
+      ],
     );
     if (ok != true || !mounted) return;
     final d = ref.read(appProvider);
@@ -153,7 +148,7 @@ class _RulePageState extends ConsumerState<RulePage> {
     final all = [for (final c in kExpenseCats) c.$2];
     grp([for (final c in all) if (!_wants.contains(c)) c], base * _n / 100);
     grp([for (final c in all) if (_wants.contains(c)) c], base * _w / 100);
-    sm.showSnackBar(SnackBar(content: Text(t('rule_applied'))));
+    toastOv(sm, t('rule_applied'));
   }
 
   @override
@@ -373,15 +368,15 @@ class _RulePageState extends ConsumerState<RulePage> {
           GestureDetector(
             onTap: () => _apply(base),
             child: Container(
-              height: 48,
+              height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: a.acc),
-                borderRadius: BorderRadius.circular(16),
+                color: a.acc[0],
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Text('🎯 ${t('rule_apply')}',
                   style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                      color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
             ),
           ),
         ],

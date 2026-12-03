@@ -163,12 +163,12 @@ void addSmsSourceSheet(BuildContext context, WidgetRef ref) {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: a.acc),
-                borderRadius: BorderRadius.circular(16),
+                color: a.acc[0],
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Text(t('save'),
                   style: const TextStyle(
-                      fontWeight: FontWeight.w800, fontSize: 15.5, color: Colors.white)),
+                      fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
             ),
           ),
         ],

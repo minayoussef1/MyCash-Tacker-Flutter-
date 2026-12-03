@@ -8,6 +8,7 @@ import '../core/util/format.dart';
 import 'kit.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 void openSalary(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const SalaryScreen()));
@@ -62,7 +63,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     final amt = parseAmount(_amt.text);
     final day = parseAmount(_day.text)?.toInt() ?? 0;
     if (amt == null || amt <= 0 || day < 1 || day > 31) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('fill_all'))));
+      toast(context, t('fill_all'));
       return;
     }
     if (ex != null) {
@@ -73,7 +74,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       n.addRec(RecItem('salary', 'income', 'مرتب', t('salary_name'), amt, day, ymOf(nx)));
     }
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('salary_saved'))));
+    toast(context, t('salary_saved'));
   }
 
   InputDecoration _dec(AppScope a, String label) => InputDecoration(
@@ -137,11 +138,11 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                     GestureDetector(
                       onTap: _save,
                       child: Container(
-                        height: 50,
+                        height: 52,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(colors: a.acc),
-                          borderRadius: BorderRadius.circular(16),
+                          color: a.acc[0],
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(t('save'),
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),

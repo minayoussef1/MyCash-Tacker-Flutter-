@@ -5,6 +5,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../core/logic/voice_logic.dart';
 import '../core/models/cats.dart';
 import '../core/sms/bank_sms.dart';
+import '../core/sms/sms_detect.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -15,7 +16,7 @@ import 'widgets.dart';
 
 String smsStamp(DateTime d) {
   String two(int v) => v.toString().padLeft(2, '0');
-  return '${d.year}/${two(d.month)}/${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  return d2a('${d.year}/${two(d.month)}/${two(d.day)} ${two(d.hour)}:${two(d.minute)}');
 }
 
 InputDecoration smsDec(AppScope a, String label) => InputDecoration(
@@ -56,7 +57,8 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
   final SpeechToText _stt = SpeechToText();
   late final TextEditingController _amt;
   late final TextEditingController _note;
-  late String _cat;
+  String? _cat;
+  bool _catErr = false;
   String? _w;
   bool _remember = true;
   bool _ready = false;
@@ -70,9 +72,10 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
     final b = widget.item;
     _amt = TextEditingController(text: b.total.toStringAsFixed(2));
     _note = TextEditingController();
-    _cat = (b.isIn ? kIncomeCats : kExpenseCats).first.$2;
+    // مفيش تصنيف مبدئي: المستخدم هو اللي يختار.
+    // المحفظة بتتختار من الرسالة: الحساب المربوط، وبعده المحفظة المربوطة بالمصدر.
     _w = SmsInbox.walletFor(d, b.account) ??
-        (d.wallets.isEmpty ? null : d.wallets.first.id);
+        SmsInbox.walletForSource(d, b.source);
   }
 
   @override
@@ -158,6 +161,10 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
   void _save() {
     final amt = parseAmount(_amt.text);
     if (amt == null || amt <= 0) return;
+    if (_cat == null) {
+      setState(() => _catErr = true);
+      return;
+    }
     final b = widget.item;
     final n = ref.read(appProvider.notifier);
     final txt = _note.text.trim();
@@ -166,7 +173,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
         : (b.fee != null
             ? '${fmtNum(b.fee!)} ${AppScope.of(context).tr.t('sms_fee')}'
             : '');
-    n.smsCommit(b.id, cat: _cat, note: note, walletId: _w, amount: amt);
+    n.smsCommit(b.id, cat: _cat!, note: note, walletId: _w, amount: amt);
     if (_remember && _w != null && b.account != null) n.smsMap(b.account!, _w!);
     Navigator.pop(context);
   }
@@ -196,6 +203,22 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: p.mut)),
         ),
+        if (!SmsRoute.sameCur(b.currency, d.settings.cur)) ...[
+          const SizedBox(height: 4),
+          Center(
+            child: Text('${t('sms_cur_note')}: ${b.currency}',
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
+          ),
+        ],
+        if (b.guess) ...[
+          const SizedBox(height: 4),
+          Center(
+            child: Text(t('sms_look'),
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
+          ),
+        ],
         if (b.fee != null) ...[
           const SizedBox(height: 4),
           Center(
@@ -222,10 +245,18 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
         Text(t('sms_cat'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
         const SizedBox(height: 8),
         Seg<String>(
-          value: _cat,
-          onChanged: (v) => setState(() => _cat = v),
+          value: _cat ?? '',
+          onChanged: (v) => setState(() {
+            _cat = v;
+            _catErr = false;
+          }),
           items: [for (final c in cats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
         ),
+        if (_catErr) ...[
+          const SizedBox(height: 6),
+          Text(t('sms_pick_cat_first'),
+              style: TextStyle(fontSize: 12, color: Sem.exp)),
+        ],
         const SizedBox(height: 14),
         if (d.wallets.isNotEmpty) ...[
           Text(t('sms_wallet'),
@@ -241,6 +272,8 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
                 value: _w,
+                hint: Text(t('sms_pick_wallet'),
+                    style: TextStyle(color: p.mut, fontSize: 14)),
                 isDense: true,
                 isExpanded: true,
                 dropdownColor: p.panel,
@@ -324,12 +357,12 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: a.acc),
-              borderRadius: BorderRadius.circular(16),
+              color: a.acc[0],
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text(t('sms_save'),
                 style: const TextStyle(
-                    fontWeight: FontWeight.w800, fontSize: 15.5, color: Colors.white)),
+                    fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
           ),
         ),
         const SizedBox(height: 4),
@@ -388,12 +421,12 @@ class SmsBillSheet extends ConsumerWidget {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: a.acc),
-              borderRadius: BorderRadius.circular(16),
+              color: a.acc[0],
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text(t('sms_bill_add'),
                 style: const TextStyle(
-                    fontWeight: FontWeight.w800, fontSize: 15.5, color: Colors.white)),
+                    fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
           ),
         ),
         const SizedBox(height: 4),

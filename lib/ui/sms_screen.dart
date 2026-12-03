@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import '../core/sms/bank_sms.dart';
 import '../core/sms/bill_sms.dart';
 import '../core/sms/sms_auto.dart';
 import '../core/sms/sms_bridge.dart';
+import '../core/sms/sms_detect.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -17,7 +20,9 @@ import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'sms_senders_screen.dart';
 import 'sms_sheets.dart';
+import 'stack_menu.dart';
 import 'widgets.dart';
+import 'ios_feedback.dart';
 
 void openBankSms(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const BankSmsScreen()));
@@ -47,39 +52,113 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     });
   }
 
-  void _toast(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  void _toast(String m, {bool? ok}) => toast(context, m, ok: ok);
 
+  /// (192) نص الرسالة: القوالب المعروفة الأول، وبعدها المفكّك العام. اللي مش
+  /// واضح بنسأل عنه (المصدر أو الاتجاه)، واللي اتقرى بالتخمين بيدخل الانتظار
+  /// بعلامة "محتاجة مراجعة".
   Future<void> _paste() async {
     final t = AppScope.of(context).tr.t;
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final txt = data?.text ?? '';
     if (txt.trim().isEmpty) {
-      _toast(t('sms_clip_empty'));
+      _toast(t('sms_clip_empty'), ok: false);
       return;
     }
-    final bill = BillSmsParser.parse(txt);
-    if (bill != null) {
-      final n = ref.read(appProvider.notifier).smsAddBills([bill]);
-      _toast(n > 0 ? t('sms_added') : t('sms_dup'));
-      return;
-    }
-    final found = <BankSms>[];
-    final whole = BankSmsParser.parse(txt);
-    if (whole != null) {
-      found.add(whole);
-    } else {
+    final d = ref.read(appProvider);
+    var r = SmsRoute.parseText(txt, d);
+    if (!r.ok && txt.contains('\n')) {
+      final txs = <BankSms>[];
+      final bills = <BillSms>[];
       for (final line in txt.split('\n')) {
-        final b = BankSmsParser.parse(line);
-        if (b != null) found.add(b);
+        if (line.trim().isEmpty) continue;
+        final x = SmsRoute.parseText(line, d, strict: true);
+        if (x.tx != null) txs.add(x.tx!);
+        if (x.bill != null) bills.add(x.bill!);
+      }
+      if (txs.isNotEmpty || bills.isNotEmpty) {
+        _commit(txs, bills);
+        return;
       }
     }
-    if (found.isEmpty) {
-      _toast(t('sms_bad'));
+    String? dir;
+    if (!r.ok && r.why == 'direction') {
+      dir = await _askDir();
+      if (dir == null || !mounted) return;
+      r = SmsRoute.parseText(txt, d,
+          forceKey: r.key.isEmpty ? null : r.key, forceType: r.type, forceDir: dir);
+    }
+    if (!r.ok) {
+      _toast(t(r.why == 'amount' ? 'sms_bad_amount' : 'sms_bad'), ok: false);
       return;
     }
-    final n = ref.read(appProvider.notifier).smsAdd(found);
-    _toast(n > 0 ? t('sms_added') : t('sms_dup'));
+    if (r.tx != null && r.tx!.guess && r.key == 'other') {
+      final c = await _askSource(d);
+      if (!mounted) return;
+      if (c != null) {
+        final r2 = SmsRoute.parseText(txt, d,
+            forceKey: SmsRoute.keyFor(c.name), forceType: c.type, forceDir: dir);
+        if (r2.ok) r = r2;
+      }
+    }
+    _commit([if (r.tx != null) r.tx!], [if (r.bill != null) r.bill!]);
+  }
+
+  void _commit(List<BankSms> txs, List<BillSms> bills) {
+    final t = AppScope.of(context).tr.t;
+    final n = ref.read(appProvider.notifier);
+    var added = 0;
+    if (bills.isNotEmpty) added += n.smsAddBills(bills);
+    if (txs.isNotEmpty) added += n.smsAdd(txs);
+    _toast(added > 0 ? t('sms_added') : t('sms_dup'), ok: added > 0);
+  }
+
+  Future<String?> _askDir() {
+    final t = AppScope.of(context).tr.t;
+    final c = Completer<String?>();
+    showAppSheet(
+      context,
+      _PickSheet(
+        title: t('sms_pick_dir_title'),
+        sub: t('sms_pick_dir_sub'),
+        rows: [
+          (CupertinoIcons.arrow_down_left, Sem.inc, t('sms_in'), 'in'),
+          (CupertinoIcons.arrow_up_right, Sem.exp, t('sms_out'), 'out'),
+        ],
+        onPick: (v) {
+          if (!c.isCompleted) c.complete(v);
+        },
+      ),
+      compact: true,
+    );
+    return c.future;
+  }
+
+  Future<SmsSource?> _askSource(AppData d) {
+    final t = AppScope.of(context).tr.t;
+    final c = Completer<SmsSource?>();
+    final list = SmsRoute.choices(d);
+    showAppSheet(
+      context,
+      _PickSheet(
+        title: t('sms_pick_title'),
+        sub: t('sms_pick_sub'),
+        rows: [
+          for (var i = 0; i < list.length; i++)
+            (
+              list[i].type == 'wallet' ? CupertinoIcons.money_dollar_circle : CupertinoIcons.creditcard,
+              const Color(0xFF007AFF),
+              list[i].name,
+              '$i'
+            ),
+        ],
+        onPick: (v) {
+          if (!c.isCompleted) c.complete(list[int.parse(v)]);
+        },
+      ),
+      compact: true,
+    );
+    return c.future;
   }
 
   Future<void> _check() async {
@@ -90,7 +169,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
           ref.read(appProvider), ref.read(appProvider.notifier),
           force: true);
       if (!mounted) return;
-      _toast(n > 0 ? t('sms_added') : t('sms_dup'));
+      _toast(n > 0 ? t('sms_added') : t('sms_dup'), ok: n > 0);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -127,15 +206,14 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: primary ? LinearGradient(colors: a.acc) : null,
-                color: primary ? null : a.pal.inp,
-                borderRadius: BorderRadius.circular(16),
+                color: primary ? a.acc[0] : a.pal.inp,
+                borderRadius: BorderRadius.circular(14),
                 border: primary ? null : Border.all(color: a.pal.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 15.5,
+                      fontSize: 16,
                       color: primary ? Colors.white : a.pal.text)),
             ),
           ),
@@ -180,11 +258,20 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                 const SizedBox(height: 3),
                 Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+                if (b.guess)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(t('sms_look'),
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFFF9500))),
+                  ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          Text('${b.isIn ? '+' : '-'}${fmtNum(b.total)} $cur',
+          Text('${b.isIn ? '+' : '-'}${fmtNum(b.total)} ${_curOf(b, cur)}',
               style: TextStyle(fontWeight: FontWeight.w800, color: col)),
         ],
       ),
@@ -231,6 +318,10 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     );
   }
 
+  /// مصادر ربط المحفظة: كل مصدر بنك أو محفظة (المضاف والمعروف) من غير تكرار.
+  List<SmsSource> _walletSources(AppData d) =>
+      [for (final c in SmsRoute.choices(d)) if (c.type != 'bills') c];
+
   /// صف محفظة: مفتاح متابعة رصيد البنك + الرصيد المتوقع + الفرق لو فيه.
   Widget _walletTile(AppScope a, AppData d, Wallet w) {
     final t = a.tr.t;
@@ -266,8 +357,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                 .setWalletSource(w.id, v.isEmpty ? null : v),
             items: [
               ('', t('sms_src_none')),
-              ('alexbank', 'ALEXBANK'),
-              ('vfcash', 'VF Cash'),
+              for (final sc in _walletSources(d)) (SmsRoute.keyFor(sc.name), sc.name),
             ],
           ),
           if (src != null) ...[
@@ -321,7 +411,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                   icon: CupertinoIcons.person_2_fill,
                   color: const Color(0xFF8E8E93),
                   label: t('sms_src_title'),
-                  value: '${srcs.length}',
+                  value: d2a(srcs.length),
                   onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(builder: (_) => const SmsSendersScreen())),
                 ),
@@ -386,7 +476,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                 IosGroup(rows: [for (final w in d.wallets) _walletTile(a, d, w)]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                child: Text('${t('sms_pending')} · ${pend.length}',
+                child: Text('${t('sms_pending')} · ${d2a(pend.length)}',
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
               ),
               if (pend.isEmpty)
@@ -416,6 +506,54 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// عملة المبلغ للعرض: عملة الرسالة لو مختلفة عن عملة التطبيق (من غير تحويل).
+String _curOf(BankSms b, String appCur) =>
+    SmsRoute.sameCur(b.currency, appCur) ? appCur : b.currency!;
+
+/// شيت اختيار قصير (مصدر الرسالة أو اتجاهها).
+class _PickSheet extends StatelessWidget {
+  final String title, sub;
+  final List<(IconData, Color, String, String)> rows;
+  final ValueChanged<String> onPick;
+  const _PickSheet({required this.title, required this.sub, required this.rows, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(title,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 4),
+        Center(child: Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut))),
+        const SizedBox(height: 12),
+        Flexible(
+          child: SingleChildScrollView(
+            child: IosGroup(
+              rows: [
+                for (final r in rows)
+                  IosRow(
+                    icon: r.$1,
+                    color: r.$2,
+                    label: r.$3,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onPick(r.$4);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

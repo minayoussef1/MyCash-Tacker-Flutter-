@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart';
@@ -20,6 +21,7 @@ import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 import '../core/i18n/names.dart';
+import 'ios_feedback.dart';
 
 void openAddScreen(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const AddScreen()));
@@ -77,7 +79,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   }
 
   void _toast(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+      toast(context, m);
 
   // حقل iOS: سطح مستدير بدون حدود، ونص label فوقه خفيف
   InputDecoration _dec(AppScope a, String label, {String? hint, String? suffix}) =>
@@ -115,21 +117,30 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   Future<String?> _askText(String title, String initial) async {
     final a = AppScope.of(context);
     final c = TextEditingController(text: initial);
-    final r = await showDialog<String>(
+    final r = await showCupertinoDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
+      builder: (ctx) => CupertinoAlertDialog(
         title: Text(title, style: TextStyle(color: a.pal.text, fontSize: 17)),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          style: TextStyle(color: a.pal.text),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: CupertinoTextField(
+            controller: c,
+            autofocus: true,
+            style: TextStyle(color: a.pal.text),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              color: a.pal.inp,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: a.pal.line, width: .5),
+            ),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
         ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
               onPressed: () => Navigator.pop(ctx), child: Text(a.tr.t('cancel'))),
-          TextButton(
+          CupertinoDialogAction(
+              isDefaultAction: true,
               onPressed: () => Navigator.pop(ctx, c.text),
               child: Text(a.tr.t('save'))),
         ],
@@ -282,8 +293,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     } catch (_) {
       if (mounted) {
         final t = AppScope.of(context).tr.t;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t('att_img_fail'))));
+        toast(context, t('att_img_fail'));
       }
     } finally {
       if (mounted) setState(() => _imgBusy = false);
@@ -323,35 +333,38 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   Future<bool> _askTithe(num amt, String? w) async {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final rate = ref.read(appProvider).settings.tithe;
-    final tAmt = double.parse((amt * rate / 100).toStringAsFixed(2));
-    final zAmt = double.parse((amt * 2.5 / 100).toStringAsFixed(2));
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: a.pal.panel,
-        title: Text(t('tithe_title'), style: TextStyle(color: a.pal.text, fontSize: 17)),
-        content: Text(
-          t('tithe_q')
-              .replaceFirst('{p}', '${rate.toInt()}')
-              .replaceFirst('{a}', fmtNum(tAmt)),
-          style: TextStyle(color: a.pal.text, height: 1.6),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, 't'), child: Text(t('tithe_take'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'z'), child: Text(t('zakat_take'))),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('no_thanks'))),
-        ],
+    final d0 = ref.read(appProvider);
+    final rate = d0.settings.tithe;
+    // النوع المختار في الإعدادات هو الزرار الأساسي بالنسبة المحفوظة، والنوع التاني
+    // بيفضل زرار ثانوي بنسبته المعيارية (عشور 10، زكاة 2.5). المخصص بيتسجل عشور.
+    final zFirst = titheKindOf(d0.rest, rate) == 'zakat';
+    final oRate = zFirst ? 10 : 2.5;
+    final pAmt = double.parse((amt * rate / 100).toStringAsFixed(2));
+    final oAmt = double.parse((amt * oRate / 100).toStringAsFixed(2));
+    final r = await showIosAlert<String>(
+      context,
+      title: Text(t('tithe_title'), style: TextStyle(color: a.pal.text, fontSize: 17)),
+      content: Text(
+        t(zFirst ? 'zakat_q' : 'tithe_q')
+            .replaceFirst('{p}', fmtPctNum(rate))
+            .replaceFirst('{a}', fmtNum(pAmt)),
+        style: TextStyle(color: a.pal.text, height: 1.6),
       ),
+      actions: [
+        IosAlertAction(t(zFirst ? 'zakat_take' : 'tithe_take'), 'p', bold: true),
+        IosAlertAction(t(zFirst ? 'tithe_take' : 'zakat_take'), 'o'),
+        IosAlertAction(t('no_thanks'), null),
+      ],
     );
     if (r == null) return false;
-    final cat = r == 't' ? 'عشور' : 'زكاة';
+    final cat = (r == 'p') == zFirst ? 'زكاة' : 'عشور';
+    final amtOut = r == 'p' ? pAmt : oAmt;
     final now = DateTime.now();
     ref.read(appProvider.notifier).addTx(Tx(
           id: '${now.millisecondsSinceEpoch}t',
           type: 'expense',
           cat: cat,
-          amt: r == 't' ? tAmt : zAmt,
+          amt: amtOut,
           note: cat,
           date: isoDay(now),
           t: now.millisecondsSinceEpoch,
@@ -433,8 +446,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     if (!mounted) return;
     final warn = budgetWarning(ref.read(appProvider), a.tr, _type, cat);
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(warn ?? t('saved'))));
+    toast(context, warn ?? t('saved'));
   }
 
   void _quickSave() {
@@ -462,8 +474,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         ));
     final warn = budgetWarning(ref.read(appProvider), a.tr, r.type, r.cat);
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(warn ?? a.tr.t('quick_done'))));
+    toast(context, warn ?? a.tr.t('quick_done'));
   }
 
   // ---------- واجهة ----------
@@ -898,15 +909,15 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               GestureDetector(
                 onTap: _save,
                 child: Container(
-                  height: 54,
+                  height: 52,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: a.acc),
-                    borderRadius: BorderRadius.circular(27),
+                    color: a.acc[0],
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(t('save'),
                       style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
+                          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ),
               if (!isT)
@@ -952,7 +963,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                             width: 52,
                             height: 52,
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: a.acc),
+                              color: a.acc[0],
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: const Icon(Icons.bolt_rounded, color: Colors.white),

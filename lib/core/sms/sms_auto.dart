@@ -1,6 +1,7 @@
 import '../models/models.dart';
 import '../state/app_state.dart';
 import 'bank_sms.dart';
+import 'sms_detect.dart';
 import 'bill_sms.dart';
 import 'sms_bridge.dart';
 import 'sms_inbox.dart';
@@ -38,7 +39,7 @@ class SmsAuto {
           continue;
         }
       }
-      final b = BankSmsParser.parse(body, sender: sender);
+      final b = SmsRoute.parseAuto(body, sender, d);
       if (b != null) banks.add(b);
     }
     var added = 0;
