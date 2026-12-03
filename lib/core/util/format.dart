@@ -1,3 +1,23 @@
+/// نمط الأرقام المعروضة: 'western' (123) أو 'arabic' (٠١٢٣). بيتضبط مرة واحدة
+/// من main.dart (زي displayLang بالظبط) من rest['digits']، وبيتحدث فوريًا مع
+/// أول build بعد التغيير. الافتراضي western = سلوك النهارده.
+String digitStyle = 'western';
+
+const String _arDigs = '٠١٢٣٤٥٦٧٨٩';
+
+/// بيحوّل الأرقام الغربية في أي نص لعربية-مشرقية لو النمط مفعّل. للعرض فقط —
+/// الإدخال والتحليل (parseAmount) بيقبلوا الشكلين أصلًا ومتغيروش.
+String d2a(Object s) {
+  final src = '$s';
+  if (digitStyle != 'arabic') return src;
+  final b = StringBuffer();
+  for (final ch in src.split('')) {
+    final i = ch.codeUnitAt(0) - 0x30;
+    b.write(i >= 0 && i <= 9 ? _arDigs[i] : ch);
+  }
+  return b.toString();
+}
+
 /// 12345.5 -> "12,345.50" ، 1200 -> "1,200"
 String fmtNum(num v) {
   final neg = v < 0;
@@ -11,7 +31,7 @@ String fmtNum(num v) {
     b.write(i[k]);
   }
   final out = parts.length > 1 ? '$b.${parts[1]}' : b.toString();
-  return neg ? '-$out' : out;
+  return d2a(neg ? '-$out' : out);
 }
 
 /// بيحوّل الأرقام العربية (٠-٩) لإنجليزي ويقبل الفاصلة العربية

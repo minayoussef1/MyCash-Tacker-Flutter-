@@ -149,7 +149,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
       children: [
         if (_sub.isNotEmpty)
           Padding(

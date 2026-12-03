@@ -1,0 +1,643 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/i18n/names.dart';
+import '../core/logic/finance.dart';
+import '../core/models/models.dart';
+import '../core/state/app_state.dart';
+import '../core/theme/app_scope.dart';
+import '../core/util/format.dart';
+import 'ios_list.dart';
+import 'kit.dart';
+import 'stack_menu.dart';
+import 'widgets.dart';
+
+/// الملف الشخصي: هيرو + إحصائيات + بياناتك + تحليل شخصي محسوب من العمليات الحقيقية
+class ProfileSettingsScreen extends ConsumerWidget {
+  const ProfileSettingsScreen({super.key});
+
+  String _s(BuildContext c, String ar, String en) =>
+      AppScope.of(c).tr.lang == 'en' ? en : ar;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final n = ref.read(appProvider.notifier);
+    final s = d.settings;
+    final name = s.name.isEmpty ? t('friend') : s.name;
+
+    // شهور الاستخدام من أول عملية
+    final months = _monthsUsed(d);
+    final heroLine = d.tx.isEmpty
+        ? _s(context, 'لسه في أول الطريق', 'Just getting started')
+        : _sinceLine(context, months);
+
+    // الإحصائيات من الداتا الحقيقية
+    final totalExp = d.tx
+        .where((x) => x.type == 'expense')
+        .fold<num>(0, (v, x) => v + x.amt);
+    final avgMonth = months == 0 ? totalExp : totalExp / months;
+
+    // التحليل الشخصي
+    final enough = d.tx.length >= 10 &&
+        {for (final x in d.tx) x.date.substring(0, 7)}.length >= 2;
+    final insights = enough ? _insights(d, a.tr.lang) : const <_Insight>[];
+
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            children: [
+              _subHeader(context, a, t('set_profile')),
+
+              // 1) الهيرو: حرف الاسم + الاسم + مدة الاستخدام (ضغطة = تعديل الاسم)
+              IosCard(
+                onTap: () => _editField(
+                    context, t('set_name'), t('set_name'), s.name, n.setName),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: a.acc[0].withValues(alpha: .12),
+                      ),
+                      child: Text(
+                        name.trim().isEmpty ? '؟' : name.trim()[0],
+                        style: TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.w700, color: a.acc[0]),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              style: TextStyle(
+                                  fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
+                          const SizedBox(height: 3),
+                          Text(heroLine,
+                              style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 2) الإحصائيات: 3 أعمدة بفواصل رفيعة
+              IosCard(
+                child: Row(
+                  children: [
+                    _stat(context, '${d.tx.length}',
+                        _s(context, 'عملية', 'transactions')),
+                    _vline(p),
+                    _stat(context, '${fmtNum(totalExp)} ${s.cur}',
+                        _s(context, 'إجمالي المصروف', 'Total spent')),
+                    _vline(p),
+                    _stat(context, '${fmtNum(avgMonth.round())} ${s.cur}',
+                        _s(context, 'متوسط الشهر', 'Monthly avg')),
+                  ],
+                ),
+              ),
+
+              // 3) بياناتك: نفس الصفوف والسلوك (شيت فيه نفس الحقل/الستيبر)
+              _sec(context, _s(context, 'بياناتك', 'Your data')),
+              IosGroup(rows: [
+                _PRow(
+                  icon: CupertinoIcons.creditcard_fill,
+                  color: const Color(0xFF8E8E93),
+                  label: t('set_cur'),
+                  value: s.cur,
+                  onTap: () =>
+                      _editField(context, t('set_cur'), t('set_cur'), s.cur, n.setCur),
+                ),
+                _PRow(
+                  icon: CupertinoIcons.calendar_today,
+                  color: const Color(0xFF007AFF),
+                  label: t('set_startday'),
+                  value: '${s.startDay}',
+                  onTap: () => _editStepper(context, t('set_startday'), s.startDay,
+                      n.setStartDay, 1, 28, 1),
+                ),
+                _PRow(
+                  icon: CupertinoIcons.percent,
+                  color: const Color(0xFF34C759),
+                  label: t('set_tithe'),
+                  value: '${s.tithe.toInt()}%',
+                  onTap: () => _editStepper(context, t('set_tithe'), s.tithe.toInt(),
+                      (v) => n.setTithe(v), 0, 100, 5),
+                ),
+              ]),
+
+              // 4) التحليل الشخصي: أقوى 3 ملاحظات من الداتا، أو كارت هادي لو البيانات قليلة
+              _sec(context, _s(context, 'تحليل شخصي', 'Personal insights')),
+              if (insights.isEmpty)
+                IosCard(
+                  child: _insightRow(
+                    context,
+                    const _Insight(
+                      icon: CupertinoIcons.lightbulb,
+                      color: Color(0xFF8E8E93),
+                      title: '',
+                      line: '',
+                      stake: 0,
+                    ),
+                    titleOverride:
+                        _s(context, 'التحليل محتاج بيانات أكتر', 'Not enough data yet'),
+                    lineOverride: _s(
+                        context,
+                        'سجّل عملياتك يوم بيوم — بعد أول شهرين هتلاقي هنا ملاحظات عن عاداتك.',
+                        'Log your transactions daily — after your first two months you will see insights about your habits here.'),
+                  ),
+                )
+              else
+                for (final i in insights) IosCard(child: _insightRow(context, i)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _subHeader(BuildContext c, AppScope a, String title) =>
+      IosSubHeader(title: title);
+
+  Widget _sec(BuildContext c, String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+        child: Text(title,
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
+      );
+
+  Widget _vline(p) => Container(width: 1, height: 40, color: p.line);
+
+  Widget _stat(BuildContext c, String value, String label) {
+    final p = AppScope.of(c).pal;
+    return Expanded(
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: TextStyle(fontSize: 12, color: p.mut)),
+        ],
+      ),
+    );
+  }
+
+  Widget _insightRow(BuildContext c, _Insight i,
+      {String? titleOverride, String? lineOverride}) {
+    final p = AppScope.of(c).pal;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: i.color, borderRadius: BorderRadius.circular(12)),
+          child: Icon(i.icon, size: 22, color: Colors.white),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(titleOverride ?? i.title,
+                  style:
+                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+              const SizedBox(height: 3),
+              Text(lineOverride ?? i.line,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// عدد شهور الاستخدام من أول عملية (0 لو مفيش عمليات)
+  int _monthsUsed(AppData d) {
+    if (d.tx.isEmpty) return 0;
+    var first = d.tx.first.date;
+    for (final x in d.tx) {
+      if (x.date.compareTo(first) < 0) first = x.date;
+    }
+    final f = DateTime.tryParse(first);
+    if (f == null) return 0;
+    final now = DateTime.now();
+    return (now.year - f.year) * 12 + (now.month - f.month) + 1;
+  }
+
+  String _sinceLine(BuildContext c, int months) {
+    final en = AppScope.of(c).tr.lang == 'en';
+    if (en) return 'Using the app for ${months == 1 ? '1 month' : '$months months'}';
+    if (months <= 1) return 'بتستخدم التطبيق من شهر';
+    if (months == 2) return 'بتستخدم التطبيق من شهرين';
+    if (months <= 10) return 'بتستخدم التطبيق من $months شهور';
+    return 'بتستخدم التطبيق من $months شهر';
+  }
+
+  void _editField(BuildContext context, String title, String label, String value,
+      ValueChanged<String> onSave) {
+    final p = AppScope.of(context).pal;
+    showAppSheet(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Text(title,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+          ),
+          const SizedBox(height: 14),
+          _Field(label: label, value: value, onSave: onSave),
+        ],
+      ),
+    );
+  }
+
+  void _editStepper(BuildContext context, String title, int value,
+      ValueChanged<int> onChanged, int min, int max, int step) {
+    final p = AppScope.of(context).pal;
+    showAppSheet(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Text(title,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+          ),
+          const SizedBox(height: 14),
+          _Stepper(
+              label: title, value: value, onChanged: onChanged, min: min, max: max, step: step),
+        ],
+      ),
+    );
+  }
+}
+
+/// صف مضغوط بنفس ستايل الإعدادات (148)
+class _PRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+  const _PRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    this.value = '',
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return PressScale(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Row(
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+              child: Icon(icon, size: 15, color: Colors.white),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(label,
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: p.text)),
+            ),
+            if (value.isNotEmpty) ...[
+              Text(value, style: TextStyle(fontSize: 13.5, color: p.mut)),
+              const SizedBox(width: 4),
+            ],
+            if (onTap != null) chev(context, size: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// ملاحظة تحليل واحدة
+class _Insight {
+  final IconData icon;
+  final Color color;
+  final String title, line;
+  final num stake;
+  const _Insight({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.line,
+    required this.stake,
+  });
+}
+
+/// محرك الملاحظات: بيحسب من العمليات الحقيقية ويرتّب حسب الفلوس اللي على المحك.
+/// أي قاعدة مش قادرة تحسب رقم حقيقي بترجع null وما بتتعرضش.
+List<_Insight> _insights(AppData d, String lang) {
+  final en = lang == 'en';
+  final cur = d.settings.cur;
+  final now = DateTime.now();
+  final curP = periodOf(d.settings.startDay, now, 0);
+  final prevP = periodOf(d.settings.startDay, now, -1);
+
+  List<Tx> within(Period p) => [
+        for (final t in d.tx)
+          if (t.date.compareTo(p.si) >= 0 && t.date.compareTo(p.ei) <= 0) t
+      ];
+  final curTx = within(curP);
+  final prevTx = within(prevP);
+
+  num expOf(Iterable<Tx> l) =>
+      l.where((t) => t.type == 'expense').fold<num>(0, (v, t) => v + t.amt);
+  num incOf(Iterable<Tx> l) =>
+      l.where((t) => t.type == 'income').fold<num>(0, (v, t) => v + t.amt);
+  Map<String, num> byCat(Iterable<Tx> l) {
+    final m = <String, num>{};
+    for (final t in l) {
+      if (t.type == 'expense' && t.cat.isNotEmpty) {
+        m[t.cat] = (m[t.cat] ?? 0) + t.amt;
+      }
+    }
+    return m;
+  }
+
+  final out = <_Insight>[];
+  final curExp = expOf(curTx);
+  final curCats = byCat(curTx);
+  final prevCats = byCat(prevTx);
+
+  // R1: أكبر بند الشهر ده (ونسبته ونموه عن اللي فات)
+  if (curExp > 0 && curCats.isNotEmpty) {
+    final top = curCats.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    final share = top.value / curExp;
+    if (share >= .15) {
+      final prev = prevCats[top.key] ?? 0;
+      final growth = prev > 0 ? ((top.value - prev) / prev * 100).round() : null;
+      final save = (top.value * .25).round();
+      out.add(_Insight(
+        icon: CupertinoIcons.flame_fill,
+        color: const Color(0xFFFF9500),
+        title: growth != null && growth >= 25
+            ? (en ? '${top.key} up $growth%' : '${top.key} زادت $growth%')
+            : (en ? '${top.key} is your top category' : '${top.key} أكبر بند الشهر ده'),
+        line: en
+            ? '${(share * 100).round()}% of this month - cut it by a quarter and save about ${fmtNum(save)} $cur'
+            : '${(share * 100).round()}% من مصروفك الشهر ده · لو قللتها الربع توفر حوالي ${fmtNum(save)} $cur',
+        stake: top.value,
+      ));
+    }
+  }
+
+  // R2: أغلى يوم في الأسبوع (على الشهرين عشان العيّنة تكفي)
+  {
+    final byDay = <int, List<num>>{};
+    for (final t in [...curTx, ...prevTx]) {
+      if (t.type != 'expense') continue;
+      final dt = DateTime.tryParse(t.date);
+      if (dt == null) continue;
+      (byDay[dt.weekday] ??= []).add(t.amt);
+    }
+    if (byDay.length >= 3) {
+      final avgs = {
+        for (final e in byDay.entries)
+          e.key: e.value.fold<num>(0, (v, x) => v + x) / e.value.length
+      };
+      final topDay = avgs.entries.reduce((a, b) => a.value >= b.value ? a : b);
+      final others = avgs.entries.where((e) => e.key != topDay.key).toList();
+      final otherAvg =
+          others.fold<num>(0, (v, e) => v + e.value) / (others.isEmpty ? 1 : others.length);
+      final mult = otherAvg > 0 ? topDay.value / otherAvg : 0;
+      final samples = byDay[topDay.key]!.length;
+      if (mult >= 1.5 && samples >= 3) {
+        final dayName = wdNames(lang)[topDay.key - 1];
+        final m = mult >= 10 ? mult.round().toString() : mult.toStringAsFixed(1);
+        out.add(_Insight(
+          icon: CupertinoIcons.calendar_today,
+          color: const Color(0xFF007AFF),
+          title: en ? '$dayName is your priciest day' : '$dayName هو يومك الغالي',
+          line: en
+              ? 'You spend about ${m}x other days - try a cap for that day'
+              : 'بتصرف فيه حوالي $m× قد باقي الأيام · جرّب سقف لليوم ده',
+          stake: byDay[topDay.key]!.fold<num>(0, (v, x) => v + x),
+        ));
+      }
+    }
+  }
+
+  // R3: معدل التوفير مقارنة بالشهر اللي فات
+  {
+    final inc = incOf(curTx);
+    final prevInc = incOf(prevTx);
+    if (inc > 0) {
+      final rate = (inc - curExp) / inc * 100;
+      final prevRate = prevInc > 0 ? (prevInc - expOf(prevTx)) / prevInc * 100 : null;
+      if (rate >= 0) {
+        out.add(_Insight(
+          icon: CupertinoIcons.arrow_up_right_circle_fill,
+          color: const Color(0xFF34C759),
+          title: en ? 'You saved ${rate.round()}% this month' : 'وفرت ${rate.round()}% الشهر ده',
+          line: prevRate == null
+              ? (en ? 'Your first month with a surplus - keep going' : 'أول شهر بتحقق فيه فائض · كمّل كده')
+              : (rate >= prevRate
+                  ? (en ? 'Better than last month (${prevRate.round()}%) - keep going' : 'أحسن من الشهر اللي فات (${prevRate.round()}%) · كمّل كده')
+                  : (en ? 'Below last month (${prevRate.round()}%)' : 'أقل من الشهر اللي فات (${prevRate.round()}%)')),
+          stake: inc - curExp,
+        ));
+      } else {
+        final diff = curExp - inc;
+        out.add(_Insight(
+          icon: CupertinoIcons.arrow_down_right_circle_fill,
+          color: const Color(0xFFFF3B30),
+          title: en ? 'You spent more than you earned' : 'صرفت أكتر من دخلك الشهر ده',
+          line: en
+              ? 'By ${fmtNum(diff)} $cur - check your top category above'
+              : 'بفرق ${fmtNum(diff)} $cur · راجع أكبر بند فوق',
+          stake: diff,
+        ));
+      }
+    }
+  }
+
+  // R4: أكبر مصروف واحد الشهر ده
+  {
+    Tx? mx;
+    for (final t in curTx) {
+      if (t.type != 'expense') continue;
+      if (mx == null || t.amt > mx.amt) mx = t;
+    }
+    if (mx != null) {
+      final dt = DateTime.tryParse(mx.date);
+      final when = dt == null
+          ? ''
+          : (en
+              ? ' on ${dt.day} ${monthNames('en', short: true)[dt.month - 1]}'
+              : ' يوم ${dt.day} ${monthNames('ar', short: true)[dt.month - 1]}');
+      out.add(_Insight(
+        icon: CupertinoIcons.tag_fill,
+        color: const Color(0xFFFF3B30),
+        title: en ? 'Biggest expense: ${fmtNum(mx.amt)} $cur' : 'أكبر مصروف: ${fmtNum(mx.amt)} $cur',
+        line: (en ? 'on ${mx.cat}$when' : 'على ${mx.cat}$when'),
+        stake: mx.amt,
+      ));
+    }
+  }
+
+  // R5: بند اختفى أو قلّ كتير (ملاحظة إيجابية)
+  {
+    MapEntry<String, num>? best;
+    for (final e in prevCats.entries) {
+      final now0 = curCats[e.key] ?? 0;
+      if (e.value >= 100 && e.value >= now0 * 2) {
+        if (best == null || (e.value - now0) > (best.value - (curCats[best.key] ?? 0))) {
+          best = e;
+        }
+      }
+    }
+    if (best != null) {
+      final now0 = curCats[best.key] ?? 0;
+      final saved = best.value - now0;
+      out.add(_Insight(
+        icon: CupertinoIcons.chart_pie_fill,
+        color: const Color(0xFF30B0C7),
+        title: en ? '${best.key} dropped a lot' : '${best.key} قلّت كتير الشهر ده',
+        line: en
+            ? 'From ${fmtNum(best.value)} to ${fmtNum(now0)} $cur - that is ${fmtNum(saved)} $cur saved'
+            : 'من ${fmtNum(best.value)} لـ ${fmtNum(now0)} $cur · مكسب ${fmtNum(saved)} $cur',
+        stake: saved,
+      ));
+    }
+  }
+
+  out.sort((a, b) => b.stake.compareTo(a.stake));
+  return out.take(3).toList();
+}
+
+/// حقل نص بيحفظ لما تدوس Enter أو تخرج منه.
+class _Field extends StatefulWidget {
+  final String label, value;
+  final ValueChanged<String> onSave;
+  const _Field({required this.label, required this.value, required this.onSave});
+
+  @override
+  State<_Field> createState() => _FieldState();
+}
+
+class _FieldState extends State<_Field> {
+  late final TextEditingController _c = TextEditingController(text: widget.value);
+  final FocusNode _f = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _f.addListener(() {
+      if (!_f.hasFocus) widget.onSave(_c.text.trim());
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _f.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return TextField(
+      controller: _c,
+      focusNode: _f,
+      style: TextStyle(color: p.text),
+      onSubmitted: (v) => widget.onSave(v.trim()),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        labelStyle: TextStyle(color: p.mut),
+        filled: true,
+        fillColor: p.inp,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: p.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: p.line),
+        ),
+      ),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  final String label;
+  final int value, min, max, step;
+  final ValueChanged<int> onChanged;
+  const _Stepper({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    required this.min,
+    required this.max,
+    required this.step,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    Widget btn(IconData i, int d) => GestureDetector(
+          onTap: () => onChanged((value + d).clamp(min, max).toInt()),
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: p.inp,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.line),
+            ),
+            child: Icon(i, size: 20, color: p.text),
+          ),
+        );
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label,
+              style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+        ),
+        btn(CupertinoIcons.minus, -step),
+        SizedBox(
+          width: 52,
+          child: Text('$value',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: a.acc[0])),
+        ),
+        btn(CupertinoIcons.add, step),
+      ],
+    );
+  }
+}

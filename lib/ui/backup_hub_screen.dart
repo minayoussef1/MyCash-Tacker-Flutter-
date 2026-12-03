@@ -2,20 +2,148 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/state/app_state.dart';
+import '../core/storage/drive_auto.dart';
+import '../core/storage/drive_sync.dart';
 import '../core/theme/app_scope.dart';
+import '../core/util/format.dart';
 import 'backup_screen.dart';
 import 'drive_backup_screen.dart';
 import 'ios_list.dart';
+import 'kit.dart';
 import 'widgets.dart';
 
-/// شاشة النسخ الاحتياطي الرئيسية: مدخلين بس، درايف وجهاز.
-class BackupHubScreen extends ConsumerWidget {
+/// هب النسخ الاحتياطي: حالة النسخة + مكان النسخ + النسخ السابقة + النسخ التلقائي
+class BackupHubScreen extends ConsumerStatefulWidget {
   const BackupHubScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BackupHubScreen> createState() => _BackupHubScreenState();
+}
+
+class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
+  static const _blue = Color(0xFF0A84FF);
+  static const _green = Color(0xFF34C759);
+  static const _grey = Color(0xFF8E8E93);
+
+  bool _loading = true;
+  List<DriveFile> _files = const [];
+
+  String _s(String ar, String en) => AppScope.of(context).tr.lang == 'en' ? en : ar;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final email = await DriveSync.silent();
+    if (!mounted) return;
+    if (email == null) {
+      setState(() {
+        _files = const [];
+        _loading = false;
+      });
+      return;
+    }
+    try {
+      final files = await DriveSync.list();
+      if (!mounted) return;
+      setState(() {
+        _files = files;
+        _loading = false;
+      });
+    } catch (_) {
+      // لو مفيش نت أو درايف وقّع: بنعرض "مفيش نسخ" بدل ما نعلّق على التحميل
+      if (!mounted) return;
+      setState(() {
+        _files = const [];
+        _loading = false;
+      });
+    }
+  }
+
+  String _day(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '${isoDay(d)} $hh:$mm';
+  }
+
+  String _freqLabel(String f) => switch (f) {
+        'daily' => _s('كل يوم', 'Daily'),
+        'weekly' => _s('كل أسبوع', 'Weekly'),
+        'monthly' => _s('كل شهر', 'Monthly'),
+        _ => _s('مقفول', 'Off'),
+      };
+
+  Widget _sec(BuildContext c, String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+        child: Text(title,
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
+      );
+
+  /// صف بتايل أيقونة + عنوان + سطر وصفي + سهم أو سويتش
+  Widget _tileRow({
+    required IconData icon,
+    required Color tileColor,
+    Color iconColor = Colors.white,
+    required String title,
+    required String sub,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
+    final p = AppScope.of(context).pal;
+    return PressScale(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: tileColor, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, size: 22, color: iconColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
+                  const SizedBox(height: 2),
+                  Text(sub, style: TextStyle(fontSize: 12.5, height: 1.35, color: p.mut)),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              trailing,
+            ] else if (onTap != null)
+              chev(context, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final a = AppScope.of(context);
-    final ar = a.tr.isAr;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final newest = _files.isEmpty ? null : _files.first;
+    final hasBackup = newest != null;
+    final freq = DriveAuto.freq(d);
+
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -23,24 +151,192 @@ class BackupHubScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
             children: [
-              IosSubHeader(title: a.tr.t('bk_title')),
-              IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.cloud_fill,
-                  color: const Color(0xFF5AC8FA),
-                  label: ar ? 'نسخ واسترجاع من جوجل درايف' : 'Back up or restore from Google Drive',
-                  onTap: () => openDriveBackup(context),
+              IosSubHeader(title: _s('النسخ الاحتياطي', 'Backup')),
+
+              // هيرو الحالة + زرار النسخ الفوري
+              IosCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: (hasBackup ? _green : _grey).withValues(alpha: .12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            hasBackup ? CupertinoIcons.checkmark : CupertinoIcons.cloud,
+                            size: 30,
+                            color: hasBackup ? _green : p.mut,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _loading
+                                    ? _s('بنتأكد من آخر نسخة...', 'Checking your latest backup...')
+                                    : (hasBackup
+                                        ? _s('نسختك محفوظة', 'Your backup is safe')
+                                        : _s('مفيش نسخة محفوظة لسه', 'No backup yet')),
+                                style: TextStyle(
+                                    fontSize: 17, fontWeight: FontWeight.w700, color: p.text),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _loading
+                                    ? ' '
+                                    : (hasBackup
+                                        ? '${_s('آخر نسخة:', 'Latest:')} ${_day(newest.modified)} · ${(newest.size / 1024).ceil()} KB'
+                                        : _s('لو الموبايل ضاع أو اتفرمت، نسخة على درايف بترجّع كل حاجة',
+                                            'If your phone is lost or reset, a Drive backup brings everything back')),
+                                style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    PressScale(
+                      onTap: () async {
+                        await openDriveBackup(context, autoBackup: true);
+                        _load();
+                      },
+                      child: Container(
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: _blue,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(CupertinoIcons.arrow_up, size: 18, color: Colors.white),
+                            const SizedBox(width: 8),
+                            Text(
+                              _s('اعمل نسخة دلوقتي', 'Back up now'),
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ]),
-              IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.device_phone_portrait,
-                  color: const Color(0xFF5856D6),
-                  label: ar ? 'نسخ واسترجاع من الجهاز' : 'Back up or restore from device',
-                  onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const BackupScreen())),
+              ),
+
+              _sec(context, _s('مكان النسخة', 'Backup location')),
+              IosCard(
+                child: Column(
+                  children: [
+                    _tileRow(
+                      icon: CupertinoIcons.cloud_fill,
+                      tileColor: _blue,
+                      title: _s('جوجل درايف', 'Google Drive'),
+                      sub: _s('نسخة مشفّرة بكلمة سر في مساحة خاصة بالتطبيق على حسابك',
+                          'A password-encrypted backup in a private app space on your account'),
+                      onTap: () async {
+                        await openDriveBackup(context);
+                        _load();
+                      },
+                    ),
+                    Divider(height: 1, color: p.line),
+                    _tileRow(
+                      icon: CupertinoIcons.device_phone_portrait,
+                      tileColor: _grey,
+                      title: _s('الجهاز', 'This device'),
+                      sub: _s('ملف على الموبايل تسترجع منه في أي وقت',
+                          'A file on your phone you can restore from anytime'),
+                      onTap: () async {
+                        await Navigator.of(context)
+                            .push(MaterialPageRoute<void>(builder: (_) => const BackupScreen()));
+                        _load();
+                      },
+                    ),
+                  ],
                 ),
-              ]),
+              ),
+
+              _sec(context, _s('النسخ السابقة', 'Previous backups')),
+              IosCard(
+                child: _loading
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text('...', style: TextStyle(fontSize: 13, color: p.mut)),
+                      )
+                    : _files.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(_s('مفيش نسخ سابقة', 'No previous backups'),
+                                style: TextStyle(fontSize: 13, color: p.mut)),
+                          )
+                        : Column(
+                            children: [
+                              for (var i = 0; i < _files.length && i < 5; i++) ...[
+                                if (i > 0) Divider(height: 1, color: p.line),
+                                _tileRow(
+                                  icon: CupertinoIcons.clock_fill,
+                                  tileColor: _blue.withValues(alpha: .12),
+                                  iconColor: _blue,
+                                  title: _day(_files[i].modified),
+                                  sub: '${(_files[i].size / 1024).ceil()} KB',
+                                  onTap: () async {
+                                    await openDriveBackup(context, restore: _files[i]);
+                                    _load();
+                                  },
+                                ),
+                              ],
+                            ],
+                          ),
+              ),
+
+              _sec(context, _s('النسخ التلقائي', 'Auto backup')),
+              IosCard(
+                child: Column(
+                  children: [
+                    _tileRow(
+                      icon: CupertinoIcons.repeat,
+                      tileColor: _green,
+                      title: _s('التكرار', 'Frequency'),
+                      sub: _s('بياخد نسخة لوحده بالتكرار اللي تختاره، حتى والتطبيق مقفول',
+                          'Takes a backup on the schedule you pick, even while the app is closed'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_freqLabel(freq), style: TextStyle(fontSize: 13.5, color: p.mut)),
+                          const SizedBox(width: 2),
+                          chev(context, size: 18),
+                        ],
+                      ),
+                      onTap: () async {
+                        await openDriveBackup(context);
+                        _load();
+                      },
+                    ),
+                    Divider(height: 1, color: p.line),
+                    _tileRow(
+                      icon: CupertinoIcons.wifi,
+                      tileColor: _grey,
+                      title: _s('النسخ على بيانات الموبايل', 'Back up on mobile data'),
+                      sub: _s('لو مقفولة، النسخ التلقائي على الواي فاي بس',
+                          'Off means automatic backups use Wi-Fi only'),
+                      trailing: CupertinoSwitch(
+                        value: DriveAuto.cellOk(d),
+                        activeTrackColor: _green,
+                        onChanged: (v) =>
+                            DriveAuto.setCellAllowed(ref.read(appProvider.notifier), v),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

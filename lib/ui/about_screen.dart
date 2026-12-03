@@ -7,12 +7,14 @@ import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
 import 'ios_list.dart';
+import 'legal_screen.dart';
 import 'widgets.dart';
 
 void openAbout(BuildContext c) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
 
-/// بيانات المطوّر وروابطه — بتتفتح كلها في المتصفح الخارجي.
+/// بيانات المطوّر وروابطه — تيليجرام ويوتيوب بيتفتحوا في المتصفح الخارجي،
+/// وسياسة الخصوصية والشروط بيتفتحوا كصفحات جوه التطبيق.
 const String aboutDeveloperName = 'Mina Maximos';
 const String aboutTelegramHandle = '@maxroid11';
 const String aboutTelegramUrl = 'https://t.me/maxroid11';
@@ -97,13 +99,13 @@ class AboutScreen extends StatelessWidget {
                   icon: CupertinoIcons.hand_raised_fill,
                   color: const Color(0xFF8E8E93),
                   label: privacyTitle,
-                  onTap: () => openAboutLink(legalPrivacyUrl),
+                  onTap: () => openPrivacy(context),
                 ),
                 IosRow(
                   icon: CupertinoIcons.doc_text_fill,
                   color: const Color(0xFF8E8E93),
                   label: termsTitle,
-                  onTap: () => openAboutLink(legalTermsUrl),
+                  onTap: () => openTerms(context),
                 ),
               ]),
             ],

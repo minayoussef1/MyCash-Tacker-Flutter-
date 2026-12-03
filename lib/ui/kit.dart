@@ -14,6 +14,9 @@ Widget chev(BuildContext c, {Color? color, double size = 22}) => Icon(
       color: color ?? AppScope.of(c).pal.mut,
     );
 
+/// بيخلي آخر محتوى فوق الدوك العائم: ارتفاع الشريط (78) + هامشه السفلي (8) + حافة نظام التشغيل + 16
+double dockBottomPad(BuildContext c) => 78 + 8 + MediaQuery.of(c).padding.bottom + 16;
+
 /// زرار دايري أبيض بحدود (رجوع، التنقل بين الشهور)
 class RoundBtn extends StatelessWidget {
   final Widget child;

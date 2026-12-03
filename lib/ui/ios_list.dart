@@ -6,6 +6,7 @@ import '../core/theme/app_icons.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
+import '../core/theme/display_prefs.dart';
 
 /// مجموعة صفوف على طريقة iOS Settings: كارت أبيض مستدير، وفاصل بيبدأ بعد الأيقونة.
 class IosGroup extends StatelessWidget {
@@ -40,6 +41,8 @@ class IosRow extends StatelessWidget {
   final Color color;
   final String label;
   final String value;
+  final double? count;
+  final String Function(double)? countFmt;
   final Color? valueColor;
   final VoidCallback? onTap;
   const IosRow({
@@ -48,6 +51,8 @@ class IosRow extends StatelessWidget {
     required this.color,
     required this.label,
     this.value = '',
+    this.count,
+    this.countFmt,
     this.valueColor,
     this.onTap,
   });
@@ -73,7 +78,16 @@ class IosRow extends StatelessWidget {
               child: Text(label,
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
             ),
-            if (value.isNotEmpty) ...[
+            if (count != null && countFmt != null) ...[
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: CountUp(
+                    value: count!,
+                    fmt: countFmt!,
+                    style: TextStyle(fontSize: 16, color: valueColor ?? p.mut)),
+              ),
+              const SizedBox(width: 6),
+            ] else if (value.isNotEmpty) ...[
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 150),
                 child: Text(value,
@@ -189,7 +203,7 @@ class _PressScaleState extends State<PressScale> {
       curve: Curves.easeOutCubic,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
+        onTapDown: widget.onTap == null || noAnim ? null : (_) => setState(() => _down = true),
         onTapCancel: () => setState(() => _down = false),
         onTapUp: (_) => setState(() => _down = false),
         onTap: widget.onTap == null
@@ -223,6 +237,7 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
+    if (noAnim) return;
     final delay = Duration(milliseconds: (widget.index < 8 ? widget.index : 8) * 55);
     Future.delayed(delay, () {
       if (mounted) _c.forward();
@@ -237,6 +252,7 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    if (noAnim) return widget.child;
     final curved = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
     return FadeTransition(
       opacity: curved,
@@ -253,20 +269,55 @@ List<Widget> staggerList(List<Widget> items) => [
       for (var i = 0; i < items.length; i++) FadeSlideIn(index: i, child: items[i]),
     ];
 
-/// رقم بيعد من القيمة القديمة للجديدة بسلاسة
-class CountUp extends StatelessWidget {
+/// رقم بيعد من الصفر (أو من القيمة القديمة لو اتغيّرت) للقيمة الحالية في 600ms
+/// بمنحنى ease-out. Stateful بجهاز تحكم خاص: بيعد أول ما الشاشة تتفتح أو لما
+/// القيمة تتغيّر فعلًا، ومش بيعيد العد مع أي rebuild. (TweenAnimationBuilder
+/// مش ينفع هنا: initState بتاعه بيساوي begin بـ end فمفيش عد من الصفر أصلًا.)
+class CountUp extends StatefulWidget {
   final double value;
   final String Function(double) fmt;
   final TextStyle? style;
   const CountUp({super.key, required this.value, required this.fmt, this.style});
 
   @override
+  State<CountUp> createState() => _CountUpState();
+}
+
+class _CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+  double _from = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!noAnim) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(CountUp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _from = oldWidget.value;
+      if (!noAnim) _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: value, end: value),
-      duration: const Duration(milliseconds: 650),
-      curve: Curves.easeOutCubic,
-      builder: (_, v, __) => Text(fmt(v), style: style),
+    // مفتاح إيقاف الحركة: الرقم النهائي على طول، من غير ما الكنترولر يشتغل
+    if (noAnim) return Text(widget.fmt(widget.value), style: widget.style);
+    final curved = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+    return AnimatedBuilder(
+      animation: curved,
+      builder: (_, __) =>
+          Text(widget.fmt(_from + (widget.value - _from) * curved.value), style: widget.style),
     );
   }
 }

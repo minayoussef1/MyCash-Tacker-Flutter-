@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/legal/legal.dart';
 import '../core/legal/legal_text.dart';
@@ -27,7 +26,6 @@ class LegalScreen extends StatelessWidget {
     final sections = privacy ? privacySections : termsSections;
     final title = (privacy ? legalPrivacyTitles : legalTermsTitles)[lang] ??
         (privacy ? legalPrivacyTitles['en']! : legalTermsTitles['en']!);
-    final url = privacy ? legalPrivacyUrl : legalTermsUrl;
     final List<Widget> doc = [];
     for (final s in sections) {
       doc.add(Padding(
@@ -55,33 +53,6 @@ class LegalScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 12.5, color: p.mut)),
               const SizedBox(height: 14),
               ...doc,
-              const SizedBox(height: 18),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () async {
-                  final uri = Uri.tryParse(url);
-                  if (uri == null) return;
-                  try {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  } catch (_) {}
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    children: [
-                      Icon(CupertinoIcons.globe, size: 17, color: a.acc[0]),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                            a.tr.isAr ? 'افتح نفس النص على الويب' : 'Open the same text on the web',
-                            style: TextStyle(
-                                fontSize: 13.5, fontWeight: FontWeight.w600, color: a.acc[0])),
-                      ),
-                      Icon(CupertinoIcons.chevron_forward, size: 14, color: p.mut),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         ),

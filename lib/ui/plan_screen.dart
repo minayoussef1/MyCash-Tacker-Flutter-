@@ -309,7 +309,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       children: [
                         Text(b.name,
                             style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                        Text(t('due_day').replaceFirst('{d}', '${b.day}'),
+                        Text(t('due_day').replaceFirst('{d}', d2a(b.day)),
                             style: TextStyle(fontSize: 12, color: p.mut)),
                       ],
                     ),
@@ -761,7 +761,7 @@ class PlanCards extends ConsumerWidget {
                           Text(
                             paid
                                 ? t('paid_ok')
-                                : (late ? t('late') : t('due_day').replaceFirst('{d}', '${b.day}')),
+                                : (late ? t('late') : t('due_day').replaceFirst('{d}', d2a(b.day))),
                             style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: late ? FontWeight.w800 : FontWeight.w500,

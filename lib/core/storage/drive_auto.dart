@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -44,6 +45,51 @@ class DriveAuto {
     } catch (_) {}
   }
 
+  static const _kHint = 'mycash_drive_hint';
+
+  // ---------- تلميح كلمة السر: محلي فقط، مش بيدخل النسخة المشفّرة أبدًا ----------
+  static Future<String?> savedHint() async {
+    try {
+      return await _ss.read(key: _kHint);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> saveHint(String h) async {
+    try {
+      await _ss.write(key: _kHint, value: h);
+    } catch (_) {}
+  }
+
+  static Future<void> clearHint() async {
+    try {
+      await _ss.delete(key: _kHint);
+    } catch (_) {}
+  }
+
+  /// هل النسخ التلقائي مسموح له ببيانات الموبايل؟ مقفول افتراضيًا.
+  static bool cellOk(AppData d) => '${d.rest['driveCell'] ?? ''}' == '1';
+
+  /// بيغيّر سماح النسخ على بيانات الموبايل وبيحدّث قيد الشبكة في جدولة WorkManager
+  static Future<void> setCellAllowed(AppNotifier n, bool v) async {
+    n.setRest('driveCell', v ? '1' : '0');
+    await syncSchedule(n.state);
+  }
+
+  /// هل الشبكة الحالية غير محسوبة (واي فاي/إيثرنت/في بي إن)؟
+  /// لو مقدرناش نحدد بنعتبرها محسوبة - احترامًا لتفضيل المستخدم.
+  static Future<bool> _unmeteredNow() async {
+    try {
+      final r = await Connectivity().checkConnectivity();
+      return r.contains(ConnectivityResult.wifi) ||
+          r.contains(ConnectivityResult.ethernet) ||
+          r.contains(ConnectivityResult.vpn);
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ---------- الجدول ----------
   static String freq(AppData d) => '${d.rest['driveAuto'] ?? 'off'}';
 
@@ -68,6 +114,9 @@ class DriveAuto {
     if (!force && _lastTry != null && now.difference(_lastTry!).inMinutes < 30) {
       return null;
     }
+    // مفتاح "بيانات الموبايل" مقفول؟ تشغيل التطبيق المفتوح يتخطى بهدوء
+    // على الشبكات المحسوبة. مهمة الخلفية ليها قيد WorkManager بتاعها.
+    if (!cellOk(d) && !await _unmeteredNow()) return null;
     _lastTry = now;
     final pass = await savedPass();
     if (pass == null || pass.length < 6) return 'pass';
@@ -110,7 +159,9 @@ class DriveAuto {
         taskName,
         taskName,
         frequency: Duration(days: days),
-        constraints: Constraints(networkType: NetworkType.connected),
+        constraints: Constraints(
+            networkType:
+                cellOk(d) ? NetworkType.connected : NetworkType.unmetered),
         existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 30),

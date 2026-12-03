@@ -184,7 +184,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final today = isoDay(now);
     final yest = isoDay(now.subtract(const Duration(days: 1)));
     String dayLabel(String iso) =>
-        iso == today ? t('today') : (iso == yest ? t('yesterday') : iso);
+        iso == today ? t('today') : (iso == yest ? t('yesterday') : d2a(iso));
 
     final total = list.fold<num>(0, (s, x) => s + signOf(x.type) * x.amt);
     final nf = _filters();
@@ -305,7 +305,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   ),
                 )
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 130),
+                  padding: EdgeInsets.fromLTRB(14, 0, 14, dockBottomPad(context)),
                   children: [
                     for (final e in days.entries) ...[
                       _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),

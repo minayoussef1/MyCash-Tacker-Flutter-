@@ -6,13 +6,7 @@ import 'package:path_provider/path_provider.dart';
 /// إصدار الوثائق القانونية (سياسة الخصوصية + شروط الاستخدام).
 /// لما النص يتغيّر بشكل مؤثر بنرفع الرقم ده، وأول فتح بعده التطبيق بيطلب
 /// الموافقة تاني. لازم يطابق الإصدار المكتوب في النصوص نفسها.
-const String legalVersion = '1';
-
-/// النسخة المنشورة على الويب — نفس نص النسخة اللي جوه التطبيق.
-const String legalPrivacyUrl =
-    'https://files.instinct.com/xie93ocdv6s9-my-cash-privacy-policy-and-terms';
-const String legalTermsUrl =
-    'https://files.instinct.com/xie93ocdv6s9-my-cash-privacy-policy-and-terms/terms';
+const String legalVersion = '2';
 
 /// عناوين الوثيقتين بلغة المستخدم.
 const Map<String, String> legalPrivacyTitles = {

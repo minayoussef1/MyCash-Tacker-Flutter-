@@ -14,6 +14,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'kit.dart';
 import '../core/i18n/names.dart';
 
 
@@ -221,8 +222,8 @@ class WeekCard extends ConsumerWidget {
       lines.add(t('wk_spent').replaceFirst('{a}', '${fmtNum(w.cur.round())} $cur'.trim()));
       if (w.prev > 0) {
         lines.add(w.cur <= w.prev
-            ? t('wk_less').replaceFirst('{p}', '${((1 - w.cur / w.prev) * 100).round()}')
-            : t('wk_more').replaceFirst('{p}', '${((w.cur / w.prev - 1) * 100).round()}'));
+            ? t('wk_less').replaceFirst('{p}', d2a(((1 - w.cur / w.prev) * 100).round()))
+            : t('wk_more').replaceFirst('{p}', d2a(((w.cur / w.prev - 1) * 100).round())));
       }
       if (w.topCat != null) lines.add(t('wk_top').replaceFirst('{c}', catLabel(w.topCat!)));
     }
@@ -385,49 +386,51 @@ class HomeQuickRows extends ConsumerWidget {
     final now = DateTime.now();
     final rows = <Widget>[];
 
-    Widget row(String ic, String label, {String value = '', Color? valueColor, VoidCallback? onTap}) {
+    // نفس مقاسات IosRow بالظبط (صفوف التقارير): h14/v11، مربع 30 نصف قطر 7،
+    // فجوة 12، عنوان 17 w500، قيمة 16 (maxWidth 150)، سهم chev 18. الاختلاف
+    // الوحيد المتعمد: الجليف إيموجي مش IconData (IosRow مش بيدعم إيموجي) فالمربع
+    // فضل شفاف بلون الـ accent بدل الصلب، والإيموجي 16 عشان وزنه البصري.
+    // muted: سطر الحاشية (النصيحة) — ثانوي بس مقروء.
+    Widget row(String ic, String label,
+        {String value = '', Color? valueColor, VoidCallback? onTap, bool muted = false}) {
       final p = a.pal;
-      final rtl = Directionality.of(context) == TextDirection.rtl;
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      return PressScale(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: a.acc[0].withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(7),
                 ),
-                child: Text(ic, style: const TextStyle(fontSize: 15)),
+                child: Text(ic, style: const TextStyle(fontSize: 16)),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: p.text)),
+                    style: TextStyle(
+                        fontSize: muted ? 15 : 17,
+                        fontWeight: FontWeight.w500,
+                        color: muted ? p.mut : p.text)),
               ),
               if (value.isNotEmpty) ...[
-                const SizedBox(width: 8),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 150),
                   child: Text(value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600, color: valueColor ?? p.mut)),
+                      style: TextStyle(fontSize: 16, color: valueColor ?? p.mut)),
                 ),
+                const SizedBox(width: 6),
               ],
-              if (onTap != null) ...[
-                const SizedBox(width: 4),
-                Icon(rtl ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right,
-                    size: 16, color: p.mut),
-              ],
+              if (onTap != null) chev(context, size: 18),
             ],
           ),
         ),
@@ -440,7 +443,7 @@ class HomeQuickRows extends ConsumerWidget {
       final it = up.first;
       final wds = wdNames(a.tr.lang);
       rows.add(row('🔔', it.title,
-          value: '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
+          value: '${wds[it.at.weekday - 1]} ${d2a(it.at.day)} ${monthName(it.at.month, d.settings.lang)}',
           onTap: () => remRoute.value = (it.to, it.ref)));
     }
 
@@ -452,8 +455,8 @@ class HomeQuickRows extends ConsumerWidget {
         v = '${fmtNum(w.cur.round())} $cur'.trim();
         if (w.prev > 0) {
           v += w.cur <= w.prev
-              ? ' · −${((1 - w.cur / w.prev) * 100).round()}%'
-              : ' · +${((w.cur / w.prev - 1) * 100).round()}%';
+              ? ' · −${d2a(((1 - w.cur / w.prev) * 100).round())}%'
+              : ' · +${d2a(((w.cur / w.prev - 1) * 100).round())}%';
         }
       }
       rows.add(row('📊', t('wk_title'), value: v));
@@ -471,7 +474,7 @@ class HomeQuickRows extends ConsumerWidget {
         v = t('fc_short');
         c = const Color(0xFFFF3B30);
       } else if (f.kind == 'run') {
-        v = '${f.day}/${f.month}';
+        v = d2a('${f.day}/${f.month}');
         c = const Color(0xFFFF9500);
       }
       rows.add(row('🔮', t('fc_title'), value: v, valueColor: c));
@@ -480,12 +483,12 @@ class HomeQuickRows extends ConsumerWidget {
     // 4) الفواتير والخطة
     final plan = PlanData.from(d.rest);
     rows.add(row('🧾', plan.bills.isEmpty && plan.budgets.isEmpty ? t('plan_cta') : t('bills_month'),
-        value: plan.bills.isEmpty ? '' : '${plan.bills.length}', onTap: onPlan));
+        value: plan.bills.isEmpty ? '' : d2a(plan.bills.length), onTap: onPlan));
 
     // 5) نصيحة اليوم
     final tip = getTip(
         d: d, tr: a.tr, s: s, avail: avail, p: per, L: L, left: left, tithe: tithe, now: now);
-    rows.add(row(tip.icon, tip.text));
+    rows.add(row(tip.icon, tip.text, muted: true));
 
     return IosGroup(rows: rows);
   }

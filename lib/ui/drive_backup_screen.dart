@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/backup.dart';
 import '../core/storage/drive_auto.dart';
@@ -17,11 +18,14 @@ import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
 
-void openDriveBackup(BuildContext c) => Navigator.of(c)
-    .push(MaterialPageRoute<void>(builder: (_) => const DriveBackupScreen()));
+Future<void> openDriveBackup(BuildContext c, {bool autoBackup = false, DriveFile? restore}) =>
+    Navigator.of(c, rootNavigator: true).push(MaterialPageRoute<void>(
+        builder: (_) => DriveBackupScreen(autoBackup: autoBackup, autoRestore: restore)));
 
 class DriveBackupScreen extends ConsumerStatefulWidget {
-  const DriveBackupScreen({super.key});
+  final bool autoBackup;
+  final DriveFile? autoRestore;
+  const DriveBackupScreen({super.key, this.autoBackup = false, this.autoRestore});
 
   @override
   ConsumerState<DriveBackupScreen> createState() => _DriveBackupScreenState();
@@ -30,6 +34,7 @@ class DriveBackupScreen extends ConsumerStatefulWidget {
 class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   String? _email;
   List<DriveFile> _files = [];
+  bool _hasPass = false;
   bool _busy = false;
   bool _notExempt = false;
 
@@ -42,12 +47,47 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     _init();
   }
 
+  /// هل فيه باسورد محفوظة على الجهاز؟ (بتتخزّن لما النسخ التلقائي يتفعّل)
+  Future<void> _refreshPassFlag() async {
+    final p = await DriveAuto.savedPass();
+    if (mounted) {
+      setState(() => _hasPass = p != null && p.length >= _kBackupPassMin);
+    }
+  }
+
   Future<void> _init() async {
     final e = await DriveSync.silent();
     if (!mounted) return;
     setState(() => _email = e);
     if (e != null) await _reload();
     await _checkBattery();
+    await _refreshPassFlag();
+    await _autoFromHub();
+  }
+
+  /// طلبات جاية من هب النسخ: نسخة فورية أو فتح استرجاع نسخة معيّنة - نفس تدفّق الشاشة بالظبط
+  Future<void> _autoFromHub() async {
+    final want = widget.autoRestore;
+    if (want != null) {
+      DriveFile? f;
+      for (final x in _files) {
+        if (x.id == want.id) {
+          f = x;
+          break;
+        }
+      }
+      if (!mounted) return;
+      if (f != null) {
+        await _restore(f);
+      } else {
+        _toast(
+            _s('النسخة دي مش موجودة على درايف دلوقتي', 'That backup is not on Drive right now'));
+      }
+      return;
+    }
+    if (widget.autoBackup && _email != null) {
+      await _backup();
+    }
   }
 
   /// هل التطبيق مستثنى من توفير البطارية؟ بيتحدّث بهدوء ومن غير ما يبوظ أي حاجة.
@@ -187,6 +227,17 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     final a = AppScope.of(context);
     final c1 = TextEditingController();
     final c2 = TextEditingController();
+    final f1 = FocusNode();
+    final f2 = FocusNode();
+    final ch = TextEditingController();
+    final err = ValueNotifier<String?>(null);
+    final strength = ValueNotifier<int>(0);
+    c1.addListener(() => strength.value = _passStrength(c1.text));
+    String? hint;
+    if (!confirm) {
+      final h = (await DriveAuto.savedHint())?.trim() ?? '';
+      if (h.isNotEmpty) hint = h;
+    }
     final r = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -216,7 +267,59 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               textColor: a.pal.text,
               iconColor: a.pal.mut,
               autofocus: true,
+              focusNode: f1,
             ),
+            if (hint != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Icon(CupertinoIcons.lightbulb, size: 15, color: a.pal.mut),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('${_s('تلميحك', 'Your hint')}: $hint',
+                          style: TextStyle(
+                              color: a.pal.mut, fontSize: 12.5, height: 1.4)),
+                    ),
+                  ],
+                ),
+              ),
+            if (confirm)
+              ValueListenableBuilder<int>(
+                valueListenable: strength,
+                builder: (_, v, __) => v == 0
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: LinearProgressIndicator(
+                                  value: v / 3,
+                                  minHeight: 4,
+                                  backgroundColor: a.pal.line,
+                                  valueColor: AlwaysStoppedAnimation(v == 1
+                                      ? Sem.exp
+                                      : v == 2
+                                          ? Colors.amber.shade700
+                                          : Sem.inc),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                                v == 1
+                                    ? _s('ضعيف', 'Weak')
+                                    : v == 2
+                                        ? _s('متوسط', 'Medium')
+                                        : _s('قوي', 'Strong'),
+                                style: TextStyle(fontSize: 12, color: a.pal.mut)),
+                          ],
+                        ),
+                      ),
+              ),
             if (confirm) ...[
               const SizedBox(height: 8),
               _PassField(
@@ -224,16 +327,88 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                 hint: _s('أعد كتابتها', 'Repeat it'),
                 textColor: a.pal.text,
                 iconColor: a.pal.mut,
+                focusNode: f2,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ch,
+                maxLength: 60,
+                style: TextStyle(color: a.pal.text),
+                decoration: InputDecoration(
+                  hintText: _s('تلميح اختياري — بيتحفظ على جهازك بس',
+                      'Optional hint - stored on this device only'),
+                  counterText: '',
+                ),
               ),
             ],
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _s('$_kBackupPassMin حروف على الأقل — ويُفضّل خلط حروف وأرقام',
+                    'At least $_kBackupPassMin characters - mixing letters and numbers is better'),
+                style: TextStyle(color: a.pal.mut, fontSize: 12, height: 1.4),
+              ),
+            ),
+            ValueListenableBuilder<String?>(
+              valueListenable: err,
+              builder: (_, e, __) => e == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(
+                        children: [
+                          Icon(CupertinoIcons.exclamationmark_circle_fill,
+                              size: 16, color: Sem.exp),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(e,
+                                style: TextStyle(
+                                    color: Sem.exp, fontSize: 12.5, height: 1.4)),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+            Center(
+              child: TextButton(
+                onPressed: () => _forgotInfo(ctx),
+                child: Text(_s('نسيت الباسورد؟', 'Forgot password?'),
+                    style: TextStyle(fontSize: 13, color: a.pal.mut)),
+              ),
+            ),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(a.tr.t('cancel'))),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               final p = c1.text;
-              if (p.length < 6 || (confirm && p != c2.text)) return;
+              err.value = null;
+              final issue = _backupPassIssue(p, confirm: confirm, again: c2.text);
+              if (issue == 'short') {
+                err.value = _s(
+                    'كلمة السر قصيرة — لازم $_kBackupPassMin حروف على الأقل',
+                    'Password is too short - at least $_kBackupPassMin characters');
+                f1.requestFocus();
+                return;
+              }
+              if (issue == 'mismatch') {
+                err.value = _s(
+                    'الكلمتين مش متطابقين — صحّح خانة التأكيد',
+                    'The two passwords do not match - fix the repeat field');
+                f2.requestFocus();
+                c2.selection =
+                    TextSelection(baseOffset: 0, extentOffset: c2.text.length);
+                return;
+              }
+              if (confirm) {
+                final h = ch.text.trim();
+                if (h.isEmpty) {
+                  await DriveAuto.clearHint();
+                } else {
+                  await DriveAuto.saveHint(h);
+                }
+              }
               Navigator.pop(ctx, p);
             },
             child: const Text('OK'),
@@ -243,15 +418,57 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     );
     c1.dispose();
     c2.dispose();
+    f1.dispose();
+    f2.dispose();
+    ch.dispose();
+    err.dispose();
+    strength.dispose();
     return r;
   }
 
-  Future<void> _backup() async {
-    var pass = await DriveAuto.savedPass();
-    if (pass == null || pass.length < 6) {
+  /// "نسيت الباسورد؟" - توضيح صادق من غير أي وهم استرجاع + طريق واحد مفيد.
+  Future<void> _forgotInfo(BuildContext passCtx) async {
+    final a = AppScope.of(context);
+    final make = await showDialog<bool>(
+      context: passCtx,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: a.pal.panel,
+        title: Text(_s('نسيت الباسورد؟', 'Forgot the password?'),
+            style: TextStyle(color: a.pal.text, fontSize: 17)),
+        content: Text(
+          _s('النسخة متشفّرة بكلمة السر دي، وكلمة السر بتعيش على جهازك بس. لو ضاعت مفيش أي طريقة تفتح بيها النسخ القديمة تاني — لاحنا ولا أي حد.\n\nاللي تقدر تعمله: اعمل نسخة جديدة بكلمة سر جديدة. النسخ القديمة هتفضل في القايمة، بس مش هتتفتح.',
+              'The backup is encrypted with that password, and the password lives only on this device. If it is lost, there is no way to open the old backups again - not by us, not by anyone.\n\nWhat you can do: make a new backup with a new password. The old files will stay in the list, but they will not open.'),
+          style: TextStyle(color: a.pal.mut, fontSize: 13.5, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_s('رجوع', 'Back')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_s('نسخة جديدة بكلمة جديدة', 'New backup, new password')),
+          ),
+        ],
+      ),
+    );
+    if (make == true && mounted) {
+      Navigator.pop(passCtx);
+      await _backup(newPass: true);
+    }
+  }
+
+  Future<void> _backup({bool newPass = false}) async {
+    var pass = newPass ? null : await DriveAuto.savedPass();
+    if (pass == null || pass.length < _kBackupPassMin) {
       pass = await _askPass(confirm: true);
     }
     if (pass == null || !mounted) return;
+    // طريق "نسيت الباسورد": لو التلقائي شغّال، الباسورد الجديدة تبقى هي المخزّنة،
+    // وإلا النسخ الجاية هتتشفّر بالقديمة اللي اتنسيت.
+    if (newPass && DriveAuto.freq(ref.read(appProvider)) != 'off') {
+      await DriveAuto.savePass(pass);
+    }
     setState(() => _busy = true);
     try {
       final d = ref.read(appProvider);
@@ -261,6 +478,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       await DriveSync.upload(name, enc);
       ref.read(appProvider.notifier).setRest('lastBackup', isoDay(DateTime.now()));
       await _reload();
+      await _refreshPassFlag();
       if (mounted) _toast(_s('اتحفظت النسخة على درايف', 'Backup saved to Drive'));
     } catch (_) {
       if (mounted) _toast(_s('فشل رفع النسخة', 'Backup upload failed'));
@@ -298,6 +516,36 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
 
   /// مسح نسخة من درايف: لازم كلمة السر الحقيقية للنسخة دي الأول.
   /// بنحمّل الملف وبنحاول نفكّه؛ لو الكلمة غلط مفيش حذف خالص.
+  /// ضغطة على صف نسخة بتفتح شيت بأكشنين واضحين: استرجاع أو حذف.
+  /// مفيش إيماءات مخفية - السحب مش موجود وكل أكشن مكتوب باسمه.
+  Future<void> _fileActions(DriveFile f) async {
+    final a = AppScope.of(context);
+    final act = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        title: Text('${_day(f.modified)} • ${(f.size / 1024).ceil()} KB'),
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(ctx, 'restore'),
+            child: Text(_s('استرجاع النسخة دي', 'Restore this backup')),
+          ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, 'delete'),
+            child: Text(_s('حذف النسخة دي', 'Delete this backup')),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(a.tr.t('cancel')),
+        ),
+      ),
+    );
+    if (!mounted || act == null) return;
+    if (act == 'restore') await _restore(f);
+    if (act == 'delete') await _delete(f);
+  }
+
   Future<void> _delete(DriveFile f) async {
     final pass = await _askPass(
       confirm: false,
@@ -470,6 +718,53 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     );
   }
 
+  /// سطر توضيحي هادي تحت صف في كارت الإعدادات.
+  Widget _underRow(AppScope a, String text) {
+    final p = a.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child:
+            Text(text, style: TextStyle(fontSize: 12, color: p.mut, height: 1.5)),
+      ),
+    );
+  }
+
+  /// صف مفتاح "النسخ على بيانات الموبايل" - نفس ستايل صفوف الكارت.
+  Widget _cellRow(AppScope a, AppData d) {
+    final p = a.pal;
+    final on = d.rest['driveCell'] == '1';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(_s('النسخ على بيانات الموبايل', 'Back up over mobile data'),
+                style: TextStyle(
+                    fontSize: 15.5, fontWeight: FontWeight.w600, color: p.text)),
+          ),
+          CupertinoSwitch(
+            value: on,
+            onChanged: _busy ? null : (v) => _setCell(v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// تقليب المفتاح: خزّن الاختيار وأعد تسجيل مهمة الخلفية بالقيد الجديد.
+  Future<void> _setCell(bool v) async {
+    await DriveAuto.setCellAllowed(ref.read(appProvider.notifier), v);
+    if (mounted) {
+      _toast(v
+          ? _s('النسخ التلقائي هيشتغل على الواي فاي وبيانات الموبايل',
+              'Automatic backups will use Wi-Fi and mobile data')
+          : _s('النسخ التلقائي هيشتغل على الواي فاي بس',
+              'Automatic backups will use Wi-Fi only'));
+    }
+  }
+
   /// قايمة التكرار زي واتساب: مقفول / كل يوم / كل أسبوع / كل شهر
   Future<void> _pickFreq() async {
     final cur = DriveAuto.freq(ref.read(appProvider));
@@ -541,11 +836,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       n.setRest('driveAuto', 'off');
       await DriveAuto.syncSchedule(ref.read(appProvider));
       await _checkBattery();
+      await _refreshPassFlag();
       if (mounted) _toast(_s('النسخ التلقائي اتقفل', 'Automatic backup is off'));
       return;
     }
     var pass = await DriveAuto.savedPass();
-    if (pass == null || pass.length < 6) {
+    if (pass == null || pass.length < _kBackupPassMin) {
       final p = await _askPass(
         confirm: true,
         note: _s(
@@ -566,6 +862,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     n.setRest('driveAuto', f);
     await DriveAuto.syncSchedule(ref.read(appProvider));
     await _checkBattery();
+    await _refreshPassFlag();
     if (mounted) _toast(_s('النسخ التلقائي اتفعّل', 'Automatic backup is on'));
     setState(() => _busy = true);
     try {
@@ -604,6 +901,29 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                       _s('بيترفع نسخة على درايف...', 'Uploading backup to Drive...'),
                 ),
               ),
+              if (_email != null) ...[
+                const SizedBox(height: 4),
+                Center(
+                  child: Text(
+                      newest == null
+                          ? _s('مفيش نسخة محفوظة لسه', 'No backup saved yet')
+                          : _s('نسختك محفوظة', 'Your backup is saved'),
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: p.text)),
+                ),
+                const SizedBox(height: 2),
+                Center(
+                  child: Text(
+                      newest == null
+                          ? _s('اعمل نسخة تحمي بياناتك لو الجهاز ضاع أو اتبدّل',
+                              'Make a backup so your data survives a lost or new phone')
+                          : '${_s('آخر نسخة', 'Last backup')}: ${_day(newest.modified)} · ${(newest.size / 1024).ceil()} KB',
+                      style: TextStyle(fontSize: 12.5, color: p.mut)),
+                ),
+                const SizedBox(height: 6),
+              ],
               if (_email == null)
                 IosCard(
                   child: Column(
@@ -622,30 +942,36 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               else ...[
                 IosCard(
                   child: Column(
+                    children: [
+                      _settingRow(a, _s('النسخ السحابي', 'Cloud backup'),
+                          _s('مفعّل · جوجل', 'On · Google'), null),
+                      _underRow(a, _s('نسخة من بياناتك بتتخزّن في مساحة خاصة بالتطبيق على جوجل درايف.',
+                          'A copy of your data, stored in a private app-only space on Google Drive.')),
+                      Divider(height: 1, color: p.line),
+                      _settingRow(a, _s('الحساب', 'Account'), _email ?? '', null),
+                      Divider(height: 1, color: p.line),
+                      _settingRow(a, _s('النسخ التلقائي', 'Automatic backup'),
+                          _freqLabel(freq), _pickFreq),
+                      _underRow(a, _s('بياخد نسخة لوحده بالتكرار اللي تختاره، حتى والتطبيق مقفول.',
+                          'Takes a backup on the schedule you pick, even while the app is closed.')),
+                      Divider(height: 1, color: p.line),
+                      _cellRow(a, d),
+                      _underRow(a, _s('لو مقفولة، النسخ التلقائي على الواي فاي بس.',
+                          'Off means automatic backups use Wi-Fi only.')),
+                    ],
+                  ),
+                ),
+                IosCard(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(_s('آخر نسخة', 'Last backup'),
-                                style: TextStyle(fontSize: 13, color: p.mut)),
-                          ),
-                          Text(
-                              newest == null
-                                  ? _s('مفيش نسخة', 'None yet')
-                                  : '${_day(newest.modified)} · ${(newest.size / 1024).ceil()} KB',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, color: p.text)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
                             child: Text(_s('التشفير', 'Encryption'),
                                 style: TextStyle(fontSize: 13, color: p.mut)),
                           ),
-                          Text(_s('AES-256 بكلمة سر', 'AES-256, password'),
+                          Text(_s('بكلمة سر من اختيارك', 'With a password you choose'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, color: p.text)),
                         ],
@@ -669,6 +995,24 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                           _s('النسخة بتتشفّر على جهازك قبل ما تترفع، وجودل مش بيشوف المحتوى.',
                               'The backup is encrypted on your device before upload; Google cannot read it.'),
                           style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
+                      const SizedBox(height: 6),
+                      Text(
+                          _s('النسخة مشفّرة بكلمة سر من اختيارك. لو مفعّل النسخ التلقائي، البرنامج بيحفظها على الجهاز عشان يشتغل لوحده — ولو لأ، بيسألك كل مرة.',
+                              'Backups are encrypted with a password you choose. With automatic backup on, it is saved on the device so it can run on its own - otherwise you are asked each time.'),
+                          style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
+                      if (_hasPass) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                            _s('النسخة الجديدة هتتشفّر بالباسورد المحفوظة على جهازك.',
+                                'The new backup will be encrypted with the password saved on this device.'),
+                            style: TextStyle(
+                                fontSize: 12, color: p.mut, height: 1.6)),
+                      ],
+                      const SizedBox(height: 6),
+                      Text(
+                          _s('لو نسيت الباسورد، دوس "نسيت الباسورد؟" في ديايلوج الباسورد - والنسخ القديمة مش بتتفتح من غيرها.',
+                              'Forgot it? The "Forgot password?" button in the password dialog explains it - old backups cannot be opened without it.'),
+                          style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
                       const SizedBox(height: 12),
                       _btn(a, _s('ارفع نسخة دلوقتي', 'Back up now'), _backup, primary: true),
                       if (_busy)
@@ -676,16 +1020,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                           padding: EdgeInsets.only(bottom: 10),
                           child: Center(child: CupertinoActivityIndicator()),
                         ),
-                    ],
-                  ),
-                ),
-                IosCard(
-                  child: Column(
-                    children: [
-                      _settingRow(a, _s('النسخ التلقائي', 'Automatic backup'),
-                          _freqLabel(freq), _pickFreq),
-                      Divider(height: 1, color: p.line),
-                      _settingRow(a, _s('الحساب', 'Account'), _email ?? '', null),
                     ],
                   ),
                 ),
@@ -705,34 +1039,36 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     child: Text(_s('مفيش نسخ على درايف', 'No backups on Drive'),
                         textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
                   ),
-                for (final f in _files)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: iosSurfaceOf(p),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('${_day(f.modified)} • ${(f.size / 1024).ceil()} KB',
-                              style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                if (_files.isNotEmpty)
+                  IosGroup(
+                    rows: [
+                      for (final f in _files)
+                        IosRow(
+                          icon: CupertinoIcons.cloud_fill,
+                          color: a.acc[0],
+                          label: _day(f.modified),
+                          value: '${(f.size / 1024).ceil()} KB',
+                          onTap: _busy ? null : () => _fileActions(f),
                         ),
-                        IconButton(
-                          tooltip: _s('حذف', 'Delete'),
-                          icon: Icon(CupertinoIcons.trash, size: 20, color: Sem.exp),
-                          onPressed: _busy ? null : () => _delete(f),
-                        ),
-                        TextButton(
-                          onPressed: _busy ? null : () => _restore(f),
-                          child: Text(_s('استرجاع', 'Restore')),
-                        ),
-                      ],
+                    ],
+                  ),
+                const SizedBox(height: 10),
+                if (freq != 'off')
+                  Center(
+                    child: TextButton(
+                      onPressed: _busy ? null : () => _setFreq('off'),
+                      child: Text(
+                          _s('قفل النسخ التلقائي', 'Turn automatic backups off'),
+                          style: TextStyle(color: Sem.exp, fontSize: 15)),
                     ),
                   ),
-                const SizedBox(height: 6),
-                _btn(a, _s('تسجيل الخروج', 'Sign out'), _signOut),
+                Center(
+                  child: TextButton(
+                    onPressed: _busy ? null : _signOut,
+                    child: Text(_s('تسجيل الخروج', 'Sign out'),
+                        style: TextStyle(color: Sem.exp, fontSize: 15)),
+                  ),
+                ),
               ],
             ],
           ),
@@ -895,6 +1231,40 @@ class _CloudArcPainter extends CustomPainter {
       old.t != t || old.a != a || old.b != b;
 }
 
+/// أقل طول مسموح لكلمة سر النسخة. القاعدة دي هي الوحيدة المفعّلة حاليًا.
+const int _kBackupPassMin = 6;
+
+/// شروط كلمة سر النسخة في مكان واحد بس.
+/// بيرجع اسم المشكلة ('short' / 'mismatch') أو null لو كل حاجة تمام.
+/// لو المستخدم وافق على شرط "حروف وأرقام" لاحقًا، هيتحط هنا كشرط واحد:
+///   if (!RegExp(r'^(?=.*?[A-Za-z\u0600-\u06FF])(?=.*?\d)').hasMatch(p)) return 'mix';
+/// (النطاق \u0600-\u06FF عشان يقبل الحروف العربية كمان).
+String? _backupPassIssue(String p, {bool confirm = false, String again = ''}) {
+  if (p.length < _kBackupPassMin) return 'short';
+  if (confirm && p != again) return 'mismatch';
+  return null;
+}
+
+/// مقياس قوة كلمة السر: 0 فاضي (مفيش شريط)، 1 ضعيف، 2 متوسط، 3 قوي.
+/// طول + تنوّع الأحرف بس - مفيش قاموس ولا مكتبة، ومبيمنعش أي كلمة.
+int _passStrength(String p) {
+  if (p.isEmpty) return 0;
+  var kinds = 0;
+  if (p.contains(RegExp(r'[a-z]'))) kinds++;
+  if (p.contains(RegExp(r'[A-Z]'))) kinds++;
+  if (p.contains(RegExp(r'[0-9٠-٩]'))) kinds++;
+  if (p.contains(RegExp(r'[ء-ي]'))) kinds++;
+  if (p.contains(RegExp(r'[^\sa-zA-Z0-9٠-٩ء-ي]'))) kinds++;
+  var score = 0;
+  if (p.length >= _kBackupPassMin) score++;
+  if (p.length >= 10) score++;
+  if (kinds >= 2) score++;
+  if (kinds >= 3) score++;
+  if (score <= 1) return 1;
+  if (score <= 3) return 2;
+  return 3;
+}
+
 /// حقل كلمة سر بشكل iOS: زرار عين على الشمال يبيّن/يخفي اللي بتكتبه.
 /// شغّال بنفس الشكل على أندرويد وعلى iOS.
 class _PassField extends StatefulWidget {
@@ -903,12 +1273,14 @@ class _PassField extends StatefulWidget {
   final Color textColor;
   final Color iconColor;
   final bool autofocus;
+  final FocusNode? focusNode;
   const _PassField({
     required this.controller,
     required this.hint,
     required this.textColor,
     required this.iconColor,
     this.autofocus = false,
+    this.focusNode,
   });
 
   @override
@@ -924,6 +1296,7 @@ class _PassFieldState extends State<_PassField> {
       controller: widget.controller,
       obscureText: !_show,
       autofocus: widget.autofocus,
+      focusNode: widget.focusNode,
       autocorrect: false,
       enableSuggestions: false,
       style: TextStyle(color: widget.textColor),

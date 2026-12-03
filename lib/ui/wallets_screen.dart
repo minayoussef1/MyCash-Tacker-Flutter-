@@ -10,6 +10,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
+import 'wheel_pickers.dart';
 import 'wallet_accounts.dart';
 import 'widgets.dart';
 
@@ -350,11 +351,11 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
         const SizedBox(height: 10),
         GestureDetector(
           onTap: () async {
-            final r = await showDatePicker(
-              context: context,
-              initialDate: _date,
-              firstDate: DateTime(2000),
-              lastDate: DateTime(2100),
+            final r = await pickDateWheel(
+              context,
+              initial: _date,
+              first: DateTime(2000),
+              last: DateTime(2100),
             );
             if (r != null) setState(() => _date = r);
           },

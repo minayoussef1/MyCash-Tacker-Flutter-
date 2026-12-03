@@ -8,6 +8,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
+import 'wheel_pickers.dart';
 import 'widgets.dart';
 
 void openReminders(BuildContext c) => Navigator.of(c)
@@ -215,7 +216,7 @@ class RemindersScreen extends ConsumerWidget {
                             final init = TimeOfDay(
                                 hour: int.tryParse(tp[0]) ?? 21,
                                 minute: int.tryParse(tp.length > 1 ? tp[1] : '') ?? 0);
-                            final x = await showTimePicker(context: context, initialTime: init);
+                            final x = await pickTimeWheel(context, initial: init);
                             if (x != null) {
                               put(r.copy(
                                   time:

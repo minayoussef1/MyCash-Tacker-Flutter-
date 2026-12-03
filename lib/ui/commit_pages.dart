@@ -1,4 +1,5 @@
 import 'ios_list.dart';
+import 'wheel_pickers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -147,7 +148,8 @@ class FixedCard extends ConsumerWidget {
                   Text('${fmtNum(s.total.round())} $cur'.trim(),
                       style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.text)),
                   if (s.pct != null)
-                    Text(t('fixed_pct').replaceFirst('{p}', '${s.pct}'),
+                    // s.pct property عامة فمش بتتضيق تلقائي — الـ if فوق ضامن إنها موجودة
+                    Text(t('fixed_pct').replaceFirst('{p}', d2a(s.pct!)),
                         style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
                 ],
               ),
@@ -237,7 +239,7 @@ class SubsPage extends ConsumerWidget {
             bare: true,
             frontInset: 8,
             bandRadius: 16,
-            moreLabel: t('n_more').replaceFirst('{n}', '${subs.length - 1}'),
+            moreLabel: t('n_more').replaceFirst('{n}', d2a(subs.length - 1)),
             rows: [
           for (final s in subs)
             _box(
@@ -382,11 +384,11 @@ class _SubFormState extends ConsumerState<SubForm> {
         const SizedBox(height: 10),
         GestureDetector(
           onTap: () async {
-            final r = await showDatePicker(
-              context: context,
-              initialDate: _next,
-              firstDate: DateTime(2000),
-              lastDate: DateTime(2100),
+            final r = await pickDateWheel(
+              context,
+              initial: _next,
+              first: DateTime(2000),
+              last: DateTime(2100),
             );
             if (r != null) setState(() => _next = r);
           },
@@ -467,7 +469,7 @@ class SubsAlert extends ConsumerWidget {
                                   ? t('sub_renew_today')
                                   : o.$2 == 1
                                       ? t('sub_renew_tom')
-                                      : t('sub_renew_in').replaceFirst('{n}', '${o.$2}'),
+                                      : t('sub_renew_in').replaceFirst('{n}', d2a(o.$2)),
                           style: TextStyle(fontSize: 12, color: p.mut),
                         ),
                       ],
@@ -563,7 +565,7 @@ class RecPage extends ConsumerWidget {
                       Text(
                           _daysOf(r.extra['days']).isNotEmpty
                               ? '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_daysOf(r.extra['days']), a.tr.lang))} • ${catLabel(r.cat)}'
-                              : '${t('rec_day_line').replaceFirst('{d}', '${r.day}')} • ${catLabel(r.cat)}',
+                              : '${t('rec_day_line').replaceFirst('{d}', d2a(r.day))} • ${catLabel(r.cat)}',
                           style: TextStyle(fontSize: 12, color: p.mut)),
                     ],
                   ),
@@ -891,7 +893,7 @@ class GamPage extends ConsumerWidget {
           bare: true,
           frontInset: 8,
           bandRadius: 16,
-          moreLabel: t('n_more').replaceFirst('{n}', '${gams.length - 1}'),
+          moreLabel: t('n_more').replaceFirst('{n}', d2a(gams.length - 1)),
           rows: [
         for (final g in gams)
           () {
@@ -943,7 +945,7 @@ class GamPage extends ConsumerWidget {
                   line(t('gam_amt'),
                       '${fmtNum(g.pay)} $cur${g.hands > 1 ? ' (${g.hands} ${t('gam_hands_unit')})' : ''}'),
                   line(t('gam_your_turn'),
-                      '${t('gam_month_unit')} ${g.turn} • ${monthLabel(turnYm, lang)}'),
+                      '${t('gam_month_unit')} ${d2a(g.turn)} • ${monthLabel(turnYm, lang)}'),
                   line(t('gam_you_get'), '${fmtNum(g.pool)} $cur${got ? ' ✅' : ''}', c: Sem.inc),
                   line(t('gam_remaining'), '${fmtNum(left)} $cur'),
                   if (!started && ms.isNotEmpty)
@@ -1059,11 +1061,11 @@ class _GamFormState extends ConsumerState<_GamForm> {
         const SizedBox(height: 10),
         GestureDetector(
           onTap: () async {
-            final r = await showDatePicker(
-              context: context,
-              initialDate: _start,
-              firstDate: DateTime(2000),
-              lastDate: DateTime(2100),
+            final r = await pickDateWheel(
+              context,
+              initial: _start,
+              first: DateTime(2000),
+              last: DateTime(2100),
             );
             if (r != null) setState(() => _start = DateTime(r.year, r.month, 1));
           },

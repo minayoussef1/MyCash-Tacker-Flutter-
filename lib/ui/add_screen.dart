@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart';
 
+import 'wheel_pickers.dart';
+
 import '../core/logic/debt_logic.dart';
 import '../core/logic/entry_logic.dart';
 import '../core/logic/finance.dart';
@@ -227,21 +229,21 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
   // ---------- تواريخ ----------
   Future<void> _pickDate() async {
-    final r = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+    final r = await pickDateWheel(
+      context,
+      initial: _date,
+      first: DateTime(2000),
+      last: DateTime(2100),
     );
     if (r != null) setState(() => _date = _day(r));
   }
 
   Future<void> _pickDue() async {
-    final r = await showDatePicker(
-      context: context,
-      initialDate: _due ?? _date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+    final r = await pickDateWheel(
+      context,
+      initial: _due ?? _date,
+      first: DateTime(2000),
+      last: DateTime(2100),
     );
     if (r != null) setState(() => _due = _day(r));
   }
@@ -642,7 +644,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                                           fontWeight: FontWeight.w600,
                                           color: sel ? Colors.white70 : p.mut)),
                                   const SizedBox(height: 2),
-                                  Text('${day.day}',
+                                  Text(d2a(day.day),
                                       style: TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.w800,

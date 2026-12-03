@@ -153,7 +153,7 @@ class HomeScreen extends ConsumerWidget {
     final heroGrad = parseCssGradient(prefs.heroCol);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
       children: staggerList([
         Row(
           children: [
@@ -209,7 +209,7 @@ class HomeScreen extends ConsumerWidget {
                   ],
             debtsText: (!s.hide && debtOut > 0) ? '${t('hero_debts')} ${fmtNum(debtOut.round())}' : null,
             pct: pct,
-            pctLabel: sm.income > 0 ? t('spent_of').replaceFirst('{p}', '$pct') : null,
+            pctLabel: sm.income > 0 ? t('spent_of').replaceFirst('{p}', d2a(pct)) : null,
             gradient: heroGrad,
             showPill: prefs.heroShows('pill'),
             showWave: prefs.heroShows('wave'),

@@ -1,3 +1,5 @@
+import '../util/format.dart';
+
 /// أسماء الأيام والشهور في كل لغة، عشان كل الشاشات تعرضها بنفس الشكل.
 /// أي لغة مش موجودة بترجع إنجليزي.
 const Map<String, List<String>> wdLong = {
@@ -48,15 +50,15 @@ List<String> monthNames(String lang, {bool short = false}) =>
 
 /// التاريخ الطويل. الصيني والياباني بالأرقام، والباقي بنفس شكل العربي/الإنجليزي.
 String longDateIn(DateTime d, String lang) {
-  if (lang == 'zh' || lang == 'ja') return '${d.year}年${d.month}月${d.day}日';
+  if (lang == 'zh' || lang == 'ja') return d2a('${d.year}年${d.month}月${d.day}日');
   final wd = wdNames(lang)[d.weekday - 1];
   final mo = monthNames(lang)[d.month - 1];
-  return lang == 'ar' ? '$wd ${d.day} $mo ${d.year}' : '$wd, $mo ${d.day}, ${d.year}';
+  return d2a(lang == 'ar' ? '$wd ${d.day} $mo ${d.year}' : '$wd, $mo ${d.day}, ${d.year}');
 }
 
 /// شهر + سنة (سنة ممكن تكون نص أو رقم).
 String monthYearIn(int month, Object year, String lang) {
   final m = month <= 0 ? 1 : (month > 12 ? 12 : month);
-  if (lang == 'zh' || lang == 'ja') return '${year}年${m}月';
-  return '${monthNames(lang)[m - 1]} $year';
+  if (lang == 'zh' || lang == 'ja') return d2a('${year}年${m}月');
+  return d2a('${monthNames(lang)[m - 1]} $year');
 }

@@ -1,8 +1,8 @@
-// الدوك نسخة v6.2 — نفس شكل v6 بفلتر واحد بس:
+// الدوك نسخة v6.3 — من غير BackdropFilter خالص (تعبئة شبه معتمة تستر اللي تحت الشريط):
 //  - فقاعة الاختيار ودايرة + بقوا من غير BackdropFilter (كانوا snapshot كامل
 //    للباكدروب كل فريم، والبلور مش باين أصلاً تحت تعبئة شبه معتمة).
-//  - الشريط: blur واحد + مصفوفة لون واحدة (saturate × brightness) بدل اتنين.
-//  - وقت السكرول بنطفي بلور الشريط خالص وبنرجع التعبئة السادة.
+//  - الشريط من غير BackdropFilter خالص: تعبئة شبه معتمة (.92) تستر اللي تحتها
+//    من غير أي blur في runtime (صفر تكلفة وقت السكرول).
 //  - الشادر (shaders/dock_wave.frag) لسه موجود في الريبو لكن مش مستخدم هنا.
 //
 // الدوك نسخة v6 — مطابق لنسخة الـ HTML اللي في index.html:
@@ -17,20 +17,18 @@
 // بندعمه اختياريًا بشادر شظية (shaders/dock_wave.frag) لو المشروع ضافه في
 // pubspec؛ ولو مش موجود بيرجع للبلور والتشبّع عادي.
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../core/theme/display_prefs.dart';
 
 import '../core/models/models.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/sic_data.dart';
-
-/// fallback لما الشاشة ما تبعتش ValueListenable
-final ValueNotifier<bool> _kNotScrolling = ValueNotifier<bool>(false);
 
 /// منحنى حركة الفقاعة زي الـ CSS: cubic-bezier(.34, 1.4, .5, 1)
 const Cubic _moveCurve = Cubic(0.34, 1.4, 0.5, 1);
@@ -91,7 +89,7 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
   }
 
   void _pop() {
-    if (!mounted) return;
+    if (!mounted || noAnim) return;
     _liquid.forward(from: 0);
   }
 
@@ -146,7 +144,6 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                     height: _barH,
                     child: _BarShell(
                       radius: _radius,
-                      scrolling: widget.scrolling,
                       perf: perf,
                       dark: dark,
                       pal: p,
@@ -201,10 +198,8 @@ class _BarShell extends StatelessWidget {
   final bool dark;
   final Pal pal;
   final Widget glass, bubble, tabs;
-  final ValueListenable<bool>? scrolling;
   const _BarShell({
     required this.radius,
-    required this.scrolling,
     required this.perf,
     required this.dark,
     required this.pal,
@@ -215,7 +210,6 @@ class _BarShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glassy = perf != Perf.low;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -238,15 +232,7 @@ class _BarShell extends StatelessWidget {
           child: RepaintBoundary(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
-              child: ValueListenableBuilder<bool>(
-                valueListenable: scrolling ?? _kNotScrolling,
-                builder: (context, moving, child) {
-                  // وانت بتسحب: مفيش snapshot للباكدروب، التعبئة السادة بس
-                  if (!glassy || moving) return child!;
-                  return BackdropFilter(filter: _barFilter(perf), child: child!);
-                },
-                child: glass,
-              ),
+              child: glass,
             ),
           ),
         ),
@@ -270,12 +256,9 @@ class _GlassBar extends StatelessWidget {
     // التعبئة: مرتفعة عشان صفوف الليست ما تبانش من ورا الشريط
     final base = switch (perf) {
       Perf.low => dark ? const Color(0xFF1C1C1F) : Colors.white,
-      Perf.mid => dark
-          ? const Color(0xFF1C1C1F).withValues(alpha: .90)
-          : Colors.white.withValues(alpha: .94),
-      Perf.high => dark
-          ? const Color(0xFF1C1C1F).withValues(alpha: .78)
-          : Colors.white.withValues(alpha: .84),
+      _ => dark
+          ? const Color(0xFF1C1C1F).withValues(alpha: .92)
+          : Colors.white.withValues(alpha: .92),
     };
     final rim = dark
         ? Colors.white.withValues(alpha: perf == Perf.low ? .16 : .30)
@@ -398,14 +381,14 @@ class _SlotState extends State<_Slot> {
       onTapUp: (_) => setState(() => _down = false),
       onTapCancel: () => setState(() => _down = false),
       child: AnimatedScale(
-        scale: _down ? 0.94 : 1.0,
+        scale: _down && !noAnim ? 0.94 : 1.0,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedScale(
-              scale: on ? 1.12 : 1.0,
+              scale: on && !noAnim ? 1.12 : 1.0,
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOut,
               child: _icon(on, c),
@@ -586,7 +569,7 @@ class _PlusCircleState extends State<_PlusCircle> {
       onTapUp: (_) => setState(() => _down = false),
       onTapCancel: () => setState(() => _down = false),
       child: AnimatedScale(
-        scale: _down ? 0.93 : 1.0,
+        scale: _down && !noAnim ? 0.93 : 1.0,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: Stack(
@@ -640,25 +623,6 @@ class _PlusCircleState extends State<_PlusCircle> {
   }
 }
 
-/// فلتر زجاج الشريط: blur ثم saturate ثم brightness (نفس ترتيب الـ CSS)
-ui.ImageFilter _barFilter(Perf perf) {
-  final high = perf == Perf.high;
-  final sigma = high ? 10.0 : 6.0;
-  return ui.ImageFilter.compose(
-    outer: ui.ColorFilter.matrix(_glassMatrix(high ? 2.1 : 1.7, high ? 1.08 : 1.04)),
-    inner: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-  );
-}
-
-/// saturate ثم brightness في مصفوفة واحدة — pass واحد بدل اتنين
-List<double> _glassMatrix(double s, double b) {
-  final m = _saturate(s);
-  for (var i = 0; i < 15; i++) {
-    m[i] = m[i] * b;
-  }
-  return m;
-}
-
 /// نفس keyframes liquid: 1 -> 1.18/.86 -> .95/1.07 -> 1.03/.98 -> 1
 (double, double) _liquidScale(double v) {
   if (v <= 0) return (1, 1);
@@ -679,12 +643,3 @@ List<double> _glassMatrix(double s, double b) {
 }
 
 /// مصفوفة تشبّع زي saturate() في CSS
-List<double> _saturate(double s) {
-  const lumR = 0.213, lumG = 0.715, lumB = 0.072;
-  return <double>[
-    lumR * (1 - s) + s, lumG * (1 - s), lumB * (1 - s), 0, 0,
-    lumR * (1 - s), lumG * (1 - s) + s, lumB * (1 - s), 0, 0,
-    lumR * (1 - s), lumG * (1 - s), lumB * (1 - s) + s, 0, 0,
-    0, 0, 0, 1, 0,
-  ];
-}

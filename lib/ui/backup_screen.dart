@@ -34,12 +34,12 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
   final cur = ref.read(appProvider);
   final hasLocal = cur.tx.isNotEmpty;
   final head = backupDate == null
-      ? t('bk_confirm_nodt').replaceFirst('{b}', '${incoming.tx.length}')
+      ? t('bk_confirm_nodt').replaceFirst('{b}', d2a(incoming.tx.length))
       : t('bk_confirm_dt')
           .replaceFirst('{dt}', isoDay(backupDate.toLocal()))
-          .replaceFirst('{b}', '${incoming.tx.length}');
+          .replaceFirst('{b}', d2a(incoming.tx.length));
   final tail = hasLocal
-      ? t('bk_confirm_warn').replaceFirst('{a}', '${cur.tx.length}')
+      ? t('bk_confirm_warn').replaceFirst('{a}', d2a(cur.tx.length))
       : t('bk_confirm_empty');
   final ok = await showDialog<bool>(
     context: context,
@@ -221,8 +221,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   children: [
                     Text(
                       t('bk_summary')
-                          .replaceFirst('{t}', '${d.tx.length}')
-                          .replaceFirst('{w}', '${d.wallets.length}'),
+                          .replaceFirst('{t}', d2a(d.tx.length))
+                          .replaceFirst('{w}', d2a(d.wallets.length)),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.text),
                     ),
                     const SizedBox(height: 4),

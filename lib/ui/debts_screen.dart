@@ -229,7 +229,7 @@ class DebtsScreen extends ConsumerWidget {
                 bare: true,
                 frontInset: 8,
                 bandRadius: 16,
-                moreLabel: t('n_more').replaceFirst('{n}', '${l.length - 1}'),
+                moreLabel: t('n_more').replaceFirst('{n}', d2a(l.length - 1)),
                 rows: [
               for (final it in l)
                 _OpenRow(

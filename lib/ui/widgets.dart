@@ -13,7 +13,9 @@ class PageBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    if (!p.glassy) return ColoredBox(color: p.page, child: child);
+    // Perf.low (مفتاح إيقاف التمويه): خلفية مسطحة تمامًا — من غير ما نرسم
+    // ولا نعمل layout لأي من طبقات التدرج أصلًا
+    if (!p.glassy || a.perf == Perf.low) return ColoredBox(color: p.page, child: child);
     return Stack(
       fit: StackFit.expand,
       children: [
