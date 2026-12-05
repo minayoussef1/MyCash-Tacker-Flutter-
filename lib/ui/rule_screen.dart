@@ -92,7 +92,7 @@ class _RulePageState extends ConsumerState<RulePage> {
     ];
     final inc = sumsOf(month).income;
     final sal = CommitData.from(d.rest).recs.where((r) => r.id == 'salary').toList();
-    final salAmt = sal.isEmpty ? 0 : sal.first.amt;
+    final salAmt = sal.isEmpty ? 0 : monthlyOf(sal.first);
     return salAmt > inc ? salAmt : inc;
   }
 

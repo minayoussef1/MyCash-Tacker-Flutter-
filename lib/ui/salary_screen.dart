@@ -1,12 +1,15 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/i18n/names.dart';
 import '../core/logic/commit_logic.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
 import 'ios_list.dart';
+import 'wheel_pickers.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
 
@@ -25,6 +28,38 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   late final TextEditingController _amt;
   late final TextEditingController _day;
   late bool _on;
+  String _freq = 'm'; // m شهري، b كل أسبوعين، w أسبوعي
+  int _wd = 5; // 1 = الاتنين ... 7 = الحد (الافتراضي الجمعة)
+  late DateTime _first; // أول/أقرب يوم قبض للأسبوعين
+  String _firstInit = '';
+
+  static DateTime _today() {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  static DateTime _nextWd(int wd, DateTime from) {
+    var d = DateTime(from.year, from.month, from.day);
+    while (d.weekday != wd) {
+      d = DateTime(d.year, d.month, d.day + 1);
+    }
+    return d;
+  }
+
+  /// بيرجع التاريخ لأول يوم قبض مش قبل النهارده، بنفس إيقاع الأسبوعين
+  static DateTime _align(DateTime d) {
+    final t = _today();
+    var x = DateTime(d.year, d.month, d.day);
+    while (x.isBefore(t)) {
+      x = DateTime(x.year, x.month, x.day + 14);
+    }
+    return x;
+  }
+
+  static String freqOf(RecItem? r) {
+    final f = r?.extra['freq'];
+    return f == 'w' || f == 'b' ? '$f' : 'm';
+  }
 
   RecItem? _existing() {
     for (final r in CommitData.from(ref.read(appProvider).rest).recs) {
@@ -40,7 +75,23 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     _on = s != null;
     _amt = TextEditingController(
         text: s == null ? '' : '${s.amt == s.amt.truncate() ? s.amt.toInt() : s.amt}');
-    _day = TextEditingController(text: s == null ? '' : '${s.day}');
+    _day = TextEditingController(
+        text: s == null || freqOf(s) != 'm' ? '' : '${s.day}');
+    _freq = freqOf(s);
+    _first = _nextWd(_wd, _today());
+    if (s != null && _freq != 'm') {
+      _wd = s.day >= 1 && s.day <= 7 ? s.day : _wd;
+      if (_freq == 'b') {
+        final last = DateTime.tryParse('${s.extra['lastDay'] ?? ''}');
+        final from = DateTime.tryParse('${s.extra['from'] ?? ''}');
+        final base = last != null
+            ? DateTime(last.year, last.month, last.day + 14)
+            : from;
+        _first = base == null ? _first : _align(base);
+        _wd = _first.weekday;
+      }
+    }
+    _firstInit = isoDay(_first);
   }
 
   @override
@@ -61,94 +112,344 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       return;
     }
     final amt = parseAmount(_amt.text);
-    final day = parseAmount(_day.text)?.toInt() ?? 0;
-    if (amt == null || amt <= 0 || day < 1 || day > 31) {
+    if (amt == null || amt <= 0) {
       toast(context, t('fill_all'));
       return;
     }
-    if (ex != null) {
-      n.updateRec('salary', amt, day, false);
+    if (_freq == 'm') {
+      final day = parseAmount(_day.text)?.toInt() ?? 0;
+      if (day < 1 || day > 31) {
+        toast(context, t('fill_all'));
+        return;
+      }
+      if (ex != null && freqOf(ex) == 'm') {
+        n.updateRec('salary', amt, day, false);
+      } else {
+        if (ex != null) n.delRec('salary');
+        final now = DateTime.now();
+        final nx = day > now.day ? now : DateTime(now.year, now.month + 1, 1);
+        n.addRec(RecItem('salary', 'income', 'مرتب', t('salary_name'), amt, day, ymOf(nx)));
+      }
     } else {
-      final now = DateTime.now();
-      final nx = day > now.day ? now : DateTime(now.year, now.month + 1, 1);
-      n.addRec(RecItem('salary', 'income', 'مرتب', t('salary_name'), amt, day, ymOf(nx)));
+      final same = ex != null && freqOf(ex) == _freq;
+      final lastKept = same ? '${ex!.extra['lastDay'] ?? ''}' : '';
+      final Map<String, dynamic> extra;
+      if (_freq == 'w') {
+        final keep = same && ex!.day == _wd && lastKept.isNotEmpty;
+        extra = {
+          'freq': 'w',
+          'days': [_wd],
+          'from': keep ? '${ex!.extra['from'] ?? isoDay(_today())}' : isoDay(_today()),
+          'lastDay': keep ? lastKept : '',
+        };
+      } else {
+        final keep = same && isoDay(_first) == _firstInit && lastKept.isNotEmpty;
+        extra = {
+          'freq': 'b',
+          'every': 14,
+          'wd': _first.weekday,
+          'from': keep ? '${ex!.extra['from'] ?? isoDay(_first)}' : isoDay(_first),
+          'lastDay': keep ? lastKept : '',
+        };
+      }
+      if (ex != null) n.delRec('salary');
+      n.addRec(RecItem('salary', 'income', 'مرتب', t('salary_name'), amt,
+          _freq == 'w' ? _wd : _first.weekday, ymOf(DateTime.now()),
+          extra: extra));
     }
     Navigator.of(context).pop();
     toast(context, t('salary_saved'));
   }
 
-  InputDecoration _dec(AppScope a, String label) => InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: a.pal.mut),
-        filled: true,
-        fillColor: a.pal.inp,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: a.pal.line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: a.pal.line),
+  Widget _freqSwitch(AppScope a) {
+    final t = a.tr.t;
+    final p = a.pal;
+    Widget seg(String label, String v) {
+      final sel = _freq == v;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _freq = v),
+          child: Container(
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: sel ? iosSurfaceOf(p) : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                    color: p.text)),
+          ),
         ),
       );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        seg(t('sal_f_m'), 'm'),
+        seg(t('sal_f_b'), 'b'),
+        seg(t('sal_f_w'), 'w'),
+      ]),
+    );
+  }
+
+  Widget _wdChips(AppScope a) {
+    final p = a.pal;
+    final names = wdNames(a.tr.lang, short: true);
+    const order = [6, 7, 1, 2, 3, 4, 5];
+    final cur = _freq == 'w' ? _wd : _first.weekday;
+    return Row(
+      children: [
+        for (final wd in order)
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() {
+                _wd = wd;
+                _first = _nextWd(wd, _today());
+              }),
+              child: Container(
+                height: 38,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: cur == wd ? a.acc[0] : p.inp,
+                  borderRadius: BorderRadius.circular(10),
+                  border: cur == wd ? null : Border.all(color: p.line),
+                ),
+                child: Text(names[wd - 1],
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: cur == wd ? Colors.white : p.text)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// تاريخ الدفعة الجاية حسب الاختيار الحالي (null لو لسه ناقص بيان)
+  DateTime? _nextDate() {
+    if (_freq == 'w') return _nextWd(_wd, _today());
+    if (_freq == 'b') return _first;
+    final day = parseAmount(_day.text)?.toInt() ?? 0;
+    if (day < 1 || day > 31) return null;
+    final n = _today();
+    DateTime at(int yy, int mm) {
+      final dim = DateTime(yy, mm + 1, 0).day;
+      return DateTime(yy, mm, day < dim ? day : dim);
+    }
+    var d = at(n.year, n.month);
+    if (d.isBefore(n)) {
+      final nx = DateTime(n.year, n.month + 1, 1);
+      d = at(nx.year, nx.month);
+    }
+    return d;
+  }
+
+  /// كارت الملخص: "الدفعة الجاية" بتاريخها الكبير وكام يوم باقي
+  Widget _summary(AppScope a) {
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = _nextDate();
+    final days = d == null ? 0 : d.difference(_today()).inDays;
+    var sub = '';
+    if (d != null) {
+      sub = days == 0 ? t('sal_today') : t('sal_in_days').replaceFirst('{n}', d2a(days));
+      if (_freq == 'b') sub = '$sub - ${t('sal_then_b')}';
+      if (_freq == 'w') sub = '$sub - ${t('sal_then_w')}';
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t('sal_next_h'),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+          const SizedBox(height: 4),
+          Text(
+              d == null
+                  ? t('sal_set_hint')
+                  : '${wdNames(a.tr.lang)[d.weekday - 1]} ${d2a(isoDay(d))}',
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
+          if (sub.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(sub,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.acc[0])),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// صف إعدادات: العنوان على الجنب وقيمة على نفس السطر (ويدخل في الضغط لو في onTap)
+  Widget _kv(AppScope a, String label, Widget value, {VoidCallback? onTap, bool chevron = false}) {
+    final p = a.pal;
+    return PressHighlight(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            Text(label,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Align(alignment: AlignmentDirectional.centerEnd, child: value),
+            ),
+            if (chevron) ...[
+              const SizedBox(width: 6),
+              Icon(CupertinoIcons.chevron_back, size: 15, color: p.mut),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _field(AppScope a, TextEditingController c, String suffix, {bool decimal = false}) {
+    final p = a.pal;
+    return TextField(
+      controller: c,
+      onChanged: (_) => setState(() {}),
+      textAlign: TextAlign.end,
+      keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text),
+      decoration: InputDecoration(
+        border: InputBorder.none,
+        isCollapsed: true,
+        hintText: '0',
+        hintStyle: TextStyle(color: p.mut),
+        suffixText: suffix.isEmpty ? null : ' $suffix',
+        suffixStyle: TextStyle(fontSize: 15, color: p.mut),
+      ),
+    );
+  }
+
+  Future<void> _pickFirst() async {
+    final x = await pickDateWheel(context,
+        initial: _first, first: _today(), last: DateTime(_today().year + 2));
+    if (x != null) {
+      setState(() {
+        _first = _align(x);
+        _wd = _first.weekday;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
+    final lang = a.tr.lang;
+    final cur = ref.read(appProvider).settings.cur;
+    final amt = parseAmount(_amt.text) ?? 0;
+    Widget lbl(String x) => Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(x,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+          ),
+        );
+    final rows = <Widget>[
+      _kv(
+        a,
+        t('salary_enable'),
+        IosSwitch(value: _on, onChanged: (v) => setState(() => _on = v)),
+      ),
+    ];
+    if (_on) {
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(children: [
+          lbl(t('sal_freq')),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _freqSwitch(a)),
+        ]),
+      ));
+      rows.add(_kv(a, t(_freq == 'm' ? 'salary_amount' : 'sal_amt_pay'),
+          SizedBox(width: 150, child: _field(a, _amt, cur, decimal: true))));
+      if (_freq == 'm') {
+        rows.add(_kv(a, t('salary_day'), SizedBox(width: 90, child: _field(a, _day, ''))));
+      } else if (_freq == 'w') {
+        rows.add(Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(children: [
+            lbl(t('sal_wd')),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: _wdChips(a)),
+          ]),
+        ));
+      } else {
+        rows.add(_kv(
+          a,
+          t('sal_wd'),
+          Text(wdNames(lang)[_first.weekday - 1],
+              style: TextStyle(fontSize: 17, color: p.mut)),
+          onTap: _pickFirst,
+          chevron: true,
+        ));
+        rows.add(_kv(
+          a,
+          t('sal_first'),
+          Text(d2a(isoDay(_first)), style: TextStyle(fontSize: 17, color: p.mut)),
+          onTap: _pickFirst,
+          chevron: true,
+        ));
+      }
+    }
+    final foot = !_on
+        ? ''
+        : _freq == 'm'
+            ? t('sal_m_note')
+            : '${amt > 0 ? '${t('sal_equiv').replaceFirst('{a}', '${fmtNum((amt * (_freq == 'w' ? 52 : 26) / 12).round())} $cur'.trim())}. ' : ''}${t('sal_rule')}';
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+          child: Column(
             children: [
-              IosSubHeader(title: t('salary_title')),
-              IosCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(t('salary_enable'),
-                              style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                        ),
-                        IosSwitch(value: _on, onChanged: (v) => setState(() => _on = v)),
-                      ],
-                    ),
-                    if (_on) ...[
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _amt,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 18),
-                        decoration: _dec(a, t('salary_amount')),
+                    IosSubHeader(title: t('salary_title')),
+                    if (_on) _summary(a),
+                    IosGroup(rows: rows, dividerIndent: 14),
+                    if (foot.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                        child: Text(foot, style: TextStyle(fontSize: 12, color: p.mut)),
                       ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _day,
-                        keyboardType: TextInputType.number,
-                        style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 18),
-                        decoration: _dec(a, t('salary_day')),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    GestureDetector(
-                      onTap: _save,
-                      child: Container(
-                        height: 52,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: a.acc[0],
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(t('save'),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-                      ),
-                    ),
                   ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+                child: GestureDetector(
+                  onTap: _save,
+                  child: Container(
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: a.acc[0],
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(t('save'),
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                  ),
                 ),
               ),
             ],

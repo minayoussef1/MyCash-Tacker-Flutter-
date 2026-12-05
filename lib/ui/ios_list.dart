@@ -22,7 +22,8 @@ class IosGroup extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias, // عشان غسالة الضغط (172) ما تعدّيش الزوايا المدوّرة
       decoration: BoxDecoration(
-        color: dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92),
+        // (210) الداكن: رمادي iOS الصلب (secondarySystemGroupedBackground) بدل أبيض 8%
+        color: dark ? const Color(0xFF1C1C1E) : Colors.white.withValues(alpha: .92),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -156,7 +157,7 @@ class IosProfileRow extends StatelessWidget {
 
 /// لون سطح الكارت على طريقة iOS حسب الثيم: أبيض في الفاتح، وأبيض شفاف في الداكن
 Color iosSurfaceOf(Pal p) => p.text.computeLuminance() > 0.5
-    ? Colors.white.withValues(alpha: .08)
+    ? const Color(0xFF1C1C1E)
     : Colors.white.withValues(alpha: .92);
 
 /// كارت iOS مستدير بدون زجاج (بديل GlassCard)

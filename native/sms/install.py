@@ -130,7 +130,49 @@ def patch_activity(path):
     open(path, 'w', encoding='utf-8').write(t)
 
 
+def light_splash():
+    """(197) خلفية شاشة الفتح فاتحة بنفس خلفية الأيقونة بدل الأزرق.
+
+    بيشتغل بعد خطوة Brand assets في الـ workflow، فبيعدّل نتيجتها:
+    - splash_bg و ic_launcher_background بقوا #EDEEF3 (أندرويد 12 وأحدث)
+    - launch_background.xml تدرّج فاتح #FAFAFD إلى #D4D6DF مع اللوجو في النص (أقدم من 12)
+    أي مشكلة بيطبع تحذير ويكمّل، والبناء ما بيقفش.
+    """
+    try:
+        R = 'android/app/src/main/res'
+        cp = R + '/values/colors.xml'
+        if os.path.exists(cp):
+            t = open(cp, encoding='utf-8').read()
+            for name in ('splash_bg', 'ic_launcher_background'):
+                t = re.sub(r'(<color name="%s">)[^<]*(</color>)' % name, r'\g<1>#EDEEF3\g<2>', t)
+            open(cp, 'w', encoding='utf-8').write(t)
+            print('light splash: colors set')
+        launch = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <item>\n'
+            '        <shape android:shape="rectangle">\n'
+            '            <gradient android:startColor="#FAFAFD" android:endColor="#D4D6DF" android:angle="270"/>\n'
+            '        </shape>\n'
+            '    </item>\n'
+            '    <item>\n'
+            '        <bitmap android:gravity="center" android:src="@drawable/splash_logo"/>\n'
+            '    </item>\n'
+            '</layer-list>\n')
+        if os.path.exists(R + '/drawable-xxhdpi/splash_logo.png'):
+            for q in (R + '/drawable/launch_background.xml', R + '/drawable-v21/launch_background.xml'):
+                os.makedirs(os.path.dirname(q), exist_ok=True)
+                open(q, 'w', encoding='utf-8').write(launch)
+            print('light splash: launch background written')
+        else:
+            print('WARN: splash_logo missing, light splash skipped')
+    except Exception as e:
+        print('WARN: light splash failed:', e)
+
+
+
 def main():
+    light_splash()
     patch_manifest()
     act = find_activity()
     if not act:

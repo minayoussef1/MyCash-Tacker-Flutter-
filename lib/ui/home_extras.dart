@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/home_logic.dart';
 import '../core/logic/plan_logic.dart';
@@ -14,7 +15,9 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'ios_feedback.dart';
 import 'kit.dart';
+import 'debts_screen.dart' show openDebts;
 import '../core/i18n/names.dart';
 
 
@@ -392,7 +395,11 @@ class HomeQuickRows extends ConsumerWidget {
     // فضل شفاف بلون الـ accent بدل الصلب، والإيموجي 16 عشان وزنه البصري.
     // muted: سطر الحاشية (النصيحة) — ثانوي بس مقروء.
     Widget row(String ic, String label,
-        {String value = '', Color? valueColor, VoidCallback? onTap, bool muted = false}) {
+        {String value = '',
+        Color? valueColor,
+        VoidCallback? onTap,
+        bool muted = false,
+        double maxValue = 150}) {
       final p = a.pal;
       return PressHighlight(
         onTap: onTap,
@@ -422,7 +429,7 @@ class HomeQuickRows extends ConsumerWidget {
               ),
               if (value.isNotEmpty) ...[
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
+                  constraints: BoxConstraints(maxWidth: maxValue),
                   child: Text(value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -442,9 +449,29 @@ class HomeQuickRows extends ConsumerWidget {
     if (up.isNotEmpty) {
       final it = up.first;
       final wds = wdNames(a.tr.lang);
-      rows.add(row('🔔', it.title,
+      // (207) العنوان من غير إيموجي في الأول: الأيقونة في المربع كفاية
+      final rt = it.title.replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
+      rows.add(row('🔔', rt.isEmpty ? it.title : rt,
           value: '${wds[it.at.weekday - 1]} ${d2a(it.at.day)} ${monthName(it.at.month, d.settings.lang)}',
           onTap: () => remRoute.value = (it.to, it.ref)));
+    }
+
+    // 1.5) الديون والسلف: دايمًا موجودة، بتفتح شاشة الديون
+    {
+      final loanSum = openOf('loan', d.tx).fold<num>(0, (x, e) => x + e.rem);
+      final debtSum = openOf('borrow', d.tx).fold<num>(0, (x, e) => x + e.rem);
+      var v = t('home_debts_none');
+      if (loanSum > 0 && debtSum > 0) {
+        v = t('home_debts_val')
+            .replaceFirst('{a}', fmtNum(loanSum.round()))
+            .replaceFirst('{b}', fmtNum(debtSum.round()));
+      } else if (loanSum > 0) {
+        v = '${t('home_debts_l')} ${fmtNum(loanSum.round())} $cur'.trim();
+      } else if (debtSum > 0) {
+        v = '${t('home_debts_b')} ${fmtNum(debtSum.round())} $cur'.trim();
+      }
+      rows.add(row('🤝', t('home_debts_title'),
+          value: v, maxValue: 190, onTap: () => openDebts(context)));
     }
 
     // 2) ملخص الأسبوع
@@ -455,17 +482,17 @@ class HomeQuickRows extends ConsumerWidget {
         v = '${fmtNum(w.cur.round())} $cur'.trim();
         if (w.prev > 0) {
           v += w.cur <= w.prev
-              ? ' · −${d2a(((1 - w.cur / w.prev) * 100).round())}%'
-              : ' · +${d2a(((w.cur / w.prev - 1) * 100).round())}%';
+              ? ' - ${t('wk_less2').replaceFirst('{n}', d2a(((1 - w.cur / w.prev) * 100).round()))}'
+              : ' - ${t('wk_more2').replaceFirst('{n}', d2a(((w.cur / w.prev - 1) * 100).round()))}';
         }
       }
-      rows.add(row('📊', t('wk_title'), value: v));
+      rows.add(row('📊', t('wk_title'), value: v, maxValue: 190));
     }
 
     // 3) توقع نهاية الشهر
     if (d.rest['showForecast'] != false) {
       final f = forecast(d, per, L, left, hero, now);
-      var v = t('fc_need');
+      var v = t('fc_need_s');
       Color? c;
       if (f.kind == 'ok') {
         v = '${fmtNum(f.end.round())} $cur'.trim();
@@ -488,7 +515,10 @@ class HomeQuickRows extends ConsumerWidget {
     // 5) نصيحة اليوم
     final tip = getTip(
         d: d, tr: a.tr, s: s, avail: avail, p: per, L: L, left: left, tithe: tithe, now: now);
-    rows.add(row(tip.icon, tip.text, muted: true));
+    rows.add(row(tip.icon, t('tip_title'),
+        value: tip.text,
+        maxValue: 210,
+        onTap: () => toast(context, tip.text)));
 
     return IosGroup(rows: rows);
   }

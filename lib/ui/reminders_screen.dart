@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 
+import '../core/logic/daily_questions.dart';
 import '../core/notify/reminders.dart';
 import '../core/theme/app_icons.dart';
 import '../core/state/app_state.dart';
@@ -9,6 +11,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'settings_screen.dart' show SettingsRow, DailyQSheet;
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
@@ -202,6 +205,10 @@ class RemindersScreen extends ConsumerWidget {
                         final ok = await Reminders.requestPermission();
                         if (!ok) {
                           toastOv(sm, t('rem_denied'));
+                          if (context.mounted) {
+                            showAppSheet(context,
+                                const _NotifHelp(kind: NotifTest.blocked));
+                          }
                           return;
                         }
                         toastOv(sm, t('rem_enabled'));
@@ -242,17 +249,117 @@ class RemindersScreen extends ConsumerWidget {
                           ),
                         ),
                       switchRow(t('rem_due'), r.due, (v) => put(r.copy(due: v))),
-                      btn('🔔 ${t('rem_test')}', () => Reminders.showNow(t('app_name'), t('rem_test_body'))),
+                      btn('🔔 ${t('rem_test')}', () async {
+                        final res = await Reminders.test(
+                            t('app_name'), t('rem_test_body'));
+                        if (res == NotifTest.ok) {
+                          toastOv(sm, t('rem_t_ok'), ok: true);
+                        } else if (context.mounted) {
+                          showAppSheet(context, _NotifHelp(kind: res));
+                        }
+                      }),
                     ],
                   ],
                 ),
               ),
               const SizedBox(height: 12),
               Text(t('rem_hint'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
+              const SizedBox(height: 22),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                child: Text(t('dq_sec'),
+                    style: TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+              ),
+              IosGroup(rows: [
+                for (final q in dailyQuestions(d))
+                  SettingsRow(
+                    icon: CupertinoIcons.question_circle_fill,
+                    color: const Color(0xFFA56E3C),
+                    label: q.q,
+                    sub: '${fmtNum(q.amt)} ${d.settings.cur} · ${q.cat}',
+                    value: q.on ? t('set_on') : t('set_off'),
+                    onTap: () => showAppSheet(context, DailyQSheet(edit: q)),
+                  ),
+                SettingsRow(
+                  icon: CupertinoIcons.plus_circle_fill,
+                  color: const Color(0xFF34C759),
+                  label: t('dq_add'),
+                  onTap: () => showAppSheet(context, const DailyQSheet()),
+                ),
+              ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+                child: Text(t('dq_sec_hint'),
+                    style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// رسالة واضحة لما اختبار الإشعار مايطلعش، مع زرار فتح إعدادات التطبيق
+class _NotifHelp extends StatelessWidget {
+  final NotifTest kind;
+  const _NotifHelp({required this.kind});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final key = switch (kind) {
+      NotifTest.denied => 'rem_t_denied',
+      NotifTest.blocked => 'rem_t_blocked',
+      NotifTest.channelOff => 'rem_t_chan',
+      NotifTest.hidden => 'rem_t_hidden',
+      _ => 'rem_t_err',
+    };
+    final settings = kind != NotifTest.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(t('rem_t_title'),
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 10),
+        Text(t(key),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, height: 1.6, color: p.text)),
+        if (kind == NotifTest.error && Reminders.lastError.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SelectableText(Reminders.lastError,
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 11, color: p.mut)),
+        ],
+        const SizedBox(height: 14),
+        if (settings)
+          GestureDetector(
+            onTap: () async {
+              Navigator.pop(context);
+              await ph.openAppSettings();
+            },
+            child: Container(
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: a.acc[0],
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(t('rem_open_set'),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16)),
+            ),
+          ),
+      ],
     );
   }
 }

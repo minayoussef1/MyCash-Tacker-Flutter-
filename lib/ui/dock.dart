@@ -22,6 +22,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 import '../core/theme/display_prefs.dart';
 
@@ -126,6 +127,18 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
               // مموّه ناعم بدل ما يبان شارب من تحت تعبئة شفافة (الشبح اللي كان
               // بيبان كأنه خط/كتابة غريبة فوق الشريط).
               final canBlur = perf != Perf.low && blurScale > 0;
+              // (213) زجاج سائل حقيقي: شادر انكسار بيقرا اللي ورا الشريط ويعرضه
+              // متموّه ومقوّس على الحرف. بيشتغل على Impeller بس
+              // (isShaderFilterSupported)، وبيتقفل من مفتاح «زجاج الدوك» أو
+              // لو الأداء منخفض — ووقتها الشريط القديم بالظبط زي ما هو.
+              // (215) البوابة بقت على ٣ شروط + شرط رابع: الشادر لازم يكون
+              // اتحمّل فعلًا (glassShaderOk). من غير الشرط ده الباكدج بترجع
+              // زجاج مثلّج (frost + tint من غير انكسار) وده اللي بيبان كأنه
+              // شريط رمادي مموّه — نفس الشكل اللي اتشاف على الجهاز.
+              final lensOn = liquidGlass &&
+                  perf != Perf.low &&
+                  glassShaderOk &&
+                  ImageFilter.isShaderFilterSupported;
               final tabs = Row(
                 children: [
                   for (var i = 0; i < 4; i++)
@@ -135,6 +148,7 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                         label: t(keys[i]),
                         selected: i == widget.index,
                         accent: dark ? Colors.white : a.acc[0],
+                        onGlass: lensOn,
                         onTap: () => _select(i),
                       ),
                     ),
@@ -155,24 +169,27 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                       perf: perf,
                       dark: dark,
                       pal: p,
-                      glass: widget.scrolling == null
-                          ? _GlassBar(
-                              radius: _radius,
-                              perf: perf,
-                              dark: dark,
-                              pal: p,
-                              blurOn: canBlur,
-                            )
-                          : ValueListenableBuilder<bool>(
-                              valueListenable: widget.scrolling!,
-                              builder: (context, scrolling, _) => _GlassBar(
-                                radius: _radius,
-                                perf: perf,
-                                dark: dark,
-                                pal: p,
-                                blurOn: canBlur && !scrolling,
-                              ),
-                            ),
+                      lens: lensOn,
+                      glass: lensOn
+                          ? _LensBar(radius: _radius, dark: dark)
+                          : (widget.scrolling == null
+                              ? _GlassBar(
+                                  radius: _radius,
+                                  perf: perf,
+                                  dark: dark,
+                                  pal: p,
+                                  blurOn: canBlur,
+                                )
+                              : ValueListenableBuilder<bool>(
+                                  valueListenable: widget.scrolling!,
+                                  builder: (context, scrolling, _) => _GlassBar(
+                                    radius: _radius,
+                                    perf: perf,
+                                    dark: dark,
+                                    pal: p,
+                                    blurOn: canBlur && !scrolling,
+                                  ),
+                                )),
                       bubble: _Bubble(
                         tab: widget.index,
                         left: left,
@@ -218,6 +235,9 @@ class _BarShell extends StatelessWidget {
   final bool dark;
   final Pal pal;
   final Widget glass, bubble, tabs;
+  /// (213) الزجاج من الشادر: الشادر بيقفل طبقة الـ repaint بنفسه، فمن غير
+  /// RepaintBoundary حواليه (كان بيعزل الباكدروب عن الشادر).
+  final bool lens;
   const _BarShell({
     required this.radius,
     required this.perf,
@@ -226,6 +246,7 @@ class _BarShell extends StatelessWidget {
     required this.glass,
     required this.bubble,
     required this.tabs,
+    this.lens = false,
   });
 
   @override
@@ -249,14 +270,28 @@ class _BarShell extends StatelessWidget {
           ),
         ),
         Positioned.fill(
-          child: RepaintBoundary(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: glass,
-            ),
-          ),
+          child: lens
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: glass,
+                )
+              : RepaintBoundary(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: glass,
+                  ),
+                ),
         ),
-        Positioned.fill(child: bubble),
+        // (216) في وضع الزجاج بنقص الفقاعة على حدود الشريط: ظلها (blur 18)
+        // كان بيسيح على بره الشريط ويبان كأنه بقعة فوق الزجاج الشفاف.
+        Positioned.fill(
+          child: lens
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: bubble,
+                )
+              : bubble,
+        ),
         Positioned.fill(child: tabs),
       ],
     );
@@ -357,6 +392,97 @@ class _GlassBar extends StatelessWidget {
   }
 }
 
+/// (213) الزجاج السائل الحقيقي: عدسة شادر بتحني اللي ورا الشريط على الحرف
+/// وتعمل حرف مضيء وظل تلامس. الشكل والحرف والتوهج من الستايل؛ التعبئة
+/// والتدرجات القديمة مش موجودة هنا لأن الانكسار هو اللي بيعمل الشغل.
+/// من غير child: العدسة بترسم الزجاج بس، والفقاعة والتابات بيتحطوا فوقها في
+/// _BarShell زي ما هما.
+class _LensBar extends StatelessWidget {
+  final double radius;
+  final bool dark;
+  const _LensBar({required this.radius, required this.dark});
+
+  @override
+  Widget build(BuildContext context) {
+    // (216) بعد اللي اتشاف على الجهاز: الانكسار كان قوي والباند عريض لدرجة
+    // إن ألوان اللي ورا الشريط اتلخبطت في الأطراف (باند أحمر في الآخر،
+    // ولطخة زرقا في الحرف التحتاني). التعديل:
+    //  - refractionIndex 1.45 -> 1.2: انحناء باين عند الحرف من غير ما يشدّ
+    //    الألوان جوه الشريط.
+    //  - refractionWidth 34 -> 18: الباند بقى عند الحرف بس، والنص بيسيب
+    //    اللي وراه زي ما هو.
+    //  - dispersion 3.2 -> 0: الفاصل اللوني (أحمر/أزرق) هو نص اللطخات
+    //    الملونة. بيقف خالص، ولو عايزينه يرجع بيبقى 1.5 مش 3.2.
+    //  - blur 2.2 -> 2.0، والصبغة 10% -> 8% أبيض (أقل رمادي).
+    //  - الحرف المضيء والخط الرفيع زي ما هما (طلب: حرف ثابت وواضح).
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        LiquidGlassLens(
+          style: LiquidGlassStyle(
+            shape: LiquidGlassShape.roundedRectangle(cornerRadius: radius),
+            refractionIndex: 1.2,
+            refractionWidth: 18,
+            blur: 2.0,
+            saturation: 1.12,
+            dispersion: 0,
+            color: dark ? const Color(0x140C0C10) : const Color(0x14FFFFFF),
+            specular: LiquidGlassLight.specular(
+              thickness: 2.0,
+              sharpness: 0.55,
+              angle: 39,
+              spread: 0.95,
+              intensity: 1.6,
+            ),
+            glow: LiquidGlassLight.glow(
+              thickness: 12,
+              angle: 90,
+              spread: 0.55,
+              intensity: 0.6,
+            ),
+          ),
+        ),
+        // حرف واضح فوق الشادر: شادر الزجاج بياخد لون اللي وراه، فبيختفي على
+        // خلفية بيضا أو سودا. الخط الرفيع ده هو اللي بيعرّف حدود الشريط في
+        // الحالتين (رمادي غامق شوية في الفاتح، أبيض في الداكن) + لمعة رفيعة
+        // فوق زي شريط آيفون.
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                color: dark
+                    ? Colors.white.withValues(alpha: .22)
+                    : Colors.black.withValues(alpha: .07),
+                width: 1,
+              ),
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              height: 1.2,
+              margin: EdgeInsets.symmetric(horizontal: radius),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(2),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0),
+                    Colors.white.withValues(alpha: dark ? .38 : .92),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// تاب: أيقونة الـ HTML + الاسم. المختار لونه أكسنت وبيقف شوية أكبر (1.12).
 class _Slot extends StatefulWidget {
   final int i;
@@ -364,12 +490,16 @@ class _Slot extends StatefulWidget {
   final bool selected;
   final Color accent;
   final VoidCallback onTap;
+  /// (215) على الزجاج الشفاف لون p.mut بيبان باهت جدًا فوق اللي ورا الشريط،
+  /// فبنستخدم نص أغمق شوية للتابات اللي مش مختارة. الشريط القديم زي ما هو.
+  final bool onGlass;
   const _Slot({
     required this.i,
     required this.label,
     required this.selected,
     required this.accent,
     required this.onTap,
+    this.onGlass = false,
   });
 
   @override
@@ -399,7 +529,9 @@ class _SlotState extends State<_Slot> {
     final a = AppScope.of(context);
     final p = a.pal;
     final on = widget.selected;
-    final c = on ? widget.accent : p.mut;
+    final c = on
+        ? widget.accent
+        : (widget.onGlass ? p.text.withValues(alpha: .82) : p.mut);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

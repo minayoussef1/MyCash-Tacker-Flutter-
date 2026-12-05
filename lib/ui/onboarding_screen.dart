@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 import '../core/data/accounts_data.dart';
 import '../core/i18n/strings.dart';
@@ -15,8 +17,8 @@ import 'ios_list.dart';
 import 'stack_menu.dart';
 
 /// بوابة أول تشغيل:
-/// اللغة والبلد ← الموافقة على الخصوصية والشروط ← الشكل ← عرض متحرك سريع
-/// للتطبيق، وبعدها التطبيق بيفتح.
+/// اللغة والبلد ← الموافقة على الخصوصية والشروط ← الشكل ← شكل الدوك (زجاج
+/// سائل أو عادي، 214) ← عرض متحرك سريع للتطبيق، وبعدها التطبيق بيفتح.
 /// المستخدم القديم اللي إصدار الوثائق عنده قديم بيشوف خطوة الموافقة بس.
 class OnboardingGate extends ConsumerStatefulWidget {
   final Widget child;
@@ -84,7 +86,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   /// وقت آخر نقرة انتقال، عشان النقرتين السريعتين ورا بعض مايقفزوش خطوتين.
   int _lastTap = 0;
 
-  static const _steps = 4;
+  static const _steps = 5;
 
   String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
 
@@ -237,7 +239,57 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
     }
 
-    // ---------- 4) عرض متحرك ----------
+    // ---------- 4) شكل الدوك (214) ----------
+    // نفس مفتاح الإعدادات بالظبط: rest['liquidGlass'] — الاختيار هنا بيغيّر
+    // الشكل فورًا (main.dart بيقرا المفتاح)، ومفيش مفتاح تاني للاختيار ده.
+    Widget glassStep() {
+      final glassOn = d.rest['liquidGlass'] != false;
+      final darkNow = p.brightness == Brightness.dark;
+      Widget opt({
+        required bool glass,
+        required bool on,
+        required String name,
+        required String hint,
+        required VoidCallback tap,
+      }) =>
+          _GlassChoice(
+            glass: glass,
+            on: on,
+            dark: darkNow,
+            title: name,
+            sub: hint,
+            onTap: tap,
+          );
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          badge(Icons.auto_awesome_rounded, const Color(0xFF5856D6)),
+          const SizedBox(height: 14),
+          title(_s('شكل الدوك', 'Dock style')),
+          sub(_s('اختار شكل شريط التنقل، وتقدر تغيّره في أي وقت من الإعدادات.',
+              'Pick the look of the navigation bar. You can change it later in settings.')),
+          const SizedBox(height: 18),
+          opt(
+            glass: true,
+            on: glassOn,
+            name: _s('زجاج سائل', 'Liquid glass'),
+            hint: _s('اللي ورا الشريط بيبان متموّه ومقوّس زي الآيفون',
+                'What is behind the bar shows through, blurred and bent'),
+            tap: () => ref.read(appProvider.notifier).setRest('liquidGlass', true),
+          ),
+          const SizedBox(height: 10),
+          opt(
+            glass: false,
+            on: !glassOn,
+            name: _s('عادي', 'Normal'),
+            hint: _s('لون ثابت، وأخف على البطارية', 'Solid colour, lighter on the battery'),
+            tap: () => ref.read(appProvider.notifier).setRest('liquidGlass', false),
+          ),
+        ],
+      );
+    }
+
+    // ---------- 5) عرض متحرك ----------
     Widget reelStep() => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -279,6 +331,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       0 => langStep(),
       1 => consentStep(),
       2 => themeStep(),
+      3 => glassStep(),
       _ => reelStep(),
     };
 
@@ -301,7 +354,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     final String btn = switch (_step) {
       1 => _s('أوافق وأكمل', 'Agree and continue'),
-      3 => _s('يلا نبدأ', "Let's start"),
+      4 => _s('يلا نبدأ', "Let's start"),
       _ => _s('التالي', 'Next'),
     };
     final bool canNext = !(_step == 1 && !_agree);
@@ -624,6 +677,150 @@ class _OptRowState extends State<_OptRow> {
               duration: const Duration(milliseconds: 220),
               curve: Curves.elasticOut,
               child: Icon(Icons.check_rounded, color: a.acc[0], size: 22),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// (214) كارت اختيار شكل الدوك في الأونبوردينج: معاينة صغيرة للشريط فوق
+/// (زجاج حقيقي أو لون ثابت) + الاسم + سطر توضيحي + دايرة اختيار.
+/// المعاينة الزجاجية بتستخدم نفس العدسة بتاعة الدوك، ولو الشادر مش مدعوم على
+/// الجهاز بتترسم بلون ثابت زي الدوك بالظبط (مش بنوعد بحاجة مش هتحصل).
+class _GlassChoice extends StatelessWidget {
+  final bool glass;
+  final bool on;
+  final bool dark;
+  final String title, sub;
+  final VoidCallback onTap;
+  const _GlassChoice({
+    required this.glass,
+    required this.on,
+    required this.dark,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final acc = a.acc[0];
+    final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
+    final edge = dark ? const Color(0xFF3A3A3C) : const Color(0xFFE3E3E8);
+    final canLens = glass && ImageFilter.isShaderFilterSupported;
+    const rows = [Color(0xFF4F7CFF), Color(0xFF34C759), Color(0xFFFF9F0A)];
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: on ? acc : edge, width: on ? 2 : 1),
+        ),
+        child: Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 62,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ColoredBox(color: dark ? Colors.black : const Color(0xFFF2F2F7)),
+                    ),
+                    // 3 صفوف ملوّنة زي قايمة العمليات
+                    for (var i = 0; i < 3; i++)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 2.0 + i * 18,
+                        height: 15,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: rows[i],
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                      ),
+                    // شريط الدوك نفسه
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 26,
+                      child: canLens
+                          ? const LiquidGlassLens(
+                              style: LiquidGlassStyle(
+                                shape: LiquidGlassShape.roundedRectangle(cornerRadius: 13),
+                                refractionIndex: 1.07,
+                                refractionWidth: 12,
+                                blur: 4,
+                                saturation: 1.08,
+                              ),
+                            )
+                          : DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: dark ? const Color(0xFF1C1C1E) : Colors.white,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(color: edge),
+                              ),
+                            ),
+                    ),
+                    // 4 نقط مكان أيقونات التابات
+                    for (var i = 0; i < 4; i++)
+                      Positioned(
+                        right: 16.0 + i * 22,
+                        bottom: 8.5,
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.text.withValues(alpha: .7), width: 1.3),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+                      const SizedBox(height: 2),
+                      Text(sub, style: TextStyle(fontSize: 12, height: 1.35, color: p.mut)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: on ? acc : Colors.transparent,
+                    border: on ? null : Border.all(color: p.mut.withValues(alpha: .5), width: 1.6),
+                  ),
+                  child: on
+                      ? const Icon(CupertinoIcons.checkmark_alt, size: 14, color: Colors.white)
+                      : null,
+                ),
+              ],
             ),
           ],
         ),

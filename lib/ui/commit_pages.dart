@@ -558,7 +558,9 @@ class RecPage extends ConsumerWidget {
                     children: [
                       Text(r.name, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                       Text(
-                          _daysOf(r.extra['days']).isNotEmpty
+                          r.extra['freq'] == 'b'
+                              ? '${t('rec_every2').replaceFirst('{d}', wdNames(a.tr.lang)[r.day.clamp(1, 7).toInt() - 1])} • ${catLabel(r.cat)}'
+                              : _daysOf(r.extra['days']).isNotEmpty
                               ? '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_daysOf(r.extra['days']), a.tr.lang))} • ${catLabel(r.cat)}'
                               : '${t('rec_day_line').replaceFirst('{d}', d2a(r.day))} • ${catLabel(r.cat)}',
                           style: TextStyle(fontSize: 12, color: p.mut)),

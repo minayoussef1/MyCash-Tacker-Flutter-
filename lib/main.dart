@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'core/i18n/strings.dart';
@@ -102,6 +103,16 @@ Future<void> main() async {
   Store.activeId = meta.active;
   final data = await Store.load();
   await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
+  // (213) شادر الزجاج السائل: بنترجمه قبل أول فريم عشان الدوك يطلع زجاج من أول
+  // لحظة بدل ما يبان مثلّج لحظة. لو فشل لأي سبب، الباكدج نفسها بترجع زجاج
+  // مثلّج عادي، والتطبيق بيفتح عادي — عشان كده الـ catch فاضي.
+  try {
+    await LiquidGlassShaders.ensureLoaded();
+    // (215) الشادر اتحمّل: الدوك يقدر يستخدم العدسة الحقيقية. لو الكلام ده
+    // ماوصلش (استثناء أو الأصل مش في الـ APK) الدوك بيرجع للشريط القديم،
+    // عشان ما نعرضش زجاج مثلّج ونقول ده انكسار.
+    glassShaderOk = true;
+  } catch (_) {}
   await Reminders.init();
   Reminders.syncSoon(data);
   unawaited(Backup.autoIfDue(data)); // نسخة تلقائية أسبوعية لو متفعّلة
@@ -142,6 +153,11 @@ class MyCashApp extends ConsumerWidget {
         ? 'arabic'
         : 'western';
     noAnim = ref.watch(appProvider.select((d) => d.rest['noAnim'])) == true;
+    stackOpen = ref.watch(appProvider.select((d) => d.rest['stackOpen'])) == true;
+    // (213) زجاج الدوك: شغال افتراضيًا (المفتاح مش موجود = شغال)، وبس المستخدم
+    // يقفله من الإعدادات بيقفل. الأداء المنخفض بيتحسب في dock.dart لوحده.
+    liquidGlass =
+        ref.watch(appProvider.select((d) => d.rest['liquidGlass'])) != false;
     final noBlur = ref.watch(appProvider.select((d) => d.rest['noBlur'])) == true;
     // (184) قوة التمويه من سلايدر الإعدادات — 0 = مفيش بلور خالص
     blurScale = (double.tryParse(

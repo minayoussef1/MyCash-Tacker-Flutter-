@@ -184,6 +184,14 @@ class FixedSummary {
   const FixedSummary(this.items, this.total, this.pct);
 }
 
+/// المبلغ الشهري المعادل لعملية متكررة: المرتب الأسبوعي x 52/12 والأسبوعين x 26/12
+num monthlyOf(RecItem r) {
+  final f = r.extra['freq'];
+  if (f == 'w') return r.amt * 52 / 12;
+  if (f == 'b') return r.amt * 26 / 12;
+  return r.amt;
+}
+
 FixedSummary fixedSummary(AppData d) {
   final plan = PlanData.from(d.rest);
   final c = CommitData.from(d.rest);
@@ -195,7 +203,7 @@ FixedSummary fixedSummary(AppData d) {
       FixedItem(s.name, '📺', s.monthly, s.next.length >= 10 ? s.next.substring(8, 10) : '${s.day}'),
   ]..sort((a, b) => b.amt.compareTo(a.amt));
   final total = items.fold<num>(0, (v, x) => v + x.amt);
-  final recInc = c.recs.where((r) => r.type == 'income').fold<num>(0, (v, r) => v + r.amt);
+  final recInc = c.recs.where((r) => r.type == 'income').fold<num>(0, (v, r) => v + monthlyOf(r));
   final now = DateTime.now();
   num incomeOf(Period p) => sumsOf(d.tx.where((t) => t.date.compareTo(p.si) >= 0 && t.date.compareTo(p.ei) <= 0)).income;
   final base = [recInc, incomeOf(periodOf(d.settings.startDay, now, -1)), incomeOf(periodOf(d.settings.startDay, now))]

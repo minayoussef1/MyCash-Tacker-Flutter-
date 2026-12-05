@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -11,40 +12,177 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import '../core/sms/sms_inbox.dart';
 import 'add_screen.dart';
+import 'ios_list.dart';
+import 'kit.dart';
+import 'sms_screen.dart' show openBankSms;
 import 'stack_menu.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
 
-/// اختيار طريقة الإضافة (زي الدوك القديم): صوتي أو يدوي
+/// اختيار طريقة الإضافة: صوتي/يدوي + كرر آخر عملية + الأكتر استخدامًا + اختصارات
 void showAddChooser(BuildContext context) {
   final a = AppScope.of(context);
   final t = a.tr.t;
   final p = a.pal;
+  final d = ProviderScope.containerOf(context).read(appProvider);
+  final cur = d.settings.cur;
+  // (212) السطح الأبيض بتاع الشيت كان بيخفي الكروت (p.inp وIosGroup أبيض على أبيض).
+  // فالكروت بلون مجموعة iOS صريح بيفرق عن خلفية الشيت في الفاتح والداكن.
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final card = dark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
   Widget tile(String icon, String label, VoidCallback f) => Expanded(
         child: GestureDetector(
           onTap: f,
           child: Container(
-            height: 120,
+            height: 96,
             decoration: BoxDecoration(
-              color: p.inp,
-              borderRadius: BorderRadius.circular(20),
+              color: card,
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(icon, style: const TextStyle(fontSize: 38)),
-                const SizedBox(height: 8),
+                Text(icon, style: const TextStyle(fontSize: 32)),
+                const SizedBox(height: 6),
                 Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
               ],
             ),
           ),
         ),
       );
+
+  // آخر عملية مصروف/دخل (بالتسجيل)
+  Tx? last;
+  for (final x in d.tx) {
+    if ((x.type == 'expense' || x.type == 'income') && (last == null || x.t > last.t)) {
+      last = x;
+    }
+  }
+
+  // الأكتر استخدامًا: آخر ٦٠ يوم، نفس النوع + الفئة + الوصف، الأعلى تكرارًا (٢+)
+  final since = isoDay(DateTime.now().subtract(const Duration(days: 60)));
+  final cnt = <String, int>{};
+  final latest = <String, Tx>{};
+  final amts = <String, Map<num, int>>{};
+  for (final x in d.tx) {
+    final nt = x.note.trim();
+    if (nt.isEmpty || x.date.compareTo(since) < 0) continue;
+    if (x.type != 'expense' && x.type != 'income') continue;
+    final k = '${x.type}|${x.cat}|$nt';
+    cnt[k] = (cnt[k] ?? 0) + 1;
+    final l = latest[k];
+    if (l == null || x.t > l.t) latest[k] = x;
+    final m = amts[k] ??= {};
+    m[x.amt] = (m[x.amt] ?? 0) + 1;
+  }
+  final keys = cnt.keys.where((k) => cnt[k]! >= 2).toList()
+    ..sort((x, y) => cnt[y]!.compareTo(cnt[x]!));
+  final top = keys.take(4).toList();
+
+  void prefill(Tx x, {num? amt}) {
+    Navigator.pop(context);
+    openAddScreen(context,
+        preType: x.type,
+        preCat: x.cat,
+        preNote: x.note,
+        preAmt: amt ?? x.amt,
+        preW: x.w);
+  }
+
+  Widget row(IconData ic, Color ic0, String label, VoidCallback f,
+          {String sub = '', String badge = ''}) =>
+      PressHighlight(
+        onTap: f,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: ic0,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Icon(ic, size: 18, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                    if (sub.isNotEmpty)
+                      Text(sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: p.mut)),
+                  ],
+                ),
+              ),
+              if (badge.isNotEmpty)
+                Container(
+                  margin: const EdgeInsetsDirectional.only(end: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFFF3B30),
+                      borderRadius: BorderRadius.circular(10)),
+                  child: Text(badge,
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                ),
+              chev(context, size: 18),
+            ],
+          ),
+        ),
+      );
+
+  Widget group(List<Widget> rs) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14)),
+        child: Column(
+          children: [
+            for (var i = 0; i < rs.length; i++) ...[
+              if (i > 0) Divider(height: 1, thickness: .5, indent: 56, color: p.line),
+              rs[i],
+            ],
+          ],
+        ),
+      );
+
+  final smsPend = SmsInbox.pending(d).length;
+  final rows = <Widget>[
+    row(CupertinoIcons.arrow_right_arrow_left, const Color(0xFF5E5CE6), t('chooser_transfer'), () {
+      if (d.wallets.length < 2) {
+        toast(context, t('need2'));
+        return;
+      }
+      Navigator.pop(context);
+      openAddScreen(context, openTypes: true);
+    }),
+    row(CupertinoIcons.person_2_fill, const Color(0xFF34C759), t('chooser_debt'), () {
+      Navigator.pop(context);
+      openAddScreen(context, openTypes: true);
+    }),
+    if (smsPend > 0)
+      row(CupertinoIcons.chat_bubble_fill, const Color(0xFF0A84FF), t('chooser_sms'), () {
+        Navigator.pop(context);
+        openBankSms(context);
+      }, badge: d2a(smsPend)),
+  ];
+
   showAppSheet(
     context,
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Center(
           child: Text(t('chooser_title'),
@@ -64,6 +202,63 @@ void showAddChooser(BuildContext context) {
             }),
           ],
         ),
+        const SizedBox(height: 14),
+        if (last != null) ...[
+          group([
+            row(CupertinoIcons.repeat, const Color(0xFFFF9F0A), t('chooser_repeat'), () => prefill(last!),
+                sub:
+                    '${last.note.trim().isNotEmpty ? last.note.trim() : (last.cat.isNotEmpty ? catLabel(last.cat) : t('type_${last.type}'))} - ${fmtNum(last.amt)} $cur'
+                        .trim()),
+          ]),
+          const SizedBox(height: 14),
+        ],
+        if (top.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(t('chooser_top'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final k in top)
+                Builder(builder: (_) {
+                  var best = latest[k]!.amt;
+                  var bc = 0;
+                  amts[k]!.forEach((v, c) {
+                    if (c > bc) {
+                      bc = c;
+                      best = v;
+                    }
+                  });
+                  return GestureDetector(
+                    onTap: () => prefill(latest[k]!, amt: best),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: card,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(latest[k]!.note.trim(),
+                              style: TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w600, color: p.text)),
+                          const SizedBox(width: 6),
+                          Text(fmtNum(best),
+                              style: TextStyle(fontSize: 13, color: p.mut)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
+        group(rows),
       ],
     ),
   );

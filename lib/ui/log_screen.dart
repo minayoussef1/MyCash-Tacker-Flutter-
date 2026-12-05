@@ -279,14 +279,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                         delegate: SliverChildListDelegate([
                           for (final e in days.entries) ...[
                             _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
-                            if (e.value.length < 2)
-                              IosGroup(rows: [_row(a, e.value.first, cur)])
-                            else
-                              StackGroup(
-                                rows: [for (final x in e.value) _row(a, x, cur)],
-                                moreLabel: t('n_more')
-                                    .replaceFirst('{n}', d2a(e.value.length - 1)),
-                              ),
+                            ..._dayUnits(a, e.key, e.value, cur),
                           ],
                         ]),
                       ),
@@ -511,6 +504,54 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// سحب ناحية البداية = تعديل، ناحية النهاية = حذف (بتأكيد)، ضغطة مطوّلة = قائمة
   /// سياق iOS (176): الصف بيطلع من مكانه والخلفية بتتغبّش، بنفس الأفعال الثلاثة.
   /// لو noAnim شغال (164) السحب بيتقفل والقايمة بتفضل.
+  /// (204) تجميع نفس اليوم: نفس الوصف + الفئة + النوع (مصروف/دخل) = صف واحد
+  /// "x3" بالإجمالي، بيفتح على العمليات. الباقي زي ما هو (كومة أو صف واحد).
+  List<Widget> _dayUnits(AppScope a, String day, List<Tx> txs, String cur) {
+    final t = a.tr.t;
+    final order = <String>[];
+    final groups = <String, List<Tx>>{};
+    var i = 0;
+    for (final x in txs) {
+      final nt = x.note.trim();
+      final ok = nt.isNotEmpty && (x.type == 'expense' || x.type == 'income');
+      final k = ok ? '${x.type}|${x.cat}|$nt' : 'single#${i++}';
+      if (!groups.containsKey(k)) order.add(k);
+      (groups[k] ??= []).add(x);
+    }
+    final units = <Widget>[];
+    for (final k in order) {
+      final g = groups[k]!;
+      if (g.length < 2) {
+        units.add(_row(a, g.first, cur));
+        continue;
+      }
+      final f = g.first;
+      final sign = signOf(f.type);
+      var sum = 0.0;
+      for (final x in g) {
+        sum += x.amt.toDouble();
+      }
+      units.add(_TxGroupRow(
+        key: ValueKey('$day|$k'),
+        icon: catIcon(f.cat),
+        color: typeColor(f.type),
+        title: f.note.trim(),
+        sub: '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
+        badge: 'x${d2a(g.length)}',
+        amount: '${sign > 0 ? '+' : '-'}${fmtNum(sum)} $cur',
+        amountColor: sign > 0 ? Sem.inc : Sem.exp,
+        children: [for (final x in g) _row(a, x, cur)],
+      ));
+    }
+    if (units.length < 2) return [IosGroup(rows: units)];
+    return [
+      StackGroup(
+        rows: units,
+        moreLabel: t('n_more').replaceFirst('{n}', d2a(units.length - 1)),
+      ),
+    ];
+  }
+
   Widget _row(AppScope a, Tx x, String cur) {
     final p = a.pal;
     final sign = signOf(x.type);
@@ -1019,27 +1060,151 @@ class _SwipeRevealState extends State<_SwipeReveal>
   Widget build(BuildContext context) {
     final w = widget.actionWidth;
     return ClipRect(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: _dx >= 0
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: SizedBox(width: w, child: _btn(widget.leftAction)))
-                : Align(
-                    alignment: Alignment.centerRight,
-                    child: SizedBox(width: w, child: _btn(widget.rightAction))),
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragUpdate: _onUpdate,
-            onHorizontalDragEnd: _onEnd,
-            onTap: _dx != 0 ? () => _settle(0) : null,
-            child: Transform.translate(
-                offset: Offset(_dx, 0), child: widget.child),
-          ),
-        ],
+      child: LayoutBuilder(builder: (ctx, box) {
+        // (209) الطبقة اللي فوق (opaque) كانت بتبلع ضغطة الزرار المكشوف لأن
+        // مربعها هو الصف كله حتى بعد الإزاحة. فالضغطة بتتحلل هنا: لو وقعت على
+        // منطقة الزرار المكشوف بننفّذ الأكشن، غير كده بنقفل الصف.
+        void tapAt(Offset pos) {
+          if (_dx == 0) return;
+          if (_dx > 0 && pos.dx <= w) {
+            _fire(widget.leftAction);
+          } else if (_dx < 0 && pos.dx >= box.maxWidth - w) {
+            _fire(widget.rightAction);
+          } else {
+            _settle(0);
+          }
+        }
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: _dx >= 0
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(width: w, child: _btn(widget.leftAction)))
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(width: w, child: _btn(widget.rightAction))),
+            ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragUpdate: _onUpdate,
+              onHorizontalDragEnd: _onEnd,
+              onTapUp: _dx != 0 ? (d) => tapAt(d.localPosition) : null,
+              child: Transform.translate(
+                  offset: Offset(_dx, 0), child: widget.child),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+/// (204) صف مجمّع في السجل: بيفتح على العمليات الفردية بالضغط.
+class _TxGroupRow extends StatefulWidget {
+  final String icon, title, sub, badge, amount;
+  final Color color, amountColor;
+  final List<Widget> children;
+  const _TxGroupRow({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.sub,
+    required this.badge,
+    required this.amount,
+    required this.amountColor,
+    required this.children,
+  });
+
+  @override
+  State<_TxGroupRow> createState() => _TxGroupRowState();
+}
+
+class _TxGroupRowState extends State<_TxGroupRow> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final head = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _open = !_open),
+      child: Container(
+        color: p.panel,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: widget.color.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(widget.icon, style: const TextStyle(fontSize: 18)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Flexible(
+                      child: Text(widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: a.acc[0].withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(widget.badge,
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w800, color: a.acc[0])),
+                    ),
+                  ]),
+                  Text(widget.sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: p.mut)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(widget.amount,
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600, color: widget.amountColor)),
+            const SizedBox(width: 6),
+            Icon(_open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+                size: 14, color: p.mut),
+          ],
+        ),
       ),
+    );
+    final kids = <Widget>[];
+    for (final c in widget.children) {
+      kids.add(Container(height: 0.5, color: p.line));
+      kids.add(c);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        head,
+        AnimatedSize(
+          duration: noAnim ? Duration.zero : const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: _open ? Column(children: kids) : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }

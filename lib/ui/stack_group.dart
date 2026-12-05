@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/models/models.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import 'ios_list.dart';
 
 /// ستاك على طريقة إشعارات iOS: أول صف ظاهر ككارت، والباقي مزحوم وراه وبيبان
@@ -84,6 +85,9 @@ class _StackGroupState extends State<StackGroup> {
           ? widget.rows.first
           : _card(surface, dark, low, widget.rows.first, bottomGap: widget.bottomGap);
     }
+
+    // خيار المظهر: الكومات مفتوحة دايمًا، قايمة عادية من غير شريط ولا سهم
+    if (stackOpen) return IosGroup(rows: widget.rows);
 
     final extra = widget.rows.length - 1;
     final bandH = low ? 6.0 : 8.0;

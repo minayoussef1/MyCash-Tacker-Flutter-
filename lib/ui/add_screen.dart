@@ -23,15 +23,40 @@ import 'widgets.dart';
 import '../core/i18n/names.dart';
 import 'ios_feedback.dart';
 
-void openAddScreen(BuildContext c) => Navigator.of(c)
-    .push(MaterialPageRoute<void>(builder: (_) => const AddScreen()));
+/// (211) preType/preCat/preNote/preAmt/preW: تعبئة مسبقة من شيت الإضافة (كرر آخر عملية
+/// والأكتر استخدامًا). openTypes: يفتح اختيار النوع الآخر (تحويل/سلفة/دين) أول ما تتفتح.
+void openAddScreen(BuildContext c,
+        {String? preType,
+        String? preCat,
+        String? preNote,
+        num? preAmt,
+        String? preW,
+        bool openTypes = false}) =>
+    Navigator.of(c).push(MaterialPageRoute<void>(
+        builder: (_) => AddScreen(
+            preType: preType,
+            preCat: preCat,
+            preNote: preNote,
+            preAmt: preAmt,
+            preW: preW,
+            openTypes: openTypes)));
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 
 /// شاشة الإضافة الكاملة: أنواع، شريط الأيام، فئة، محفظة، تقسيم، قوالب، تسجيل سريع.
 class AddScreen extends ConsumerStatefulWidget {
-  const AddScreen({super.key});
+  final String? preType, preCat, preNote, preW;
+  final num? preAmt;
+  final bool openTypes;
+  const AddScreen(
+      {super.key,
+      this.preType,
+      this.preCat,
+      this.preNote,
+      this.preAmt,
+      this.preW,
+      this.openTypes = false});
 
   @override
   ConsumerState<AddScreen> createState() => _AddScreenState();
@@ -64,6 +89,26 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       _w = d.wallets.first.id;
     }
     _qk.addListener(() => setState(() {}));
+    // (211) تعبئة مسبقة: مصروف/دخل بس، والمستخدم بيراجع ويحفظ بنفسه
+    final pt = widget.preType;
+    if (pt == 'expense' || pt == 'income') {
+      _type = pt!;
+      final pc = widget.preCat ?? '';
+      _cat = pc.isNotEmpty
+          ? pc
+          : (pt == 'income' ? kIncomeCats.first.$2 : kExpenseCats.first.$2);
+      if (widget.preW != null && d.wallets.any((w) => w.id == widget.preW)) {
+        _w = widget.preW;
+      }
+      final pa = widget.preAmt ?? 0;
+      if (pa > 0) _amt.text = '${pa == pa.truncate() ? pa.toInt() : pa}';
+      _note.text = widget.preNote ?? '';
+    }
+    if (widget.openTypes) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _typePicker();
+      });
+    }
   }
 
   @override

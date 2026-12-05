@@ -44,6 +44,12 @@ dependencies:
   # win32 ^6 اللي بتتعارض مع file_picker (win32 ^5)، وجرادلها بالشكل القديم
   # (apply plugin + kotlinOptions، من غير بلوك kotlin {} بتاع AGP 9)، وminSdk 19.
   share_plus: 12.0.1
+  # (213) الزجاج السائل الحقيقي (انكسار + تمويه للي وراه) في دوك التطبيق.
+  # MIT، ومحتاجة Dart 3.6.2+ (فلاتر 3.41 بتاعت البيلد بتجيب أحدث). الانكسار
+  # بيشتغل على Impeller (أندرويد 9+)، ولو الشادر مش متاح بترجع زجاج مثلّج عادي
+  # من غير ما ترمي. مش بنلمس بلوك shaders في pubspec: الباكدج بتعلن شيدرزها
+  # بنفسها فبتتحزم مع الـ APK تلقائيًا.
+  liquid_glass_easy: 5.2.0
 
 dependency_overrides:
   # flutter_secure_storage_windows 4.2+ بيطلب win32 ^6 برضه، فبنثبت 4.1.0 (win32 ^5.5.4)

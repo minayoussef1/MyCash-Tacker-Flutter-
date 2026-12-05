@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -160,8 +161,14 @@ List<RemItem> remItems(AppData d, Tr tr, DateTime now) {
   ]..sort((a, b) => a.at.compareTo(b.at));
 }
 
+/// نتيجة زرار "جرّب إشعار دلوقتي"
+enum NotifTest { ok, denied, blocked, channelOff, hidden, error }
+
 /// جدولة إشعارات النظام (flutter_local_notifications)
 class Reminders {
+  /// آخر خطأ حصل في التهيئة أو الاختبار (بيتعرض في شاشة التذكيرات)
+  static String lastError = '';
+
   static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
   static Timer? _t;
@@ -179,7 +186,9 @@ class Reminders {
         _route(d!.notificationResponse?.payload);
       }
       _ready = true;
-    } catch (_) {}
+    } catch (e) {
+      lastError = 'init: $e';
+    }
   }
 
   static void _route(String? p) {
@@ -207,6 +216,49 @@ class Reminders {
       priority: Priority.high,
     ),
   );
+
+  static AndroidFlutterLocalNotificationsPlugin? get _impl => _plugin
+      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  /// اختبار حقيقي: بيتأكد من الإذن والقناة، يبعت الإشعار، ويتأكد إنه ظهر فعلاً.
+  static Future<NotifTest> test(String title, String body) async {
+    try {
+      lastError = '';
+      if (!_ready) await init();
+      final impl = _impl;
+      if (impl == null) {
+        lastError = 'no android implementation';
+        return NotifTest.error;
+      }
+      if (await impl.areNotificationsEnabled() != true) {
+        final ok = await requestPermission();
+        if (!ok) {
+          return await ph.Permission.notification.isPermanentlyDenied
+              ? NotifTest.blocked
+              : NotifTest.denied;
+        }
+      }
+      await impl.createNotificationChannel(const AndroidNotificationChannel(
+        'mycash_reminders',
+        'Reminders',
+        description: 'My Cash reminders',
+        importance: Importance.high,
+      ));
+      final chans = await impl.getNotificationChannels() ?? [];
+      for (final c in chans) {
+        if (c.id == 'mycash_reminders' && c.importance == Importance.none) {
+          return NotifTest.channelOff;
+        }
+      }
+      await _plugin.show(1, title, body, _details, payload: 'add|');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      final act = await impl.getActiveNotifications();
+      return act.any((n) => n.id == 1) ? NotifTest.ok : NotifTest.hidden;
+    } catch (e) {
+      lastError = '$e';
+      return NotifTest.error;
+    }
+  }
 
   static Future<void> showNow(String title, String body) async {
     try {

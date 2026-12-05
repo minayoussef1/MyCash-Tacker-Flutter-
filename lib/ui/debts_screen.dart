@@ -36,7 +36,9 @@ class _OpenRow extends StatelessWidget {
   final String cur;
   final String periodStart;
   final VoidCallback onTap;
+  final bool hideName;
   const _OpenRow({
+    this.hideName = false,
     required this.it,
     required this.cur,
     required this.periodStart,
@@ -54,9 +56,13 @@ class _OpenRow extends StatelessWidget {
     final today = isoDay(DateTime.now());
     final old = periodStart.isNotEmpty && l.date.compareTo(periodStart) < 0;
     final late = it.due != null && it.due!.compareTo(today) < 0;
-    final sub = StringBuffer(l.date);
-    if (old) sub.write(' • ${t('from_prev')}');
-    if (late) sub.write(' • ${t('late')}');
+    final sub = StringBuffer(hideName ? '' : l.date);
+    void add(String x) {
+      if (sub.isNotEmpty) sub.write(' • ');
+      sub.write(x);
+    }
+    if (old) add(t('from_prev'));
+    if (late) add(t('late'));
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -83,11 +89,12 @@ class _OpenRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l.note,
+                  Text(hideName ? d2a(l.date) : l.note,
                       style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                  Text(sub.toString(),
-                      style: TextStyle(
-                          fontSize: 12, color: late ? Sem.exp : p.mut)),
+                  if (sub.isNotEmpty)
+                    Text(sub.toString(),
+                        style: TextStyle(
+                            fontSize: 12, color: late ? Sem.exp : p.mut)),
                   if (it.paid > 0)
                     Text(
                       t(debt ? 'repaid_debt' : 'repaid_loan')
@@ -110,6 +117,263 @@ class _OpenRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// شخص واحد وكل بنوده المفتوحة (التجميع بالاسم المطابق بعد التقليم)
+class _Person {
+  final String name;
+  final List<OpenItem> items;
+  const _Person(this.name, this.items);
+  num get rem => sumRem(items);
+  String? get nearestDue {
+    String? b;
+    for (final i in items) {
+      final v = i.due;
+      if (v != null && (b == null || v.compareTo(b) < 0)) b = v;
+    }
+    return b;
+  }
+}
+
+List<_Person> _groupPeople(List<OpenItem> l) {
+  final m = <String, List<OpenItem>>{};
+  for (final it in l) {
+    (m[it.tx.note.trim()] ??= <OpenItem>[]).add(it);
+  }
+  final out = [for (final e in m.entries) _Person(e.key, e.value)];
+  out.sort((a, b) => b.rem.compareTo(a.rem));
+  return out;
+}
+
+String _countLabel(String Function(String) t, int n) => n == 1
+    ? t('grp_n1')
+    : n == 2
+        ? t('grp_n2')
+        : t('grp_n').replaceFirst('{n}', d2a(n));
+
+/// صف شخص: إجمالي، عدد البنود، أقرب ميعاد، وسهم
+class _PersonRow extends StatelessWidget {
+  final _Person person;
+  final bool debt;
+  final String cur;
+  final VoidCallback onTap;
+  const _PersonRow({
+    required this.person,
+    required this.debt,
+    required this.cur,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final col = debt ? const Color(0xFFF59E0B) : const Color(0xFF8B5CF6);
+    final today = isoDay(DateTime.now());
+    final nd = person.nearestDue;
+    final late = nd != null && nd.compareTo(today) < 0;
+    final name = person.name.isEmpty ? t('friend') : person.name;
+    final sub = StringBuffer(_countLabel(t, person.items.length));
+    if (nd != null) sub.write(' • ${t('grp_due').replaceFirst('{d}', d2a(nd))}');
+    if (late) sub.write(' • ${t('late')}');
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: iosSurfaceOf(p),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: col.withValues(alpha: .22),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(name.substring(0, 1).toUpperCase(),
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800, color: col)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                  Text(sub.toString(),
+                      style: TextStyle(
+                          fontSize: 12, color: late ? Sem.exp : p.mut)),
+                ],
+              ),
+            ),
+            Text('${fmtNum(person.rem.round())} $cur'.trim(),
+                style: TextStyle(fontWeight: FontWeight.w800, color: col)),
+            const SizedBox(width: 6),
+            chev(context, size: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// مفتاح "حسب الشخص / كل البنود" (من غير أنيميشن)
+class _GroupSwitch extends StatelessWidget {
+  final bool on;
+  final ValueChanged<bool> onChanged;
+  const _GroupSwitch({required this.on, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    Widget seg(String label, bool v) {
+      final sel = on == v;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onChanged(v),
+          child: Container(
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: sel ? iosSurfaceOf(p) : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                    color: p.text)),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: p.inp,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(children: [seg(t('grp_person'), true), seg(t('grp_all'), false)]),
+    );
+  }
+}
+
+/// ورقة الشخص: كل بنوده + سداد/استرداد الكل (بتأكيد)
+class _PersonSheet extends ConsumerStatefulWidget {
+  final String type;
+  final String name;
+  final BuildContext outer;
+  const _PersonSheet({required this.type, required this.name, required this.outer});
+
+  @override
+  ConsumerState<_PersonSheet> createState() => _PersonSheetState();
+}
+
+class _PersonSheetState extends ConsumerState<_PersonSheet> {
+  bool _ask = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final cur = d.settings.cur;
+    final per = periodOf(d.settings.startDay, DateTime.now());
+    final debt = widget.type == 'borrow';
+    final k = debt ? 'debt' : 'loan';
+    final items = [
+      for (final it in openOf(widget.type, d.tx))
+        if (it.tx.note.trim() == widget.name) it
+    ];
+    final shown = widget.name.isEmpty ? t('friend') : widget.name;
+    final total = '${fmtNum(sumRem(items).round())} $cur'.trim();
+
+    Widget btn(String label, VoidCallback f, {bool primary = false}) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: GestureDetector(
+            onTap: f,
+            child: Container(
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: primary ? a.acc[0] : p.inp,
+                borderRadius: BorderRadius.circular(14),
+                border: primary ? null : Border.all(color: p.line),
+              ),
+              child: Text(label,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: primary ? Colors.white : p.text)),
+            ),
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(shown,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: Text(
+              t('grp_total')
+                  .replaceFirst('{r}', total)
+                  .replaceFirst('{c}', _countLabel(t, items.length)),
+              style: TextStyle(fontSize: 13, color: p.mut)),
+        ),
+        const SizedBox(height: 12),
+        for (final it in items)
+          _OpenRow(
+            it: it,
+            hideName: true,
+            cur: cur,
+            periodStart: per.si,
+            onTap: () {
+              Navigator.pop(context);
+              showRepaySheet(widget.outer, it.tx);
+            },
+          ),
+        if (items.length > 1 && !_ask)
+          btn(t('grp_all_$k').replaceFirst('{r}', total),
+              () => setState(() => _ask = true),
+              primary: true),
+        if (items.length > 1 && _ask) ...[
+          const SizedBox(height: 6),
+          Text(
+              t('grp_ask_$k')
+                  .replaceFirst('{r}', total)
+                  .replaceFirst('{n}', shown),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: p.mut)),
+          btn(t('confirm'), () {
+            final sm = Overlay.of(context, rootOverlay: true);
+            ref.read(appProvider.notifier).addRepayMany(
+                [for (final it in items) it.tx], [for (final it in items) it.rem]);
+            Navigator.pop(context);
+            toastOv(sm, t(debt ? 'settled_toast' : 'repaid_toast'));
+          }, primary: true),
+          btn(t('cancel'), () => setState(() => _ask = false)),
+        ],
+      ],
     );
   }
 }
@@ -191,6 +455,7 @@ class DebtsScreen extends ConsumerWidget {
     final per = periodOf(d.settings.startDay, DateTime.now());
     final loans = openOf('loan', d.tx);
     final debts = openOf('borrow', d.tx);
+    final grouped = d.rest['debtGroup'] != false;
 
     Widget total(String label, num v, Color c) => Expanded(
           child: Container(
@@ -215,7 +480,7 @@ class DebtsScreen extends ConsumerWidget {
           ),
         );
 
-    Widget section(String title, List<OpenItem> l) => l.isEmpty
+    Widget section(String title, List<OpenItem> l, String type) => l.isEmpty
         ? const SizedBox.shrink()
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,6 +491,17 @@ class DebtsScreen extends ConsumerWidget {
                     style: TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
               ),
+              if (grouped) ...[
+                for (final g in _groupPeople(l))
+                  _PersonRow(
+                    person: g,
+                    debt: type == 'borrow',
+                    cur: cur,
+                    onTap: () => showAppSheet(
+                        context,
+                        _PersonSheet(type: type, name: g.name, outer: context)),
+                  ),
+              ] else
               StackGroup(
                 bare: true,
                 frontInset: 8,
@@ -259,6 +535,19 @@ class DebtsScreen extends ConsumerWidget {
                   total(t('total_debts'), sumRem(debts), const Color(0xFFF59E0B)),
                 ],
               ),
+              if (loans.isNotEmpty || debts.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _GroupSwitch(
+                  on: grouped,
+                  onChanged: (v) =>
+                      ref.read(appProvider.notifier).setDebtGroup(v),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 4, right: 4),
+                  child: Text(t(grouped ? 'grp_hint_on' : 'grp_hint_off'),
+                      style: TextStyle(fontSize: 12, color: p.mut)),
+                ),
+              ],
               if (loans.isEmpty && debts.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 40),
@@ -267,8 +556,8 @@ class DebtsScreen extends ConsumerWidget {
                       icon: CupertinoIcons.checkmark_circle,
                       title: t('no_debts_yet')),
                 ),
-              section(t('owed_to_me'), loans),
-              section(t('i_owe'), debts),
+              section(t('owed_to_me'), loans, 'loan'),
+              section(t('i_owe'), debts, 'borrow'),
             ],
           ),
         ),

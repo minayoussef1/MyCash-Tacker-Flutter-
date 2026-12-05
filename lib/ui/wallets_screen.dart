@@ -7,6 +7,7 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
@@ -76,47 +77,99 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     await showAppSheet(context, _TransferSheet(wallets: ws));
   }
 
-  /// كروت متراكبة: اللي مختار فوق بالكامل، والباقي بتبان منه حتة تحت
+  /// كروت متراكبة: اللي مختار قدام بالكامل، وتحته لحد 3 شرايط من اللي بعده
+  /// (كل كروت الحسابات بتتفرد بالسحب يمين وشمال، فالعدد مش بيكبّر الستاك).
   Widget _stack(List<Wallet> ws, Map<String, num> bal, String cur) {
     const cardH = 172.0;
-    const peek = 56.0;
+    const step = 34.0;
     final n = ws.length;
     final sel = _sel >= n ? 0 : _sel;
-    final others = [for (var i = 0; i < n; i++) if (i != sel) i];
-    final order = [...others, sel];
+    final strips = n - 1 < 3 ? n - 1 : 3;
+    // الأبعد أولاً (تحت)، واللي قدام آخر واحد
+    final order = [for (var k = strips; k >= 1; k--) (sel + k) % n, sel];
+    final dur = noAnim ? Duration.zero : const Duration(milliseconds: 280);
+    void go(int to) => setState(() => _sel = (to % n + n) % n);
     return SizedBox(
-      height: cardH + peek * (n - 1) + 10,
+      height: cardH + step * strips + 10,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           for (final i in order)
             AnimatedPositioned(
               key: ValueKey(ws[i].id),
-              duration: const Duration(milliseconds: 280),
+              duration: dur,
               curve: Curves.easeOutCubic,
-              top: i == sel ? 0 : peek * (1 + others.indexOf(i)),
+              top: i == sel ? 0 : step * ((i - sel + n) % n),
               left: 0,
               right: 0,
               height: cardH,
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () {
                   if (i == sel) {
                     _editWallet(ws[i], bal[ws[i].id] ?? 0);
                   } else {
-                    setState(() => _sel = i);
+                    go(i);
                   }
                 },
-                child: AccountFace(
-                  w: ws[i],
-                  bal: bal[ws[i].id] ?? 0,
-                  cur: cur,
-                  idx: i,
-                  expanded: i == sel,
-                ),
+                onHorizontalDragEnd: i == sel && n > 1
+                    ? (e) {
+                        final v = e.primaryVelocity ?? 0;
+                        if (v < -250) {
+                          go(sel + 1);
+                        } else if (v > 250) {
+                          go(sel - 1);
+                        }
+                      }
+                    : null,
+                child: i == sel
+                    ? AccountFace(
+                        w: ws[i],
+                        bal: bal[ws[i].id] ?? 0,
+                        cur: cur,
+                        idx: i,
+                        expanded: true,
+                      )
+                    : _StripFace(
+                        w: ws[i], bal: bal[ws[i].id] ?? 0, cur: cur, idx: i),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  /// نقط + "كارت 3 من 20"
+  Widget _pos(int n, AppScope a) {
+    final t = a.tr.t;
+    final sel = _sel >= n ? 0 : _sel;
+    final dots = n < 7 ? n : 7;
+    final on = n <= 7 ? sel : ((sel * (dots - 1)) / (n - 1)).round();
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < dots; i++)
+              Container(
+                width: 6,
+                height: 6,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i == on ? a.pal.text : a.pal.mut.withValues(alpha: .4),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+            t('wal_pos')
+                .replaceFirst('{i}', d2a(sel + 1))
+                .replaceFirst('{n}', d2a(n)),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: a.pal.mut)),
+      ],
     );
   }
 
@@ -177,6 +230,10 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 )
               else ...[
                 _stack(d.wallets, bal, cur),
+                if (d.wallets.length > 1) ...[
+                  const SizedBox(height: 6),
+                  _pos(d.wallets.length, a),
+                ],
                 if (d.wallets.length > 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -209,7 +266,15 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               ),
               for (final w in d.wallets)
                 GestureDetector(
-                  onTap: () => _editWallet(w, bal[w.id] ?? 0),
+                  onTap: () {
+                    final k = d.wallets.indexOf(w);
+                    final cur0 = _sel >= d.wallets.length ? 0 : _sel;
+                    if (k == cur0) {
+                      _editWallet(w, bal[w.id] ?? 0);
+                    } else {
+                      setState(() => _sel = k);
+                    }
+                  },
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding:
@@ -370,6 +435,53 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
         const SizedBox(height: 16),
         _primaryBtn(a, t('transfer'), _save),
       ],
+    );
+  }
+}
+
+/// شريط كارت ورا الكارت اللي قدام: الاسم والرصيد في الحتة اللي بتبان
+class _StripFace extends StatelessWidget {
+  final Wallet w;
+  final num bal;
+  final String cur;
+  final int idx;
+  const _StripFace(
+      {required this.w, required this.bal, required this.cur, required this.idx});
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = accFace(w, idx);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      alignment: Alignment.bottomCenter,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: pal,
+        ),
+      ),
+      child: Row(
+        children: [
+          Text(w.ico, style: const TextStyle(fontSize: 14)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(accLabel(w),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13)),
+          ),
+          Text('${fmtNum(bal.round())} $cur'.trim(),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13)),
+        ],
+      ),
     );
   }
 }

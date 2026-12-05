@@ -380,6 +380,40 @@ class AppNotifier extends StateNotifier<AppData> {
     var seq = 0;
     final base = DateTime.now().millisecondsSinceEpoch;
     for (final r in recs) {
+      // كل N يوم من تاريخ بداية (المرتب كل أسبوعين)
+      final ev = r['every'] is num ? (r['every'] as num).toInt() : 0;
+      if (ev > 0) {
+        final amt = r['amt'] is num ? r['amt'] as num : (num.tryParse('${r['amt']}') ?? 0);
+        if (amt <= 0) continue;
+        final from = '${r['from'] ?? ''}';
+        final lastDay = '${r['lastDay'] ?? ''}';
+        final parsed = DateTime.tryParse(lastDay.isNotEmpty ? lastDay : from);
+        if (parsed == null) continue;
+        var dt = lastDay.isNotEmpty
+            ? DateTime(parsed.year, parsed.month, parsed.day + ev)
+            : DateTime(parsed.year, parsed.month, parsed.day);
+        final wid = '${r['w'] ?? ''}';
+        final w = state.wallets.any((x) => x.id == wid) ? wid : firstW;
+        var guard = 0;
+        while (guard++ < 400) {
+          final ds = isoDay(dt);
+          if (ds.compareTo(today) > 0) break;
+          newTx.add(Tx(
+            id: '$base${seq++}',
+            type: '${r['type'] ?? 'expense'}',
+            cat: '${r['cat'] ?? ''}',
+            amt: amt,
+            note: '${r['name'] ?? ''}',
+            date: ds,
+            t: base + seq,
+            w: w,
+            extra: {'rec': '${r['id']}'},
+          ));
+          r['lastDay'] = ds;
+          dt = DateTime(dt.year, dt.month, dt.day + ev);
+        }
+        continue;
+      }
       // أيام الأسبوع: بيوم محدد من كل أسبوع (مثلاً الشغل كل يوم ما عدا الجمعة)
       final daysRaw = r['days'];
       if (daysRaw is List && daysRaw.isNotEmpty) {
@@ -652,6 +686,33 @@ class AppNotifier extends StateNotifier<AppData> {
   }
 
   void heroReset() => _putRest('heroPrefs', {'col': '', 'hide': {}});
+
+  /// تجميع الديون والسلف حسب الشخص (الافتراضي شغال)
+  void setDebtGroup(bool v) => _putRest('debtGroup', v);
+
+  /// سداد/استرداد كذا بند مرة واحدة (كل بند بمتبقيه)، بمعرفات مختلفة
+  void addRepayMany(List<Tx> loans, List<num> rems) {
+    final now = DateTime.now();
+    final ms = now.millisecondsSinceEpoch;
+    final out = <Tx>[];
+    for (var i = 0; i < loans.length; i++) {
+      final l = loans[i];
+      if (rems[i] <= 0.001) continue;
+      out.add(Tx(
+        id: '${ms + i}',
+        type: l.type == 'borrow' ? 'payback' : 'repay',
+        cat: 'الديون',
+        amt: rems[i],
+        note: l.note,
+        date: isoDay(now),
+        t: ms + i,
+        w: l.w,
+        ref: l.id,
+      ));
+    }
+    if (out.isEmpty) return;
+    _set(state.copyWith(tx: [...state.tx, ...out]));
+  }
 
   void addTx(Tx t) => _set(state.copyWith(tx: [...state.tx, t]));
   void deleteTx(String id) =>

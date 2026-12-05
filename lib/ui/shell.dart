@@ -142,7 +142,15 @@ class _ShellState extends ConsumerState<Shell> {
       _ => const SettingsScreen(),
     };
 
-    return PageBackground(
+    // (206) رجوع أندرويد: من أي تاب غير الرئيسية يرجّع للرئيسية الأول،
+    // ويخرج من التطبيق من الرئيسية بس. أي شاشة/شيت مفتوح فوق الشل بيتقفل
+    // قبل كده لوحده (Navigator)، فده بيشتغل بس لما الشل هو اللي ظاهر.
+    return PopScope(
+      canPop: _i == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _i != 0) setState(() => _i = 0);
+      },
+      child: PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
@@ -166,6 +174,7 @@ class _ShellState extends ConsumerState<Shell> {
           },
           onFab: () => showAddChooser(context),
         ),
+      ),
       ),
     );
   }

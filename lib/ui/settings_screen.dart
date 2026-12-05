@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/i18n/names.dart';
 import '../core/i18n/strings.dart';
 import '../core/util/format.dart';
 import '../core/models/models.dart';
@@ -81,7 +82,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
         IosGroup(rows: [
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.house_fill,
             color: const Color(0xFF007AFF),
             label: t('nav_home'),
@@ -90,7 +91,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
         IosGroup(rows: [
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.lock_fill,
             color: const Color(0xFF8E8E93),
             label: t('lock_row'),
@@ -99,23 +100,27 @@ class SettingsScreen extends ConsumerWidget {
                 : (lockMode(d) == 'bio' ? t('lock_bio') : t('lock_none')),
             onTap: () => push(const LockSettingsScreen()),
           ),
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.person_2_fill,
             color: const Color(0xFF007AFF),
             label: t('set_family'),
             value: profName,
             onTap: () => openProfiles(context),
           ),
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.creditcard_fill,
             color: const Color(0xFF34C759),
             label: t('set_salary'),
-            value: salary.isEmpty ? '' : d2a(salary.first.day),
+            value: salary.isEmpty
+                ? ''
+                : (salary.first.extra['freq'] == 'w' || salary.first.extra['freq'] == 'b')
+                    ? wdNames(a.tr.lang, short: true)[salary.first.day.clamp(1, 7).toInt() - 1]
+                    : d2a(salary.first.day),
             onTap: () => openSalary(context),
           ),
         ]),
         IosGroup(rows: [
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.cloud_fill,
             color: const Color(0xFF5AC8FA),
             label: t('bk_title'),
@@ -123,20 +128,20 @@ class SettingsScreen extends ConsumerWidget {
             valueColor: stale ? Sem.exp : null,
             onTap: () => openBackup(context),
           ),
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.chat_bubble_text_fill,
             color: const Color(0xFF34C759),
             label: t('sms_title'),
             value: smsPend == 0 ? '' : d2a(smsPend),
             onTap: () => openBankSms(context),
           ),
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.device_phone_portrait,
             color: const Color(0xFF5856D6),
             label: t('set_transfer'),
             onTap: () => openTransfer(context),
           ),
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.mic_fill,
             color: const Color(0xFFFF9500),
             label: t('set_voice'),
@@ -145,14 +150,14 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
         IosGroup(rows: [
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.bell_fill,
             color: const Color(0xFFFF3B30),
             label: t('set_reminders'),
             value: rem.on ? t('set_on') : t('set_off'),
             onTap: () => openReminders(context),
           ),
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.paintbrush,
             color: const Color(0xFFAF52DE),
             label: t('set_look'),
@@ -160,24 +165,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
         IosGroup(rows: [
-          for (final q in dailyQuestions(d))
-            _CRow(
-              icon: CupertinoIcons.question_circle_fill,
-              color: const Color(0xFFA56E3C),
-              label: q.q,
-              sub: '${fmtNum(q.amt)} ${s.cur} · ${q.cat}',
-              value: q.on ? t('set_on') : t('set_off'),
-              onTap: () => showAppSheet(context, _DailyQSheet(edit: q)),
-            ),
-          _CRow(
-            icon: CupertinoIcons.plus_circle_fill,
-            color: const Color(0xFF34C759),
-            label: t('dq_add'),
-            onTap: () => showAppSheet(context, const _DailyQSheet()),
-          ),
-        ]),
-        IosGroup(rows: [
-          _CRow(
+          SettingsRow(
             icon: CupertinoIcons.info_circle_fill,
             color: const Color(0xFF8E8E93),
             label: t('set_about'),
@@ -290,7 +278,7 @@ class LockSettingsScreen extends ConsumerWidget {
 
 /// صف إعدادات بنفس مقاسات IosRow بالظبط (30/17/16/سهم 18). لو مفيش سطر وصفي
 /// بيستخدم IosRow نفسه مباشرة عشان يطابق صفوف التقارير بكسل لبكسل.
-class _CRow extends StatelessWidget {
+class SettingsRow extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String label;
@@ -298,7 +286,7 @@ class _CRow extends StatelessWidget {
   final String value;
   final Color? valueColor;
   final VoidCallback? onTap;
-  const _CRow({
+  const SettingsRow({
     required this.icon,
     required this.color,
     required this.label,
@@ -487,7 +475,7 @@ class _HomePrefsScreen extends ConsumerWidget {
                   value: d.rest['monthRep'] != false,
                   onChanged: (v) => ref.read(appProvider.notifier).setRest('monthRep', v),
                 ),
-                _CRow(
+                SettingsRow(
                   icon: CupertinoIcons.chart_bar_fill,
                   color: const Color(0xFF007AFF),
                   label: t('mr_row'),
@@ -534,7 +522,7 @@ class _LookScreen extends ConsumerWidget {
             children: [
               _subHeader(context, a, t('set_look')),
               IosGroup(rows: [
-                _CRow(
+                SettingsRow(
                   icon: CupertinoIcons.paintbrush,
                   color: const Color(0xFFAF52DE),
                   label: t('theme'),
@@ -542,7 +530,7 @@ class _LookScreen extends ConsumerWidget {
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute<void>(builder: (_) => const AppearanceScreen())),
                 ),
-                _CRow(
+                SettingsRow(
                   icon: CupertinoIcons.globe,
                   color: const Color(0xFF30B0C7),
                   label: t('language'),
@@ -580,7 +568,7 @@ class _LookScreen extends ConsumerWidget {
                   onChanged: (v) => setScale('blurScale', v),
                 ),
                 _BlurPreview(value: blurAmt),
-                _CRow(
+                SettingsRow(
                   icon: CupertinoIcons.arrow_counterclockwise,
                   color: const Color(0xFF8E8E93),
                   label: d2a(t('look_reset')),
@@ -589,6 +577,12 @@ class _LookScreen extends ConsumerWidget {
                     setScale('uiZoom', 1.0);
                     setScale('blurScale', 1.0); // (185) التمويه برضه يرجع ١٠٠٪
                   },
+                ),
+              ]),
+              IosGroup(rows: [
+                _StackPicker(
+                  open: d.rest['stackOpen'] == true,
+                  onPick: (v) => ref.read(appProvider.notifier).setRest('stackOpen', v),
                 ),
               ]),
               // كارت شكل الأرقام للعربي بس (171) — باقي اللغات أرقامهم غربية دايمًا
@@ -614,10 +608,129 @@ class _LookScreen extends ConsumerWidget {
                   value: d.rest['noBlur'] == true,
                   onChanged: (v) => ref.read(appProvider.notifier).setRest('noBlur', v),
                 ),
+                // (213) زجاج الدوك: شادر الانكسار الحقيقي. الافتراضي شغال،
+                // ولو اتقفل بيرجع الشريط العادي. بيتقفل لوحده مع الأداء المنخفض.
+                _CToggle(
+                  icon: CupertinoIcons.sparkles,
+                  color: const Color(0xFF5856D6),
+                  label: t('perf_glass'),
+                  value: d.rest['liquidGlass'] != false,
+                  onChanged: (v) =>
+                      ref.read(appProvider.notifier).setRest('liquidGlass', v),
+                ),
               ]),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// اختيار شكل الكومات: متراكبة (زي الأول) أو مفتوحة دايمًا كقايمة عادية
+class _StackPicker extends StatelessWidget {
+  final bool open;
+  final ValueChanged<bool> onPick;
+  const _StackPicker({required this.open, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    Widget bar(double w, Color c) => Container(
+          height: 5,
+          width: w,
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+        );
+    Widget mini(bool stack) {
+      Widget row() => Container(
+            height: 22,
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: iosSurfaceOf(p),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: p.line),
+            ),
+            child: Row(children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                    color: a.acc[0].withValues(alpha: .25),
+                    borderRadius: BorderRadius.circular(3)),
+              ),
+              const SizedBox(width: 6),
+              bar(50, p.text.withValues(alpha: .7)),
+            ]),
+          );
+      if (!stack) {
+        return Column(children: [row(), row(), row(), row()]);
+      }
+      return Column(children: [
+        row(),
+        Container(
+          height: 8,
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: p.line,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(t('n_more').replaceFirst('{n}', d2a(4)),
+            style: TextStyle(fontSize: 10, color: p.mut)),
+      ]);
+    }
+
+    Widget opt(bool o, String label) {
+      final sel = open == o;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => onPick(o),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            decoration: BoxDecoration(
+              color: sel ? a.acc[0].withValues(alpha: .12) : p.inp,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: sel ? a.acc[0] : p.line, width: sel ? 2.5 : 1),
+            ),
+            child: Column(
+              children: [
+                SizedBox(height: 108, child: mini(!o)),
+                const SizedBox(height: 6),
+                Text(label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: sel ? a.acc[0] : p.text)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t('look_stacks'),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+          const SizedBox(height: 2),
+          Text(t('look_stacks_sub'), style: TextStyle(fontSize: 12, color: p.mut)),
+          const SizedBox(height: 10),
+          Row(children: [
+            opt(false, t('stack_piled')),
+            const SizedBox(width: 10),
+            opt(true, t('stack_open')),
+          ]),
+          const SizedBox(height: 8),
+          Text(t('stack_open_hint'), style: TextStyle(fontSize: 12, color: p.mut)),
+        ],
       ),
     );
   }
@@ -813,19 +926,19 @@ class _AboutHubScreen extends StatelessWidget {
             children: [
               _subHeader(context, a, t('set_about')),
               IosGroup(rows: [
-                _CRow(
+                SettingsRow(
                   icon: CupertinoIcons.sparkles,
                   color: const Color(0xFF5856D6),
                   label: t('tour_title'),
                   onTap: () => showTour(context),
                 ),
-                _CRow(
+                SettingsRow(
                   icon: CupertinoIcons.question_circle_fill,
                   color: const Color(0xFF8E8E93),
                   label: t('set_help'),
                   onTap: () => openHelp(context),
                 ),
-                _CRow(
+                SettingsRow(
                   icon: CupertinoIcons.info_circle_fill,
                   color: const Color(0xFF8E8E93),
                   label: t('set_about'),
@@ -842,15 +955,15 @@ class _AboutHubScreen extends StatelessWidget {
 
 /// شيت إضافة/تعديل سؤال يومي (182): السؤال + المبلغ + البند + تشغيل/إيقاف،
 /// وحذف بتأكيد iOS لو في وضع التعديل. بيفتح كشيت نصفي (showAppSheet).
-class _DailyQSheet extends ConsumerStatefulWidget {
+class DailyQSheet extends ConsumerStatefulWidget {
   final DailyQ? edit;
-  const _DailyQSheet({this.edit});
+  const DailyQSheet({this.edit});
 
   @override
-  ConsumerState<_DailyQSheet> createState() => _DailyQSheetState();
+  ConsumerState<DailyQSheet> createState() => _DailyQSheetState();
 }
 
-class _DailyQSheetState extends ConsumerState<_DailyQSheet> {
+class _DailyQSheetState extends ConsumerState<DailyQSheet> {
   late final TextEditingController _q =
       TextEditingController(text: widget.edit?.q ?? '');
   late final TextEditingController _amt = TextEditingController(
