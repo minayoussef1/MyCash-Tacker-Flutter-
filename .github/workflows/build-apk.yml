@@ -116,10 +116,12 @@ jobs:
               '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>'
               '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>'
               '<uses-permission android:name="android.permission.VIBRATE"/>'
-              '<queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>'
           )
+          queries = '<queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>'
           if 'RECORD_AUDIO' not in s:
               s = s.replace('<application', perms + '<application', 1)
+          if 'android.speech.RecognitionService' not in s:
+              s = s.replace('<application', queries + '<application', 1)
           recv = (
               '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>'
               '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">'
@@ -159,6 +161,9 @@ jobs:
           PY
           grep -c RECORD_AUDIO android/app/src/main/AndroidManifest.xml
           grep -n "Desugaring" android/app/build.gradle* || true
+          echo "=== MANIFEST CHECK (source, after mic patch) ==="
+          grep -n -E "uses-permission|<queries|</queries>|RecognitionService|<intent>|</intent>" android/app/src/main/AndroidManifest.xml || true
+          echo "=== END MANIFEST CHECK ==="
 
       - run: flutter pub get
 
@@ -249,6 +254,16 @@ jobs:
       - run: flutter build apk --release
         env:
           ANDROID_SDK_HOME: /home/runner
+
+      - name: Show merged manifest (what ships in the APK)
+        run: |
+          echo "=== MERGED MANIFEST CHECK ==="
+          find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release || true
+          for f in $(find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release); do
+            echo "--- $f"
+            grep -n -E "uses-permission|<queries|</queries>|RecognitionService|<intent>|</intent>|<action|targetSdkVersion|minSdkVersion|<uses-sdk" "$f" || true
+          done
+          echo "=== END MERGED MANIFEST CHECK ==="
 
       - name: Print APK signing certificate (read only)
         run: |
