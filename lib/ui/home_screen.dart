@@ -16,18 +16,18 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/theme/css_color.dart';
 import '../core/util/format.dart';
-import 'commit_pages.dart';
 import 'debts_screen.dart';
 import '../core/theme/app_icons.dart';
 import 'home_extras.dart';
+import 'home_styles.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'plan_screen.dart';
 import 'reminders_screen.dart';
-import 'sms_home_banner.dart';
 import 'stack_group.dart';
 import 'stack_menu.dart';
 import 'tx_row.dart';
@@ -61,7 +61,11 @@ Future<void> _homeRefresh() =>
 /// الضغط المطوّل على الكارت أو الستاك = قايمة التخصيص.
 class HomeScreen extends ConsumerWidget {
   final ValueChanged<int> onGo;
-  const HomeScreen({super.key, required this.onGo});
+
+  /// (244) لو محدد: الشاشة بتبني الشكل ده بدل المختار. ده اللي بيستخدمه
+  /// المصغّر في شاشة المظهر — يعني المصغّر هو الشاشة نفسها مش رسمة.
+  final HomeStyle? previewStyle;
+  const HomeScreen({super.key, required this.onGo, this.previewStyle});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -164,6 +168,152 @@ class HomeScreen extends ConsumerWidget {
         : (sm.income > 0 && availNow < sm.income * .2 ? 1 : 0);
     final heroGrad = parseCssGradient(prefs.heroCol);
 
+    // (242) البلوكات كل واحد widget لوحده، والجسم بيتجمّع منهم حسب الشكل المختار.
+    final header = Row(
+      children: [
+        RoundBtn(
+          size: 48,
+          onTap: () => onGo(3),
+          child: AppIcon('person', size: 26, color: a.acc[0], stroke: 2.2),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}${a.tr.isAr ? '، ' : ', '}'
+                '${s.name.isEmpty ? t('friend') : s.name} 👋',
+                style: TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w800, color: p.text),
+              ),
+              Text(longDate(now, s.lang),
+                  style: TextStyle(fontSize: 12, color: p.mut)),
+            ],
+          ),
+        ),
+        const _UndoButton(),
+        const SizedBox(width: 8),
+        const BellButton(),
+      ],
+    );
+
+    final hero = GestureDetector(
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
+      onLongPress: () => showHeroMenu(context, ref),
+      child: _HeroCard(
+        label: t('total_balance'),
+        value: s.hide ? '••••••' : fmtNum(total.round()),
+        amount: s.hide ? null : total.toDouble(),
+        cur: s.hide ? '' : cur,
+        hidden: s.hide,
+        onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
+        availText: s.hide ? null : '${t('hero_avail')}: ${money(availNow)}',
+        availState: s.hide ? 0 : availState,
+        chips: s.hide
+            ? const []
+            : [
+                for (final w in d.wallets)
+                  (
+                    w.ico,
+                    walletLabel(w.name),
+                    fmtNum(walletBalance(w, d.tx, d.wallets.first.id).round()),
+                  ),
+              ],
+        debtsText: (!s.hide && debtOut > 0)
+            ? '${t('hero_debts')} ${fmtNum(debtOut.round())}'
+            : null,
+        pct: pct,
+        stripLabel: sm.income > 0 ? t('spent_month') : null,
+        gradient: heroGrad,
+        showPill: prefs.heroShows('pill'),
+        showWave: prefs.heroShows('wave'),
+      ),
+    );
+
+    // (243) الشكل ٢١: كارت رصيد مجمّع بدل الهيرو الملوّن — نفس الأرقام
+    final walletsLine = [
+      for (final w in d.wallets)
+        '${walletLabel(w.name)} ${fmtNum(walletBalance(w, d.tx, d.wallets.first.id).round())}'
+    ].join(' · ');
+    final quietHero = _QuietHero(
+      label: t('total_balance'),
+      value: s.hide ? '••••••' : fmtNum(total.round()),
+      hidden: s.hide,
+      availText: s.hide ? '••••••' : money(availNow),
+      availNeg: availNow < 0,
+      debtsText: s.hide ? '••••••' : money(debtOut),
+      spentText: sm.income > 0
+          ? t('spent_pct').replaceFirst('{p}', d2a(pct))
+          : null,
+      pct: pct,
+      walletsLine: s.hide ? '' : walletsLine,
+      onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
+      onLongPress: () => showHeroMenu(context, ref),
+    );
+
+    // (243) الشكل ٢٣: أربع بطاقات أرقام فوق بدل الهيرو — نفس الأرقام
+    final dashTiles = _DashTiles(
+      totalText: s.hide ? '••••••' : fmtNum(total.round()),
+      availText: s.hide ? '••••••' : money(availNow),
+      availNeg: availNow < 0,
+      debtsText: s.hide ? '••••••' : money(debtOut),
+      spentText: sm.income > 0 ? '${d2a(pct)}%' : '—',
+      pct: pct,
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
+      onLongPress: () => showHeroMenu(context, ref),
+    );
+
+    final decks = Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (resolve(0).isNotEmpty)
+            Expanded(
+                child: _Deck(
+                    sid: 0, items: resolve(0), names: names, cols: colsOf(0), flat: d.rest['deckFlat'] == true)),
+          if (resolve(0).isNotEmpty && resolve(1).isNotEmpty)
+            const SizedBox(width: 10),
+          if (resolve(1).isNotEmpty)
+            Expanded(
+                child: _Deck(
+                    sid: 1, items: resolve(1), names: names, cols: colsOf(1), flat: d.rest['deckFlat'] == true)),
+        ],
+      ),
+    );
+
+    final rowsBlock = HomeQuickRows(
+      per: per,
+      L: L,
+      left: left,
+      hero: total,
+      s: sm,
+      avail: availNow,
+      tithe: titheDue,
+      onPlan: () => openPlan(context),
+    );
+
+    final opsBlock = HomeOps(
+      title: t('recent'),
+      allLabel: t('all'),
+      onAll: () => onGo(2),
+      rows: recent.isEmpty
+          ? EmptyState(a: a, icon: CupertinoIcons.tray, title: t('home_empty'))
+          : StackGroup(
+              rows: [
+                for (final x in recent.take(3))
+                  TxRow(tx: x, cur: cur, inGroup: true)
+              ],
+              moreLabel: t('n_more').replaceFirst(
+                  '{n}', d2a((recent.length < 3 ? recent.length : 3) - 1)),
+            ),
+    );
+
     return CustomScrollView(
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
@@ -172,121 +322,75 @@ class HomeScreen extends ConsumerWidget {
           padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
           sliver: SliverList(
             delegate: SliverChildListDelegate(staggerList([
-        Row(
-          children: [
-            RoundBtn(
-              size: 48,
-              onTap: () => onGo(3),
-              child: AppIcon('person', size: 26, color: a.acc[0], stroke: 2.2),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}${a.tr.isAr ? '، ' : ', '}'
-                    '${s.name.isEmpty ? t('friend') : s.name} 👋',
-                    style: TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w800, color: p.text),
-                  ),
-                  Text(longDate(now, s.lang),
-                      style: TextStyle(fontSize: 12, color: p.mut)),
-                ],
-              ),
-            ),
-            const _UndoButton(),
-            const SizedBox(width: 8),
-            const BellButton(),
-          ],
+        ..._blocks(
+          previewStyle ?? HomeStyle.of(d.rest['homeStyle']),
+          header: header,
+          hero: hero,
+          quietHero: quietHero,
+          dashTiles: dashTiles,
+          decks: decks,
+          rows: rowsBlock,
+          ops: opsBlock,
         ),
-        const SizedBox(height: 10),
-        GestureDetector(
-          onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
-          onLongPress: () => showHeroMenu(context, ref),
-          child: _HeroCard(
-            label: t('total_balance'),
-            value: s.hide ? '••••••' : fmtNum(total.round()),
-            amount: s.hide ? null : total.toDouble(),
-            cur: s.hide ? '' : cur,
-            hidden: s.hide,
-            onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
-            availText: s.hide ? null : '${t('hero_avail')}: ${money(availNow)}',
-            availState: s.hide ? 0 : availState,
-            chips: s.hide
-                ? const []
-                : [
-                    for (final w in d.wallets)
-                      (
-                        w.ico,
-                        walletLabel(w.name),
-                        fmtNum(walletBalance(w, d.tx, d.wallets.first.id).round()),
-                      ),
-                  ],
-            debtsText: (!s.hide && debtOut > 0) ? '${t('hero_debts')} ${fmtNum(debtOut.round())}' : null,
-            pct: pct,
-            pctLabel: sm.income > 0 ? t('spent_of').replaceFirst('{p}', d2a(pct)) : null,
-            gradient: heroGrad,
-            showPill: prefs.heroShows('pill'),
-            showWave: prefs.heroShows('wave'),
-          ),
-        ),
-        const SizedBox(height: 8),
-        const SmsHomeBanner(),
-        const _DailyQCard(),
-        // الستاكس على طول تحت الهيرو
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (resolve(0).isNotEmpty)
-                Expanded(child: _Deck(sid: 0, items: resolve(0), names: names, cols: colsOf(0))),
-              if (resolve(0).isNotEmpty && resolve(1).isNotEmpty) const SizedBox(width: 10),
-              if (resolve(1).isNotEmpty)
-                Expanded(child: _Deck(sid: 1, items: resolve(1), names: names, cols: colsOf(1))),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        // الأقسام الثانوية كلها في صفوف سطر واحد
-        HomeQuickRows(
-          per: per,
-          L: L,
-          left: left,
-          hero: total,
-          s: sm,
-          avail: availNow,
-          tithe: titheDue,
-          onPlan: () => openPlan(context),
-        ),
-        const SubsAlert(),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(t('recent'),
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
-            GestureDetector(
-              onTap: () => onGo(2),
-              child: Text(t('all'),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (recent.isEmpty)
-          EmptyState(a: a, icon: CupertinoIcons.tray, title: t('home_empty'))
-        else
-          StackGroup(
-            rows: [for (final x in recent.take(3)) TxRow(tx: x, cur: cur, inGroup: true)],
-            moreLabel: t('n_more').replaceFirst('{n}', d2a((recent.length < 3 ? recent.length : 3) - 1)),
-          ),
             ]))),
           ),
         ],
       );
+  }
+
+  /// (242) تجميع جسم الرئيسية من البلوكات المشتركة حسب الشكل المختار.
+  /// كل بلوك widget مستقل، فالشكل الجديد (٢١ / ٢٣) بيتضاف هنا كـ case
+  /// من غير ما نلمس أي بلوك ولا البيانات.
+  /// (244) كل شكل بيرندر الموك بتاعه بالظبط: هيدر + الهيرو بتاعه + الكروت
+  /// + نظرة سريعة + العمليات. البلوكات الزيادة (بانر الرسائل، سؤال اليوم،
+  /// تنبيه الاشتراكات) اتشالت من الرئيسية — مش موجودة في أي موك.
+  List<Widget> _blocks(
+    HomeStyle style, {
+    required Widget header,
+    required Widget hero,
+    required Widget quietHero,
+    required Widget dashTiles,
+    required Widget decks,
+    required Widget rows,
+    required Widget ops,
+  }) {
+    switch (style) {
+      // (243) ٢١: كارت مجمّع هادي بدل الهيرو، والباقي زي ما هو
+      case HomeStyle.quietGrouped:
+        return [
+          header,
+          const SizedBox(height: 10),
+          quietHero,
+          const SizedBox(height: 8),
+          decks,
+          const SizedBox(height: 4),
+          rows,
+          ops,
+        ];
+      // (243) ٢٣: شبكة أرقام ٢×٢ بدل الهيرو، والباقي زي ما هو
+      case HomeStyle.dashboard:
+        return [
+          header,
+          const SizedBox(height: 10),
+          dashTiles,
+          const SizedBox(height: 8),
+          decks,
+          const SizedBox(height: 4),
+          rows,
+          ops,
+        ];
+      case HomeStyle.walletStrip:
+        return [
+          header,
+          const SizedBox(height: 10),
+          hero,
+          const SizedBox(height: 8),
+          decks,
+          const SizedBox(height: 4),
+          rows,
+          ops,
+        ];
+    }
   }
 }
 
@@ -661,10 +765,10 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const w = 6.0;
+    const w = 3.5;
     final r = (Offset.zero & size).deflate(w / 2);
     canvas.drawArc(r, 0, 6.2832, false,
-        Paint()..color = const Color(0x4DFFFFFF)..style = PaintingStyle.stroke..strokeWidth = w);
+        Paint()..color = const Color(0x73FFFFFF)..style = PaintingStyle.stroke..strokeWidth = w);
     canvas.drawArc(r, -1.5708, 6.2832 * frac.clamp(0.0, 1.0), false,
         Paint()
           ..color = Colors.white
@@ -677,12 +781,269 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(covariant _RingPainter o) => o.frac != frac;
 }
 
-/// كارت الرصيد المختصر: سطر عنوان، الرصيد، المتاح، صف محافظ أفقي، وسطر واحد للديون والشرين
+/// (242) كارت الرصيد المعتمد (٢٦): كارت سادة بلون الـ accent، الرصيد هو الأكبر،
+/// عين واحدة على سطر الرصيد، والشريط اللي تحت الخط الفاصل فيه نسبة الصرف الحقيقية
+/// والمحافظ كبسولات. التدرّج والموجة بيفضلوا شغّالين لو المستخدم اختارهم من التخصيص.
+/// (243) الشكل ٢١ «هادي ومجمّع»: كارت الرصيد بقى كارت iOS مجمّع —
+/// صفوف بخطوط رفيعة، لون واحد، من غير تدرجات ولا ظلال.
+/// نفس بيانات الهيرو بالحرف: الرصيد، المتاح، الديون، صرفت، المحافظ.
+class _QuietHero extends StatelessWidget {
+  final String label, value, availText, debtsText, walletsLine;
+  final String? spentText;
+  final bool hidden, availNeg;
+  final int pct;
+  final VoidCallback onToggle, onTap;
+  final VoidCallback onLongPress;
+
+  const _QuietHero({
+    required this.label,
+    required this.value,
+    required this.availText,
+    required this.debtsText,
+    required this.walletsLine,
+    required this.spentText,
+    required this.hidden,
+    required this.availNeg,
+    required this.pct,
+    required this.onToggle,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final div = Divider(
+        height: .5, thickness: .5, color: p.line, indent: 14, endIndent: 14);
+    Widget line(String l, Widget v) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(l,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, color: p.text)),
+              ),
+              const SizedBox(width: 10),
+              v,
+            ],
+          ),
+        );
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: IosCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: p.text)),
+                  ),
+                  Text(value,
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: p.text)),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: onToggle,
+                    child: Icon(
+                        hidden
+                            ? CupertinoIcons.eye_slash_fill
+                            : CupertinoIcons.eye_fill,
+                        size: 17,
+                        color: p.mut),
+                  ),
+                ],
+              ),
+            ),
+            div,
+            line(
+                t('hero_avail'),
+                Text(availText,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: availNeg ? expText(p) : p.mut))),
+            div,
+            line(t('hero_debts'),
+                Text(debtsText, style: TextStyle(fontSize: 15, color: p.mut))),
+            if (spentText != null) ...[
+              div,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(spentText!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, color: p.mut)),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: Container(
+                        height: 4,
+                        color: p.line,
+                        child: FractionallySizedBox(
+                          widthFactor: pct.clamp(0, 100).toDouble() / 100,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Container(color: a.acc[0]),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (walletsLine.isNotEmpty) ...[
+              div,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                child: Row(
+                  children: [
+                    Text(t('hero_wallets'),
+                        style: TextStyle(fontSize: 12, color: p.mut)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(walletsLine,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: p.mut)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// (243) الشكل ٢٣ «لوحة»: أربع بطاقات أرقام ٢×٢ فوق —
+/// نفس بيانات الهيرو (رصيد، متاح، ديون، صرفت) من غير أي رقم جديد.
+class _DashTiles extends StatelessWidget {
+  final String totalText, availText, debtsText, spentText;
+  final bool availNeg;
+  final int pct;
+  final VoidCallback onTap, onLongPress;
+
+  const _DashTiles({
+    required this.totalText,
+    required this.availText,
+    required this.debtsText,
+    required this.spentText,
+    required this.availNeg,
+    required this.pct,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  Widget _tile(AppScope a, String label, String value,
+      {Color? vcolor, bool bar = false}) {
+    final p = a.pal;
+    return Container(
+      height: 88,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line, width: .5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, height: 1.25, color: p.mut)),
+          const Spacer(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(value,
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: vcolor ?? p.text)),
+          ),
+          if (bar) ...[
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: Container(
+                height: 4,
+                color: p.line,
+                child: FractionallySizedBox(
+                  widthFactor: pct.clamp(0, 100).toDouble() / 100,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Container(color: a.acc[0]),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: _tile(a, t('total_balance'), totalText)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _tile(a, t('hero_avail'), availText,
+                    vcolor: availNeg ? expText(a.pal) : null),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: _tile(a, t('hero_debts'), debtsText)),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: _tile(a, t('spent_month'), spentText, bar: true)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HeroCard extends StatelessWidget {
   final String label, value, cur;
   final bool hidden, showPill, showWave;
   final VoidCallback onToggle;
-  final String? availText, debtsText, pctLabel;
+  final String? availText, debtsText, stripLabel;
   final List<(String, String, String)> chips;
   final int availState;
   final int pct;
@@ -701,7 +1062,7 @@ class _HeroCard extends StatelessWidget {
     required this.chips,
     required this.debtsText,
     required this.pct,
-    required this.pctLabel,
+    required this.stripLabel,
     required this.gradient,
     required this.showPill,
     required this.showWave,
@@ -711,190 +1072,238 @@ class _HeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final low = a.perf == Perf.low;
-    final colors = gradient ?? [a.acc[1], a.acc[0]];
-    const w = TextStyle(color: Colors.white);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final showRing = pctLabel != null && showPill;
+    final acc = a.acc[0];
+    final grad = gradient;
+    final showRing = stripLabel != null && showPill;
+    final strip = Color.alphaBlend(Colors.black.withValues(alpha: .16), acc);
+    final chipBg = Color.alphaBlend(Colors.black.withValues(alpha: .35), acc);
+    final chipLine = Color.alphaBlend(Colors.white.withValues(alpha: .30), chipBg);
+    final soft = Colors.white.withValues(alpha: .82);
+    const big = TextStyle(
+        color: Colors.white,
+        fontSize: 34,
+        fontWeight: FontWeight.w800,
+        height: 1.12);
 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-        boxShadow: low
+        borderRadius: BorderRadius.circular(22),
+        color: grad == null ? acc : null,
+        gradient: grad == null
             ? null
-            : [BoxShadow(color: colors.last.withValues(alpha: .38), blurRadius: 32, offset: const Offset(0, 14))],
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: grad),
+        boxShadow: (low || grad == null)
+            ? null
+            : [
+                BoxShadow(
+                    color: grad.last.withValues(alpha: .34),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12)),
+              ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // سطر العنوان: أيقونة المحفظة + العنوان + سهم + عين الإخفاء
-            Row(
+      child: Stack(
+        children: [
+          if (!low && showWave && grad != null)
+            const Positioned.fill(
+              child: RepaintBoundary(child: CustomPaint(painter: _WavePainter())),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0x38FFFFFF),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const AppIcon('wallet', size: 19, color: Colors.white),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: soft,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: w.copyWith(fontWeight: FontWeight.w700, fontSize: 14.5),
-                  ),
-                ),
-                Icon(
-                  rtl ? CupertinoIcons.chevron_right : CupertinoIcons.chevron_left,
-                  color: const Color(0xB3FFFFFF),
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: onToggle,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x38FFFFFF)),
-                    child: Icon(
-                      hidden ? CupertinoIcons.eye_slash_fill : CupertinoIcons.eye_fill,
-                      color: Colors.white,
-                      size: 19,
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            amount == null
+                                ? Text(value, style: big)
+                                : CountUp(
+                                    value: amount!,
+                                    fmt: (v) => fmtNum(v.round()),
+                                    style: big,
+                                  ),
+                            if (cur.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                cur,
+                                style: TextStyle(
+                                    color: soft,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: onToggle,
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: Icon(
+                          hidden
+                              ? CupertinoIcons.eye_slash_fill
+                              : CupertinoIcons.eye_fill,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                if (availText != null || debtsText != null) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      if (availText != null)
+                        Expanded(
+                          child: Text(
+                            availText!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: availState > 0
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: availState == 2
+                                  ? const Color(0xFFFFCDCD)
+                                  : soft,
+                            ),
+                          ),
+                        ),
+                      if (availText != null && debtsText != null)
+                        const SizedBox(width: 10),
+                      if (debtsText != null)
+                        Text(
+                          debtsText!,
+                          maxLines: 1,
+                          style: TextStyle(
+                              color: soft,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600),
+                        ),
+                    ],
+                  ),
+                ],
+                if (chips.isNotEmpty || showRing) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                      height: .7, color: Colors.white.withValues(alpha: .28)),
+                  if (showRing) ...[
+                    const SizedBox(height: 9),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        stripLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: soft,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 26,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: EdgeInsets.zero,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: chips.length,
+                            separatorBuilder: (context, i) =>
+                                const SizedBox(width: 6),
+                            itemBuilder: (context, i) {
+                              final ch = chips[i];
+                              final txt =
+                                  ch.$2.isEmpty ? ch.$3 : '${ch.$3} ${ch.$2}';
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 13),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: chipBg,
+                                  borderRadius: BorderRadius.circular(13),
+                                  border:
+                                      Border.all(color: chipLine, width: .8),
+                                ),
+                                child: Text(
+                                  txt,
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      if (showRing) ...[
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 34,
+                          height: 34,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                    shape: BoxShape.circle, color: strip),
+                              ),
+                              CustomPaint(
+                                size: const Size.square(34),
+                                painter: _RingPainter(pct / 100),
+                              ),
+                              Text(
+                                '${d2a(pct)}%',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 6),
-            // الرصيد
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  amount == null
-                      ? Text(value, style: w.copyWith(fontSize: 44, fontWeight: FontWeight.w800, height: 1.1))
-                      : CountUp(
-                          value: amount!,
-                          fmt: (v) => fmtNum(v.round()),
-                          style: w.copyWith(fontSize: 44, fontWeight: FontWeight.w800, height: 1.1),
-                        ),
-                  if (cur.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Text(cur, style: w.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
-                  ],
-                ],
-              ),
-            ),
-            if (availText != null) ...[
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  if (availState > 0) ...[
-                    Icon(
-                      availState == 2
-                          ? CupertinoIcons.exclamationmark_triangle_fill
-                          : CupertinoIcons.exclamationmark_circle_fill,
-                      size: 13,
-                      color: availState == 2 ? const Color(0xFFFFD9D4) : const Color(0xFFFFE6BC),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                  Expanded(
-                    child: Text(
-                      availText!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: w.copyWith(
-                        fontSize: 12.5,
-                        fontWeight: availState > 0 ? FontWeight.w800 : FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            // المحافظ: صف أفقي واحد بيتسحب بدل صفوف كاملة
-            if (chips.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 32,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.zero,
-                  itemCount: chips.length,
-                  separatorBuilder: (context, i) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    final c = chips[i];
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0x38FFFFFF),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(c.$1, style: const TextStyle(fontSize: 13)),
-                          const SizedBox(width: 6),
-                          Text(c.$2, maxLines: 1, style: w.copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
-                          const SizedBox(width: 6),
-                          Text(c.$3, style: w.copyWith(fontSize: 12, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-            // سطر واحد: الديون على جنب والشرين على الجنب التاني
-            if (debtsText != null || showRing) ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  if (debtsText != null)
-                    Expanded(
-                      child: Text(
-                        debtsText!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: w.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  if (showRing) ...[
-                    if (debtsText != null) const SizedBox(width: 10),
-                    SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: CustomPaint(painter: _RingPainter(pct / 100)),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        pctLabel!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: w.copyWith(fontSize: 12.5, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -910,7 +1319,14 @@ class _Deck extends ConsumerStatefulWidget {
   final int sid;
   final List<(int, _Stat)> items;
   final Map<String, String> names, cols;
-  const _Deck({required this.sid, required this.items, required this.names, required this.cols});
+  // (243) عادي: كارت واحد من غير طبقات ورا (الكروت «عادية» في المظهر)
+  final bool flat;
+  const _Deck(
+      {required this.sid,
+      required this.items,
+      required this.names,
+      required this.cols,
+      this.flat = false});
 
   @override
   ConsumerState<_Deck> createState() => _DeckState();
@@ -1035,7 +1451,8 @@ class _DeckState extends ConsumerState<_Deck> {
             onLongPress: menu,
             child: StackCarousel(
               initial: cur,
-fraction: 0.9,
+              flat: widget.flat,
+              fraction: widget.flat ? 1.0 : 0.9,
               // الكروت اللي ورا بتتزاح ناحية الحرف الخارجي، بعيد عن الستاك التاني
               peekSign: (Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0) *
                   (widget.sid == 0 ? 1.0 : -1.0),
@@ -1074,6 +1491,9 @@ fraction: 0.9,
 
 /// كارت السؤال اليومي (182): مرة واحدة في اليوم على الرئيسية —
 /// «آه، سجّلها» بتسجل العملية بالمبلغ والبند، «لأ» بتخفي السؤال للنهارده بس.
+// (244) مش مركّبة على الرئيسية خلاص (مش في أي موك) — الكود باقي عشان
+// ترجع بسهولة لو حبّها في شاشة تانية.
+// ignore: unused_element
 class _DailyQCard extends ConsumerWidget {
   const _DailyQCard();
 
@@ -1176,3 +1596,50 @@ class _DailyQCard extends ConsumerWidget {
     );
   }
 }
+
+
+/// (244) مصغّر حقيقي لشكل الرئيسية: بنبني نفس HomeScreen بعرض التصميم
+/// (402) جوه صندوق بنسبة المصغّر، وFittedBox بيصغّره. يعني نفس الودجت
+/// ونفس الألوان ونفس النِسَب — مستحيل يختلف عن الشاشة الحقيقية.
+class HomeStyleMini extends StatelessWidget {
+  final HomeStyle style;
+
+  /// عرض التصميم الحقيقي (آيفون منطقي) — التصغير بيتم منه
+  final double designWidth;
+
+  /// نسبة الطول/العرض اللي المصغّر بيظهر بيها
+  final double aspect;
+  const HomeStyleMini(
+      {super.key, required this.style, this.designWidth = 402, this.aspect = 2.21});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final h = designWidth * aspect;
+    return ColoredBox(
+      color: a.pal.page,
+      child: ClipRect(
+        child: IgnorePointer(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: designWidth,
+              height: h,
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  size: Size(designWidth, h),
+                  padding: const EdgeInsets.only(top: 44, bottom: 34),
+                  viewPadding: const EdgeInsets.only(top: 44, bottom: 34),
+                ),
+                child: HomeScreen(onGo: _noopGo, previewStyle: style),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _noopGo(int _) {}

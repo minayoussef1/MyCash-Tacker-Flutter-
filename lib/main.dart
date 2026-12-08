@@ -140,7 +140,6 @@ class MyCashApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(appProvider.select((d) => d.settings));
     final tr = Tr(s.lang);
-    final lg = ref.watch(appProvider.select((d) => d.rest['lg']));
     final family = resolveFont(ref.watch(appProvider.select((d) => d.rest['font'])));
     // تكبير الخط وتكبير الواجهة (صفحة المظهر) — بيتحفظوا في rest وبيتحمّلوا قبل runApp
     double sc(String k) =>
@@ -158,13 +157,19 @@ class MyCashApp extends ConsumerWidget {
     // يقفله من الإعدادات بيقفل. الأداء المنخفض بيتحسب في dock.dart لوحده.
     liquidGlass =
         ref.watch(appProvider.select((d) => d.rest['liquidGlass'])) != false;
-    final noBlur = ref.watch(appProvider.select((d) => d.rest['noBlur'])) == true;
+    noBlur = ref.watch(appProvider.select((d) => d.rest['noBlur'])) == true;
     // (184) قوة التمويه من سلايدر الإعدادات — 0 = مفيش بلور خالص
-    blurScale = (double.tryParse(
+    // (229) ومفتاح «التمويه» (noBlur) بيسيب القيمة المحفوظة زي ما هي ويكتب
+    // صفر في القيمة الفعّالة: كل حاجة بتقرا blurScale (شريط، قوايم، شيتات،
+    // بلور جوه اللينس نفسه) بتقف معاه — والزجاج بيفضل شغال لأنه مفتاح تاني.
+    // (230) blurSaved = القيمة المحفوظة زي ما هي (للتشخيص)، وblurScale =
+    // القيمة الفعّالة اللي كل حاجة بتقراها.
+    blurSaved = (double.tryParse(
                 '${ref.watch(appProvider.select((d) => d.rest['blurScale'])) ?? ''}') ??
             1.0)
         .clamp(0.0, 2.0)
         .toDouble();
+    blurScale = noBlur ? 0.0 : blurSaved;
     final fontScale = sc('fontScale').clamp(0.85, 1.40).toDouble();
     final uiZoom = sc('uiZoom').clamp(0.85, 1.15).toDouble();
     final mode = switch (s.theme) {
@@ -203,7 +208,6 @@ class MyCashApp extends ConsumerWidget {
         // مفيش مستويات أداء خلاص: تلقائي دايماً = زجاج
         if (key == 'auto') key = b == Brightness.dark ? 'glass' : 'glasslight';
         var pal = Pal.resolve(key, b);
-        if (lg == 'tinted' && pal.glassy) pal = pal.tint();
         displayLang = tr.lang;
         // تكبير الخط: textScaler على الشجرة كلها. تكبير الواجهة: تصغير المقاس المنطقي
         // ومضاعفة devicePixelRatio بنفس النسبة فالشجرة كلها بتتكبّر كأنها صورة واحدة.

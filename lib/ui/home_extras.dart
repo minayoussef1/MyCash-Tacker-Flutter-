@@ -146,12 +146,12 @@ class ForecastCard extends ConsumerWidget {
         final parts = t('fc_ok').split('{a}');
         body = [
           TextSpan(text: parts[0]),
-          TextSpan(text: m(f.end), style: const TextStyle(color: Sem.inc, fontWeight: FontWeight.w800)),
+          TextSpan(text: m(f.end), style: TextStyle(color: incText(p), fontWeight: FontWeight.w800)),
           TextSpan(text: parts.length > 1 ? parts[1] : ''),
         ];
       } else if (f.kind == 'short') {
         ic = '⚠️';
-        body = [TextSpan(text: t('fc_short'), style: const TextStyle(color: Sem.exp, fontWeight: FontWeight.w800))];
+        body = [TextSpan(text: t('fc_short'), style: TextStyle(color: expText(p), fontWeight: FontWeight.w800))];
       } else {
         ic = '⚠️';
         body = [
@@ -159,7 +159,7 @@ class ForecastCard extends ConsumerWidget {
             text: t('fc_run')
                 .replaceFirst('{d}', '${f.day}')
                 .replaceFirst('{m}', monthName(f.month, d.settings.lang)),
-            style: const TextStyle(color: Sem.exp, fontWeight: FontWeight.w800),
+            style: TextStyle(color: expText(p), fontWeight: FontWeight.w800),
           ),
           TextSpan(text: ' — ${t('fc_before').replaceFirst('{n}', '${f.daysBefore}')}'),
         ];
@@ -359,6 +359,47 @@ class VerdictCard extends StatelessWidget {
 // صفوف الرئيسية المختصرة: القادم، الأسبوع، التوقع، الخطة، النصيحة
 // كل قسم في سطر واحد بدل كارت كامل، عشان الرئيسية تبقى شاشة واحدة
 // =====================================================================
+/// (242) بلوك «آخر العمليات»: سطر العنوان + زرار الكل + الصفوف.
+/// بلوك مستقل عشان أي شكل جسم يركّبه زي ما هو.
+class HomeOps extends StatelessWidget {
+  final String title, allLabel;
+  final VoidCallback onAll;
+  final Widget rows;
+  const HomeOps({
+    super.key,
+    required this.title,
+    required this.allLabel,
+    required this.onAll,
+    required this.rows,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title,
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+            GestureDetector(
+              onTap: onAll,
+              child: Text(allLabel,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        rows,
+      ],
+    );
+  }
+}
+
 class HomeQuickRows extends ConsumerWidget {
   final Period per;
   final List<Tx> L;
@@ -389,12 +430,10 @@ class HomeQuickRows extends ConsumerWidget {
     final now = DateTime.now();
     final rows = <Widget>[];
 
-    // نفس مقاسات IosRow بالظبط (صفوف التقارير): h14/v11، مربع 30 نصف قطر 7،
-    // فجوة 12، عنوان 17 w500، قيمة 16 (maxWidth 150)، سهم chev 18. الاختلاف
-    // الوحيد المتعمد: الجليف إيموجي مش IconData (IosRow مش بيدعم إيموجي) فالمربع
-    // فضل شفاف بلون الـ accent بدل الصلب، والإيموجي 16 عشان وزنه البصري.
+    // (242) صفوف iOS مجمّعة زي المعتمد ٢٦: عنوان 16، قيمة 13 رمادي (maxWidth 150)،
+    // سهم 18، من غير مربعات إيموجي، والخطوط الفاصلة بتوصل لأول الصف.
     // muted: سطر الحاشية (النصيحة) — ثانوي بس مقروء.
-    Widget row(String ic, String label,
+    Widget row(String label,
         {String value = '',
         Color? valueColor,
         VoidCallback? onTap,
@@ -404,26 +443,15 @@ class HomeQuickRows extends ConsumerWidget {
       return PressHighlight(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: a.acc[0].withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Text(ic, style: const TextStyle(fontSize: 16)),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: muted ? 15 : 17,
+                        fontSize: muted ? 15 : 16,
                         fontWeight: FontWeight.w500,
                         color: muted ? p.mut : p.text)),
               ),
@@ -433,7 +461,7 @@ class HomeQuickRows extends ConsumerWidget {
                   child: Text(value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 16, color: valueColor ?? p.mut)),
+                      style: TextStyle(fontSize: 13, color: valueColor ?? p.mut)),
                 ),
                 const SizedBox(width: 6),
               ],
@@ -451,7 +479,7 @@ class HomeQuickRows extends ConsumerWidget {
       final wds = wdNames(a.tr.lang);
       // (207) العنوان من غير إيموجي في الأول: الأيقونة في المربع كفاية
       final rt = it.title.replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
-      rows.add(row('🔔', rt.isEmpty ? it.title : rt,
+      rows.add(row(rt.isEmpty ? it.title : rt,
           value: '${wds[it.at.weekday - 1]} ${d2a(it.at.day)} ${monthName(it.at.month, d.settings.lang)}',
           onTap: () => remRoute.value = (it.to, it.ref)));
     }
@@ -470,7 +498,7 @@ class HomeQuickRows extends ConsumerWidget {
       } else if (debtSum > 0) {
         v = '${t('home_debts_b')} ${fmtNum(debtSum.round())} $cur'.trim();
       }
-      rows.add(row('🤝', t('home_debts_title'),
+      rows.add(row(t('home_debts_title'),
           value: v, maxValue: 190, onTap: () => openDebts(context)));
     }
 
@@ -486,7 +514,7 @@ class HomeQuickRows extends ConsumerWidget {
               : ' - ${t('wk_more2').replaceFirst('{n}', d2a(((w.cur / w.prev - 1) * 100).round()))}';
         }
       }
-      rows.add(row('📊', t('wk_title'), value: v, maxValue: 190));
+      rows.add(row(t('wk_title'), value: v, maxValue: 190));
     }
 
     // 3) توقع نهاية الشهر
@@ -496,30 +524,41 @@ class HomeQuickRows extends ConsumerWidget {
       Color? c;
       if (f.kind == 'ok') {
         v = '${fmtNum(f.end.round())} $cur'.trim();
-        c = const Color(0xFF34C759);
+        c = incText(a.pal);
       } else if (f.kind == 'short') {
         v = t('fc_short');
-        c = const Color(0xFFFF3B30);
+        c = expText(a.pal);
       } else if (f.kind == 'run') {
         v = d2a('${f.day}/${f.month}');
         c = const Color(0xFFFF9500);
       }
-      rows.add(row('🔮', t('fc_title'), value: v, valueColor: c));
+      rows.add(row(t('fc_title'), value: v, valueColor: c));
     }
 
     // 4) الفواتير والخطة
     final plan = PlanData.from(d.rest);
-    rows.add(row('🧾', plan.bills.isEmpty && plan.budgets.isEmpty ? t('plan_cta') : t('bills_month'),
+    rows.add(row(plan.bills.isEmpty && plan.budgets.isEmpty ? t('plan_cta') : t('bills_month'),
         value: plan.bills.isEmpty ? '' : d2a(plan.bills.length), onTap: onPlan));
 
     // 5) نصيحة اليوم
     final tip = getTip(
         d: d, tr: a.tr, s: s, avail: avail, p: per, L: L, left: left, tithe: tithe, now: now);
-    rows.add(row(tip.icon, t('tip_title'),
+    rows.add(row(t('tip_title'),
         value: tip.text,
         maxValue: 210,
         onTap: () => toast(context, tip.text)));
 
-    return IosGroup(rows: rows);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 7),
+          child: Text(t('quick_look'),
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut)),
+        ),
+        IosGroup(rows: rows, dividerIndent: 16),
+      ],
+    );
   }
 }

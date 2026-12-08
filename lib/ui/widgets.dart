@@ -86,7 +86,7 @@ class GlassCard extends StatelessWidget {
     // سطح iOS: أبيض مستدير بدون حدود ولا blur
     final surf = p.text.computeLuminance() > 0.5
         ? Colors.white.withValues(alpha: .08)
-        : Colors.white.withValues(alpha: .92);
+        : Colors.white;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -129,7 +129,7 @@ class Seg<T> extends StatelessWidget {
                     ? a.acc[0]
                     : (p.text.computeLuminance() > 0.5
                         ? Colors.white.withValues(alpha: .08)
-                        : Colors.white.withValues(alpha: .92)),
+                        : Colors.white),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Text(

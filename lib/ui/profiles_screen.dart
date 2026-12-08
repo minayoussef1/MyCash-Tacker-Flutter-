@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/export/report_pdf.dart';
+import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
+import '../core/logic/plan_logic.dart';
+import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/profiles.dart';
 import '../core/storage/store.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
@@ -18,6 +23,35 @@ import 'ios_feedback.dart';
 
 void openProfiles(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const ProfilesScreen()));
+
+/// (240) أرقام الحساب اللي بتظهر في صفّه: الرصيد بعملته، فرق الشهر عن اللي
+/// فات، المستحق (عليك/ليك)، ميزانية الشهر، وآخر عملية. كلها بتتحسب من نفس
+/// بيانات الحساب اللي الشاشة كانت بتقراها أصلًا — مفيش أي تخزين جديد.
+class _AccStat {
+  final AppData data;
+  final String name;
+  final num bal;
+  final num inc, exp;
+  final num mom;
+  final num owe, due;
+  final num spent, limit;
+  final Tx? last;
+  const _AccStat({
+    required this.data,
+    required this.name,
+    required this.bal,
+    required this.inc,
+    required this.exp,
+    required this.mom,
+    required this.owe,
+    required this.due,
+    required this.spent,
+    required this.limit,
+    required this.last,
+  });
+
+  String get cur => data.settings.cur;
+}
 
 /// الحسابات والعائلة: كل حساب ببياناته المنفصلة + تقرير العائلة للشهر الحالي
 class ProfilesScreen extends ConsumerWidget {
@@ -60,20 +94,372 @@ class ProfilesScreen extends ConsumerWidget {
     return (v == null || v.isEmpty) ? null : v;
   }
 
-  Future<List<(String, num, num, String)>> _family(WidgetRef ref, ProfileState ps, String fallback) async {
-    final out = <(String, num, num, String)>[];
+  /// (240) بقت بترجّع كل أرقام الحساب مش الدخل والمصروف بس.
+  Future<Map<String, _AccStat>> _stats(
+      WidgetRef ref, ProfileState ps, String fallback) async {
+    final out = <String, _AccStat>{};
     final now = DateTime.now();
     for (final p in ps.list) {
       final data = p.id == ps.active ? ref.read(appProvider) : await Store.readProfile(p.id);
       if (data == null) continue;
       final per = periodOf(data.settings.startDay, now);
+      final prev = periodOf(data.settings.startDay, now, -1);
       final sm = sumsOf([
         for (final x in data.tx)
           if (x.date.compareTo(per.si) >= 0 && x.date.compareTo(per.ei) <= 0) x
       ]);
-      out.add((p.name.isEmpty ? fallback : p.name, sm.income, sm.expense, data.settings.cur));
+      final old = sumsOf([
+        for (final x in data.tx)
+          if (x.date.compareTo(prev.si) >= 0 && x.date.compareTo(prev.ei) <= 0) x
+      ]);
+      num limit = 0;
+      for (final v in PlanData.from(data.rest).budgets.values) {
+        limit += v;
+      }
+      Tx? last;
+      for (final x in data.tx) {
+        if (last == null) {
+          last = x;
+        } else {
+          final c = x.date.compareTo(last.date);
+          if (c > 0 || (c == 0 && x.t >= last.t)) last = x;
+        }
+      }
+      out[p.id] = _AccStat(
+        data: data,
+        name: p.name.isEmpty ? fallback : p.name,
+        bal: totalBalance(data, sm),
+        inc: sm.income,
+        exp: sm.expense,
+        mom: sm.bal - old.bal,
+        owe: sumRem(openOf('borrow', data.tx)),
+        due: sumRem(openOf('loan', data.tx)),
+        spent: sm.expense,
+        limit: limit,
+        last: last,
+      );
     }
     return out;
+  }
+
+  /// (240) تفاصيل الحساب تحت اسمه: الرصيد، فرق الشهر، المستحق، الميزانية
+  /// بشريطها، وآخر عملية. كل سطر بيختفي لوحده لو مفيش بيانات وراه.
+  Widget _accDetails(AppScope a, _AccStat st) {
+    final p = a.pal;
+    final t = a.tr.t;
+    final cur = st.cur.trim();
+    final suffix = cur.isEmpty ? '' : ' $cur';
+    final small = TextStyle(fontSize: 12.5, color: p.mut, height: 1.5);
+    final rows = <Widget>[];
+
+    // (240-1) الرصيد + العملة
+    rows.add(Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('${t('prof_bal')} ', style: small),
+        Text('${fmtNum(st.bal)}$suffix',
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: p.text,
+                height: 1.2)),
+      ],
+    ));
+
+    // (240-2) التغيّر عن الشهر اللي فات
+    final m = st.mom;
+    final momTxt = m == 0
+        ? t('prof_mom_same')
+        : '${m > 0 ? '+' : ''}${fmtNum(m)}$suffix ${t('prof_mom')}';
+    rows.add(Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(momTxt,
+          style: TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+              color: m > 0 ? incText(p) : (m < 0 ? expText(p) : p.mut))),
+    ));
+
+    // (240-3) المستحق: عليك / ليك
+    rows.add(Text(
+        '${t('prof_owe')} ${fmtNum(st.owe)}$suffix · ${t('prof_due')} ${fmtNum(st.due)}$suffix',
+        style: small));
+
+    // (240-4) ميزانية الشهر + شريط رفيع
+    if (st.limit > 0) {
+      final frac = (st.spent / st.limit).clamp(0.0, 1.0).toDouble();
+      rows.add(Text(
+          '${t('prof_budget')}: ${fmtNum(st.spent)} ${t('prof_of')} ${fmtNum(st.limit)}$suffix',
+          style: small));
+      rows.add(Padding(
+        padding: const EdgeInsets.only(top: 5, bottom: 2),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: SizedBox(
+            height: 4,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Container(color: p.line),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: frac,
+                    heightFactor: 1,
+                    child: Container(color: a.acc[0]),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ));
+    }
+
+    // (240-5) آخر عملية على الحساب
+    final l = st.last;
+    if (l != null) {
+      final d = DateTime.tryParse(l.date);
+      final who = l.note.isNotEmpty
+          ? l.note
+          : (l.cat.isNotEmpty ? catLabel(l.cat) : '');
+      final when = d == null ? l.date : longDate(d, a.tr.lang);
+      rows.add(Text('${t('prof_last')}: ${who.isEmpty ? when : '$who · $when'}',
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: small));
+    }
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 44, top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
+    );
+  }
+
+  // (239) صف الحساب: أفاتار صغير + الاسم و«الحساب الحالي» تحته، والقلم في
+  // الآخر (والحذف جنبه لأي حساب مش شغال). نفس الضغطات ونفس الحوارات بالحرف.
+  // (240) وتحتهم سطور التفاصيل.
+  Widget _accRow(BuildContext context, WidgetRef ref, AppScope a,
+      String curLabel, ProfileMeta m, bool active, String name, _AccStat? st) {
+    final p = a.pal;
+    final tt = a.tr.t;
+    final n = ref.read(profilesProvider.notifier);
+    return PressHighlight(
+      haptic: false, // (239) الضغط على الحساب كان من غير هابتيك، ويفضل كده
+      onTap: () async {
+        if (active) return;
+        final sm = Overlay.of(context, rootOverlay: true);
+        await n.switchTo(m.id);
+        toastOv(sm, tt('prof_switched'));
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: a.acc[0].withValues(alpha: active ? .22 : .10),
+                  ),
+                  child: Text(name.substring(0, 1),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: a.acc[0])),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name,
+                          style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: p.text)),
+                      if (active)
+                        Text(curLabel,
+                            style: TextStyle(fontSize: 12, color: a.acc[0])),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () async {
+                    final nn = await _ask(context, tt('prof_rename'), m.name);
+                    if (nn != null) await n.rename(m.id, nn);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Icon(Icons.edit_rounded, size: 20, color: p.mut),
+                  ),
+                ),
+                if (!active)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () async {
+                      final ok = await showIosAlert<bool>(
+                        context,
+                        content:
+                            Text(tt('prof_del_q'), style: TextStyle(color: p.text)),
+                        actions: [
+                          IosAlertAction(tt('cancel'), null),
+                          IosAlertAction(tt('delete'), true, destructive: true),
+                        ],
+                      );
+                      if (ok == true) await n.remove(m.id);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child:
+                          Icon(Icons.delete_outline_rounded, size: 20, color: Sem.exp),
+                    ),
+                  ),
+              ],
+            ),
+            if (st != null) _accDetails(a, st),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// (240-6) تصدير تقرير العائلة PDF — نفس محرّك التقرير الموجود.
+  Widget _pdfRow(BuildContext context, AppScope a, List<_AccStat> items) {
+    final p = a.pal;
+    final t = a.tr.t;
+    return IosCard(
+      padding: EdgeInsets.zero,
+      child: PressHighlight(
+        haptic: false,
+        onTap: items.isEmpty
+            ? null
+            : () => showShareSheet(
+                  context,
+                  name: 'mycash-family-${isoDay(DateTime.now())}.pdf',
+                  build: () => ReportPdf.family(
+                      [for (final s in items) (s.name, s.data)], a.tr,
+                      font: resolveFont(items.first.data.rest['font'])),
+                ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD63028),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child:
+                    const Icon(Icons.picture_as_pdf_rounded, size: 18, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t('prof_pdf'),
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: p.text)),
+                    Text(t('prof_pdf_sub'),
+                        style: TextStyle(fontSize: 12, color: p.mut)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// تقرير العائلة: دخل ومصروف كل حساب، والإجمالي **لكل عملة على حدة**
+  /// (240) — ممنوع نجمع عملتين مختلفتين في رقم واحد.
+  Widget _familyCard(AppScope a, Map<String, _AccStat> st, ProfileState ps) {
+    final p = a.pal;
+    final t = a.tr.t;
+    final items = [
+      for (final m in ps.list)
+        if (st[m.id] != null) st[m.id]!
+    ];
+    final multi = items.map((e) => e.cur.trim()).toSet().length > 1;
+    final byCur = <String, List<num>>{};
+    for (final s in items) {
+      final e = byCur.putIfAbsent(s.cur.trim(), () => <num>[0, 0]);
+      e[0] += s.inc;
+      e[1] += s.exp;
+    }
+    String money(num v, String c, {bool plus = false}) =>
+        '${plus && v > 0 ? '+' : ''}${fmtNum(v)}${c.isEmpty ? '' : ' $c'}';
+
+    return IosCard(
+      child: Column(
+        children: [
+          for (final s in items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(s.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                  ),
+                  Text(money(s.inc, multi ? s.cur.trim() : '', plus: true),
+                      style:
+                          const TextStyle(color: Sem.inc, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 12),
+                  Text(money(-s.exp, multi ? s.cur.trim() : ''),
+                      style:
+                          const TextStyle(color: Sem.exp, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          if (items.length > 1) ...[
+            Divider(color: p.line),
+            for (final e in byCur.entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                          byCur.length > 1
+                              ? '${t('prof_total')} · ${e.key}'
+                              : t('prof_total'),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800, color: p.text)),
+                    ),
+                    Text(
+                        money(e.value[0] - e.value[1], multi ? e.key : '',
+                            plus: true),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: e.value[0] - e.value[1] >= 0
+                                ? Sem.inc
+                                : Sem.exp)),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -87,6 +473,39 @@ class ProfilesScreen extends ConsumerWidget {
     final me = t('prof_me');
     String nameOf(ProfileMeta m) => m.name.isEmpty ? (m.id == 'p0' ? me : t('friend')) : m.name;
 
+    // (239) «إضافة حساب» بقت صف جوه كارت الحسابات (دايرة + وكلام بلون التمييز)
+    // بدل الزر الأزرق المصمت بعرض الشاشة. نفس الضغط ونفس حوار الاسم.
+    final addRow = PressHighlight(
+      haptic: false, // (239) زر الإضافة القديم كان من غير هابتيك
+      onTap: () async {
+        final nn = await _ask(context, t('prof_new'), '');
+        if (nn != null) await n.add(nn);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: a.acc[0], width: 1.6),
+              ),
+              child: Icon(CupertinoIcons.add, size: 15, color: a.acc[0]),
+            ),
+            const SizedBox(width: 12),
+            Text(t('prof_add'),
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                    color: a.acc[0])),
+          ],
+        ),
+      ),
+    );
+
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -99,148 +518,37 @@ class ProfilesScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                 child: Text(t('prof_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
               ),
-              IosCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < ps.list.length; i++) ...[
-                      if (i > 0) Divider(height: 1, color: p.line),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () async {
-                          if (ps.list[i].id == ps.active) return;
-                          final sm = Overlay.of(context, rootOverlay: true);
-                          await n.switchTo(ps.list[i].id);
-                          toastOv(sm, t('prof_switched'));
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: a.acc[0].withValues(alpha: ps.list[i].id == ps.active ? .22 : .10),
-                                ),
-                                child: Text(
-                                  nameOf(ps.list[i]).substring(0, 1),
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: a.acc[0]),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(nameOf(ps.list[i]),
-                                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
-                                    if (ps.list[i].id == ps.active)
-                                      Text(t('prof_current'), style: TextStyle(fontSize: 12, color: a.acc[0])),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: Icon(Icons.edit_rounded, size: 20, color: p.mut),
-                                onPressed: () async {
-                                  final nn = await _ask(context, t('prof_rename'), ps.list[i].name);
-                                  if (nn != null) await n.rename(ps.list[i].id, nn);
-                                },
-                              ),
-                              if (ps.list[i].id != ps.active)
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Sem.exp),
-                                  onPressed: () async {
-                                    final ok = await showIosAlert<bool>(
-                                      context,
-                                      content: Text(t('prof_del_q'), style: TextStyle(color: p.text)),
-                                      actions: [
-                                        IosAlertAction(t('cancel'), null),
-                                        IosAlertAction(t('delete'), true, destructive: true),
-                                      ],
-                                    );
-                                    if (ok == true) await n.remove(ps.list[i].id);
-                                  },
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              GestureDetector(
-                onTap: () async {
-                  final nn = await _ask(context, t('prof_new'), '');
-                  if (nn != null) await n.add(nn);
-                },
-                child: Container(
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: a.acc[0],
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text('➕ ${t('prof_add')}',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: Text(t('prof_report'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
-              ),
-              FutureBuilder<List<(String, num, num, String)>>(
-                future: _family(ref, ps, me),
+              FutureBuilder<Map<String, _AccStat>>(
+                future: _stats(ref, ps, me),
                 builder: (ctx, snap) {
-                  final rows = snap.data ?? const <(String, num, num, String)>[];
-                  num ti = 0, te = 0;
-                  for (final r in rows) {
-                    ti += r.$2;
-                    te += r.$3;
-                  }
-                  return IosCard(
-                    child: Column(
-                      children: [
-                        for (final r in rows)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(r.$1,
-                                      style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                                ),
-                                Text('+${fmtNum(r.$2.round())}',
-                                    style: const TextStyle(color: Sem.inc, fontWeight: FontWeight.w700)),
-                                const SizedBox(width: 12),
-                                Text('-${fmtNum(r.$3.round())}',
-                                    style: const TextStyle(color: Sem.exp, fontWeight: FontWeight.w700)),
-                              ],
-                            ),
-                          ),
-                        if (rows.length > 1) ...[
-                          Divider(color: p.line),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(t('prof_total'),
-                                    style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                              ),
-                              Text('+${fmtNum(ti.round())}',
-                                  style: const TextStyle(color: Sem.inc, fontWeight: FontWeight.w800)),
-                              const SizedBox(width: 12),
-                              Text('-${fmtNum(te.round())}',
-                                  style: const TextStyle(color: Sem.exp, fontWeight: FontWeight.w800)),
-                            ],
-                          ),
+                  final st = snap.data ?? const <String, _AccStat>{};
+                  final items = [
+                    for (final m in ps.list)
+                      if (st[m.id] != null) st[m.id]!
+                  ];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      IosGroup(
+                        dividerIndent: 58,
+                        rows: [
+                          for (var i = 0; i < ps.list.length; i++)
+                            _accRow(context, ref, a, t('prof_current'), ps.list[i],
+                                ps.list[i].id == ps.active, nameOf(ps.list[i]), st[ps.list[i].id]),
+                          addRow,
                         ],
-                      ],
-                    ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                        child: Text(t('prof_report'),
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: p.mut)),
+                      ),
+                      _familyCard(a, st, ps),
+                      _pdfRow(context, a, items),
+                    ],
                   );
                 },
               ),

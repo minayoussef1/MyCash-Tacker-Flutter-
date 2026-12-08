@@ -47,6 +47,22 @@ class Sem {
   static const rep = Color(0xFF06B6D4);
 }
 
+// (244) الخيار أ (اتقبل): حد الكارت وفاصل الصفوف في الفاتح.
+// الحد ثابت مش p.line — في ثيم الزجاج p.line أبيض شفاف مش يصلح كحد.
+const Color kCardLine = Color(0xFFE5E5EA); // حد الكارت 1px
+const Color kSepLine = Color(0xFFD8D8DE); // فاصل الصفوف جوه الكارت (أغمق خطوة)
+
+/// (244) لون الرقم المعنوي: نفس أحمر/أخضر المعنى بس أغمق في الفاتح.
+/// Sem.exp على أبيض = 3.8:1 و Sem.inc = 2.3:1، والاتنين باهتين في الخط
+/// الصغير (الأرقام في السجل والقوايم). دول بيعدّوا 4.5:1 في الفاتح،
+/// ونسخة أفتح في الداكن عشان تبان على الأسود.
+// الفاتح: #CC2A1E = 5.36:1 على الأبيض و4.59:1 على صفحة #EDEDF2،
+// و#0F7A34 = 5.45:1 و4.67:1 — الاتنين بيعدّوا AA للخط الصغير.
+Color expText(Pal p) =>
+    p.brightness == Brightness.dark ? const Color(0xFFF87171) : const Color(0xFFCC2A1E);
+Color incText(Pal p) =>
+    p.brightness == Brightness.dark ? const Color(0xFF4ADE80) : const Color(0xFF0F7A34);
+
 class Pal {
   final Brightness brightness;
   final bool glassy;
@@ -117,8 +133,11 @@ class Pal {
     panel: Color(0xEDFFFFFF),
     nav: Color(0x8CFFFFFF),
     inp: Color(0xA6FFFFFF),
-    page: Color(0xFFF2F2F7),
-    pageGrad: [Color(0xFFFFFFFF), Color(0xFFF2F2F7)],
+    // (244) الخيار أ: صفحة أغمق خطوة عشان الكروت البيضا تبان
+    page: Color(0xFFEDEDF2),
+    // (244) التدرّج القديم كان بيبدأ من أبيض صريح — ده كان هيبلع الكروت
+    // البيضا في أعلى الصفحة، فبقى يبدأ من خطوة فوق الصفحة بس
+    pageGrad: [Color(0xFFF0F0F5), Color(0xFFEDEDF2)],
     shadowColor: Color(0x1F000000),
     shadowBlur: 28,
     shadowDy: 8,
@@ -156,7 +175,8 @@ class Pal {
     panel: Color(0xFFFFFFFF),
     nav: Color(0xF0FFFFFF),
     inp: Color(0xFFF2F2F7),
-    page: Color(0xFFF2F2F7),
+    // (244) الخيار أ: صفحة أغمق خطوة عشان الكروت البيضا تبان
+    page: Color(0xFFEDEDF2),
     shadowColor: Color(0x14000000),
     shadowBlur: 14,
     shadowDy: 4,
@@ -164,27 +184,10 @@ class Pal {
 
 
   /// زجاج "ملوّن": الكروت والدوك أغمق/أوضح من الشفاف
-  Pal tint() => Pal(
-        brightness: brightness,
-        glassy: glassy,
-        text: text,
-        mut: mut,
-        glass: brightness == Brightness.dark ? const Color(0x33FFFFFF) : const Color(0xB3FFFFFF),
-        line: line,
-        panel: panel,
-        nav: brightness == Brightness.dark ? const Color(0xFF000000) : const Color(0xCCFFFFFF),
-        inp: inp,
-        page: page,
-        pageGrad: pageGrad,
-        orb1: orb1,
-        orb1t: orb1t,
-        orb2: orb2,
-        orb2t: orb2t,
-        shadowColor: shadowColor,
-        shadowBlur: shadowBlur,
-        shadowDy: shadowDy,
-        sheen: sheen,
-      );
+  // (234) Pal.tint() اتشال: كانت بتغيّر glass وnav بس، والاتنين مش مقروئين
+  // في أي مكان — يعني rest['lg'] (شفاف/ملوّن) مبقى بيغيّر أي حاجة على الشاشة.
+  // الحقول glass وnav سايبينها في الكلاس عشان مفيش داعي نلمس كل الـ
+  // constructors؛ لو رجع خيار لون الزجاج يومًا، tint() هي أول حاجة ترجع.
 
   static Pal resolve(String theme, Brightness platform) {
     switch (theme) {

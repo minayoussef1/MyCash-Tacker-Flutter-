@@ -215,11 +215,8 @@ class _HalfSheetState extends State<_HalfSheet>
     if (widget.compact) {
       return ConstrainedBox(
         constraints: BoxConstraints(maxHeight: h * _full),
-        child: Container(
-          decoration: BoxDecoration(
-            color: p.panel.withValues(alpha: 1),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          ),
+        // (226) سطح الشيت الزجاجي (أو المصمت القديم لو الزجاج مقفول).
+        child: GlassSheetSurface(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -255,13 +252,9 @@ class _HalfSheetState extends State<_HalfSheet>
     }
     return SizedBox(
       height: h * _frac,
-      child: Container(
-        decoration: BoxDecoration(
-          // (184) سطح مصمت: panel في التميت الزجاجية شبه شفاف (0xEDFFFFFF)
-          // فكان التعتيم بيبان من تحته ويخلي الشيت رمادي.
-          color: p.panel.withValues(alpha: 1),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+      // (226) سطح الشيت الزجاجي: بلور + صبغة أتقل من القوايم عشان الفورم
+      // يفضل مقروء. الزجاج مقفول = نفس السطح المصمت القديم بالحرف.
+      child: GlassSheetSurface(
         child: Column(
           children: [
             // شريط السحب: المقبض والمنطقة حواليه (opaque عشان كل الشريط يستجيب)
@@ -310,26 +303,42 @@ class IosAlertAction<T> {
 /// دايالوج iOS مركزي (174): كارت صغير مدوّر في نص الشاشة على خلفية معتمة
 /// (showCupertinoDialog بتعمل الـ dim لوحدها)، بأزرار ملونة بستايل iOS.
 /// بيرجع قيمة الزر اللي اتضغط، أو null لو اتقفل من غير اختيار.
+/// (226) الزجاج شغال = أليرت زجاجي بنفس لوح القوايم (showGlassAlert)، وكل
+/// نداءاته التسعة بتستفيد من غير أي تغيير في مكانها. مقفول = أليرت النظام.
 Future<T?> showIosAlert<T>(BuildContext context,
-        {Widget? title,
-        required Widget content,
-        required List<IosAlertAction<T>> actions}) =>
-    showCupertinoDialog<T>(
-      context: context,
-      builder: (ctx) => CupertinoAlertDialog(
+    {Widget? title,
+    required Widget content,
+    required List<IosAlertAction<T>> actions}) {
+  // (233) أليرت الزجاج بقى مقفول: كل أليرت كان بيفتح لينس 270 فوق التطبيق
+  // كله (باكدروب + شادر) وبيعيده كل فريم وانت بتحركه. kGlassAlerts = true
+  // بيرجّعه بالحرف.
+  if (kGlassAlerts && glassUiOn(context)) {
+    return showGlassAlert<T>(context,
         title: title,
         content: content,
         actions: [
           for (final act in actions)
-            CupertinoDialogAction(
-              isDestructiveAction: act.destructive,
-              isDefaultAction: act.bold,
-              onPressed: () => Navigator.pop(ctx, act.value),
-              child: Text(act.label),
-            ),
-        ],
-      ),
-    );
+            GlassAlertAction(act.label, act.value,
+                red: act.destructive, bold: act.bold),
+        ]);
+  }
+  return showCupertinoDialog<T>(
+    context: context,
+    builder: (ctx) => CupertinoAlertDialog(
+      title: title,
+      content: content,
+      actions: [
+        for (final act in actions)
+          CupertinoDialogAction(
+            isDestructiveAction: act.destructive,
+            isDefaultAction: act.bold,
+            onPressed: () => Navigator.pop(ctx, act.value),
+            child: Text(act.label),
+          ),
+      ],
+    ),
+  );
+}
 
 class MenuRow {
   final String label;
@@ -339,14 +348,59 @@ class MenuRow {
   const MenuRow(this.label, this.icon, this.onTap, {this.red = false});
 }
 
-/// null في القايمة = فاصل
+/// null في القايمة = فاصل بين مجموعتين (239): كل مجموعة لوح لوحده بمسافة
+/// 8 بينهم، والمجموعة الأولى بتاخد عنوان اختياري (اسم الكارت) فوقها بسطر
+/// شعرة — تشريح قايمة iOS بالظبط زي الماكيت اللي مينا اختاره.
 Future<void> showMenuDialog(
-    BuildContext context, Widget? preview, List<MenuRow?> rows) {
+    BuildContext context, Widget? preview, List<MenuRow?> rows,
+    {String? header}) {
+  // (224) الزجاج بيفتح بتعتيم أخف: تعتيم 54% كان بيجبر اللوح يبقى أبيض 35%
+  // عشان الكلام يبان، وده اللي كان بيخلي اللوح لبني. مع الزجاج التعتيم 30%.
+  // (233) القوايم لسه زجاج — دي الحاجة الوحيدة مع الدوك اللي مينا طلبها.
+  final glass = kGlassMenus && glassUiOn(context);
+  // (239) تقسيم الصفوف على الفواصل: كل مجموعة لوح مستقل.
+  final groups = <List<MenuRow>>[];
+  var cur = <MenuRow>[];
+  for (final r in rows) {
+    if (r == null) {
+      if (cur.isNotEmpty) {
+        groups.add(cur);
+        cur = <MenuRow>[];
+      }
+    } else {
+      cur.add(r);
+    }
+  }
+  if (cur.isNotEmpty) groups.add(cur);
   return showDialog<void>(
     context: context,
-    barrierColor: Colors.black54,
+    barrierColor:
+        glass ? Colors.black.withValues(alpha: .30) : Colors.black54,
     builder: (ctx) {
       final p = AppScope.of(ctx).pal;
+      // (221) لوح القايمة زجاج لما «الزجاج السائل» شغال.
+      final glassOn = glass;
+      Widget rowOf(MenuRow r) => PressHighlight(
+            onTap: () {
+              Navigator.pop(ctx);
+              r.onTap();
+            },
+            child: Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(r.label,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: r.red ? Sem.exp : p.text)),
+                  ),
+                  Icon(r.icon, size: 20, color: r.red ? Sem.exp : p.mut),
+                ],
+              ),
+            ),
+          );
       return Center(
         child: Material(
           color: Colors.transparent,
@@ -359,44 +413,37 @@ Future<void> showMenuDialog(
                   SizedBox(width: 210, height: 120, child: preview),
                   const SizedBox(height: 14),
                 ],
-                Container(
-                  decoration: BoxDecoration(
-                    color: p.panel,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: p.line),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (final r in rows)
-                        if (r == null)
-                          Divider(height: 1, color: p.line)
-                        else
-                          PressHighlight(
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              r.onTap();
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 18, vertical: 15),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(r.label,
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: r.red ? Sem.exp : p.text)),
-                                  ),
-                                  Icon(r.icon,
-                                      size: 20, color: r.red ? Sem.exp : p.mut),
-                                ],
-                              ),
+                for (var i = 0; i < groups.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  _MenuPanel(
+                    glass: glassOn,
+                    child: Column(
+                      children: [
+                        if (i == 0 && header != null && header.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 9),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(header,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.mut)),
                             ),
                           ),
-                    ],
+                          Divider(height: 1, color: glassDivider(p, glassOn)),
+                        ],
+                        for (var j = 0; j < groups[i].length; j++) ...[
+                          if (j > 0)
+                            Divider(height: 1, color: glassDivider(p, glassOn)),
+                          rowOf(groups[i][j]),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -436,6 +483,7 @@ void showCardMenu(
         ),
       );
     }),
+    null,
     MenuRow(t('menu_color'), CupertinoIcons.paintbrush, () {
       showAppSheet(
         context,
@@ -448,7 +496,6 @@ void showCardMenu(
         ),
       );
     }),
-    null,
     MenuRow(t('menu_edit_stack'), CupertinoIcons.square_stack_3d_up, () {
       showAppSheet(
         context,
@@ -466,7 +513,7 @@ void showCardMenu(
     MenuRow(t('menu_hide_stack'), CupertinoIcons.minus,
         () => n.stkHideMany(sid, [for (final c in stackCards) c.$1]),
         red: true),
-  ]);
+  ], header: name);
 }
 
 /// قايمة الضغط المطوّل على كارت الرصيد
@@ -737,4 +784,19 @@ class _ColorPickSheetState extends State<ColorPickSheet> {
       ],
     );
   }
+}
+
+/// (221) لوح قايمة الضغط المطوّل: زجاج حقيقي لما «الزجاج السائل» شغال،
+/// وp.panel العادي (نفس الكود القديم) لما يكون مقفول.
+///
+/// (224) العدسة نفسها انتقلت لـ GlassMenuPanel في ios_list.dart عشان كل
+/// القوايم في التطبيق (الكروت + صف المعاملة في السجل) تشرب من نفس اللوح.
+class _MenuPanel extends StatelessWidget {
+  final bool glass;
+  final Widget child;
+  const _MenuPanel({required this.glass, required this.child});
+
+  @override
+  Widget build(BuildContext context) =>
+      GlassMenuPanel(glass: glass, radius: 14, solidBorder: true, child: child);
 }

@@ -106,14 +106,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final p = AppScope.of(ctx).pal;
         return Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            decoration: BoxDecoration(
-              color: p.panel,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
+          // (226) شيت الفلتر كان لسه Container مصمت — بقى نفس سطح الشيت الزجاجي.
+          child: GlassSheetSurface(
             child: _FilterSheet(
               wallets: d.wallets,
               cats: cats,
@@ -560,8 +556,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     // (186) المحتوى بيتبنى من نفس الدالة للصف وللبريفيو: البريفيو بيتبنى
     // طازة وقت الفتح، فالأرقام بتتبع اختيار شكل الأرقام الحالي دايمًا.
     // خلفية معتمة بنفس لون القروب: البريفيو بياخد الصف لوحده من غير القروب.
-    Widget content() => Container(
-        color: p.panel,
+    // (224) الزجاج شغال = مفيش خلفية للبريفيو: اللوح نفسه هو الخلفية، ولون
+    // p.panel المصمت كان هيقفل العدسة ويخلي نص الكارت ورق ونصه زجاج.
+    // (233) قائمة صف المعاملة قايمة ضغط مطوّل، فباقية زجاج مع kGlassMenus.
+    final glassOn = kGlassMenus && glassUiOn(context);
+    Widget content({bool bg = true}) => Container(
+        color: bg ? p.panel : Colors.transparent,
         child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
@@ -612,7 +612,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           final rect = rb is RenderBox
               ? rb.localToGlobal(Offset.zero) & rb.size
               : null;
-          _txMenu(a, x, cur, content(), rect);
+          _txMenu(a, x, cur, content(bg: !glassOn), rect, glassOn);
         },
         child: content(),
       ),
@@ -648,7 +648,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// والكارت بيرث خط التطبيق صراحة (DefaultTextStyle من شاشة السجل) فمفيش
   /// أي ستايل ناقص (التحديد الأصفر اللي كان بيطلع في بريفيو النظام).
   Future<void> _txMenu(
-      AppScope a, Tx x, String cur, Widget preview, Rect? rect) {
+      AppScope a, Tx x, String cur, Widget preview, Rect? rect,
+      bool glassOn) {
     final t = a.tr.t;
     final p = a.pal;
     // خط التطبيق من سياق الشاشة (فيه العائلة الصح)، مع التأكيد إن مفيش decoration.
@@ -677,31 +678,30 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           top = mq.size.height - 16 - totalH;
         }
         if (top < mq.padding.top + 8) top = mq.padding.top + 8;
-        final card = Container(
-          decoration: BoxDecoration(
-            color: p.panel.withValues(alpha: 1),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.line),
-          ),
-          clipBehavior: Clip.antiAlias,
+        // (224) نفس لوح القوايم الزجاجي اللي قوايم الكروت بتستخدمه (ios_list)
+        // بدل الكارت المصمت — القايمة دي كانت آخر "ورق" في التطبيق.
+        final card = GlassMenuPanel(
+          glass: glassOn,
+          radius: 18,
+          solidBorder: true,
           child: DefaultTextStyle(
             style: baseText,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 preview,
-                Divider(height: 1, thickness: 1, color: p.line),
+                Divider(height: 1, thickness: 1, color: glassDivider(p, glassOn)),
                 _mi(p, t('edit'), CupertinoIcons.pencil, () {
                   Navigator.pop(ctx);
                   showTxEdit(context, x, cur: cur);
                 }),
-                Divider(height: 1, thickness: 1, color: p.line),
+                Divider(height: 1, thickness: 1, color: glassDivider(p, glassOn)),
                 _mi(p, t('duplicate'), CupertinoIcons.plus_square_on_square,
                     () {
                   Navigator.pop(ctx);
                   duplicateTx(ref, x);
                 }),
-                Divider(height: 1, thickness: 1, color: p.line),
+                Divider(height: 1, thickness: 1, color: glassDivider(p, glassOn)),
                 _mi(p, t('delete'), CupertinoIcons.trash, () async {
                   Navigator.pop(ctx);
                   if (await confirmTxDelete(context, x)) {

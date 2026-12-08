@@ -8,8 +8,12 @@ import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
+import '../core/util/format.dart';
+import 'home_screen.dart';
+import 'home_styles.dart';
 import 'kit.dart';
 import 'ios_list.dart';
+import 'stack_menu.dart';
 import 'widgets.dart';
 
 /// ترتيب الألوان زي القديم (من اليمين لليسار في RTL)
@@ -75,6 +79,68 @@ Widget _footnote(AppScope a, String s) => Padding(
       child: Text(s, style: TextStyle(fontSize: 13, color: a.pal.mut, height: 1.5)),
     );
 
+/// (237) عنوان قسم برّه الكارت، زي iOS Settings
+Widget _section(AppScope a, String s) => Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 7),
+      child: Text(s,
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut)),
+    );
+
+/// (237) صف بمفتاح: نفس مقاسات IosRow بالظبط، والمفتاح في آخر الصف
+Widget _switchRow(AppScope a, IconData icon, Color color, String label, bool value,
+        ValueChanged<bool> onChanged) =>
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+            child: Icon(icon, size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(label,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: a.pal.text)),
+          ),
+          IosSwitch(value: value, onChanged: onChanged, haptic: false),
+        ],
+      ),
+    );
+
+/// (237) قوة التمويه: عنوان صغير + سلايدر تحته، وبيهتا كله لما التمويه مقفول
+Widget _blurRow(AppScope a, bool enabled, double value, ValueChanged<double> onChanged) => Opacity(
+      opacity: enabled ? 1 : .45,
+      child: IgnorePointer(
+        ignoring: !enabled,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 9, 14, 11),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 42),
+                child: Text(a.tr.t('look_blur'),
+                    style: TextStyle(fontSize: 15, color: a.pal.mut)),
+              ),
+              // (243) سلايدر المظهر بمقبض رمادي فاتح بدل الأبيض
+              SizedBox(
+                height: 28,
+                child: _AppSlider(
+                  value: value,
+                  min: 0,
+                  max: 2,
+                  onChanged: onChanged,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
 Widget _card(AppScope a, List<Widget> kids) => Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: IosCard(
@@ -86,28 +152,6 @@ Widget _card(AppScope a, List<Widget> kids) => Padding(
 Widget _cardLabel(AppScope a, String s) => Padding(
       padding: const EdgeInsets.only(bottom: 14, top: 2),
       child: Text(s, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: a.pal.mut)),
-    );
-
-Widget _divider(AppScope a) => Divider(height: 1, thickness: 1, color: a.pal.line);
-
-Widget _row(BuildContext context, AppScope a, String label, {Widget? trailing, String? value, VoidCallback? onTap}) =>
-    GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 19),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: a.pal.text)),
-            ),
-            if (value != null)
-              Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: a.pal.mut)),
-            if (trailing != null) trailing,
-            if (onTap != null) ...[const SizedBox(width: 6), chev(context, size: 20)],
-          ],
-        ),
-      ),
     );
 
 class _Swatch extends StatelessWidget {
@@ -165,53 +209,15 @@ class AppearanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final p = a.pal;
     final d = ref.watch(appProvider);
     final s = d.settings;
     final n = ref.read(appProvider.notifier);
     final mode = s.theme == 'auto' ? 'auto' : ((s.theme == 'dark' || s.theme == 'glass') ? 'dark' : 'light');
-    final lg = d.rest['lg'] == 'tinted' ? 'tinted' : 'clear';
     final font = resolveFont(d.rest['font']);
-
-    Widget tile(String k, String emoji) {
-      final sel = mode == k;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => n.setMode(k),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            height: 58,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: sel ? a.acc[0].withValues(alpha: .12) : p.inp,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: sel ? a.acc[0] : p.line, width: sel ? 2.5 : 1),
-              boxShadow: sel ? [BoxShadow(color: a.acc[0].withValues(alpha: .16), spreadRadius: 4, blurRadius: 0)] : null,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(emoji, style: const TextStyle(fontSize: 20)),
-                  const SizedBox(width: 6),
-                  Text(t('mode_$k'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
-                  if (sel) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(color: a.acc[0], shape: BoxShape.circle),
-                      child: const Icon(Icons.check_rounded, color: Colors.white, size: 15),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    // (245) التمويه: مفتوح ولا مقفول + القوة المحفوظة (القيمة ما بتتغيّرش لو مقفول)
+    final blurOn = d.rest['noBlur'] != true;
+    final blurAmt =
+        (double.tryParse('${d.rest['blurScale'] ?? ''}') ?? 1.0).clamp(0, 2).toDouble();
 
     return PageBackground(
       child: Scaffold(
@@ -221,52 +227,97 @@ class AppearanceScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
             children: [
               _header(context, a, t('nav_settings'), t('theme'), t('ap_sub')),
-              _card(a, [
-                _cardLabel(a, t('ap_style')),
-                Row(
-                  children: [
-                    tile('light', '☀️'),
-                    const SizedBox(width: 12),
-                    tile('dark', '🌙'),
-                    const SizedBox(width: 12),
-                    tile('auto', '◐'),
-                  ],
+              // (237) المظهر اتعمل من جديد على شكل iOS: كروت IosGroup مقصوصة
+              // على الخلفية الرمادية، وعناوين الأقسام برّه الكارت، وأيقونة
+              // مربعة ملوّنة في بداية كل صف. مربعات «النمط» الثلاثة اتشالت
+              // وبقت صف واحد بيفتح شاشة اختيار بعلامة صح (زي شاشة الخط).
+              // (245) الشكل: تلات معاينات حقيقية في صف واحد، واسم كل واحد تحته
+              _section(a, t('ap_home_style')),
+              IosGroup(rows: [
+                _styleCard(context, ref, HomeStyle.of(d.rest['homeStyle'])),
+              ]),
+              // (245) العرض: كل صف بيورّي القيمة الحالية وبيفتح صفحته
+              _section(a, t('ap_display')),
+              IosGroup(rows: [
+                IosRow(
+                  icon: Icons.brightness_6_rounded,
+                  color: const Color(0xFF5E5CE6),
+                  label: t('ap_style'),
+                  value: t('mode_$mode'),
+                  onTap: () => _push(context, const ModePickerScreen()),
                 ),
-                const SizedBox(height: 8),
-                _divider(a),
-                _row(context, a, t('ap_glass'),
-                    value: t(lg == 'tinted' ? 'glass_tint' : 'glass_clear'),
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: (_) => const GlassStyleScreen()))),
-                _divider(a),
-                _row(context, a, t('ap_font'),
-                    value: font ?? t('font_system'),
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: (_) => const FontScreen()))),
-                _divider(a),
-                _row(
-                  context,
-                  a,
-                  t('ap_colors_cust'),
+                IosRow(
+                  icon: Icons.layers_rounded,
+                  color: const Color(0xFF34C759),
+                  label: t('ap_cards'),
+                  value: d.rest['deckFlat'] == true ? t('ap_cards_flat') : t('ap_cards_stacked'),
+                  onTap: () => _push(
+                      context,
+                      _OptionScreen(
+                        title: t('ap_cards'),
+                        value: d.rest['deckFlat'] == true ? 'flat' : 'stacked',
+                        items: [
+                          ('stacked', t('ap_cards_stacked')),
+                          ('flat', t('ap_cards_flat')),
+                        ],
+                        onPick: (v) => n.setDeckFlat(v == 'flat'),
+                      )),
+                ),
+                IosRow(
+                  icon: Icons.water_drop_rounded,
+                  color: const Color(0xFF0A84FF),
+                  label: t('ap_dock'),
+                  value: d.rest['liquidGlass'] == false ? t('ap_dock_plain') : t('perf_glass'),
+                  onTap: () => _push(
+                      context,
+                      _OptionScreen(
+                        title: t('ap_dock'),
+                        value: d.rest['liquidGlass'] == false ? 'plain' : 'glass',
+                        items: [
+                          ('plain', t('ap_dock_plain')),
+                          ('glass', t('perf_glass')),
+                        ],
+                        onPick: (v) => n.setRest('liquidGlass', v == 'glass'),
+                      )),
+                ),
+                // (245) التمويه: القيمة بتورّي «مغلق» بس لما يكون مقفول،
+                // ولما يكون شغال بتورّي القوة لوحدها
+                IosRow(
+                  icon: Icons.blur_on_rounded,
+                  color: const Color(0xFF30B0C7),
+                  label: t('ap_blur'),
+                  value: blurOn ? d2a(blurAmt.toStringAsFixed(2)) : t('ap_off'),
+                  onTap: () => _push(context, const _BlurScreen()),
+                ),
+              ]),
+              // (245) الخط والألوان
+              _section(a, t('ap_sec_font')),
+              IosGroup(rows: [
+                IosRow(
+                  icon: Icons.format_size_rounded,
+                  color: const Color(0xFFFF9500),
+                  label: t('ap_font'),
+                  value: font ?? t('font_system'),
+                  onTap: () => _push(context, const FontScreen()),
+                ),
+                IosRow(
+                  icon: Icons.palette_rounded,
+                  color: const Color(0xFFFF375F),
+                  label: t('ap_colors_cust'),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (final c in a.acc)
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 26,
+                          height: 26,
                           margin: const EdgeInsets.only(left: 6),
                           decoration: BoxDecoration(color: c, shape: BoxShape.circle),
                         ),
                     ],
                   ),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => const ColorsScreen())),
+                  onTap: () => _push(context, const ColorsScreen()),
                 ),
-              ]),
-              _card(a, [
-                _cardLabel(a, t('ap_colors')),
-                _swatchGrid(s.accent == 'custom' ? null : s.accent, n.setAccent),
               ]),
             ],
           ),
@@ -277,38 +328,36 @@ class AppearanceScreen extends ConsumerWidget {
 }
 
 // =====================================================================
-// الزجاج السائل: شفاف / ملوّن
+// اختيار النمط (237): صف واحد في المظهر بيفتح الصفحة دي، وعلامة صح على المختار
 // =====================================================================
-class GlassStyleScreen extends ConsumerWidget {
-  const GlassStyleScreen({super.key});
+class ModePickerScreen extends ConsumerWidget {
+  const ModePickerScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final p = a.pal;
     final d = ref.watch(appProvider);
-    final lg = d.rest['lg'] == 'tinted' ? 'tinted' : 'clear';
     final n = ref.read(appProvider.notifier);
+    final mode = d.settings.theme == 'auto'
+        ? 'auto'
+        : ((d.settings.theme == 'dark' || d.settings.theme == 'glass') ? 'dark' : 'light');
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: LargeTitlePage(
-            title: t('ap_glass'),
+            title: t('ap_style'),
             leading: const IosBackButton(),
             body: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
-            children: [
-              IosGroup(dividerIndent: 16, rows: [
-                _selRow(a, t('glass_clear'), t('glass_clear_sub'), lg == 'clear',
-                    () => n.setRest('lg', 'clear')),
-                _selRow(a, t('glass_tint'), t('glass_tint_sub'), lg == 'tinted',
-                    () => n.setRest('lg', 'tinted')),
-              ]),
-              _footnote(a, t('glass_sub')),
-            ],
-          ),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
+              children: [
+                IosGroup(dividerIndent: 16, rows: [
+                  for (final k in const ['auto', 'dark', 'light'])
+                    _selRow(a, t('mode_$k'), '', mode == k, () => n.setMode(k)),
+                ]),
+              ],
+            ),
           ),
         ),
       ),
@@ -575,6 +624,312 @@ class _HueSlider extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+// =====================================================================
+// (243) شكل الشاشة الرئيسية + الكروت + الدوك
+// =====================================================================
+
+/// كارت الأشكال: تلات صور مصغّرة جنب بعض، المختار عليه إطار وعلامة صح.
+Widget _styleCard(BuildContext context, WidgetRef ref, HomeStyle cur) => Padding(
+      padding: const EdgeInsets.all(14),
+      // (245) التلاتة بيملوا عرض الكارت بالتساوي، بنسبة 1:1.34 زي الموك
+      child: LayoutBuilder(builder: (ctx, c) {
+        final tw = ((c.maxWidth - 20) / 3).clamp(56.0, 140.0).toDouble();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final s in HomeStyle.all)
+              _StyleThumb(
+                style: s,
+                selected: s == cur,
+                width: tw,
+                height: tw * 1.34,
+                onTap: () => _openStyleSheet(context, ref, cur),
+              ),
+          ],
+        );
+      }),
+    );
+
+Future<void> _openStyleSheet(BuildContext context, WidgetRef ref, HomeStyle cur) =>
+    showAppSheet(context, _StyleSheet(current: cur), compact: true);
+
+/// شيت اختيار الشكل: نفس التلاتة بس أكبر، والضغط بيحفظ فورًا ويقفل.
+class _StyleSheet extends ConsumerWidget {
+  final HomeStyle current;
+  const _StyleSheet({required this.current});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(t('ap_home_style'),
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
+          const SizedBox(height: 16),
+          // العرض بيتقاس على الشاشة (أقصى 114) عشان ما يفيضش على الأجهزة الضيقة
+          LayoutBuilder(builder: (ctx, c) {
+            final tw = ((c.maxWidth - 16) / 3).clamp(56.0, 114.0).toDouble();
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (final s in HomeStyle.all)
+                  _StyleThumb(
+                    style: s,
+                    selected: s == current,
+                    width: tw,
+                    height: tw * 2.21,
+                    onTap: () {
+                      ref.read(appProvider.notifier).setHomeStyle(s.key);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+/// (244) صورة مصغّرة لشكل الشاشة الرئيسية — الشاشة الحقيقية نفسها
+/// (HomeScreen) مصغّرة بـFittedBox، فمش ممكن تختلف عن الشكل اللي هيتطبّق.
+class _StyleThumb extends StatelessWidget {
+  final HomeStyle style;
+  final bool selected;
+  final double width, height;
+  final VoidCallback? onTap;
+  const _StyleThumb({
+    required this.style,
+    required this.selected,
+    required this.width,
+    required this.height,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: width,
+            height: height,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                  color: selected ? a.acc[0] : p.line,
+                  width: selected ? 2.2 : 1),
+            ),
+            // (244) المصغّر بقى الشاشة نفسها مصغّرة، مش رسمة
+            child: HomeStyleMini(style: style),
+          ),
+          if (selected)
+            Positioned(
+              left: 7,
+              top: 7,
+              child: Container(
+                width: 18,
+                height: 18,
+                alignment: Alignment.center,
+                decoration:
+                    BoxDecoration(shape: BoxShape.circle, color: a.acc[0]),
+                child: const Icon(Icons.check_rounded,
+                    size: 12, color: Colors.white),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// (243) سلايدر المظهر: مسار رمادي والمقبض #E9E9EB بحد رفيع وظل خفيف.
+/// المقبض الأبيض القديم كان بيختفي على الكارت الأبيض في الوضع الفاتح.
+class _AppSlider extends StatelessWidget {
+  final double value, min, max;
+  final ValueChanged<double> onChanged;
+  const _AppSlider({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final dark = p.text.computeLuminance() > 0.5;
+    const th = 28.0;
+    return LayoutBuilder(builder: (ctx, c) {
+      final w = c.maxWidth;
+      double at(double dx) {
+        final f = (dx / w).clamp(0.0, 1.0).toDouble();
+        final t = rtl ? 1 - f : f;
+        return (min + (max - min) * t).clamp(min, max).toDouble();
+      }
+
+      final f = ((value - min) / (max - min)).clamp(0.0, 1.0).toDouble();
+      final x = (w * (rtl ? 1 - f : f)).clamp(0.0, w).toDouble();
+      final knob = (x - 11).clamp(0.0, w - 22).toDouble();
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) => onChanged(at(d.localPosition.dx)),
+        onHorizontalDragUpdate: (d) => onChanged(at(d.localPosition.dx)),
+        child: SizedBox(
+          height: th,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: (th - 4) / 2,
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? const Color(0xFF2C2C2E)
+                        : const Color(0xFFD1D1D6),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: rtl ? 0 : x,
+                right: rtl ? w - x : 0,
+                top: (th - 4) / 2,
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: a.acc[0],
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: knob,
+                top: (th - 22) / 2,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFE9E9EB),
+                    border: Border.all(
+                        color: dark
+                            ? const Color(0xFF6E6E74)
+                            : const Color(0xFFCECED3),
+                        width: 1),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: dark ? .45 : .18),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+// =====================================================================
+// (245) صفحات فرعية للقالب الجديد: أي صف ليه تفاصيل بيفتح صفحته ويرجع.
+// الانتقال نفسه من الثيم (IosRightTransitionsBuilder) — سحب من الجنب،
+// والرجوع بسحب الحافة عن طريق EdgeBack.
+// =====================================================================
+Future<void> _push(BuildContext context, Widget page) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+/// صفحة اختيار عامة: عنوان + خيارات بعلامة صح، والاختيار بيحفظ ويرجع فورًا.
+class _OptionScreen extends StatelessWidget {
+  final String title;
+  final String value;
+  final List<(String, String)> items;
+  final ValueChanged<String> onPick;
+  const _OptionScreen(
+      {required this.title, required this.value, required this.items, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
+            children: [
+              _header(context, a, a.tr.t('theme'), title, ''),
+              IosGroup(rows: [
+                for (final it in items)
+                  _selRow(a, it.$2, '', it.$1 == value, () {
+                    onPick(it.$1);
+                    Navigator.of(context).pop();
+                  }),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// صفحة التمويه: المفتاح والقوة في صفحة واحدة، والقوة بتهتا لما المفتاح مقفول.
+class _BlurScreen extends ConsumerWidget {
+  const _BlurScreen();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final d = ref.watch(appProvider);
+    final n = ref.read(appProvider.notifier);
+    final on = d.rest['noBlur'] != true;
+    final amt =
+        (double.tryParse('${d.rest['blurScale'] ?? ''}') ?? 1.0).clamp(0, 2).toDouble();
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
+            children: [
+              _header(context, a, t('theme'), t('ap_blur'), ''),
+              IosGroup(rows: [
+                _switchRow(a, Icons.blur_on_rounded, const Color(0xFF30B0C7), t('ap_blur'), on,
+                    (v) => n.setRest('noBlur', !v)),
+                _blurRow(a, on, amt, (v) => n.setRest('blurScale', v.toStringAsFixed(2))),
+              ]),
+              _footnote(a, t('ap_glass_foot')),
+            ],
+          ),
+        ),
       ),
     );
   }

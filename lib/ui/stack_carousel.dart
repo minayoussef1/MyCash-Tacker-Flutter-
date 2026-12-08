@@ -13,6 +13,8 @@ class StackCarousel extends StatefulWidget {
   /// (189) سحب في اتجاه واحد بس: ناحية peekSign (للخارج). السحب للداخل
   /// بيترفض تمامًا فالكارت مستحيل يتزحلق فوق الستاك المجاور.
   final bool oneWay;
+  /// (243) عادي: كارت واحد قدّام من غير طبقات ورا (الكروت «عادية» في المظهر)
+  final bool flat;
   final ValueChanged<int> onPage;
   final Widget Function(BuildContext, int) itemBuilder;
 
@@ -23,6 +25,7 @@ class StackCarousel extends StatefulWidget {
     required this.fraction,
     this.peekSign = 1.0,
     this.oneWay = false,
+    this.flat = false,
     required this.onPage,
     required this.itemBuilder,
   });
@@ -114,7 +117,7 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
         final h = box.maxHeight;
         final cardW = w * widget.fraction;
         final p = (_dx.abs() / cardW).clamp(0.0, 1.0).toDouble();
-        final depth = math.min(widget.count - 1, 2);
+        final depth = widget.flat ? 0 : math.min(widget.count - 1, 2);
         // الكروت الأبعد الأول، والقدام آخراً عشان يبقى فوق
         final children = <Widget>[
           for (var k = depth; k >= 0; k--)

@@ -690,6 +690,14 @@ class AppNotifier extends StateNotifier<AppData> {
   /// تجميع الديون والسلف حسب الشخص (الافتراضي شغال)
   void setDebtGroup(bool v) => _putRest('debtGroup', v);
 
+  // ---- (243) شكل الشاشة الرئيسية والكروت ----
+  /// مفتاح الشكل (strip / quiet / dash). بيتحفظ في rest زي أي إعداد،
+  /// فبيرجع زي ما هو بعد إعادة التشغيل، والتغيير فوري من غير restart.
+  void setHomeStyle(String key) => setRest('homeStyle', key);
+
+  /// الكروت مكدسة (false) ولا عادية (true) — نفس الحفظ والفورية.
+  void setDeckFlat(bool v) => setRest('deckFlat', v);
+
   /// سداد/استرداد كذا بند مرة واحدة (كل بند بمتبقيه)، بمعرفات مختلفة
   void addRepayMany(List<Tx> loans, List<num> rems) {
     final now = DateTime.now();

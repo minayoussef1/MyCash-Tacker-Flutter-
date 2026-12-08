@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 import 'ios_list.dart';
 import '../core/security/app_lock.dart';
 import 'package:flutter/cupertino.dart';
@@ -8,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/i18n/names.dart';
 import '../core/i18n/strings.dart';
 import '../core/util/format.dart';
+import '../core/util/build_info.dart';
 import '../core/models/models.dart';
 import '../core/notify/reminders.dart';
 import '../core/sms/sms_inbox.dart';
@@ -509,7 +509,6 @@ class _LookScreen extends ConsumerWidget {
         (double.tryParse('${d.rest[k] ?? ''}') ?? 1.0).clamp(lo, hi).toDouble();
     final fontScale = sc('fontScale', 0.85, 1.40);
     final uiZoom = sc('uiZoom', 0.85, 1.15);
-    final blurAmt = sc('blurScale', 0, 2);
     void setScale(String k, double v) =>
         ref.read(appProvider.notifier).setRest(k, v.toStringAsFixed(2));
 
@@ -557,17 +556,8 @@ class _LookScreen extends ConsumerWidget {
                   max: 1.15,
                   onChanged: (v) => setScale('uiZoom', v),
                 ),
-                // (185) قوة التمويه: نفس السلايدر بقية صفوف الحجم + معاينة حية
-                _ScaleRow(
-                  icon: CupertinoIcons.drop_fill,
-                  color: const Color(0xFF64D2FF),
-                  label: t('look_blur'),
-                  value: blurAmt,
-                  min: 0,
-                  max: 2,
-                  onChanged: (v) => setScale('blurScale', v),
-                ),
-                _BlurPreview(value: blurAmt),
+                // (237) قوة التمويه اتنقلت لشاشة المظهر تحت مفتاح «التمويه»:
+                // هنا بقى صفوف الحجم بس، والريسِت لسه بيرجّع التمويه ١٠٠٪.
                 SettingsRow(
                   icon: CupertinoIcons.arrow_counterclockwise,
                   color: const Color(0xFF8E8E93),
@@ -601,23 +591,11 @@ class _LookScreen extends ConsumerWidget {
                   value: d.rest['noAnim'] == true,
                   onChanged: (v) => ref.read(appProvider.notifier).setRest('noAnim', v),
                 ),
-                _CToggle(
-                  icon: CupertinoIcons.square_stack_3d_up_slash,
-                  color: const Color(0xFF8E8E93),
-                  label: t('perf_no_blur'),
-                  value: d.rest['noBlur'] == true,
-                  onChanged: (v) => ref.read(appProvider.notifier).setRest('noBlur', v),
-                ),
-                // (213) زجاج الدوك: شادر الانكسار الحقيقي. الافتراضي شغال،
-                // ولو اتقفل بيرجع الشريط العادي. بيتقفل لوحده مع الأداء المنخفض.
-                _CToggle(
-                  icon: CupertinoIcons.sparkles,
-                  color: const Color(0xFF5856D6),
-                  label: t('perf_glass'),
-                  value: d.rest['liquidGlass'] != false,
-                  onChanged: (v) =>
-                      ref.read(appProvider.notifier).setRest('liquidGlass', v),
-                ),
+                // (218) مفتاح «زجاج الدوك» انتقل لشاشة المظهر.
+                // (229) ومفتاح «التمويه» راح معاه.
+                // (237) وقوة التمويه (blurScale) نزلت معاهم برضه: الكارت ده
+                // بقى صفوف الحجم + الريسِت، والزجاج والتمويه وقوتهم كلهم في
+                // جروب واحد في أول شاشة المظهر.
               ]),
             ],
           ),
@@ -913,10 +891,37 @@ void _pickLang(BuildContext context, WidgetRef ref) {
 class _AboutHubScreen extends StatelessWidget {
   const _AboutHubScreen();
 
+  /// (239) عنوان قسم صغير فوق الكارت، زي هيدر مجموعة في iOS.
+  Widget _sec(AppScope a, String label) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
+    final p = a.pal;
+    // (239) «إمكانيات التطبيق»: كل سطر هنا موجود فعلًا في التطبيق —
+    // رسائل البنك (sms_auto/bank_sms)، الصوت (voice_logic)، التقارير
+    // (report_pdf)، التذكيرات (reminders)، الإيصالات (receipts)، النسخ
+    // (backup/drive_auto)، القفل (app_lock)، الحسابات (profiles).
+    // وصفية بس: من غير onTap ومن غير سهم — مش بتفتح حاجة.
+    final caps = <(IconData, String, String)>[
+      (CupertinoIcons.chat_bubble_2_fill, t('cap_sms_t'), t('cap_sms_s')),
+      (CupertinoIcons.mic_fill, t('cap_voice_t'), t('cap_voice_s')),
+      (CupertinoIcons.chart_bar_alt_fill, t('cap_rep_t'), t('cap_rep_s')),
+      (CupertinoIcons.bell_fill, t('cap_rem_t'), t('cap_rem_s')),
+      (CupertinoIcons.camera_fill, t('cap_rc_t'), t('cap_rc_s')),
+      (CupertinoIcons.cloud_upload_fill, t('cap_bk_t'), t('cap_bk_s')),
+      (CupertinoIcons.lock_fill, t('cap_lock_t'), t('cap_lock_s')),
+      (CupertinoIcons.person_2_fill, t('cap_prof_t'), t('cap_prof_s')),
+    ];
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -925,6 +930,32 @@ class _AboutHubScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
             children: [
               _subHeader(context, a, t('set_about')),
+              // (239) هيدر التطبيق: الأيقونة والاسم وسطر النسخة
+              Center(
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: a.acc[0],
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const AppIcon('wallet', size: 26, color: Colors.white),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: Text('My Cash: Tracker',
+                    style: TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800, color: p.text)),
+              ),
+              const SizedBox(height: 2),
+              Center(
+                child: Text('${t('about_version')} 1.0 · $kBuildPhase',
+                    style: TextStyle(fontSize: 12, color: p.mut)),
+              ),
+              const SizedBox(height: 18),
+              _sec(a, t('ab_sec_app')),
               IosGroup(rows: [
                 SettingsRow(
                   icon: CupertinoIcons.sparkles,
@@ -945,9 +976,61 @@ class _AboutHubScreen extends StatelessWidget {
                   onTap: () => openAbout(context),
                 ),
               ]),
+              _sec(a, t('ab_sec_caps')),
+              IosGroup(rows: [
+                for (final c in caps)
+                  _CapRow(icon: c.$1, label: c.$2, sub: c.$3),
+              ]),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// (239) صف «إمكانية» وصفي: دايرة بلون التمييز + الاسم + سطر شرح تحته.
+/// من غير سهم ومن غير onTap — مش بيفتح حاجة (زي ما مينا وافق على الماكيت).
+class _CapRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String sub;
+  const _CapRow({required this.icon, required this.label, required this.sub});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: a.acc[0].withValues(alpha: .14),
+            ),
+            child: Icon(icon, size: 16, color: a.acc[0]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: p.text)),
+                const SizedBox(height: 1),
+                Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1121,115 +1204,6 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
           ),
         ],
       ],
-    );
-  }
-}
-
-/// معاينة حية لقوة التمويه (185): محتوى ملوّن ورا بلور حقيقي بنفس معادلة
-/// الشيتات (sigma = 8 × قيمة السلايدر)، وشكل مصمت في النص يبيّن العمق.
-/// بتتحدث لحظيًا لأنها بتتبنى من rest['blurScale'] اللي السلايدر بيكتبه.
-class _BlurPreview extends StatelessWidget {
-  final double value;
-  const _BlurPreview({required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 88,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // (189) صف معاملة شكلي ورا البلور: حاجة حقيقية من التطبيق
-                  // بتتموّه وترجع شارب مع السلايدر، بدل الأشكال اللونية
-                  // المجرّدة اللي كانت بتسيح لحد ما تختفي.
-                  ColoredBox(color: p.inp),
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 30),
-                      child: Container(
-                        height: 56,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: p.panel.withValues(alpha: 1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: p.line),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: const Color(0x1AFF9500),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(CupertinoIcons.cart,
-                                  size: 18, color: Color(0xFFFF9500)),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 72,
-                                    height: 9,
-                                    decoration: BoxDecoration(
-                                      color: p.text.withValues(alpha: .80),
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Container(
-                                    width: 44,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: p.mut.withValues(alpha: .55),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              width: 42,
-                              height: 12,
-                              decoration: BoxDecoration(
-                                color: Sem.exp.withValues(alpha: .85),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (value > 0)
-                    BackdropFilter(
-                      filter: ImageFilter.blur(
-                          sigmaX: 8 * value, sigmaY: 8 * value),
-                      child: const ColoredBox(color: Colors.transparent),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(t('look_blur_live'),
-              style: TextStyle(fontSize: 12, color: p.mut)),
-        ],
-      ),
     );
   }
 }

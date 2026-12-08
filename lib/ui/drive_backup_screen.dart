@@ -12,6 +12,7 @@ import '../core/storage/drive_sync.dart';
 import 'stack_menu.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'backup_screen.dart';
 import 'ios_list.dart';
@@ -525,27 +526,42 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   /// مفيش إيماءات مخفية - السحب مش موجود وكل أكشن مكتوب باسمه.
   Future<void> _fileActions(DriveFile f) async {
     final a = AppScope.of(context);
-    final act = await showCupertinoModalPopup<String>(
-      context: context,
-      builder: (ctx) => CupertinoActionSheet(
-        title: Text(d2a('${_day(f.modified)} • ${(f.size / 1024).ceil()} KB')),
-        actions: [
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(ctx, 'restore'),
-            child: Text(_s('استرجاع النسخة دي', 'Restore this backup')),
-          ),
-          CupertinoActionSheetAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(ctx, 'delete'),
-            child: Text(_s('حذف النسخة دي', 'Delete this backup')),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(a.tr.t('cancel')),
-        ),
-      ),
-    );
+    final title = d2a('${_day(f.modified)} • ${(f.size / 1024).ceil()} KB');
+    final restoreL = _s('استرجاع النسخة دي', 'Restore this backup');
+    final deleteL = _s('حذف النسخة دي', 'Delete this backup');
+    final cancelL = a.tr.t('cancel');
+    // (225) الزجاج شغال = شيت أكشنز زجاجي بنفس لوح القوايم. مقفول = شيت
+    // النظام القديم بالحرف زي ما كان.
+    // (233) شيت الأكشنز شيت، فبيتبع kGlassSheets (مقفول = CupertinoActionSheet).
+    final String? act = kGlassSheets && glassUiOn(context)
+        ? await showGlassActionSheet<String>(context,
+            title: title,
+            actions: [
+              GlassSheetAction(restoreL, 'restore'),
+              GlassSheetAction(deleteL, 'delete', red: true),
+            ],
+            cancelLabel: cancelL)
+        : await showCupertinoModalPopup<String>(
+            context: context,
+            builder: (ctx) => CupertinoActionSheet(
+              title: Text(title),
+              actions: [
+                CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(ctx, 'restore'),
+                  child: Text(restoreL),
+                ),
+                CupertinoActionSheetAction(
+                  isDestructiveAction: true,
+                  onPressed: () => Navigator.pop(ctx, 'delete'),
+                  child: Text(deleteL),
+                ),
+              ],
+              cancelButton: CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(cancelL),
+              ),
+            ),
+          );
     if (!mounted || act == null) return;
     if (act == 'restore') await _restore(f);
     if (act == 'delete') await _delete(f);
@@ -748,7 +764,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                 style: TextStyle(
                     fontSize: 15.5, fontWeight: FontWeight.w600, color: p.text)),
           ),
-          CupertinoSwitch(
+          // (221) نفس مفتاح التطبيق: بيتحول زجاج مع «الزجاج السائل».
+          IosSwitch(
             value: on,
             onChanged: _busy ? null : (v) => _setCell(v),
           ),

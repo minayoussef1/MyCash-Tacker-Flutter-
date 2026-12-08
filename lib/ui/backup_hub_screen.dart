@@ -327,9 +327,9 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                       title: _s('النسخ على بيانات الموبايل', 'Back up on mobile data'),
                       sub: _s('لو مقفولة، النسخ التلقائي على الواي فاي بس',
                           'Off means automatic backups use Wi-Fi only'),
-                      trailing: CupertinoSwitch(
+                      // (221) نفس مفتاح التطبيق: بيتحول زجاج مع «الزجاج السائل».
+                      trailing: IosSwitch(
                         value: DriveAuto.cellOk(d),
-                        activeTrackColor: _green,
                         onChanged: (v) =>
                             DriveAuto.setCellAllowed(ref.read(appProvider.notifier), v),
                       ),

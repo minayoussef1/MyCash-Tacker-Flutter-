@@ -12,6 +12,7 @@ import '../state/app_state.dart';
 import '../theme/app_scope.dart';
 import '../theme/display_prefs.dart';
 import '../../ui/ios_feedback.dart';
+import '../../ui/ios_list.dart';
 
 /// وضع القفل للحساب الحالي: none | pin | bio
 String lockMode(AppData d) => '${d.rest['lockMode'] ?? 'none'}';
@@ -425,6 +426,14 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
     final p = a.pal;
     final acc = a.acc[0];
     final confirm = _first != null;
+    // (225) كل قايمة في التطبيق بقت زجاج لما المفتاح شغال — دي قايمة طول الـPIN.
+    // (233) قايمة طول الـPIN قايمة، فباقية زجاج مع kGlassMenus.
+    final glassOn = kGlassMenus && glassUiOn(context);
+    // على الزجاج الكبسولة محتاجة لون: p.inp في الفاتح = F2F2F7 = نفس لون الصفحة
+    // بالظبط، فكانت الكبسولة بتختفي (في القايمة المصمتة كمان).
+    final pillBg = glassOn
+        ? (p.brightness == Brightness.dark ? p.inp : const Color(0x0F000000))
+        : p.inp;
 
     Widget pill(int n, String label) => GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -432,7 +441,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
           child: Container(
             height: 50,
             margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(25)),
+            decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(25)),
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -448,10 +457,11 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
         );
 
     return SizedBox.expand(
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      // (226) سطح الشيت الزجاجي بدل Material مصمت بلون الصفحة.
+      child: GlassSheetSurface(
+        radius: 26,
         child: Material(
-          color: p.page,
+          type: MaterialType.transparency,
           child: Stack(
             children: [
               Positioned.fill(
@@ -544,13 +554,22 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                 ),
                 Align(
                   alignment: const Alignment(0, -0.1),
-                  child: Container(
+                  child: SizedBox(
                     width: 300,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                    decoration: BoxDecoration(color: p.page, borderRadius: BorderRadius.circular(26)),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [pill(4, t('lock_len4')), pill(6, t('lock_len6'))],
+                    // (225) نفس لوح القوايم الزجاجي. على خلفية لون واحد مفيش
+                    // حاجة تنكسر، فالمكسب هنا الحرف والسبيكولار بس — بس
+                    // الاتساق هو المطلوب: كل قايمة في التطبيق زجاج.
+                    child: GlassMenuPanel(
+                      glass: glassOn,
+                      radius: 26,
+                      solid: p.page,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [pill(4, t('lock_len4')), pill(6, t('lock_len6'))],
+                        ),
+                      ),
                     ),
                   ),
                 ),

@@ -86,6 +86,61 @@ class ReportPdf {
     return PdfDoc.build(s.pages);
   }
 
+  // ---------- تقرير العائلة (240) ----------
+  /// كل حساب لوحده، والإجمالي بيتعرض لكل عملة على حدة — مش مجموع مختلط.
+  static Future<Uint8List> family(List<(String, AppData)> accounts, Tr tr,
+      {String? font, int off = 0}) async {
+    final t = tr.t;
+    final now = DateTime.now();
+    final s = _Sheet(font, tr.isAr);
+    final startDay = accounts.isEmpty ? 1 : accounts.first.$2.settings.startDay;
+    final range = reportRange('m', off, startDay, now, tr.lang);
+    s.head(t('pdf_family_title'), '${range.label}  ·  ${isoDay(now)}');
+    if (accounts.isEmpty) {
+      s.note(t('pdf_empty'));
+      s.foot(t('pdf_family_title'));
+      await s.finish();
+      return PdfDoc.build(s.pages);
+    }
+    final byCur = <String, List<num>>{};
+    for (final a in accounts) {
+      final d = a.$2;
+      final cur = d.settings.cur;
+      final r = reportRange('m', off, d.settings.startDay, now, tr.lang);
+      final list = inRange(d.tx, r);
+      num inc = 0, exp = 0;
+      for (final x in list) {
+        if (x.type == 'income') inc += x.amt;
+        if (x.type == 'expense') exp += x.amt;
+      }
+      final e = byCur.putIfAbsent(cur.trim(), () => <num>[0, 0]);
+      e[0] += inc;
+      e[1] += exp;
+      await s.ensure(84);
+      s.blockTitle(a.$1);
+      s.row(t('type_income'), '${fmtNum(inc)} $cur'.trim(), color: _inc, bold: true);
+      s.row(t('type_expense'), '${fmtNum(exp)} $cur'.trim(), color: _exp, bold: true);
+      s.hr();
+      s.row(t('net'), '${fmtNum(inc - exp)} $cur'.trim(),
+          color: inc - exp >= 0 ? _inc : _exp, bold: true);
+      s.space(8);
+    }
+    if (accounts.length > 1) {
+      await s.ensure(90);
+      s.blockTitle(t('pdf_family_total'));
+      for (final e in byCur.entries) {
+        final net = e.value[0] - e.value[1];
+        final c = e.key;
+        s.row(c.isEmpty ? t('prof_total') : '${t('prof_total')} · $c',
+            '${fmtNum(net)}${c.isEmpty ? '' : ' $c'}',
+            color: net >= 0 ? _inc : _exp, bold: true);
+      }
+    }
+    s.foot(t('pdf_family_title'));
+    await s.finish();
+    return PdfDoc.build(s.pages);
+  }
+
   // ---------- الإيصالات ----------
   static Future<Uint8List> receipts(AppData d, Tr tr, {String? font}) async {
     final t = tr.t;

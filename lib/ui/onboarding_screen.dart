@@ -12,6 +12,7 @@ import '../core/i18n/strings.dart';
 import '../core/legal/legal.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import 'consent_screen.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
@@ -711,7 +712,9 @@ class _GlassChoice extends StatelessWidget {
     final acc = a.acc[0];
     final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
     final edge = dark ? const Color(0xFF3A3A3C) : const Color(0xFFE3E3E8);
-    final canLens = glass && ImageFilter.isShaderFilterSupported;
+    // (233) معاينة الشريط في الأونبوردينج بتتبع مفتاح الدوك، عشان لو
+    // اتقفل يبان الشكل اللي هيتثبت فعلًا.
+    final canLens = kGlassDock && glass && ImageFilter.isShaderFilterSupported;
     const rows = [Color(0xFF4F7CFF), Color(0xFF34C759), Color(0xFFFF9F0A)];
 
     return GestureDetector(
@@ -756,12 +759,14 @@ class _GlassChoice extends StatelessWidget {
                       bottom: 0,
                       height: 26,
                       child: canLens
-                          ? const LiquidGlassLens(
+                          // (229) بلور المعاينة بيتقفل مع مفتاح التمويه زي
+                          // أي لينس في التطبيق (مش const بقى عشان ده).
+                          ? LiquidGlassLens(
                               style: LiquidGlassStyle(
                                 shape: LiquidGlassShape.roundedRectangle(cornerRadius: 13),
                                 refractionIndex: 1.07,
                                 refractionWidth: 12,
-                                blur: 4,
+                                blur: blurScale > 0 ? 4 : 0,
                                 saturation: 1.08,
                               ),
                             )

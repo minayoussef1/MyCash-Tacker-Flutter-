@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/legal/legal.dart';
+import '../core/util/build_info.dart';
+import 'env_diag_card.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
@@ -70,7 +72,10 @@ class AboutScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.text)),
               ),
               const SizedBox(height: 4),
-              Center(child: Text('${t('about_version')} 1.0', style: TextStyle(color: p.mut))),
+              // (230) علامة النسخة: عشان نعرف إيه الزيب المثبّت على الموبايل.
+              Center(
+                  child: Text('${t('about_version')} 1.0 · $kBuildPhase',
+                      style: TextStyle(color: p.mut))),
               const SizedBox(height: 2),
               Center(
                 child: Text(aboutDeveloperName,
@@ -108,6 +113,10 @@ class AboutScreen extends StatelessWidget {
                   onTap: () => openTerms(context),
                 ),
               ]),
+              // (230) كارت التشخيص: مكانه هنا جنب علامة النسخة، عشان نطلب من
+              // مينا حاجة واحدة بس (نسخة + حالة الزجاج والتمويه والسحب) بدل
+              // ما نخمّن من الصور. مفيش تسجيل دخول ومفيش أي تعديل على الشكل.
+              const EnvDiagCard(),
             ],
           ),
         ),

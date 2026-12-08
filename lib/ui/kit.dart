@@ -15,7 +15,17 @@ Widget chev(BuildContext c, {Color? color, double size = 22}) => Icon(
     );
 
 /// بيخلي آخر محتوى فوق الدوك العائم: ارتفاع الشريط (78) + هامشه السفلي (8) + حافة نظام التشغيل + 16
-double dockBottomPad(BuildContext c) => 78 + 8 + MediaQuery.of(c).padding.bottom + 16;
+/// (231) المساحة تحت آخر عنصر في أي ليستة عشان الدوك العائم ما يغطيهوش.
+/// الأرقام لازم تتبع dock.dart: 64 (ارتفاع الشريط) + 10 (هدوم فوقه) +
+/// الهامش السفلي (8 مع إنست النظام، 28 من غيره) + 16 تنفّس.
+/// (244) بقيت بنفس معادلة الدوك بالظبط (dock.dart: insetB > 0 ? 8 : 28)
+/// بدل viewPadding، عشان الاتنين ما يختلفوش على جهاز إنست الدوك صفر
+/// والحافة النظامية مش صفر — الفرق ده كان بيخلي آخر 4px من الليستة تحت الدوك.
+double dockBottomPad(BuildContext c) {
+  final inset = MediaQuery.of(c).padding.bottom;
+  final bottomPad = inset > 0 ? 8.0 : 28.0; // نفس _refBottom / _refBottomNoInset
+  return inset + bottomPad + 74 + 16; // 74 = _refBarH 64 + 10
+}
 
 /// زرار دايري أبيض بحدود (رجوع، التنقل بين الشهور)
 class RoundBtn extends StatelessWidget {
@@ -35,7 +45,7 @@ class RoundBtn extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92)),
+          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white),
           shape: circle ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: circle ? null : BorderRadius.circular(16),
           border: Border.all(color: p.line),
@@ -172,7 +182,7 @@ class Seg2<T> extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: it.$1 == value
                       ? BoxDecoration(
-                          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92)),
+                          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white),
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 6, offset: const Offset(0, 2))],
                         )
