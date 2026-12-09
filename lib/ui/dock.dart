@@ -1156,6 +1156,19 @@ class _SlotState extends State<_Slot> {
     }
   }
 
+  Duration get _dur => Duration(milliseconds: noAnim ? 0 : 220);
+
+  Widget _press(bool on, Widget child) => _kPress231 && widget.press > .002
+      ? Transform.scale(
+          scale: on ? 1.12 + (_refTabScale - 1.12) * widget.press : 1.0,
+          child: child)
+      : AnimatedScale(
+          scale: on && !noAnim ? 1.12 : 1.0,
+          duration: _dur,
+          curve: Curves.easeOut,
+          child: child,
+        );
+
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -1178,32 +1191,36 @@ class _SlotState extends State<_Slot> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // (231) وقت الضغط: 1.12 → 1.2 (lerp(1, 1.2, pressProgress) في
-            // المرجع). وهي ساكنة تفضل 1.12 زي ما هي بالظبط.
-            if (_kPress231 && widget.press > .002)
-              Transform.scale(
-                scale: on
-                    ? 1.12 + (_refTabScale - 1.12) * widget.press
-                    : 1.0,
-                child: _icon(on, c),
-              )
-            else
-              AnimatedScale(
-                scale: on && !noAnim ? 1.12 : 1.0,
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOut,
-                child: _icon(on, c),
+            // (252) التاب الجديد بيكبر ويمتلي لون التطبيق في ٢٢٠ مللي، واللي
+            // قبله بيرجع رمادي واسمه بيبهت — نفس المدة على الحجم واللون والاسم.
+            _press(
+              on,
+              TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: c),
+                duration: _dur,
+                builder: (ctx, cc, __) => AnimatedCrossFade(
+                  firstChild: _icon(false, cc ?? c),
+                  secondChild: _icon(true, cc ?? c),
+                  crossFadeState:
+                      on ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                  duration: _dur,
+                  sizeCurve: Curves.easeOut,
+                ),
               ),
+            ),
             const SizedBox(height: 3),
-            Text(
-              widget.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            AnimatedDefaultTextStyle(
+              duration: _dur,
               style: TextStyle(
                 fontSize: 11,
                 height: 1.0,
                 fontWeight: FontWeight.w600,
                 color: c,
+              ),
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

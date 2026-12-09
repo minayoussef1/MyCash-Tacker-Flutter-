@@ -15,6 +15,7 @@ import '../core/state/app_state.dart';
 import '../core/storage/attach.dart';
 import '../core/storage/receipt_image.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'debts_screen.dart';
 import 'ios_list.dart';
@@ -22,24 +23,34 @@ import 'stack_menu.dart';
 import 'widgets.dart';
 import '../core/i18n/names.dart';
 import 'ios_feedback.dart';
+import 'cat_picker.dart';
+import 'flight.dart';
+import 'save_morph.dart';
+import 'row_flash.dart';
 
 /// (211) preType/preCat/preNote/preAmt/preW: تعبئة مسبقة من شيت الإضافة (كرر آخر عملية
 /// والأكتر استخدامًا). openTypes: يفتح اختيار النوع الآخر (تحويل/سلفة/دين) أول ما تتفتح.
-void openAddScreen(BuildContext c,
+/// (251) الإضافة بقت شيت زي باقي التطبيق: بتطلع من تحت بمقبض السحب ونفس الحركة
+/// وهي نازلة، وبتفتح على ٩٢٪ من الشاشة (مش النص) عشان الفورم الطويلة تفضل
+/// بطولها من أول لحظة.
+Future<void> openAddScreen(BuildContext c,
         {String? preType,
         String? preCat,
         String? preNote,
         num? preAmt,
         String? preW,
         bool openTypes = false}) =>
-    Navigator.of(c).push(MaterialPageRoute<void>(
-        builder: (_) => AddScreen(
+    showAppSheet(
+        c,
+        AddScreen(
             preType: preType,
             preCat: preCat,
             preNote: preNote,
             preAmt: preAmt,
             preW: preW,
-            openTypes: openTypes)));
+            openTypes: openTypes,
+            inSheet: true),
+        startFull: true);
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -49,6 +60,10 @@ class AddScreen extends ConsumerStatefulWidget {
   final String? preType, preCat, preNote, preW;
   final num? preAmt;
   final bool openTypes;
+
+  /// (251) جوه شيت: من غير PageBackground/Scaffold/SafeArea، ومحتواه عمود
+  /// عادي بدل ListView (الشيت هو اللي بيسكرول).
+  final bool inSheet;
   const AddScreen(
       {super.key,
       this.preType,
@@ -56,7 +71,8 @@ class AddScreen extends ConsumerStatefulWidget {
       this.preNote,
       this.preAmt,
       this.preW,
-      this.openTypes = false});
+      this.openTypes = false,
+      this.inSheet = false});
 
   @override
   ConsumerState<AddScreen> createState() => _AddScreenState();
@@ -65,6 +81,11 @@ class AddScreen extends ConsumerStatefulWidget {
 class _AddScreenState extends ConsumerState<AddScreen> {
   String _type = 'expense';
   String _cat = kExpenseCats.first.$2;
+
+  /// (258) أيقونة خانة التصنيف: بنقيس مكانها عشان أيقونة المنتقي تطير عليه،
+  /// وبنخفيها لحد ما توصل (بدل ما تظهر مرتين في نفس اللحظة).
+  final GlobalKey _catIconKey = GlobalKey();
+  bool _catIconHidden = false;
   String? _w, _w2;
   DateTime _date = _day(DateTime.now());
   DateTime? _due;
@@ -419,7 +440,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     return true;
   }
 
-  Future<void> _save() async {
+  String? _lastWarn;
+  String? _lastId;
+
+  Future<bool> _commit() async {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final d = ref.read(appProvider);
@@ -439,17 +463,17 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     }
     if (amount <= 0) {
       _toast(t('need_amount'));
-      return;
+      return false;
     }
     final note = _note.text.trim();
     final isDebt = _type == 'loan' || _type == 'borrow';
     if (isDebt && note.isEmpty) {
       _toast(t('need_person'));
-      return;
+      return false;
     }
     if (_type == 'transfer' && _w == _w2) {
       _toast(t('diff'));
-      return;
+      return false;
     }
     final now = DateTime.now();
     final id = '${now.millisecondsSinceEpoch}';
@@ -484,14 +508,15 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       n.addTx(mk(id, amount, usedW));
     }
     if (usedW != null) n.setRest('lastW', usedW);
+    // (252) بنحتفظ بالـ id؛ لمعة السطر بتبدأ لما الشيت يبدأ ينزل (onDone)
+    _lastId = isSplit ? '${id}_0' : id;
 
     if (_type == 'income' && d.settings.tithe > 0) {
       await _askTithe(amount, usedW);
     }
-    if (!mounted) return;
-    final warn = budgetWarning(ref.read(appProvider), a.tr, _type, cat);
-    Navigator.of(context).pop();
-    toast(context, warn ?? t('saved'));
+    if (!mounted) return false;
+    _lastWarn = budgetWarning(ref.read(appProvider), a.tr, _type, cat);
+    return true;
   }
 
   void _quickSave() {
@@ -507,8 +532,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         ? '$last'
         : (d.wallets.isEmpty ? null : d.wallets.first.id);
     final now = DateTime.now();
+    final nid = '${now.millisecondsSinceEpoch}';
     ref.read(appProvider.notifier).addTx(Tx(
-          id: '${now.millisecondsSinceEpoch}',
+          id: nid,
           type: r.type,
           cat: r.cat,
           amt: r.amt,
@@ -517,6 +543,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           t: now.millisecondsSinceEpoch,
           w: w,
         ));
+    lastSavedTx.value = nid;
     final warn = budgetWarning(ref.read(appProvider), a.tr, r.type, r.cat);
     Navigator.of(context).pop();
     toast(context, warn ?? a.tr.t('quick_done'));
@@ -591,14 +618,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         ? '🏷️'
         : cats.firstWhere((c) => c.$2 == _cat).$1;
 
-    return PageBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-            children: [
+    // (251) جوه الشيت: نفس المحتوى بالحرف في عمود عادي، والشيت بيسكروله.
+    final kids = <Widget>[
               IosSubHeader(title: t('add_tx')),
 
               // قوالب
@@ -757,32 +778,69 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       if (isMain)
                         _row(
                           a,
-                          Text(catIconStr, style: const TextStyle(fontSize: 20)),
+                          Opacity(
+                            opacity: _catIconHidden ? 0 : 1,
+                            child: KeyedSubtree(
+                              key: _catIconKey,
+                              child: Text(catIconStr,
+                                  style: const TextStyle(fontSize: 20)),
+                            ),
+                          ),
                           t('category'),
                           Text(_cat.isEmpty ? t('pick_cat') : catLabel(_cat),
                               style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
+                          // (248) منتقي البند بقى قايمة iOS مجمّعة (cat_picker)
                           onTap: () => showAppSheet(
                             context,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Center(
-                                  child: Text(t('category'),
-                                      style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          color: p.text)),
-                                ),
-                                const SizedBox(height: 12),
-                                Seg<String>(
-                                  value: _cat,
-                                  onChanged: (v) {
-                                    Navigator.pop(context);
-                                    setState(() => _cat = v);
-                                  },
-                                  items: [for (final c in cats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
-                                ),
-                              ],
+                            CatPickerSheet(
+                              current: _cat,
+                              income: _type == 'income',
+                              onPick: (v) {
+                                Navigator.pop(context);
+                                final from = lastPickRect;
+                                final col = lastPickColor;
+                                final ico = lastPickIcon;
+                                setState(() {
+                                  _cat = v;
+                                  _catIconHidden = !noAnim && from != null;
+                                });
+                                if (from == null || noAnim) return;
+                                // (258) الأيقونة بتطلع من الصف وتقفل في الخانة
+                                Future.delayed(
+                                    const Duration(milliseconds: 40), () {
+                                  if (!mounted) return;
+                                  final box = _catIconKey.currentContext
+                                      ?.findRenderObject() as RenderBox?;
+                                  if (box == null || !box.hasSize) {
+                                    setState(() => _catIconHidden = false);
+                                    return;
+                                  }
+                                  flyItem(
+                                    context,
+                                    from: from,
+                                    to: box.localToGlobal(Offset.zero) &
+                                        box.size,
+                                    arc: 34,
+                                    child: Container(
+                                      width: 34,
+                                      height: 34,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: (col ?? a.acc[0])
+                                            .withValues(alpha: .18),
+                                        borderRadius: BorderRadius.circular(9),
+                                      ),
+                                      child: Text(ico ?? '',
+                                          style: const TextStyle(fontSize: 18)),
+                                    ),
+                                    onLand: () {
+                                      if (mounted) {
+                                        setState(() => _catIconHidden = false);
+                                      }
+                                    },
+                                  );
+                                });
+                              },
                             ),
                           ),
                         ),
@@ -793,28 +851,16 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           t('wallet'),
                           Text(wObj == null ? '' : '${wObj.ico} ${walletLabel(wObj.name)}',
                               style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
+                          // (248) منتقي المحفظة بقى نفس قايمة البنود بالظبط
                           onTap: () => showAppSheet(
                             context,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Center(
-                                  child: Text(t('wallet'),
-                                      style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          color: p.text)),
-                                ),
-                                const SizedBox(height: 12),
-                                Seg<String>(
-                                  value: _w ?? '',
-                                  onChanged: (v) {
-                                    Navigator.pop(context);
-                                    setState(() => _w = v);
-                                  },
-                                  items: [for (final w in ws) (w.id, '${w.ico} ${walletLabel(w.name)}')],
-                                ),
-                              ],
+                            WalletPickerSheet(
+                              wallets: ws,
+                              current: _w,
+                              onPick: (v) {
+                                Navigator.pop(context);
+                                setState(() => _w = v);
+                              },
                             ),
                           ),
                         ),
@@ -951,19 +997,16 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               ],
 
               const SizedBox(height: 16),
-              GestureDetector(
-                onTap: _save,
-                child: Container(
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: a.acc[0],
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(t('save'),
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-                ),
+              SaveMorphButton(
+                label: t('save'),
+                color: a.acc[0],
+                onCommit: _commit,
+                onDone: () {
+                  final warn = _lastWarn;
+                  lastSavedTx.value = _lastId;
+                  Navigator.of(context).pop();
+                  toast(context, warn ?? t('saved'));
+                },
               ),
               if (!isT)
                 GestureDetector(
@@ -1027,7 +1070,19 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   ],
                 ),
               ),
-            ],
+            ];
+    if (widget.inSheet) {
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: kids);
+    }
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            children: kids,
           ),
         ),
       ),

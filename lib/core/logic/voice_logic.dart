@@ -182,6 +182,83 @@ final _sal = RegExp(r'(^| )(مرتب|راتب|ماهيه|المرتب|الرات
 final _loanV = RegExp(r'^(سلفت|سلفتله|سلفتها|سلفتهم|اقرضت|اقرضته|دينت|سلفني)$');
 final _borV = RegExp(r'^(استلفت|استلفتها|اتسلفت|اقترضت|استدنت)$');
 
+/// (266) «وسلفت» في نص الجملة: الواو بتلزق في الفعل، فكانت السلفة التانية
+/// بتتحوّل مصروف. بنشيل الواو قبل ما نشوف الفعل.
+String _bareW(String w) {
+  final v = vNorm(w);
+  return (v.length > 3 && v[0] == 'و') ? w.substring(1) : w;
+}
+
+bool _isLoanW(String w) {
+  final n = vNorm(_bareW(w));
+  return _loanV.hasMatch(n) || (n.startsWith('سلفت') && !n.startsWith('استلفت'));
+}
+
+bool _isBorrowW(String w) => _borV.hasMatch(vNorm(_bareW(w)));
+
+/// (267) «أخدت من أخويا سامي ١٠ جنيه» = استلفت منه. لازم «من» في الجملة،
+/// عشان «أخدت تاكسي بـ٥٠» تفضل مصروف عادي.
+const Set<String> _kTook = <String>{'اخدت', 'خدت', 'اخد', 'خد', 'واخد'};
+
+bool _isTookFrom(List<String> seg) {
+  final took = seg.any((w) => _kTook.contains(vNorm(_bareW(w))));
+  final from = seg.any((w) => vNorm(w) == 'من');
+  return took && from;
+}
+
+/// (266) كلمات القرابة: لو جت قبل الاسم بنشيلها («صاحبي ماجد» → «ماجد»).
+const Set<String> _kRelWords = <String>{
+  'صاحبي', 'صحبي', 'صاحبه', 'صاحبتي', 'صاحبنا', 'صاحب', 'اصحابي', 'صاحبتنا',
+  'اخويا', 'اخوي', 'اخي', 'اخو', 'اخته', 'اختي', 'اخواتي',
+  'صديقي', 'صديقتي', 'صديقنا', 'صديق',
+  'جاري', 'جارنا', 'جارتي', 'جار',
+  'ابن', 'بنت', 'ابني', 'بنتي', 'ولدي', 'ولد',
+  'عمي', 'عمتي', 'خالي', 'خالتي', 'عم', 'خال', 'عمه', 'خاله',
+  'ابويا', 'ابوي', 'ابي', 'امي', 'امنا', 'ماما', 'بابا', 'والدي', 'والدتي',
+  'مراتي', 'جوزي', 'زوجتي', 'زوجي', 'حبيبي', 'حبيبتي',
+};
+
+/// (266) الاسم بيقف عند حرف جر أو كلمة وقت: «ماجد في القهوة» → «ماجد».
+const Set<String> _kNameStop = <String>{
+  'في', 'فى', 'من', 'علي', 'على', 'عند', 'لحد', 'الي', 'الى', 'مع',
+  'عشان', 'علشان', 'بسبب', 'قدام', 'جنب', 'وسط', 'تحت', 'فوق', 'امام',
+  'ورا', 'جوه', 'بره', 'النهارده', 'انهارده', 'امبارح', 'اول', 'بعد',
+  'قبل', 'الساعه', 'دلوقتي', 'الصبح', 'بليل', 'الليل',
+};
+
+/// (266) مدن شائعة: لو جت بعد الاسم بنقطعه («ماجد اسكندرية» → «ماجد»).
+const Set<String> _kCities = <String>{
+  'القاهره', 'اسكندريه', 'الجيزه', 'المنصوره', 'طنطا', 'اسوان', 'الاقصر',
+  'بورسعيد', 'السويس', 'الاسماعيليه', 'دمياط', 'الفيوم', 'سوهاج', 'قنا',
+  'شبرا', 'المعادي', 'المهندسين', 'الزمالك', 'الدقي', 'حلوان', 'الهرم',
+  'مدينه', 'مصر',
+};
+
+/// (266) اسم الشخص في السلفة أو الدين.
+String _personOf(List<String> tk) {
+  final w = <String>[
+    for (final x in tk)
+      (vNorm(x).length > 3 && vNorm(x)[0] == 'ل') ? x.substring(1) : x
+  ];
+  var i = 0;
+  while (i < w.length &&
+      (_kRelWords.contains(vNorm(w[i])) || _kNameStop.contains(vNorm(w[i])))) {
+    i++;
+  }
+  // كله قرابة ومفيش اسم بعدها: بنسيبها هي نفسها («سلفت أخويا»).
+  if (i >= w.length) i = 0;
+  final out = <String>[];
+  for (final x in w.sublist(i)) {
+    final n = vNorm(x);
+    if (_kNameStop.contains(n) || _kCities.contains(n)) break;
+    // (266) «ماجد القهوة»: كلمة معرّفة بـ«ال» بعد الاسم دي مكان أو حاجة، مش اسم.
+    if (out.isNotEmpty && n.length > 3 && n.startsWith('ال')) break;
+    out.add(x);
+    if (out.length == 2) break;
+  }
+  return out.join(' ').trim();
+}
+
 final List<(String, String, RegExp)> _cats = [
   ('expense', 'أكل', RegExp(r'اكل|غدا|غداء|غدوه|عشا|عشاء|فطار|فطور|قهوه|شاي|عصير|مطعم|بيتزا|سندوتش|ساندوتش|كشري|فول|طعميه|بقاله|خضار|فاكهه|لحمه|فراخ|دجاج|وجبه|برجر|food|lunch|dinner|breakfast|coffee')),
   ('expense', 'مواصلات', RegExp(r'مواصلات|تاكسي|اوبر|كريم|بنزين|بنزينه|مترو|ميكروباص|اتوبيس|توكتوك|موقف|تذكره|سواق|taxi|uber|fuel|gas|bus|metro')),
@@ -307,9 +384,9 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
   final seg = [for (final i in idx) t[i]];
   final text = ' ${seg.join(' ')} ';
   var kind = 'expense';
-  if (seg.any((w) => _loanV.hasMatch(w) || (w.startsWith('سلفت') && !w.startsWith('استلفت')))) {
+  if (seg.any(_isLoanW)) {
     kind = 'loan';
-  } else if (seg.any(_borV.hasMatch)) {
+  } else if (seg.any(_isBorrowW) || _isTookFrom(seg)) {
     kind = 'borrow';
   } else if (_incV.hasMatch(text) || (_sal.hasMatch(text) && !_expV.hasMatch(text))) {
     kind = 'income';
@@ -321,7 +398,7 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
     if (numIdx.contains(i) || _curr.contains(w) || dUsed.contains(w) || wUsed.contains(w)) continue;
     final sp = ' $w ';
     if (_stop.contains(w) || _expV.hasMatch(sp) || _incV.hasMatch(sp)) continue;
-    if (_loanV.hasMatch(w) || _borV.hasMatch(w) || w.startsWith('سلفت') || w.startsWith('استلفت') || w.startsWith('اقترضت')) continue;
+    if (_isLoanW(w) || _isBorrowW(w) || _kTook.contains(vNorm(_bareW(w)))) continue;
     plain.add(i);
   }
   final noteTk = [for (final i in plain) orig[i]];
@@ -331,11 +408,7 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
   }
   final amt = (g.val * 100).round() / 100;
   if (kind == 'loan' || kind == 'borrow') {
-    final p = [
-      for (final w in noteTk)
-        (vNorm(w).length > 3 && vNorm(w)[0] == 'ل') ? w.substring(1) : w
-    ];
-    final person = p.take(2).join(' ').trim();
+    final person = _personOf(noteTk);
     return VoiceItem(kind, 'الديون', amt, person, needsPerson: person.isEmpty);
   }
   final seg0 = seg.join(' ');

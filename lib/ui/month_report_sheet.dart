@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/export/report_pdf.dart';
+import 'export_sheet.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/report_logic.dart' show monthName;
 import '../core/models/cats.dart';
@@ -9,11 +9,9 @@ import '../core/models/models.dart';
 import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
-import 'ios_feedback.dart';
 
 /// ملخص الشهر اللي فات. بيظهر لوحده أول ما الشهر الجديد يبدأ (مرة واحدة)،
 /// وكمان من الإعدادات لو حبيت تشوفه في أي وقت.
@@ -118,14 +116,11 @@ class MonthReportSheet extends ConsumerWidget {
           ),
         );
 
-    Future<void> exportPdf() async {
+    Future<void> exportMonth() async {
       final curPer = periodOf(d.settings.startDay, now);
       final off = (r.s.year - curPer.s.year) * 12 + (r.s.month - curPer.s.month);
-      // الشيت بيفضل مفتوح وشيت المشاركة بيطلع فوقه (زي آيفون)
-      await showShareSheet(context,
-          name: 'mycash-report-${isoDay(DateTime.now())}.pdf',
-          build: () =>
-              ReportPdf.month(d, a.tr, font: resolveFont(d.rest['font']), off: off));
+      // الشيت بيفضل مفتوح وشيت التصدير بيطلع فوقه (زي آيفون)
+      await openExportSheet(context, d: d, tr: a.tr, off: off);
     }
 
     return Column(
@@ -157,12 +152,12 @@ class MonthReportSheet extends ConsumerWidget {
                       style: TextStyle(color: p.mut, fontSize: 14)),
                 )
               else ...[
-                row(t('mr_income'), '${fmtNum(s.income)} $cur'.trim(), color: Sem.inc),
+                row(t('mr_income'), '${fmtNum(s.income)} $cur'.trim(), color: incText(p)),
                 Divider(height: 1, thickness: .5, color: p.line),
-                row(t('mr_expense'), '${fmtNum(s.expense)} $cur'.trim(), color: Sem.exp),
+                row(t('mr_expense'), '${fmtNum(s.expense)} $cur'.trim(), color: expText(p)),
                 Divider(height: 1, thickness: .5, color: p.line),
                 row(t('mr_left'), '${fmtNum(s.bal)} $cur'.trim(),
-                    color: s.bal >= 0 ? p.text : Sem.exp, bold: true),
+                    color: s.bal >= 0 ? p.text : expText(p), bold: true),
                 if (topCat.isNotEmpty) ...[
                   Divider(height: 1, thickness: .5, color: p.line),
                   row('${catIcon(topCat)} ${catLabel(topCat)}',
@@ -185,7 +180,7 @@ class MonthReportSheet extends ConsumerWidget {
                   color: ch > 0 ? Sem.exp : Sem.inc),
             ),
           ),
-        if (L.isNotEmpty) btn('📄 ${t('mr_pdf')}', exportPdf),
+        if (L.isNotEmpty) btn('📤 ${t('mr_export')}', exportMonth),
         btn(t('close'), () => Navigator.pop(context), primary: false),
       ],
     );

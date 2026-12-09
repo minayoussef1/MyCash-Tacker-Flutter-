@@ -10,6 +10,7 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'commit_pages.dart';
@@ -63,9 +64,28 @@ Widget _btn(AppScope a, String label, VoidCallback f, {bool primary = true, Colo
       ),
     );
 
-Color _barColor(double r) => r >= 1
-    ? const Color(0xFFEF4444)
-    : (r >= .8 ? const Color(0xFFF59E0B) : const Color(0xFF22C55E));
+// (253) لون شريط الميزانية بقى تدرّج مستمر مش قفزات: أخضر لحد ٣٥٪، أصفر عند
+// ٦٠٪، برتقالي عند ٨٥٪، وأحمر عند الحد — واللون بيتحرك مع طول الشريط.
+const _rampStops = <(double, Color)>[
+  (0.00, Color(0xFF22C55E)),
+  (0.35, Color(0xFF22C55E)),
+  (0.60, Color(0xFFEAB308)),
+  (0.85, Color(0xFFF97316)),
+  (1.00, Color(0xFFEF4444)),
+];
+
+Color _barColor(double r) {
+  final t = r.clamp(0.0, 1.0).toDouble();
+  for (var i = 0; i < _rampStops.length - 1; i++) {
+    final a0 = _rampStops[i].$1, c0 = _rampStops[i].$2;
+    final a1 = _rampStops[i + 1].$1, c1 = _rampStops[i + 1].$2;
+    if (t <= a1) {
+      final f = a1 == a0 ? 0.0 : ((t - a0) / (a1 - a0)).clamp(0.0, 1.0);
+      return Color.lerp(c0, c1, f) ?? c1;
+    }
+  }
+  return _rampStops.last.$2;
+}
 
 Widget _bar(AppScope a, double r, Color c) => ClipRRect(
       borderRadius: BorderRadius.circular(6),
@@ -79,6 +99,70 @@ Widget _bar(AppScope a, double r, Color c) => ClipRRect(
         ],
       ),
     );
+
+/// (253) شريط الميزانية: بيكبر في ٣٠٠ مللي واللون بيتحرك مع الطول على طول،
+/// ولما يعدّي الحد بيبقى أحمر — من غير أي نبضة أو رجّة.
+class _AnimatedBar extends StatefulWidget {
+  final double r;
+  const _AnimatedBar(this.r);
+
+  @override
+  State<_AnimatedBar> createState() => _AnimatedBarState();
+}
+
+class _AnimatedBarState extends State<_AnimatedBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: Duration(milliseconds: noAnim ? 0 : 300), value: 1);
+  late double _from = widget.r, _to = widget.r;
+
+  @override
+  void didUpdateWidget(covariant _AnimatedBar old) {
+    super.didUpdateWidget(old);
+    if (old.r == widget.r) return;
+    _from = _shown;
+    _to = widget.r;
+    if (noAnim) {
+      _c.value = 1;
+    } else {
+      _c.forward(from: 0);
+    }
+  }
+
+  double get _shown {
+    final t = Curves.easeOutCubic.transform(_c.value);
+    return _from + (_to - _from) * t;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) {
+        final r = _shown.clamp(0.0, 1.0).toDouble();
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Stack(
+            children: [
+              Container(height: 7, color: a.pal.line),
+              FractionallySizedBox(
+                widthFactor: r,
+                child: Container(height: 7, color: _barColor(r)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
 
 /// شاشة الخطة: ميزانيات + فواتير + أهداف (+ رابط المحافظ).
 class PlanScreen extends ConsumerStatefulWidget {
@@ -315,7 +399,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     ),
                   ),
                   Text('${fmtNum(b.amt)} $cur'.trim(),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: Sem.exp)),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
                   PressScale(onTap: () => _delBill(b), child: Padding(padding: const EdgeInsets.all(8), child: Icon(CupertinoIcons.trash, color: p.mut, size: 20))),
                 ],
               ),
@@ -531,7 +615,7 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
                     style: TextStyle(fontSize: 12, color: p.mut)),
                 if (lim != null) ...[
                   const SizedBox(height: 6),
-                  _bar(a, r.toDouble(), _barColor(r.toDouble())),
+                  _AnimatedBar(r.toDouble()),
                 ],
               ],
             ),
@@ -776,7 +860,7 @@ class PlanCards extends ConsumerWidget {
                         Text('${fmtNum(b.amt)} $cur'.trim(),
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: paid ? Sem.inc : Sem.exp)),
+                                color: paid ? incText(p) : expText(p))),
                         if (!paid)
                           Text(t('tap_pay'), style: TextStyle(fontSize: 10, color: p.mut)),
                       ],
@@ -815,7 +899,7 @@ class PlanCards extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 4),
-                          _bar(a, r.toDouble(), _barColor(r.toDouble())),
+                          _AnimatedBar(r.toDouble()),
                         ],
                       ),
                     );

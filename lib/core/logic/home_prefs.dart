@@ -17,3 +17,18 @@ class HomePrefs {
 
   bool heroShows(String part) => heroHide[part] != true;
 }
+
+/// (246) ودجات الرئيسية الاختيارية: بانر رسائل البنك، سؤال اليوم، تنبيه الاشتراكات.
+/// كلهم مقفولين افتراضيًا — الرئيسية تفضل زي الموك بالظبط لحد ما يفتحهم بنفسه.
+class HomeWidgets {
+  final bool sms, daily, subs;
+  const HomeWidgets(this.sms, this.daily, this.subs);
+
+  factory HomeWidgets.from(Map<String, dynamic> rest) {
+    final v = rest['homeWidgets'];
+    final m = v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+    return HomeWidgets(m['sms'] == true, m['daily'] == true, m['subs'] == true);
+  }
+
+  int get onCount => (sms ? 1 : 0) + (daily ? 1 : 0) + (subs ? 1 : 0);
+}

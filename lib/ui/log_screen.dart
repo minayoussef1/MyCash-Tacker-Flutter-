@@ -21,6 +21,35 @@ import '../core/i18n/names.dart';
 import '../core/theme/display_prefs.dart';
 import 'tx_actions.dart';
 
+/// (252) نص الصف مع تظليل كلمة البحث لو فيه بحث شغال
+Widget _hlText(String s, String q, TextStyle st, Color hl, {int? maxLines}) {
+  if (q.isEmpty) {
+    return Text(s,
+        style: st,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis);
+  }
+  final ls = s.toLowerCase();
+  final lq = q.toLowerCase();
+  final spans = <TextSpan>[];
+  var i = 0;
+  while (true) {
+    final k = ls.indexOf(lq, i);
+    if (k < 0) {
+      spans.add(TextSpan(text: s.substring(i)));
+      break;
+    }
+    if (k > i) spans.add(TextSpan(text: s.substring(i, k)));
+    spans.add(TextSpan(
+        text: s.substring(k, k + q.length),
+        style: TextStyle(backgroundColor: hl.withValues(alpha: .22))));
+    i = k + q.length;
+  }
+  return Text.rich(TextSpan(style: st, children: spans),
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis);
+}
+
 /// سجل المعاملات على طريقة iOS: عنوان كبير، بحث، شريط أسبوع بالنقط، فلتر متقدم،
 /// ومجموعات باليوم. سحب = تعديل/حذف، ضغطة مطوّلة = قائمة أكشنز (166).
 class LogScreen extends ConsumerStatefulWidget {
@@ -32,6 +61,35 @@ class LogScreen extends ConsumerStatefulWidget {
 
 class _LogScreenState extends ConsumerState<LogScreen> {
   String _q = '';
+
+  /// (252) البحث بقى زرار صغير في الهيدر بيفرد الحقل — و«إلغاء» بيقفله.
+  bool _searchOn = false;
+  final TextEditingController _qc = TextEditingController();
+  final FocusNode _qfn = FocusNode();
+
+  void _openSearch() {
+    setState(() => _searchOn = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _qfn.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _qfn.unfocus();
+    _qc.clear();
+    setState(() {
+      _searchOn = false;
+      _q = '';
+    });
+  }
+
+  @override
+  void dispose() {
+    _qc.dispose();
+    _qfn.dispose();
+    _calCtl.dispose();
+    super.dispose();
+  }
   String _f = 'all';
 
   // الفلتر المتقدم
@@ -41,9 +99,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   String _min = '';
   String _max = '';
 
-  // شريط الأسبوع
+  // (255) فلتر اليوم + حبة الشهر (شريط الأسبوع اتشال)
   String _day = '';
-  int _wk = 0;
+  int _mk = 0; // فرق الشهور المعروض في الشبكة عن الشهر الحالي
+  bool _calOpen = false;
+  final PageController _calCtl = PageController(initialPage: _kCalPage0);
 
 
   int _filters() {
@@ -182,6 +242,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
     return LargeTitlePage(
       title: t('nav_log'),
+      underTitle: _monthPill(a, now),
+      collapsedLeading: _monthPill(a, now, compact: true),
       trailing: [
         GestureDetector(
           onTap: () => openPlan(context),
@@ -200,210 +262,431 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         ),
       ],
       body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Column(
-            children: [
-              const SizedBox(height: 10),
-              // شريط بحث iOS: رمادي مستدير بدون حدود
-              Container(
-                height: 38,
-                decoration: BoxDecoration(
-                  color: p.text.withValues(alpha: .07),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: TextField(
-                  onChanged: (v) => setState(() => _q = v.trim()),
-                  style: TextStyle(color: p.text, fontSize: 16),
-                  decoration: InputDecoration(
-                    hintText: t('search'),
-                    hintStyle: TextStyle(color: p.mut, fontSize: 16),
-                    prefixIcon: Icon(CupertinoIcons.search, color: p.mut, size: 18),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Seg2<String>(
-                value: _f,
-                onChanged: (v) => setState(() => _f = v),
-                items: [
-                  ('all', t('all')),
-                  ('expense', t('type_expense')),
-                  ('income', t('type_income')),
-                  ('other', t('others')),
-                ],
-              ),
-            ],
-          ),
-        ),
-        _weekStrip(a, d, has, now),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
-          child: Row(
-            children: [
-              Text('${d2a(list.length)} ${t('nav_log')}',
-                  style: TextStyle(fontSize: 13, color: p.mut)),
-              const SizedBox(width: 10),
-              Text('${t('net')}: ${fmtNum(total)} $cur',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: total >= 0 ? Sem.inc : Sem.exp)),
-              const Spacer(),
-              _filterChip(a, nf),
-            ],
-          ),
-        ),
-        Expanded(
-          child: list.isEmpty
-              ? EmptyState(
-                  a: a,
-                  icon: d.tx.isEmpty ? CupertinoIcons.tray : CupertinoIcons.search,
-                  title: d.tx.isEmpty ? t('empty_log') : t('no_match'))
-              : CustomScrollView(
-                  physics:
-                      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                  slivers: [
-                    CupertinoSliverRefreshControl(onRefresh: _refresh),
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(14, 0, 14, dockBottomPad(context)),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          for (final e in days.entries) ...[
-                            _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
-                            ..._dayUnits(a, e.key, e.value, cur),
-                          ],
-                        ]),
+        children: [
+          _calPanel(a, has, now),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _calOpen ? () => _closeCal(now) : null,
+              child: Column(
+                children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 10),
+                    // (252) البحث: زرار صغير في الهيدر، والضغط عليه بيفرد الحقل على
+                    // عرض الهيدر في ٢٥٠ مللي و«إلغاء» بيظهر جنبه.
+                    AnimatedSwitcher(
+                      duration: Duration(milliseconds: noAnim ? 0 : 250),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SizeTransition(
+                            sizeFactor: anim, axisAlignment: -1, child: child),
                       ),
+                      child: _searchOn
+                          ? Row(
+                              key: const ValueKey('search-open'),
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: p.text.withValues(alpha: .07),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: TextField(
+                                      controller: _qc,
+                                      focusNode: _qfn,
+                                      onChanged: (v) => setState(() => _q = v.trim()),
+                                      style: TextStyle(color: p.text, fontSize: 16),
+                                      decoration: InputDecoration(
+                                        hintText: t('search'),
+                                        hintStyle:
+                                            TextStyle(color: p.mut, fontSize: 16),
+                                        prefixIcon: Icon(CupertinoIcons.search,
+                                            color: p.mut, size: 18),
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(vertical: 10),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: _closeSearch,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 4, vertical: 9),
+                                    child: Text(t('cancel'),
+                                        style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: a.acc[0])),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Align(
+                              key: const ValueKey('search-closed'),
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _openSearch,
+                                child: Container(
+                                  width: 44,
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: p.text.withValues(alpha: .07),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child:
+                                      Icon(CupertinoIcons.search, color: p.mut, size: 19),
+                                ),
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 10),
+                    Seg2<String>(
+                      value: _f,
+                      onChanged: (v) => setState(() => _f = v),
+                      items: [
+                        ('all', t('all')),
+                        ('expense', t('type_expense')),
+                        ('income', t('type_income')),
+                        ('other', t('others')),
+                      ],
                     ),
                   ],
                 ),
-        ),
-      ],
-      ),
-    );
-  }
-
-  /// شريط الأسبوع: ٧ أيام، نقطة على كل يوم فيه عمليات، سحب بالأسهم بين الأسابيع،
-  /// والضغط على يوم بيفلتر السجل عليه.
-  Widget _weekStrip(AppScope a, AppData d, Set<String> has, DateTime now) {
-    final p = a.pal;
-    final t = a.tr.t;
-    final ar = a.tr.isAr;
-    final today = DateTime(now.year, now.month, now.day);
-    final start = today
-        .subtract(Duration(days: today.weekday % 7))
-        .add(Duration(days: _wk * 7));
-    final mid = start.add(const Duration(days: 3));
-    final label = monthYearIn(mid.month, mid.year, a.tr.lang);
-    final wd = wdNames(a.tr.lang, short: true);
-    final prevIcon = ar ? CupertinoIcons.chevron_forward : CupertinoIcons.chevron_back;
-    final nextIcon = ar ? CupertinoIcons.chevron_back : CupertinoIcons.chevron_forward;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-      decoration: BoxDecoration(
-        color: iosSurfaceOf(p),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              _wkBtn(prevIcon, () => setState(() => _wk -= 1), a),
-              Expanded(
-                child: Center(
-                  child: GestureDetector(
-                    onTap: _wk == 0 ? null : () => setState(() => _wk = 0),
-                    child: Text(
-                      _wk == 0 ? label : '$label · ${t('log_this_week')}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: _wk == 0 ? p.mut : a.acc[0],
-                      ),
-                    ),
-                  ),
+              ),
+              if (_day.isNotEmpty) _daySum(a, d),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                child: Row(
+                  children: [
+                    Text('${d2a(list.length)} ${t('nav_log')}',
+                        style: TextStyle(fontSize: 13, color: p.mut)),
+                    const SizedBox(width: 10),
+                    Text('${t('net')}: ${fmtNum(total)} $cur',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: total >= 0 ? incText(p) : expText(p))),
+                    const Spacer(),
+                    _filterChip(a, nf),
+                  ],
                 ),
               ),
-              _wkBtn(nextIcon, () => setState(() => _wk += 1), a),
-            ],
+              Expanded(
+                child: list.isEmpty
+                    ? EmptyState(
+                        a: a,
+                        icon: d.tx.isEmpty ? CupertinoIcons.tray : CupertinoIcons.search,
+                        title: d.tx.isEmpty ? t('empty_log') : t('no_match'),
+                        settle: d.tx.isEmpty)
+                    : NotificationListener<ScrollNotification>(
+                        onNotification: _onListScroll,
+                        child: CustomScrollView(
+                        physics:
+                            const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                        slivers: [
+                          CupertinoSliverRefreshControl(onRefresh: _refresh),
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(14, 0, 14, dockBottomPad(context)),
+                            sliver: SliverList(
+                              // (251) صفوف السجل بتدخل واحد ورا التاني (نفس تدرّج الرئيسية)
+                              // بدل ما تظهر كلها مرة واحدة.
+                              delegate: SliverChildListDelegate(staggerList([
+                                for (final e in days.entries) ...[
+                                  _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
+                                  ..._dayUnits(a, e.key, e.value, cur),
+                                ],
+                              ])),
+                            ),
+                          ),
+                        ],
+                      ),
+                      ),
+              ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              for (int i = 0; i < 7; i++)
-                Expanded(
-                  child: _dayCell(
-                    a,
-                    start.add(Duration(days: i)),
-                    wd[i],
-                    has,
-                    today,
-                  ),
-                ),
-            ],
-          ),
-          if (_day.isNotEmpty) _daySum(a, d),
         ],
       ),
     );
   }
 
-  Widget _wkBtn(IconData ico, VoidCallback onTap, AppScope a) => GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Icon(ico, size: 16, color: a.pal.mut),
-        ),
-      );
+  // (246) مقبض كل صف عشان «حذف» في قايمة الضغط المطوّل تشغّل نفس الأنيميشن
+  final Map<int, GlobalKey<_SwipeRevealState>> _swipeKeys = {};
 
-  Widget _dayCell(AppScope a, DateTime day, String wdl, Set<String> has, DateTime today) {
+  GlobalKey<_SwipeRevealState> _swipeKey(Tx x) => _swipeKeys.putIfAbsent(
+      identityHashCode(x), () => GlobalKey<_SwipeRevealState>());
+
+  /// حذف من غير سؤال تأكيد (246): الأنيميشن بيلع الصف، وفيه «إعادة» ٤ ثواني.
+  void _deleteTx(Tx x) {
+    final a = AppScope.of(context);
+    final n = ref.read(appProvider.notifier);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    _swipeKeys.remove(identityHashCode(x));
+    n.deleteTx(x.id);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 4),
+      margin: EdgeInsets.fromLTRB(40, 0, 40, dockBottomPad(context)),
+      shape: const StadiumBorder(),
+      backgroundColor: const Color(0xF21C1C1E),
+      content: Text(a.tr.t('del_done'),
+          textAlign: TextAlign.center,
+          style:
+              const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+      action: SnackBarAction(
+          label: a.tr.t('undo_redo'),
+          textColor: const Color(0xFF64D2FF),
+          onPressed: () => n.addTx(x)),
+    ));
+  }
+
+  /// نفس الحذف من قايمة الضغط المطوّل — بنشغّل أنيميشن الصف لو لسه مبني.
+  void _swipeDelete(Tx x) {
+    final st = _swipeKeys[identityHashCode(x)]?.currentState;
+    if (st == null) {
+      _deleteTx(x);
+      return;
+    }
+    st.playDelete();
+  }
+
+
+  // ================= (255) حبة الشهر + شبكة الشهر =================
+  // شريط الأسبوع اتشال. مكانه حبة «ديسمبر ٢٠٢٦» تحت العنوان الكبير في نفس بلوك
+  // الهيدر، وبتطلع مع العنوان وهي بتطوي لحد الناف بار. الضغط عليها بينزّل شبكة
+  // الشهر ٣٠٠ مللي، واختيار يوم بيقفلها ٢٥٠ مللي والسجل بيفلتر على اليوم ده.
+  // الضغط بره الشبكة أو على الحبة تاني بيقفلها من غير ما يغيّر اليوم. سحب أفقي
+  // جوه الشبكة بينقل بين الشهور. noAnim: تظهر وتختفي من غير أي حركة ارتفاع.
+
+  static const int _kCalPage0 = 100; // نص عدد صفحات الشبكة = الشهر الحالي
+
+  int _mkOf(DateTime d, DateTime now) =>
+      (d.year - now.year) * 12 + (d.month - now.month);
+
+  DateTime _monthAt(int mk, DateTime now) =>
+      DateTime(now.year, now.month + mk, 1);
+
+  void _toggleCal(DateTime now) => setState(() => _calOpen = !_calOpen);
+
+  /// قفل الشبكة من غير تغيير اليوم: الحبة بترجع لشهر اليوم المختار (أو الشهر
+  /// الحالي لو مفيش يوم مختار) عشان الحبة تعبّر عن اللي القايمة بتعرضه.
+  void _closeCal(DateTime now) {
+    if (!_calOpen) return;
+    final target = _day.isEmpty ? 0 : _mkOf(DateTime.parse(_day), now);
+    setState(() {
+      _calOpen = false;
+      _mk = target;
+    });
+    final i = _kCalPage0 + target;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _calCtl.hasClients && (_calCtl.page ?? 0).round() != i) {
+        _calCtl.jumpToPage(i);
+      }
+    });
+  }
+
+  void _pickDay(String k) {
+    setState(() {
+      _day = k;
+      _calOpen = false;
+    });
+  }
+
+  /// سكرول القايمة وهي مفتوحة بيقفل الشبكة (بس السحب العمودي بتاع القايمة نفسه).
+  bool _onListScroll(ScrollNotification n) {
+    if (_calOpen &&
+        n.metrics.axis == Axis.vertical &&
+        n is ScrollStartNotification &&
+        n.dragDetails != null) {
+      _closeCal(DateTime.now());
+    }
+    return false;
+  }
+
+  Widget _monthPill(AppScope a, DateTime now, {bool compact = false}) {
+    final p = a.pal;
+    final m = _monthAt(_mk, now);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _toggleCal(now),
+      child: Container(
+        height: compact ? 26 : 32,
+        padding: EdgeInsetsDirectional.only(
+            start: compact ? 10 : 13, end: compact ? 7 : 9),
+        decoration: BoxDecoration(
+          color: p.text.withValues(alpha: .07),
+          borderRadius: BorderRadius.circular(compact ? 13 : 16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(monthYearIn(m.month, m.year, a.tr.lang),
+                style: TextStyle(
+                    fontSize: compact ? 12.5 : 14,
+                    fontWeight: FontWeight.w600,
+                    color: p.text)),
+            SizedBox(width: compact ? 3 : 5),
+            AnimatedRotation(
+              turns: _calOpen ? .5 : 0,
+              duration: Duration(milliseconds: noAnim ? 0 : 200),
+              curve: Curves.easeOut,
+              child: Icon(CupertinoIcons.chevron_down,
+                  size: compact ? 12 : 13, color: p.mut),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _calPanel(AppScope a, Set<String> has, DateTime now) {
+    final p = a.pal;
+    final wd = wdNames(a.tr.lang, short: true);
+    // ترتيب الأسبوع بيبدأ السبت زي تقويم آبل في مصر (wdNames بتبدأ بالاثنين)
+    const order = [5, 6, 0, 1, 2, 3, 4];
+    return ClipRect(
+      child: AnimatedAlign(
+        alignment: Alignment.topCenter,
+        heightFactor: _calOpen ? 1 : 0,
+        duration: Duration(milliseconds: noAnim ? 0 : (_calOpen ? 300 : 250)),
+        curve: Curves.easeOutCubic,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  for (final i in order)
+                    Expanded(
+                      child: Center(
+                        child: Text(wd[i],
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: p.mut)),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 208,
+                child: PageView.builder(
+                  controller: _calCtl,
+                  itemCount: _kCalPage0 * 2 + 1,
+                  onPageChanged: (i) => setState(() => _mk = i - _kCalPage0),
+                  itemBuilder: (_, i) => _monthPage(a, i - _kCalPage0, has, now),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _monthPage(AppScope a, int mk, Set<String> has, DateTime now) {
+    final m = _monthAt(mk, now);
+    final first = DateTime(m.year, m.month, 1);
+    final lead = (first.weekday - DateTime.saturday + 7) % 7;
+    final dim = DateTime(m.year, m.month + 1, 0).day;
+    final cells = <DateTime?>[];
+    for (int i = 0; i < lead; i++) {
+      cells.add(null);
+    }
+    for (int i = 1; i <= dim; i++) {
+      cells.add(DateTime(m.year, m.month, i));
+    }
+    while (cells.length % 7 != 0) {
+      cells.add(null);
+    }
+    final rows = cells.length ~/ 7;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int r = 0; r < rows; r++)
+          SizedBox(
+            height: 34,
+            child: Row(
+              children: [
+                for (int c = 0; c < 7; c++)
+                  Expanded(
+                    child: cells[r * 7 + c] == null
+                        ? const SizedBox()
+                        : _calCell(a, cells[r * 7 + c]!, has, now),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _calCell(AppScope a, DateTime day, Set<String> has, DateTime now) {
     final p = a.pal;
     final k = isoDay(day);
     final on = _day == k;
-    final isToday = k == isoDay(today);
+    final isToday = k == isoDay(now);
     final dot = has.contains(k);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _day = _day == k ? '' : k),
-      child: Column(
-        children: [
-          Text(wdl,
-              style: TextStyle(
-                  fontSize: 10.5, fontWeight: FontWeight.w600, color: on ? a.acc[0] : p.mut)),
-          const SizedBox(height: 4),
-          Container(
-            width: 30,
-            height: 30,
+      onTap: () => _pickDay(k),
+      child: Center(
+        child: SizedBox(
+          width: 34,
+          height: 34,
+          child: Stack(
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: on ? a.acc[0] : Colors.transparent,
-              border: isToday && !on ? Border.all(color: a.acc[0], width: 1.2) : null,
-            ),
-            child: Text(d2a(day.day),
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: on ? Colors.white : p.text)),
+            children: [
+              if (on || isToday)
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: on ? a.acc[0] : Colors.transparent,
+                    border: on ? null : Border.all(color: a.acc[0], width: 1.2),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(d2a(day.day),
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                        color: on ? Colors.white : p.text)),
+              ),
+              if (dot)
+                Positioned(
+                  bottom: 3,
+                  child: Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: on ? Colors.white : p.mut.withValues(alpha: .55),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 3),
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: dot ? (on ? a.acc[0] : p.mut.withValues(alpha: .55)) : Colors.transparent,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -426,14 +709,17 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           Text('${t('log_day_out')} ',
               style: TextStyle(fontSize: 12, color: p.mut)),
           Text(fmtNum(out),
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Sem.exp)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: expText(p))),
           const SizedBox(width: 10),
           Text('${t('log_day_in')} ', style: TextStyle(fontSize: 12, color: p.mut)),
           Text(fmtNum(inn),
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Sem.inc)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: incText(p))),
           const Spacer(),
           GestureDetector(
-            onTap: () => setState(() => _day = ''),
+            onTap: () => setState(() {
+              _day = '';
+              _mk = 0;
+            }),
             child: Text(t('log_day_all'),
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: a.acc[0])),
           ),
@@ -490,7 +776,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           ),
           Text(fmtNum(n),
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: n >= 0 ? Sem.inc : Sem.exp)),
+                  fontSize: 13, fontWeight: FontWeight.w600, color: n >= 0 ? incText(p) : expText(p))),
         ],
       ),
     );
@@ -504,6 +790,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// "x3" بالإجمالي، بيفتح على العمليات. الباقي زي ما هو (كومة أو صف واحد).
   List<Widget> _dayUnits(AppScope a, String day, List<Tx> txs, String cur) {
     final t = a.tr.t;
+    final p = a.pal;
     final order = <String>[];
     final groups = <String, List<Tx>>{};
     var i = 0;
@@ -535,7 +822,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         sub: '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
         badge: 'x${d2a(g.length)}',
         amount: '${sign > 0 ? '+' : '-'}${fmtNum(sum)} $cur',
-        amountColor: sign > 0 ? Sem.inc : Sem.exp,
+        amountColor: sign > 0 ? incText(p) : expText(p),
         children: [for (final x in g) _row(a, x, cur)],
       ));
     }
@@ -581,12 +868,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
-                  Text(x.note.isNotEmpty ? x.note : a.tr.t('type_${x.type}'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: p.mut)),
+                  _hlText(title, _q, TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text), a.acc[0]),
+                  _hlText(
+                      x.note.isNotEmpty ? x.note : a.tr.t('type_${x.type}'), _q,
+                      TextStyle(fontSize: 13, color: p.mut), a.acc[0],
+                      maxLines: 1),
                 ],
               ),
             ),
@@ -596,7 +882,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
               style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: sign > 0 ? Sem.inc : Sem.exp),
+                  color: sign > 0 ? incText(p) : expText(p)),
             ),
           ],
         ),
@@ -621,16 +907,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     // (184) سحب-للكشف بدل Dismissible: السحب بيكشّف الزرار بس وبيستقر مفتوح
     // عليه — مفيش تنفيذ تلقائي مهما السحب طوّل، التنفيذ بضغطة الزرار نفسه.
     return _SwipeReveal(
+      key: _swipeKey(x),
       // حذف: يتكشّف شمال الصف بالسحب لليمين (نفس اتجاه 176)
       leftAction: _SwipeAction(
         icon: CupertinoIcons.trash,
         label: a.tr.t('delete'),
         color: Sem.exp,
-        onTap: () async {
-          if (await confirmTxDelete(context, x)) {
-            ref.read(appProvider.notifier).deleteTx(x.id);
-          }
-        },
+        onTap: () => _deleteTx(x),
       ),
       // تعديل: يتكشّف يمين الصف بالسحب للشمال
       rightAction: _SwipeAction(
@@ -674,8 +957,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         final totalH =
             (rect?.height ?? 60) + 2 + actsH; // بريفيو + فواصل + أفعال
         var top = rect?.top ?? (mq.size.height - totalH) / 2;
-        if (top + totalH > mq.size.height - 16) {
-          top = mq.size.height - 16 - totalH;
+        // (244) القايمة ما تنزلش تحت الدوك: «حذف» كان بيقع فوق الدوك في
+        // آخر صف في السجل، فبيبان كأنه مستخبي وراه
+        final bottomLimit = mq.size.height - dockBottomPad(context) - 8;
+        if (top + totalH > bottomLimit) {
+          top = bottomLimit - totalH;
         }
         if (top < mq.padding.top + 8) top = mq.padding.top + 8;
         // (224) نفس لوح القوايم الزجاجي اللي قوايم الكروت بتستخدمه (ios_list)
@@ -702,11 +988,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   duplicateTx(ref, x);
                 }),
                 Divider(height: 1, thickness: 1, color: glassDivider(p, glassOn)),
-                _mi(p, t('delete'), CupertinoIcons.trash, () async {
+                _mi(p, t('delete'), CupertinoIcons.trash, () {
                   Navigator.pop(ctx);
-                  if (await confirmTxDelete(context, x)) {
-                    ref.read(appProvider.notifier).deleteTx(x.id);
-                  }
+                  _swipeDelete(x);
                 }, red: true),
               ],
             ),
@@ -965,10 +1249,11 @@ class _SwipeAction {
 /// التنفيذ بضغطة على الزرار نفسه، وضغطة على الصف وهو مفتوح بترجعه مكانه.
 class _SwipeReveal extends StatefulWidget {
   final Widget child;
-  final _SwipeAction leftAction; // يتكشّف بالسحب لليمين
-  final _SwipeAction rightAction; // يتكشّف بالسحب للشمال
+  final _SwipeAction leftAction; // حذف — يتكشّف بالسحب لليمين
+  final _SwipeAction rightAction; // تعديل — يتكشّف بالسحب للشمال
   final double actionWidth;
   const _SwipeReveal({
+    super.key,
     required this.child,
     required this.leftAction,
     required this.rightAction,
@@ -979,18 +1264,33 @@ class _SwipeReveal extends StatefulWidget {
   State<_SwipeReveal> createState() => _SwipeRevealState();
 }
 
+/// (246) الحذف بقى أنيميشن بدل الصفيحة الحمرا: السحب بيكشّف دايرة سلة بس،
+/// ومفيش أي حاجة متلوّنة تحت الصف — فمفيش لون بيبان من ورا الزجاج. الضغط على
+/// السلة بيفتح غطاها، الصف بيصغر ويدخل جواها، الغطا بيقفل، وبعدها الصف بيتشال
+/// خالص واللي تحته بيطلع مكانه. مفيش سؤال تأكيد — فيه «إعادة» ٤ ثواني مكانه.
 class _SwipeRevealState extends State<_SwipeReveal>
-    with SingleTickerProviderStateMixin {
-  double _dx = 0; // إزاحة المحتوى بالبكسل: موجب = كشف زرار الشمال
+    with TickerProviderStateMixin {
+  static const double _binW = 72; // عرض الكشف على ناحية الحذف
+  static const double _binD = 48; // قطر دايرة السلة
+  double _dx = 0; // إزاحة المحتوى بالبكسل: موجب = كشف السلة
+  bool _deleting = false;
+  bool _gone = false;
   late final AnimationController _ac = AnimationController(
       vsync: this,
       duration: noAnim ? Duration.zero : const Duration(milliseconds: 180));
+  // 350 مللي: الغطا يفتح ← الصف يدخل ← الغطا يقفل
+  late final AnimationController _dc =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
 
   @override
   void dispose() {
     _ac.dispose();
+    _dc.dispose();
     super.dispose();
   }
+
+  double get _wL => _binW;
+  double get _wR => widget.actionWidth;
 
   void _settle(double target) {
     _ac.stop();
@@ -1003,33 +1303,57 @@ class _SwipeRevealState extends State<_SwipeReveal>
   }
 
   void _onUpdate(DragUpdateDetails d) {
+    if (_deleting) return;
     _ac.stop();
-    final w = widget.actionWidth;
     setState(
-        () => _dx = (_dx + (d.primaryDelta ?? 0)).clamp(-w * 1.3, w * 1.3));
+        () => _dx = (_dx + (d.primaryDelta ?? 0)).clamp(-_wR * 1.3, _wL * 1.3));
   }
 
   void _onEnd(DragEndDetails d) {
-    final w = widget.actionWidth;
+    if (_deleting) return;
     final v = d.primaryVelocity ?? 0;
     var target = 0.0;
     if (v > 280) {
-      target = w; // قذفة لليمين تفتح زرار الشمال
+      target = _wL; // قذفة لليمين تفتح السلة
     } else if (v < -280) {
-      target = -w; // قذفة للشمال تفتح زرار اليمين
-    } else if (_dx > w * .5) {
-      target = w;
-    } else if (_dx < -w * .5) {
-      target = -w;
+      target = -_wR; // قذفة للشمال تفتح التعديل
+    } else if (_dx > _wL * .5) {
+      target = _wL;
+    } else if (_dx < -_wR * .5) {
+      target = -_wR;
     }
     _settle(target);
   }
 
+  /// (246) الحذف بالأنيميشن — بيتنادى من السلة أو من قايمة الضغط المطوّل.
+  Future<void> playDelete() async {
+    if (_deleting) return;
+    if (noAnim) {
+      // مفتاح إيقاف الحركة: الصف بيتشال على طول من غير غطا ولا تصغير
+      widget.leftAction.onTap();
+      return;
+    }
+    _ac.stop();
+    setState(() {
+      _deleting = true;
+      _dx = _binW; // السلة ظاهرة والصف مفتوح عليها
+    });
+    await _dc.forward();
+    if (!mounted) return;
+    setState(() => _gone = true);
+    widget.leftAction.onTap(); // الحذف والإشعار بعد ما الصف خلص خلاص
+  }
+
   void _fire(_SwipeAction a) {
-    _settle(0); // يقفل الأول، وبعدين ينفّذ — لو الحذف شال الصف مفيش مشكلة
+    if (identical(a, widget.leftAction)) {
+      playDelete();
+      return;
+    }
+    _settle(0);
     a.onTap();
   }
 
+  /// زرار التعديل زي ما هو (مستطيل أيقونة + كلمة).
   Widget _btn(_SwipeAction a) => Center(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1056,19 +1380,94 @@ class _SwipeRevealState extends State<_SwipeReveal>
         ),
       );
 
+  /// دايرة السلة — بتكبر شوية وقت البلع وبتتوهّج مع فتح الغطا.
+  Widget _binLayer() {
+    final t = _deleting ? _dc.value : 0.0;
+    final lid = t < .34
+        ? (t / .34)
+        : (t > .86 ? (1 - (t - .86) / .14) : 1.0);
+    final pop = _deleting
+        ? (t < .45 ? 1 + .14 * (t / .45) : 1 + .14 * (1 - (t - .45) / .55))
+        : 1.0;
+    final c = widget.leftAction.color;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: _binW,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: Transform.scale(
+              scale: pop,
+              child: Container(
+                width: _binD,
+                height: _binD,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                        color: c.withValues(alpha: .38 * lid),
+                        blurRadius: 14 * lid,
+                        spreadRadius: 2 * lid),
+                  ],
+                ),
+                child: _BinGlyph(lid: lid.clamp(0.0, 1.0)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// طبقة الأكشن مقصوصة على المساحة اللي الصف سابها بس — مفيش لون تحت الصف.
+  Widget _revealLayer(double dx) {
+    final left = dx >= 0;
+    final w = left ? _wL : _wR;
+    final strip = dx.abs().clamp(0.0, w);
+    return Positioned.fill(
+      child: ClipRect(
+        clipper: _RevealClip(strip, left),
+        child: Align(
+          alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+          child: SizedBox(
+              width: w, child: left ? _binLayer() : _btn(widget.rightAction)),
+        ),
+      ),
+    );
+  }
+
+  /// الصف نفسه: وقت البلع بيصغر وبيخف وبيتحرك ناحية السلة.
+  Widget _rowLayer() {
+    final t = _deleting ? _dc.value : 0.0;
+    // (258) مفيش تلاشي: الصف بيتسحب ناحية السلة وبيصغر جوّاها وهو بكامل لونه
+    final sw = _deleting ? (t / .75).clamp(0.0, 1.0) : 0.0;
+    final e = Curves.easeIn.transform(sw);
+    return Transform.translate(
+      offset: Offset(_dx * (1 - sw), 0),
+      child: Transform.scale(
+        scale: 1 - .70 * e,
+        alignment: Alignment.centerLeft,
+        child: widget.child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final w = widget.actionWidth;
-    return ClipRect(
+    final row = ClipRect(
       child: LayoutBuilder(builder: (ctx, box) {
         // (209) الطبقة اللي فوق (opaque) كانت بتبلع ضغطة الزرار المكشوف لأن
         // مربعها هو الصف كله حتى بعد الإزاحة. فالضغطة بتتحلل هنا: لو وقعت على
         // منطقة الزرار المكشوف بننفّذ الأكشن، غير كده بنقفل الصف.
         void tapAt(Offset pos) {
-          if (_dx == 0) return;
-          if (_dx > 0 && pos.dx <= w) {
+          if (_deleting || _dx == 0) return;
+          if (_dx > 0 && pos.dx <= _wL) {
             _fire(widget.leftAction);
-          } else if (_dx < 0 && pos.dx >= box.maxWidth - w) {
+          } else if (_dx < 0 && pos.dx >= box.maxWidth - _wR) {
             _fire(widget.rightAction);
           } else {
             _settle(0);
@@ -1077,26 +1476,117 @@ class _SwipeRevealState extends State<_SwipeReveal>
 
         return Stack(
           children: [
-            Positioned.fill(
-              child: _dx >= 0
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(width: w, child: _btn(widget.leftAction)))
-                  : Align(
-                      alignment: Alignment.centerRight,
-                      child: SizedBox(width: w, child: _btn(widget.rightAction))),
-            ),
+            // السلة بتبقى فوق الصف وقت البلع عشان تبان وهي بتاخده
+            if (!_deleting) _revealLayer(_dx),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onHorizontalDragUpdate: _onUpdate,
               onHorizontalDragEnd: _onEnd,
               onTapUp: _dx != 0 ? (d) => tapAt(d.localPosition) : null,
-              child: Transform.translate(
-                  offset: Offset(_dx, 0), child: widget.child),
+              child: _rowLayer(),
             ),
+            if (_deleting) _revealLayer(_binW),
           ],
         );
       }),
+    );
+    // بعد ما الصف يدخل السلة، طوله بيتقفل فالصفوف اللي تحته بتطلع مكانه
+    // (258) الطول بيتقفل في نفس الكلام اللي الصف بيتسحب فيه، فاللي تحته بيطلع
+    // مكانه في نفس اللحظة — مش حركة ورا حركة.
+    return AnimatedBuilder(
+      animation: _dc,
+      builder: (ctx, child) {
+        if (_gone) return const SizedBox(width: double.infinity);
+        final t = _deleting ? _dc.value : 0.0;
+        final hc = t < .55 ? 1.0 : (1 - (t - .55) / .45).clamp(0.0, 1.0);
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: hc,
+            child: child,
+          ),
+        );
+      },
+      child: row,
+    );
+  }
+}
+
+/// قصّ طبقة الأكشن على المساحة المكشوفة بس.
+class _RevealClip extends CustomClipper<Rect> {
+  final double strip;
+  final bool left;
+  const _RevealClip(this.strip, this.left);
+
+  @override
+  Rect getClip(Size size) => left
+      ? Rect.fromLTWH(0, 0, strip, size.height)
+      : Rect.fromLTWH(size.width - strip, 0, strip, size.height);
+
+  @override
+  bool shouldReclip(_RevealClip old) =>
+      old.strip != strip || old.left != left;
+}
+
+/// سلة مرسومة (مش أيقونة) عشان الغطا يفتح فعلًا وقت الحذف.
+class _BinGlyph extends StatelessWidget {
+  final double lid; // 0 مقفول … 1 مفتوح
+  const _BinGlyph({required this.lid});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 22,
+      height: 22,
+      child: Stack(
+        children: [
+          // المقبض
+          Positioned(
+            left: 8,
+            top: 1,
+            child: Container(
+              width: 6,
+              height: 2,
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(1)),
+            ),
+          ),
+          // الغطا — بيلف حول طرفه الشمال
+          Positioned(
+            left: 3,
+            top: 4.5,
+            child: Transform.rotate(
+              angle: -.85 * lid,
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 16,
+                height: 2.6,
+                decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(1.3)),
+              ),
+            ),
+          ),
+          // الجسم
+          Positioned(
+            left: 5,
+            top: 8,
+            child: Container(
+              width: 12,
+              height: 13,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(1.5),
+                    topRight: Radius.circular(1.5),
+                    bottomLeft: Radius.circular(4),
+                    bottomRight: Radius.circular(4)),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

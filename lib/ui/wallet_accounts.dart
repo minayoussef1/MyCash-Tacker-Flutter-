@@ -7,6 +7,7 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import 'tick_num.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
 import 'ios_feedback.dart';
@@ -217,7 +218,9 @@ class AccountFace extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
-            child: Text('${fmtNum(bal.round())} $cur'.trim(),
+            child: TickNum(
+                value: bal,
+                cur: cur,
                 style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,

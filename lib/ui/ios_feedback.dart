@@ -248,6 +248,9 @@ class EmptyState extends StatelessWidget {
   final String? sub;
   final String? btnLabel;
   final VoidCallback? onBtn;
+
+  /// (253) حركة استقرار واحدة + حلقة خفيفة أول ما الحالة الفاضية تظهر
+  final bool settle;
   const EmptyState(
       {super.key,
       required this.a,
@@ -255,7 +258,8 @@ class EmptyState extends StatelessWidget {
       required this.title,
       this.sub,
       this.btnLabel,
-      this.onBtn});
+      this.onBtn,
+      this.settle = false});
 
   @override
   Widget build(BuildContext context) {
@@ -266,13 +270,20 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 104,
-              height: 104,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: p.inp),
-              child: Icon(icon, size: 46, color: p.mut),
-            ),
+            settle
+                ? _SettleCircle(
+                    color: p.inp,
+                    ring: p.mut,
+                    child: Icon(icon, size: 46, color: p.mut),
+                  )
+                : Container(
+                    width: 104,
+                    height: 104,
+                    alignment: Alignment.center,
+                    decoration:
+                        BoxDecoration(shape: BoxShape.circle, color: p.inp),
+                    child: Icon(icon, size: 46, color: p.mut),
+                  ),
             const SizedBox(height: 18),
             Text(title,
                 textAlign: TextAlign.center,
@@ -292,6 +303,81 @@ class EmptyState extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// (253) لحظة ما القايمة تفضى: الأيقونة بتستقر مرة واحدة (حوالي ٦٪ من حجمها)
+/// وحلقة خفيفة بتتسع وتختفي حواليها، وبعدها مفيش أي حركة تانية.
+class _SettleCircle extends StatefulWidget {
+  final Color color, ring;
+  final Widget child;
+  const _SettleCircle(
+      {required this.color, required this.ring, required this.child});
+
+  @override
+  State<_SettleCircle> createState() => _SettleCircleState();
+}
+
+class _SettleCircleState extends State<_SettleCircle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: noAnim ? 0 : 520),
+      value: noAnim ? 1 : 0);
+
+  @override
+  void initState() {
+    super.initState();
+    if (!noAnim) _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 104,
+      height: 104,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = Curves.easeOutCubic.transform(_c.value);
+          final ring = Curves.easeOut.transform((_c.value / .72).clamp(0.0, 1.0));
+          return Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              if (ring > 0 && ring < 1)
+                Container(
+                  width: 104 + 26 * ring,
+                  height: 104 + 26 * ring,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: widget.ring.withValues(alpha: .30 * (1 - ring)),
+                        width: 1.6),
+                  ),
+                ),
+              Transform.scale(
+                scale: .94 + .06 * t,
+                child: Container(
+                  width: 104,
+                  height: 104,
+                  alignment: Alignment.center,
+                  decoration:
+                      BoxDecoration(shape: BoxShape.circle, color: widget.color),
+                  child: widget.child,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -329,7 +415,9 @@ Widget primaryBtn(AppScope a, String label, VoidCallback? f, {bool primary = tru
 /// «مشاركة» بيفتح شيت المشاركة الأصلي (share_plus)، و«حفظ في الملفات» بيفتح
 /// نافذة الحفظ الحالية (ReportPdf.save) ويطلع توست بالنتيجة.
 Future<void> showShareSheet(BuildContext c,
-    {required String name, required Future<Uint8List> Function() build}) async {
+    {required String name,
+    String? kind,
+    required Future<Uint8List> Function() build}) async {
   final a = AppScope.of(c);
   final t = a.tr.t;
   // منخزّن الـ Overlay قبل فتح الشيت وبعد قفله عشان التوست يشتغل في كل الأحوال
@@ -346,7 +434,7 @@ Future<void> showShareSheet(BuildContext c,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: a.pal.text)),
         const SizedBox(height: 4),
-        Text(t('share_pdf_kind'),
+        Text(kind ?? t('share_pdf_kind'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: a.pal.mut)),
         const SizedBox(height: 16),

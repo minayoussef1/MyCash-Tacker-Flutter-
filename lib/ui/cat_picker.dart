@@ -1,0 +1,354 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/models/cats.dart';
+import '../core/models/models.dart';
+import '../core/state/app_state.dart';
+import '../core/theme/app_scope.dart';
+import 'flight.dart';
+
+/// (248) ألوان البنود — نفس ألوان التقارير بالحرف.
+const _catColors = <String, int>{
+  'الديون': 0xFF8B5CF6,
+  'أكل': 0xFF22C55E,
+  'مواصلات': 0xFF818CF8,
+  'فواتير': 0xFFF59E0B,
+  'تسوق': 0xFFEC4899,
+  'صحة': 0xFFEF4444,
+  'ترفيه': 0xFF06B6D4,
+  'تعليم': 0xFFA3E635,
+  'أخرى': 0xFF94A3B8,
+};
+Color catColorOf(String c) => Color(_catColors[c] ?? 0xFF94A3B8);
+
+/// عنصر واحد في أي قايمة اختيار.
+class PickerItem {
+  final String id, label, icon;
+  final Color color;
+  const PickerItem(
+      {required this.id,
+      required this.label,
+      required this.icon,
+      required this.color});
+}
+
+/// قسم في القايمة: عنوان + عناصره.
+class PickerSection {
+  final String header;
+  final List<PickerItem> items;
+  const PickerSection(this.header, this.items);
+}
+
+/// (248) قايمة اختيار على طريقة iOS: عنوان، مربّع بحث، أقسام مجمّعة على شكل
+/// كروت، كل صف فيه مربّع أيقونة ملوّن + الاسم + علامة صح على المختار.
+/// البنود والمحافظ بيعدّوا من هنا، فالشكل واحد في الفورم كله.
+class IosPickerSheet extends StatefulWidget {
+  final String title, searchHint, resultsHeader, emptyText, current;
+  final List<PickerSection> sections;
+  final ValueChanged<String> onPick;
+  const IosPickerSheet(
+      {super.key,
+      required this.title,
+      required this.searchHint,
+      required this.resultsHeader,
+      required this.emptyText,
+      required this.current,
+      required this.sections,
+      required this.onPick});
+
+  @override
+  State<IosPickerSheet> createState() => _IosPickerSheetState();
+}
+
+class _IosPickerSheetState extends State<IosPickerSheet> {
+  final _q = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final q = _query.trim().toLowerCase();
+    // البحث بيلف على كل الأقسام وبيحوّلهم لقسم واحد «النتايج»
+    final hits = q.isEmpty
+        ? const <PickerItem>[]
+        : [
+            for (final s in widget.sections)
+              for (final it in s.items)
+                if (it.label.toLowerCase().contains(q) ||
+                    it.id.toLowerCase().contains(q))
+                  it
+          ];
+
+    Widget head(String s) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 7),
+          child: Text(s,
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w600, color: p.mut)),
+        );
+
+    Widget group(List<PickerItem> items) => Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: p.panel,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                      height: .5,
+                      thickness: .5,
+                      color: p.line,
+                      indent: 60,
+                      endIndent: 0),
+                _row(items[i]),
+              ],
+            ],
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(widget.title,
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            height: 36,
+            decoration: BoxDecoration(
+              color: p.inp,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 8),
+                Icon(CupertinoIcons.search, size: 16, color: p.mut),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: TextField(
+                    controller: _q,
+                    onChanged: (v) => setState(() => _query = v),
+                    style: TextStyle(fontSize: 15, color: p.text),
+                    cursorColor: a.acc[0],
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: widget.searchHint,
+                      hintStyle: TextStyle(fontSize: 15, color: p.mut),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                    ),
+                  ),
+                ),
+                if (_query.isNotEmpty)
+                  GestureDetector(
+                    onTap: () {
+                      _q.clear();
+                      setState(() => _query = '');
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Icon(CupertinoIcons.clear_circled_solid,
+                          size: 16, color: p.mut),
+                    ),
+                  )
+                else
+                  const SizedBox(width: 10),
+              ],
+            ),
+          ),
+        ),
+        // (258) إصلاح: الشيت كله جوّه SingleChildScrollView، فأي Expanded هنا
+        // بياخد ارتفاع صفر وبيطلع فاضي تمامًا. القايمة بقت shrinkWrap والشيت
+        // نفسه هو اللي بيسكرول.
+        ListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          children: q.isNotEmpty
+              ? [
+                  head(widget.resultsHeader),
+                  if (hits.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                      child: Text(widget.emptyText,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: p.mut)),
+                    )
+                  else
+                    group(hits),
+                ]
+              : [
+                  for (final s in widget.sections) ...[
+                    if (s.header.isNotEmpty) head(s.header),
+                    group(s.items),
+                  ],
+                ],
+        ),
+      ],
+    );
+  }
+
+  Widget _row(PickerItem it) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final sel = it.id == widget.current;
+    BuildContext? iconCtx;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // (258) بنمسك مكان الأيقونة قبل ما الشيت يقفل — أيقونة التصنيف
+      // بتطير من هنا لخانتها في الشاشة
+      onTap: () {
+        final box = iconCtx?.findRenderObject() as RenderBox?;
+        if (box != null && box.hasSize) {
+          lastPickRect = box.localToGlobal(Offset.zero) & box.size;
+          lastPickColor = it.color;
+          lastPickIcon = it.icon;
+        }
+        widget.onPick(it.id);
+      },
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Builder(builder: (ic) {
+              iconCtx = ic;
+              return Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: it.color.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(it.icon, style: const TextStyle(fontSize: 18)),
+              );
+            }),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(it.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: p.text)),
+            ),
+            if (sel)
+              Icon(CupertinoIcons.checkmark_alt, size: 18, color: a.acc[0]),
+            const SizedBox(width: 14),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// آخر بنود استخدمها من نفس النوع، الأحدث الأول، من غير تكرار.
+List<String> _recentsOf(AppData d, bool income) {
+  final want = income ? 'income' : 'expense';
+  final list = [...d.tx]..sort((a, b) => b.t.compareTo(a.t));
+  final out = <String>[];
+  for (final x in list) {
+    if (x.type != want || x.cat.isEmpty) continue;
+    if (out.contains(x.cat)) continue;
+    out.add(x.cat);
+    if (out.length == 3) break;
+  }
+  return out;
+}
+
+PickerItem _catItem(String c) => PickerItem(
+    id: c, label: catLabel(c), icon: catIcon(c), color: catColorOf(c));
+
+/// منتقي البند: «الأخيرة» من سجله، وبعدها نوع العملية اللي بيضيفها، وبعده التاني.
+class CatPickerSheet extends ConsumerWidget {
+  final String current;
+  final bool income;
+  final ValueChanged<String> onPick;
+  const CatPickerSheet(
+      {super.key,
+      required this.current,
+      required this.income,
+      required this.onPick});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppScope.of(context).tr.t;
+    final d = ref.watch(appProvider);
+    final exp = [for (final c in kExpenseCats) c.$2];
+    final inc = [for (final c in kIncomeCats) c.$2];
+    final first = income ? inc : exp;
+    final second = income ? exp : inc;
+    final rec = _recentsOf(d, income);
+    return IosPickerSheet(
+      title: t('category'),
+      searchHint: t('cat_search'),
+      resultsHeader: t('cat_results'),
+      emptyText: t('cat_none'),
+      current: current,
+      onPick: onPick,
+      sections: [
+        if (rec.isNotEmpty)
+          PickerSection(t('cat_recent'), [for (final c in rec) _catItem(c)]),
+        PickerSection(t(income ? 'type_income' : 'type_expense'),
+            [for (final c in first) _catItem(c)]),
+        PickerSection(t(income ? 'type_expense' : 'type_income'),
+            [for (final c in second) _catItem(c)]),
+      ],
+    );
+  }
+}
+
+/// منتقي المحفظة — نفس القايمة بالظبط، بأيقونة المحفظة واسمها.
+class WalletPickerSheet extends ConsumerWidget {
+  final List<Wallet> wallets;
+  final String? current;
+  final ValueChanged<String> onPick;
+  const WalletPickerSheet(
+      {super.key,
+      required this.wallets,
+      required this.current,
+      required this.onPick});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    return IosPickerSheet(
+      title: t('wallet'),
+      searchHint: t('wal_search'),
+      resultsHeader: t('cat_results'),
+      emptyText: t('wal_none'),
+      current: current ?? '',
+      onPick: onPick,
+      sections: [
+        // قسم واحد بس، فمفيش عنوان — عنوان الشيت نفسه «محفظة»
+        PickerSection('', [
+          for (final w in wallets)
+            PickerItem(
+                id: w.id,
+                label: walletLabel(w.name),
+                icon: w.ico,
+                color: a.acc[0]),
+        ]),
+      ],
+    );
+  }
+}

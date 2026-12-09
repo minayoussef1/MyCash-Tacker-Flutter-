@@ -268,7 +268,7 @@ class SubsPage extends ConsumerWidget {
                     ),
                   ),
                   Text(fmtNum(s.amt),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: Sem.exp)),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () {
@@ -471,7 +471,7 @@ class SubsAlert extends ConsumerWidget {
                     ),
                   ),
                   Text('${fmtNum(o.$1.amt)} $cur'.trim(),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: Sem.exp)),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
                 ],
               ),
             ),
@@ -570,7 +570,7 @@ class RecPage extends ConsumerWidget {
                 Text('${fmtNum(r.amt)} $cur'.trim(),
                     style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: r.type == 'income' ? Sem.inc : Sem.exp)),
+                        color: r.type == 'income' ? incText(p) : expText(p))),
               ],
             ),
             onTap: () => showAppSheet(context, _RecEdit(rec: r)),

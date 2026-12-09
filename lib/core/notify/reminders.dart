@@ -260,9 +260,9 @@ class Reminders {
     }
   }
 
-  static Future<void> showNow(String title, String body) async {
+  static Future<void> showNow(String title, String body, {int id = 1}) async {
     try {
-      await _plugin.show(1, title, body, _details, payload: 'add|');
+      await _plugin.show(id, title, body, _details, payload: 'add|');
     } catch (_) {}
   }
 
@@ -274,7 +274,10 @@ class Reminders {
   static Future<void> sync(AppData d) async {
     if (!_ready) return;
     try {
-      await _plugin.cancelAll();
+      // بنلغي التذكيرات المجدولة بس (مش كل الإشعارات) عشان تنبيهات الميزانية تفضل
+      for (final p in await _plugin.pendingNotificationRequests()) {
+        await _plugin.cancel(p.id);
+      }
       if (!RemPrefs.from(d.rest).on) return;
       final items = remItems(d, Tr(d.settings.lang), DateTime.now());
       for (final i in items) {

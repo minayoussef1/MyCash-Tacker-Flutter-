@@ -2,25 +2,21 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/export/report_pdf.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/report_logic.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
-import '../core/storage/backup.dart';
-import '../core/theme/app_icons.dart';
-import '../core/theme/fonts.dart';
+import 'export_sheet.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
-import 'ios_feedback.dart';
 
 const _catColors = <String, int>{
   'الديون': 0xFF8B5CF6,
@@ -48,6 +44,39 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   String _mode = 'm';
   int _off = 0;
   String _sub = '';
+
+  /// (253) اتجاه السحب: 1 = الشهر الأقدم جاي من اليمين
+  int _dir = 1;
+
+  String get _lKey => 'l$_mode|$_off';
+  String get _bKey => 'b$_mode|$_off';
+
+  void _go(int d) {
+    setState(() {
+      _dir = d;
+      _off += d;
+    });
+  }
+
+  void _swipe(DragEndDetails e) {
+    final v = e.primaryVelocity ?? 0;
+    if (v < -180) {
+      _go(1); // سحب لشمال = الشهر اللي فات
+    } else if (v > 180) {
+      _go(-1);
+    }
+  }
+
+  /// (253) الشهر الجديد بييجي من ناحية والقديم بيخرج من الناحية التانية
+  Widget _slideFx(String curKey, Widget child, Animation<double> anim) {
+    final isIn = child.key == ValueKey<String>(curKey);
+    final dx = (isIn ? _dir : -_dir).toDouble();
+    final pos = isIn
+        ? Tween<Offset>(begin: Offset(dx, 0), end: Offset.zero).animate(anim)
+        : Tween<Offset>(begin: Offset.zero, end: Offset(dx, 0)).animate(anim);
+    return SlideTransition(
+        position: pos, child: FadeTransition(opacity: anim, child: child));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +122,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               label: t('rep_income'),
               count: sm.income.toDouble(),
               countFmt: money,
-              valueColor: Sem.inc,
+              valueColor: incText(p),
               onTap: () => widget.onGo(2),
             ),
             IosRow(
@@ -102,7 +131,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               label: t('rep_expense'),
               count: sm.expense.toDouble(),
               countFmt: money,
-              valueColor: Sem.exp,
+              valueColor: expText(p),
               onTap: () => widget.onGo(2),
             ),
             IosRow(
@@ -111,7 +140,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               label: t('rep_loans'),
               count: (sm.loan - sm.repay).toDouble(),
               countFmt: money,
-              valueColor: Sem.loan,
+              valueColor: p.text,
             ),
             IosRow(
               icon: CupertinoIcons.creditcard_fill,
@@ -119,7 +148,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               label: t('rep_left'),
               count: sm.bal.toDouble(),
               countFmt: money,
-              valueColor: sm.bal >= 0 ? Sem.inc : Sem.exp,
+              valueColor: sm.bal >= 0 ? incText(p) : expText(p),
             ),
           ]),
           IosGroup(rows: [
@@ -153,7 +182,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       );
     }
 
-    final bodyList = ListView(
+    final bodyList = GestureDetector(
+      // (253) سحب أفقي بين الشهور من غير ما يلمس الأسهم
+      onHorizontalDragEnd: _swipe,
+      child: ListView(
       padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
       children: [
         if (_sub.isNotEmpty)
@@ -193,15 +225,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 RoundBtn(
                   size: 46,
                   circle: false,
-                  onTap: () => setState(() => _off--),
+                  onTap: () => _go(-1),
                   child: Icon(CupertinoIcons.chevron_left, color: p.text),
                 ),
-                Text(_mode == 'q' ? t('rep_q') : r.label,
-                    style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                AnimatedSwitcher(
+                  duration: Duration(milliseconds: noAnim ? 0 : 280),
+                  transitionBuilder: (c, an) => _slideFx(_lKey, c, an),
+                  child: Text(_mode == 'q' ? t('rep_q') : r.label,
+                      key: ValueKey<String>(_lKey),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800, color: p.text)),
+                ),
                 RoundBtn(
                   size: 46,
                   circle: false,
-                  onTap: () => setState(() => _off++),
+                  onTap: () => _go(1),
                   child: Icon(CupertinoIcons.chevron_right, color: p.text),
                 ),
               ],
@@ -209,31 +247,43 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         ),
         if (_sub.isEmpty) ..._perfCards(d, now, cur),
-        body,
-      ],
+        AnimatedSwitcher(
+          duration: Duration(milliseconds: noAnim ? 0 : 280),
+          transitionBuilder: (c, an) => _slideFx(_bKey, c, an),
+          layoutBuilder: (cur0, prev) => Stack(
+            alignment: AlignmentDirectional.topStart,
+            children: [...prev, if (cur0 != null) cur0],
+          ),
+          child: KeyedSubtree(key: ValueKey<String>(_bKey), child: body),
+        ),
+        ],
+      ),
     );
     if (_sub.isNotEmpty) return bodyList; // صفحة فرعية: شريطها الحالي كما هو
     return LargeTitlePage(
       title: t('rep_title'),
       trailing: [
-        RoundBtn(
-          onTap: () => showShareSheet(context,
-              name: 'mycash-report-${isoDay(DateTime.now())}.pdf',
-              build: () => ReportPdf.month(d, a.tr, font: resolveFont(d.rest['font']))),
-          child: Text('PDF',
-              style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w800, color: a.acc[0])),
-        ),
-        const SizedBox(width: 8),
-        RoundBtn(
-          onTap: () async {
-            await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
-            if (context.mounted) {
-              toast(context, t('bk_csv_copied'));
-            }
-          },
-          child: AppIcon('bill', size: 22, color: a.acc[0]),
-        ),
+        // (258) كارت الملف بيطلع من الزرار ده بالظبط
+        Builder(builder: (btn) {
+          return RoundBtn(
+            onTap: () {
+              final box = btn.findRenderObject() as RenderBox?;
+              openExportSheet(
+                context,
+                d: d,
+                tr: a.tr,
+                from: box != null && box.hasSize
+                    ? box.localToGlobal(Offset.zero) & box.size
+                    : null,
+              );
+            },
+            child: Text(t('export_btn'),
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: a.acc[0])),
+          );
+        }),
       ],
       body: bodyList,
     );
@@ -260,21 +310,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           SizedBox(
             width: 140,
             height: 140,
-            child: CustomPaint(
-              painter: _DonutPainter([for (final e in ent) (_catColor(e.key), (e.value / total).toDouble())]),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CountUp(
-                        value: total.toDouble(),
-                        fmt: (v) => fmtNum(v.round()),
-                        style:
-                            TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.text)),
-                    Text(cur, style: TextStyle(fontSize: 11, color: p.mut)),
-                  ],
-                ),
-              ),
+            child: _DonutTap(
+              parts: [
+                for (final e in ent)
+                  (_catColor(e.key), (e.value / total).toDouble())
+              ],
+              values: [for (final e in ent) e.value],
+              labels: [for (final e in ent) catLabel(e.key)],
+              total: total,
+              cur: cur,
+              valueStyle: TextStyle(
+                  fontWeight: FontWeight.w800, fontSize: 16, color: p.text),
+              curStyle: TextStyle(fontSize: 11, color: p.mut),
             ),
           ),
           const SizedBox(width: 14),
@@ -297,8 +344,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                         ),
-                        Text(d2a('${(e.value / total * 100).round()}%'),
-                            style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                        CountUp(
+                            value: (e.value / total * 100),
+                            fmt: (v) => d2a('${v.round()}%'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800, color: p.text)),
                       ],
                     ),
                   ),
@@ -415,7 +465,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               children: [
                 Text(t('rep_vs_prev'), style: TextStyle(color: p.mut, fontSize: 13)),
                 Text(d2a('${ch > 0 ? '↑' : (ch < 0 ? '↓' : '')} ${ch.abs()}%'),
-                    style: TextStyle(fontWeight: FontWeight.w800, color: ch > 0 ? Sem.exp : Sem.inc)),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: ch > 0 ? expText(p) : incText(p))),
               ],
             ),
           ],
@@ -606,14 +656,71 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 }
 
-class _BarsChart extends StatelessWidget {
+class _BarsChart extends StatefulWidget {
   final List<Bar> bars;
   const _BarsChart({required this.bars});
+
+  @override
+  State<_BarsChart> createState() => _BarsChartState();
+}
+
+/// (251) الأعمدة بتبدأ من الصفر كل مرة الشهر يتغيّر: أول فريم بتنزل لقاعدتها،
+/// وبعدين كل عمود بيطلع لطوله الحقيقي في ٤٥٠ مللي، واحد ورا التاني بفرق ٤٠
+/// مللي. إيقاف الحركة = الأعمدة كاملة على طول.
+class _BarsChartState extends State<_BarsChart>
+    with SingleTickerProviderStateMixin {
+  static const int _grow = 450, _gap = 40;
+  late final AnimationController _c = AnimationController(vsync: this)
+    ..duration = _dur(widget.bars.length);
+  late String _sig = _signature(widget.bars);
+
+  Duration _dur(int n) =>
+      Duration(milliseconds: _grow + _gap * (n > 1 ? n - 1 : 0));
+
+  static String _signature(List<Bar> b) =>
+      b.map((x) => '${x.lab}:${x.v}').join('|');
+
+  @override
+  void initState() {
+    super.initState();
+    if (!noAnim) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BarsChart old) {
+    super.didUpdateWidget(old);
+    final s = _signature(widget.bars);
+    if (s != _sig) {
+      _sig = s;
+      _c.duration = _dur(widget.bars.length);
+      if (noAnim) {
+        _c.value = 1;
+      } else {
+        _c.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  /// نسبة ظهور العمود i دلوقتي (٠ = على القاعدة، ١ = طوله الكامل)
+  double _at(int i) {
+    if (noAnim) return 1;
+    final total = _dur(widget.bars.length).inMilliseconds;
+    final ms = _c.value * total - i * _gap;
+    final f = (ms / _grow).clamp(0.0, 1.0);
+    return Curves.easeOutCubic.transform(f);
+  }
 
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
+    final bars = widget.bars;
     final mx = bars.fold<num>(1, (m, b) => math.max(m, b.v));
     final top = niceTop(mx);
     final ticks = [top, top * 2 / 3, top / 3, 0];
@@ -641,44 +748,49 @@ class _BarsChart extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Row(
-              children: [
-                for (var i = 0; i < n; i++)
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: FractionallySizedBox(
-                              heightFactor: bars[i].v > 0
-                                  ? math.max(0.02, (bars[i].v / top).clamp(0.0, 1.0).toDouble())
-                                  : 0.0,
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 1),
-                                decoration: BoxDecoration(
-                                  color: a.acc[0],
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (ctx, _) => Row(
+                children: [
+                  for (var i = 0; i < n; i++)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: bars[i].v > 0
+                                    ? math.max(0.02,
+                                            (bars[i].v / top).clamp(0.0, 1.0).toDouble()) *
+                                        _at(i)
+                                    : 0.0,
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                                  decoration: BoxDecoration(
+                                    color: a.acc[0],
+                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        SizedBox(
-                          height: 18,
-                          child: Center(
-                            child: Text(
-                              (n <= 12 || i == 0 || (i + 1) % 5 == 0 || i == n - 1) ? bars[i].lab : '',
-                              style: TextStyle(fontSize: 9, color: p.mut),
-                              maxLines: 1,
-                              softWrap: false,
+                          SizedBox(
+                            height: 18,
+                            child: Center(
+                              child: Text(
+                                (n <= 12 || i == 0 || (i + 1) % 5 == 0 || i == n - 1) ? bars[i].lab : '',
+                                style: TextStyle(fontSize: 9, color: p.mut),
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -687,17 +799,175 @@ class _BarsChart extends StatelessWidget {
   }
 }
 
+/// (253) الدونات: بيرسم أقواسه في ٧٠٠ مللي بعد ما الشهر يستقر، ولو دوست على
+/// قوس بيكبر شوية ويلف لحد ما يبقى فوق، وقيمته تظهر في النص.
+class _DonutTap extends StatefulWidget {
+  final List<(Color, double)> parts;
+  final List<num> values;
+  final List<String> labels;
+  final num total;
+  final String cur;
+  final TextStyle valueStyle, curStyle;
+  const _DonutTap({
+    required this.parts,
+    required this.values,
+    required this.labels,
+    required this.total,
+    required this.cur,
+    required this.valueStyle,
+    required this.curStyle,
+  });
+
+  @override
+  State<_DonutTap> createState() => _DonutTapState();
+}
+
+class _DonutTapState extends State<_DonutTap> with TickerProviderStateMixin {
+  late final AnimationController _draw = AnimationController(
+      vsync: this, duration: Duration(milliseconds: noAnim ? 0 : 700));
+  late final AnimationController _sel = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: noAnim ? 0 : 300),
+      value: 1);
+  int? _i;
+  double _rotFrom = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (noAnim) {
+      _draw.value = 1;
+    } else {
+      // الأقواس بتبدأ ترسم بعد ما الشهر يستقر في مكانه
+      Future<void>.delayed(const Duration(milliseconds: 260), () {
+        if (mounted) _draw.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _draw.dispose();
+    _sel.dispose();
+    super.dispose();
+  }
+
+  double _target() {
+    final i = _i;
+    if (i == null) return 0;
+    var acc = 0.0;
+    for (var k = 0; k < i && k < widget.parts.length; k++) {
+      acc += widget.parts[k].$2;
+    }
+    return -acc * 2 * math.pi;
+  }
+
+  double get _rot {
+    final st = Curves.easeOutCubic.transform(_sel.value);
+    return _rotFrom + (_target() - _rotFrom) * st;
+  }
+
+  void _pick(int? i) {
+    _rotFrom = _rot;
+    setState(() => _i = i);
+    if (noAnim) {
+      _sel.value = 1;
+    } else {
+      _sel.forward(from: 0);
+    }
+  }
+
+  void _hit(Offset p, Size s) {
+    final v = p - Offset(s.width / 2, s.height / 2);
+    if (v.distance < s.shortestSide * .21) {
+      if (_i != null) _pick(null); // دوسة في النص بترجّع الإجمالي
+      return;
+    }
+    var a = math.atan2(v.dy, v.dx) + math.pi / 2 - _rot;
+    a = a % (2 * math.pi);
+    if (a < 0) a += 2 * math.pi;
+    var acc = 0.0;
+    for (var k = 0; k < widget.parts.length; k++) {
+      final sweep = widget.parts[k].$2 * 2 * math.pi;
+      if (a >= acc && a < acc + sweep) {
+        _pick(_i == k ? null : k);
+        return;
+      }
+      acc += sweep;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = _i;
+    final v = (sel != null && sel < widget.values.length)
+        ? widget.values[sel]
+        : null;
+    final lab =
+        (sel != null && sel < widget.labels.length) ? widget.labels[sel] : null;
+    return LayoutBuilder(
+      builder: (ctx, cons) {
+        final size = cons.biggest;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) => _hit(d.localPosition, size),
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_draw, _sel]),
+            builder: (_, __) => CustomPaint(
+              painter: _DonutPainter(
+                widget.parts,
+                Curves.easeOutCubic.transform(_draw.value),
+                sel,
+                Curves.easeOutCubic.transform(_sel.value),
+                _rot,
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (v == null)
+                      CountUp(
+                          value: widget.total.toDouble(),
+                          fmt: (x) => fmtNum(x.round()),
+                          style: widget.valueStyle)
+                    else
+                      Text(fmtNum(v.round()), style: widget.valueStyle),
+                    if (lab != null)
+                      Text(lab,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: widget.curStyle),
+                    Text(widget.cur, style: widget.curStyle),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _DonutPainter extends CustomPainter {
   final List<(Color, double)> parts;
-  const _DonutPainter(this.parts);
+  final double t; // 0 = لسه بيبدأ … 1 = مكتمل
+  final int? sel;
+  final double selT;
+  final double rot;
+  const _DonutPainter(this.parts, this.t, this.sel, this.selT, this.rot);
 
   @override
   void paint(Canvas canvas, Size size) {
     const stroke = 24.0;
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    var start = -math.pi / 2;
-    for (final (c, f) in parts) {
-      final sweep = f * math.pi * 2;
+    var start = -math.pi / 2 + rot;
+    for (var i = 0; i < parts.length; i++) {
+      final (c, f) = parts[i];
+      final sweep = f * math.pi * 2 * t.clamp(0.0, 1.0);
+      if (sweep <= 0) continue;
+      final on = i == sel;
+      final grow = on ? 3.0 * selT : 0.0;
+      final rect = (Offset.zero & size).deflate(stroke / 2 - grow);
       canvas.drawArc(
         rect,
         start,
@@ -706,14 +976,19 @@ class _DonutPainter extends CustomPainter {
         Paint()
           ..color = c
           ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke,
+          ..strokeWidth = stroke + (on ? 2.0 * selT : 0),
       );
       start += sweep;
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DonutPainter old) => old.parts != parts;
+  bool shouldRepaint(covariant _DonutPainter old) =>
+      old.parts != parts ||
+      old.t != t ||
+      old.sel != sel ||
+      old.selT != selT ||
+      old.rot != rot;
 }
 
 class _LinePainter extends CustomPainter {
@@ -775,8 +1050,10 @@ class _Card extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: padding ?? const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92),
+        color: dark ? Colors.white.withValues(alpha: .08) : Colors.white,
         borderRadius: BorderRadius.circular(14),
+        // (244) حد 1px في الفاتح زي باقي الكروت
+        border: dark ? null : Border.all(color: kCardLine, width: 1),
       ),
       child: child,
     );

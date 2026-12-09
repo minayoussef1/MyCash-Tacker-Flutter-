@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MissingPluginException, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../core/logic/voice_intent.dart';
 import '../core/logic/voice_logic.dart';
 import '../core/models/cats.dart';
 import '../core/sms/bank_sms.dart';
@@ -107,6 +109,8 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
       if (!_ready) {
         _ready = await _stt
             .initialize(
+              // (260) نفس مايك الشيت الصوتي: من غير BLUETOOTH_CONNECT.
+              options: [SpeechConfigOption('android', 'noBluetooth', true)],
               onError: (e) {
                 if (mounted) {
                   setState(() {
@@ -121,7 +125,9 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
                 }
               },
             )
-            .timeout(const Duration(seconds: 8), onTimeout: () => false);
+            // (260) كان 8 ثواني: طلب إذن المايك أول مرة بياخد أطول، فالشيت
+            // كان بيقول مش شغال والإذن بيتقبل بعدها.
+            .timeout(const Duration(seconds: 60), onTimeout: () => false);
       }
       if (!_ready) {
         if (mounted) {
@@ -135,6 +141,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
       final d = ref.read(appProvider);
       final loc = d.settings.lang == 'en' ? 'en-US' : 'ar-EG';
       if (!mounted) return;
+      if (_err.isNotEmpty) setState(() => _err = '');
       await _stt.listen(
         onResult: (r) {
           if (!mounted) return;
@@ -153,8 +160,48 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
         },
         localeId: loc,
       );
-    } catch (_) {
-      if (mounted) setState(() => _listening = false);
+    } catch (e) {
+      debugPrint('sms voice start failed: $e');
+      if (mounted) {
+        setState(() {
+          _listening = false;
+        });
+        // (262) الخدمة جوه التطبيق مش ظاهرة: نافذة الصوت بتاعة النظام بدلها.
+        if (e is PlatformException && e.code == 'recognizerNotAvailable') {
+          _dialogMic();
+        }
+      }
+    }
+  }
+
+  Future<void> _dialogMic() async {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final d = ref.read(appProvider);
+    try {
+      final txt = await VoiceIntent.recognize(
+          lang: d.settings.lang == 'en' ? 'en-US' : 'ar-EG',
+          prompt: t('voice_dialog_prompt'));
+      if (!mounted || txt == null) return;
+      final res = parseVoice(txt, d.wallets, d.settings.lang,
+          learned: _asMap(d.rest['vlearn']), learnedW: _asMap(d.rest['vlearnW']));
+      final cats = widget.item.isIn ? kIncomeCats : kExpenseCats;
+      setState(() {
+        if (res != null && res.items.isNotEmpty) {
+          final it = res.items.first;
+          if (cats.any((c) => c.$2 == it.cat)) _cat = it.cat;
+          if (it.note.isNotEmpty) _note.text = it.note;
+        }
+      });
+    } on PlatformException catch (e) {
+      debugPrint('sms voice dialog failed: $e');
+      if (mounted) {
+        setState(() => _err =
+            e.code == 'no_activity' ? t('voice_no_dialog') : t('voice_unavailable'));
+      }
+    } on MissingPluginException catch (e) {
+      debugPrint('sms voice dialog bridge missing: $e');
+      if (mounted) setState(() => _err = t('voice_unavailable'));
     }
   }
 

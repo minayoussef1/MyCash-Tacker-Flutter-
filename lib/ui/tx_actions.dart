@@ -10,6 +10,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
+import 'digit_roll.dart';
 
 /// أكشنز صف المعاملة (مرحلة 166): سحب = تعديل/حذف، وضغطة مطوّلة = قائمة
 /// تعديل/تكرار/حذف. الحذف دايمًا بتأكيد، والتعديل بيحافظ على باقي حقول العملية
@@ -71,6 +72,16 @@ class _TxEditState extends ConsumerState<_TxEdit> {
   late final TextEditingController _note = TextEditingController(text: x.note);
   late String _cat = x.cat;
   late DateTime _date = DateTime.tryParse(x.date) ?? DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _amt.addListener(_onAmt);
+  }
+
+  void _onAmt() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -152,7 +163,46 @@ class _TxEditState extends ConsumerState<_TxEdit> {
                   fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
         ),
         lab(t('amount')),
-        field(_amt, kb: const TextInputType.numberWithOptions(decimal: true)),
+        // (252) المبلغ بقى عدّاد: كل رقم في عمود بيلف لما يتغيّر، والحقل
+        // الحقيقي تحته بنص شفاف فالكيبورد والمؤشر شغالين زي ما هما.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: p.inp,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.line),
+          ),
+          child: Stack(
+            alignment: Alignment.centerRight,
+            children: [
+              TextField(
+                controller: _amt,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                textAlign: TextAlign.right,
+                textDirection: TextDirection.ltr,
+                cursorColor: a.acc[0],
+                style: const TextStyle(
+                    color: Colors.transparent,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800),
+                decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 12)),
+              ),
+              IgnorePointer(
+                child: DigitRoll(
+                  text: _amt.text.isEmpty ? '0' : _amt.text,
+                  style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: p.text),
+                ),
+              ),
+            ],
+          ),
+        ),
         lab(t('note')),
         field(_note),
         if (showCats) ...[

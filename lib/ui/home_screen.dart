@@ -1,3 +1,7 @@
+import 'commit_pages.dart';
+import 'row_flash.dart';
+import 'row_drop.dart';
+import 'sms_home_banner.dart';
 import 'stack_carousel.dart';
 import 'dart:math' as math;
 
@@ -18,11 +22,13 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/css_color.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'debts_screen.dart';
 import '../core/theme/app_icons.dart';
 import 'home_extras.dart';
 import 'home_styles.dart';
+import 'hero_swap.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
@@ -59,6 +65,16 @@ Future<void> _homeRefresh() =>
 
 /// الرئيسية: ترحيب + كارت الرصيد + ستاكين + آخر العمليات.
 /// الضغط المطوّل على الكارت أو الستاك = قايمة التخصيص.
+/// (256) سطر «آخر العمليات»: الجديد بيفتح مكانه وينزل فيه، والباقي زي ما هو.
+Widget _homeOpsRow(Tx x, int i, String cur) {
+  final row = RowFlash(
+    txId: x.id,
+    color: typeColor(x.type),
+    child: TxRow(tx: x, cur: cur, inGroup: true),
+  );
+  return i == 0 ? RowDrop(txId: x.id, child: row) : row;
+}
+
 class HomeScreen extends ConsumerWidget {
   final ValueChanged<int> onGo;
 
@@ -240,6 +256,7 @@ class HomeScreen extends ConsumerWidget {
     final quietHero = _QuietHero(
       label: t('total_balance'),
       value: s.hide ? '••••••' : fmtNum(total.round()),
+      amount: s.hide ? null : total.toDouble(),
       hidden: s.hide,
       availText: s.hide ? '••••••' : money(availNow),
       availNeg: availNow < 0,
@@ -252,12 +269,12 @@ class HomeScreen extends ConsumerWidget {
       onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
       onTap: () => Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
-      onLongPress: () => showHeroMenu(context, ref),
     );
 
     // (243) الشكل ٢٣: أربع بطاقات أرقام فوق بدل الهيرو — نفس الأرقام
     final dashTiles = _DashTiles(
       totalText: s.hide ? '••••••' : fmtNum(total.round()),
+      totalNum: s.hide ? null : total.toDouble(),
       availText: s.hide ? '••••••' : money(availNow),
       availNeg: availNow < 0,
       debtsText: s.hide ? '••••••' : money(debtOut),
@@ -265,8 +282,13 @@ class HomeScreen extends ConsumerWidget {
       pct: pct,
       onTap: () => Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
-      onLongPress: () => showHeroMenu(context, ref),
     );
+
+    // (246) ودجات الرئيسية الاختيارية — مقفولة افتراضيًا، وكل واحد بيرجع مكانه القديم
+    final hw = HomeWidgets.from(d.rest);
+    final smsBanner = hw.sms ? const SmsHomeBanner() : null;
+    final dailyQ = hw.daily ? const _DailyQCard() : null;
+    final subsAlert = hw.subs ? const SubsAlert() : null;
 
     final decks = Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -306,8 +328,9 @@ class HomeScreen extends ConsumerWidget {
           ? EmptyState(a: a, icon: CupertinoIcons.tray, title: t('home_empty'))
           : StackGroup(
               rows: [
-                for (final x in recent.take(3))
-                  TxRow(tx: x, cur: cur, inGroup: true)
+                // (256) أول سطر بيفتح مكانه وينزل فيه، والباقي بيلحق زي ما هو
+                for (var i = 0; i < recent.length && i < 3; i++)
+                  _homeOpsRow(recent[i], i, cur),
               ],
               moreLabel: t('n_more').replaceFirst(
                   '{n}', d2a((recent.length < 3 ? recent.length : 3) - 1)),
@@ -328,6 +351,9 @@ class HomeScreen extends ConsumerWidget {
           hero: hero,
           quietHero: quietHero,
           dashTiles: dashTiles,
+          smsBanner: smsBanner,
+          dailyQ: dailyQ,
+          subsAlert: subsAlert,
           decks: decks,
           rows: rowsBlock,
           ops: opsBlock,
@@ -350,6 +376,9 @@ class HomeScreen extends ConsumerWidget {
     required Widget hero,
     required Widget quietHero,
     required Widget dashTiles,
+    Widget? smsBanner,
+    Widget? dailyQ,
+    Widget? subsAlert,
     required Widget decks,
     required Widget rows,
     required Widget ops,
@@ -362,9 +391,12 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           quietHero,
           const SizedBox(height: 8),
+          if (smsBanner != null) smsBanner,
+          if (dailyQ != null) dailyQ,
           decks,
           const SizedBox(height: 4),
           rows,
+          if (subsAlert != null) subsAlert,
           ops,
         ];
       // (243) ٢٣: شبكة أرقام ٢×٢ بدل الهيرو، والباقي زي ما هو
@@ -374,9 +406,12 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           dashTiles,
           const SizedBox(height: 8),
+          if (smsBanner != null) smsBanner,
+          if (dailyQ != null) dailyQ,
           decks,
           const SizedBox(height: 4),
           rows,
+          if (subsAlert != null) subsAlert,
           ops,
         ];
       case HomeStyle.walletStrip:
@@ -385,9 +420,12 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           hero,
           const SizedBox(height: 8),
+          if (smsBanner != null) smsBanner,
+          if (dailyQ != null) dailyQ,
           decks,
           const SizedBox(height: 4),
           rows,
+          if (subsAlert != null) subsAlert,
           ops,
         ];
     }
@@ -759,6 +797,38 @@ class _UndoButton extends ConsumerWidget {
   }
 }
 
+/// (246) شريط نسبة بيتحرك لقيمته بدل ما ينط — بيبدأ من صفر أول مرة.
+class _FillBar extends StatelessWidget {
+  final double pct;
+  const _FillBar(this.pct);
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final x = pct.clamp(0, 100).toDouble() / 100;
+    Widget bar(double f) => ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: Container(
+            height: 4,
+            color: p.line,
+            child: FractionallySizedBox(
+              widthFactor: f,
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(color: a.acc[0]),
+            ),
+          ),
+        );
+    if (noAnim) return bar(x);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: x),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      builder: (_, f, __) => bar(f),
+    );
+  }
+}
+
 class _RingPainter extends CustomPainter {
   final double frac;
   const _RingPainter(this.frac);
@@ -789,13 +859,14 @@ class _RingPainter extends CustomPainter {
 /// نفس بيانات الهيرو بالحرف: الرصيد، المتاح، الديون، صرفت، المحافظ.
 class _QuietHero extends StatelessWidget {
   final String label, value, availText, debtsText, walletsLine;
+  final num? amount;
   final String? spentText;
   final bool hidden, availNeg;
   final int pct;
   final VoidCallback onToggle, onTap;
-  final VoidCallback onLongPress;
 
   const _QuietHero({
+    this.amount,
     required this.label,
     required this.value,
     required this.availText,
@@ -807,7 +878,6 @@ class _QuietHero extends StatelessWidget {
     required this.pct,
     required this.onToggle,
     required this.onTap,
-    required this.onLongPress,
   });
 
   @override
@@ -834,7 +904,6 @@ class _QuietHero extends StatelessWidget {
         );
     return GestureDetector(
       onTap: onTap,
-      onLongPress: onLongPress,
       child: IosCard(
         padding: EdgeInsets.zero,
         child: Column(
@@ -853,11 +922,19 @@ class _QuietHero extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                             color: p.text)),
                   ),
-                  Text(value,
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: p.text)),
+                  amount == null
+                      ? Text(value,
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: p.text))
+                      : CountUp(
+                          value: amount!.toDouble(),
+                          fmt: (v) => fmtNum(v.round()),
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: p.text)),
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: onToggle,
@@ -894,18 +971,7 @@ class _QuietHero extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 14, color: p.mut)),
                     const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: Container(
-                        height: 4,
-                        color: p.line,
-                        child: FractionallySizedBox(
-                          widthFactor: pct.clamp(0, 100).toDouble() / 100,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Container(color: a.acc[0]),
-                        ),
-                      ),
-                    ),
+                    _FillBar(pct.toDouble()),
                   ],
                 ),
               ),
@@ -942,11 +1008,13 @@ class _QuietHero extends StatelessWidget {
 /// نفس بيانات الهيرو (رصيد، متاح، ديون، صرفت) من غير أي رقم جديد.
 class _DashTiles extends StatelessWidget {
   final String totalText, availText, debtsText, spentText;
+  final num? totalNum;
   final bool availNeg;
   final int pct;
-  final VoidCallback onTap, onLongPress;
+  final VoidCallback onTap;
 
   const _DashTiles({
+    this.totalNum,
     required this.totalText,
     required this.availText,
     required this.debtsText,
@@ -954,11 +1022,10 @@ class _DashTiles extends StatelessWidget {
     required this.availNeg,
     required this.pct,
     required this.onTap,
-    required this.onLongPress,
   });
 
   Widget _tile(AppScope a, String label, String value,
-      {Color? vcolor, bool bar = false}) {
+      {Color? vcolor, bool bar = false, num? num0}) {
     final p = a.pal;
     return Container(
       height: 88,
@@ -979,26 +1046,23 @@ class _DashTiles extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
-            child: Text(value,
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: vcolor ?? p.text)),
+            child: num0 == null
+                ? Text(value,
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: vcolor ?? p.text))
+                : CountUp(
+                    value: num0.toDouble(),
+                    fmt: (v) => fmtNum(v.round()),
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: vcolor ?? p.text)),
           ),
           if (bar) ...[
             const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: Container(
-                height: 4,
-                color: p.line,
-                child: FractionallySizedBox(
-                  widthFactor: pct.clamp(0, 100).toDouble() / 100,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Container(color: a.acc[0]),
-                ),
-              ),
-            ),
+            _FillBar(pct.toDouble()),
           ],
         ],
       ),
@@ -1011,12 +1075,13 @@ class _DashTiles extends StatelessWidget {
     final t = a.tr.t;
     return GestureDetector(
       onTap: onTap,
-      onLongPress: onLongPress,
       child: Column(
         children: [
           Row(
             children: [
-              Expanded(child: _tile(a, t('total_balance'), totalText)),
+              Expanded(
+                  child: _tile(a, t('total_balance'), totalText,
+                      num0: totalNum)),
               const SizedBox(width: 10),
               Expanded(
                 child: _tile(a, t('hero_avail'), availText,
@@ -1039,7 +1104,7 @@ class _DashTiles extends StatelessWidget {
   }
 }
 
-class _HeroCard extends StatelessWidget {
+class _HeroCard extends StatefulWidget {
   final String label, value, cur;
   final bool hidden, showPill, showWave;
   final VoidCallback onToggle;
@@ -1069,8 +1134,41 @@ class _HeroCard extends StatelessWidget {
   });
 
   @override
+  State<_HeroCard> createState() => _HeroCardState();
+}
+
+class _HeroCardState extends State<_HeroCard> {
+  /// (253) المحفظة المختارة على الكارت — null يعني الإجمالي
+  int? _sel;
+
+  /// (254) آخر محتوى اتعرض، عشان الكارت ما يهدّش أول ما الشاشة تفتح
+  String? _seenKey;
+
+  @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
+    // (253) اختصار الحقول عشان جسم الكارت يفضل زي ما هو
+    final label0 = widget.label;
+    final cur = widget.cur;
+    final hidden = widget.hidden;
+    final showPill = widget.showPill, showWave = widget.showWave;
+    final onToggle = widget.onToggle;
+    final availText = widget.availText, debtsText = widget.debtsText;
+    final stripLabel = widget.stripLabel;
+    final chips = widget.chips;
+    final availState = widget.availState, pct = widget.pct;
+    final gradient = widget.gradient;
+    final pick = _sel;
+    final sel =
+        (hidden || chips.isEmpty || pick == null || pick >= chips.length)
+            ? null
+            : pick;
+    final label = sel == null ? label0 : chips[sel].$2;
+    final value = sel == null ? widget.value : chips[sel].$3;
+    // (254) مفتاح المحتوى الحالي: بيتغيّر لما المحفظة تتغيّر فيتحرّك الكارت
+    final swapKey = '$label|$value';
+    final dipBegin = _seenKey == swapKey ? 0.0 : 1.0;
+    _seenKey = swapKey;
     final low = a.perf == Perf.low;
     final acc = a.acc[0];
     final grad = gradient;
@@ -1085,7 +1183,14 @@ class _HeroCard extends StatelessWidget {
         fontWeight: FontWeight.w800,
         height: 1.12);
 
-    return Container(
+    // (254) الكارت بيهدى لـ ٠.٩٨ ويرجع مع تبديل المحفظة
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<String>('dip|$swapKey'),
+      tween: Tween<double>(begin: dipBegin, end: 1.0),
+      duration: Duration(milliseconds: noAnim ? 0 : 300),
+      builder: (ctx, t, child) =>
+          Transform.scale(scale: 1 - 0.02 * math.sin(math.pi * t), child: child),
+      child: Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
@@ -1116,10 +1221,8 @@ class _HeroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                SwapLine(
+                  text: label,
                   style: TextStyle(
                       color: soft,
                       fontSize: 12.5,
@@ -1137,13 +1240,8 @@ class _HeroCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
-                            amount == null
-                                ? Text(value, style: big)
-                                : CountUp(
-                                    value: amount!,
-                                    fmt: (v) => fmtNum(v.round()),
-                                    style: big,
-                                  ),
+                            // (254) القديم بيرتفع والجديد بيطلع مكانه
+                            SwapText(text: value, style: big),
                             if (cur.isNotEmpty) ...[
                               const SizedBox(width: 6),
                               Text(
@@ -1182,7 +1280,7 @@ class _HeroCard extends StatelessWidget {
                       if (availText != null)
                         Expanded(
                           child: Text(
-                            availText!,
+                            availText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1200,7 +1298,7 @@ class _HeroCard extends StatelessWidget {
                         const SizedBox(width: 10),
                       if (debtsText != null)
                         Text(
-                          debtsText!,
+                          debtsText,
                           maxLines: 1,
                           style: TextStyle(
                               color: soft,
@@ -1219,7 +1317,7 @@ class _HeroCard extends StatelessWidget {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        stripLabel!,
+                        stripLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1244,25 +1342,41 @@ class _HeroCard extends StatelessWidget {
                                 const SizedBox(width: 6),
                             itemBuilder: (context, i) {
                               final ch = chips[i];
+                              final on = i == sel;
                               final txt =
                                   ch.$2.isEmpty ? ch.$3 : '${ch.$3} ${ch.$2}';
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 13),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: chipBg,
-                                  borderRadius: BorderRadius.circular(13),
-                                  border:
-                                      Border.all(color: chipLine, width: .8),
-                                ),
-                                child: Text(
-                                  txt,
-                                  maxLines: 1,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600),
+                              // (253) الشريحة بقت بتدوس: الكارت بيتحول لرصيد
+                              // المحفظة دي، ودوسة تانية على نفس الشريحة بترجّعه
+                              // للإجمالي.
+                              return GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () =>
+                                    setState(() => _sel = on ? null : i),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 13),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: on
+                                        ? Color.alphaBlend(
+                                            Colors.white.withValues(alpha: .12),
+                                            chipBg)
+                                        : chipBg,
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                        color: on ? Colors.white : chipLine,
+                                        width: on ? 1.2 : .8),
+                                  ),
+                                  child: Text(
+                                    txt,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: on
+                                            ? FontWeight.w800
+                                            : FontWeight.w600),
+                                  ),
                                 ),
                               );
                             },
@@ -1304,6 +1418,7 @@ class _HeroCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

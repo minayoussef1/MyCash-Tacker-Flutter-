@@ -248,12 +248,22 @@ class LargeTitlePage extends StatefulWidget {
   final String title;
   final List<Widget> trailing;
   final Widget? leading; // زر رجوع للصفحات المفتوحة بـ push (بداية الشريط)
+
+  /// (255) عنصر بيتحط تحت العنوان الكبير جوه نفس البلوك وينطوي معاه
+  /// (حبة الشهر في السجل). بيتلغي لما العنوان يطوي.
+  final Widget? underTitle;
+
+  /// (255) نفس العنصر في نسخته الصغيرة جوه شريط الناف بار — بيظهر بالتدريج
+  /// مع طي العنوان، فالحبة بتبان وهي بتطلع من تحت العنوان للشريط.
+  final Widget? collapsedLeading;
   final Widget body;
   const LargeTitlePage(
       {super.key,
       required this.title,
       this.trailing = const [],
       this.leading,
+      this.underTitle,
+      this.collapsedLeading,
       required this.body});
 
   @override
@@ -306,6 +316,17 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                       child: widget.leading,
                     ),
                   ),
+                if (widget.collapsedLeading != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: IgnorePointer(
+                        ignoring: _f < .5,
+                        child: Opacity(opacity: _f, child: widget.collapsedLeading),
+                      ),
+                    ),
+                  ),
                 if (widget.trailing.isNotEmpty)
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
@@ -327,13 +348,23 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                 opacity: 1 - _f,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Text(widget.title,
-                        style: TextStyle(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w800,
-                            color: p.text)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: Text(widget.title,
+                            style: TextStyle(
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800,
+                                color: p.text)),
+                      ),
+                      if (widget.underTitle != null) ...[
+                        const SizedBox(height: 6),
+                        widget.underTitle!,
+                      ],
+                    ],
                   ),
                 ),
               ),
@@ -921,7 +952,7 @@ class IosSwitch extends StatelessWidget {
       child: (kGlassSwitches && glassUiOn(context))
           ? _GlassSwitch(value: value)
           : AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               width: 51,
               height: 31,
@@ -931,7 +962,7 @@ class IosSwitch extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: AnimatedAlign(
-                duration: const Duration(milliseconds: 220),
+                duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
@@ -1165,6 +1196,10 @@ class IosSegment<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
     final dark = p.text.computeLuminance() > 0.5;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final n = items.length;
+    final i = items.indexWhere((e) => e.$1 == value).clamp(0, n - 1);
+    final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -1174,43 +1209,65 @@ class IosSegment<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(9),
         border: dark ? Border.all(color: const Color(0xFF3A3A3C), width: 1) : null,
       ),
-      child: Row(
-        children: [
-          for (final it in items)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  if (haptic) HapticFeedback.selectionClick();
-                  onChanged(it.$1);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: it.$1 == value
-                        ? (dark ? const Color(0xFF636366) : Colors.white)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(7),
-                    boxShadow: it.$1 == value
-                        ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1))]
-                        : null,
-                  ),
-                  child: Text(
-                    it.$2,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: it.$1 == value ? FontWeight.w700 : FontWeight.w500,
-                      color: it.$1 == value ? p.text : p.mut,
-                    ),
-                  ),
+      child: LayoutBuilder(builder: (ctx, box) {
+        final w = box.maxWidth / n;
+        return Stack(
+          children: [
+            // (247) الكبسولة بتزحف للجزء المختار زي iOS بدل ما تخفي وتظهر
+            // في مكانها. left بتحسب بالاتجاه: في العربي الاختيار الأول على اليمين.
+            AnimatedPositioned(
+              duration: dur,
+              curve: Curves.easeOutCubic,
+              top: 0,
+              bottom: 0,
+              width: w,
+              left: rtl ? box.maxWidth - (i + 1) * w : i * w,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: dark ? const Color(0xFF636366) : Colors.white,
+                  borderRadius: BorderRadius.circular(7),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x1F000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 1)),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
+            Row(
+              children: [
+                for (final it in items)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (haptic) HapticFeedback.selectionClick();
+                        onChanged(it.$1);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: AnimatedDefaultTextStyle(
+                          duration: dur,
+                          curve: Curves.easeOutCubic,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: it.$1 == value
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: it.$1 == value ? p.text : p.mut,
+                          ),
+                          child: Text(it.$2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      }),
     );
   }
 }

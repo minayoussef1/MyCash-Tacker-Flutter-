@@ -52,7 +52,8 @@ final ValueNotifier<int> sheetDepth = ValueNotifier<int>(0);
 /// compact: شيت صغير بيتقاس على محتواه (من غير ارتفاع ثابت 55%)، بنفس المقبض
 /// وبسحبة لتحت بيقفل. للشيتات القصيرة (قيمة واحدة، عجلة، قايمة قصيرة).
 /// الشيتات الطويلة (الفورمات) سيبها على الوضع الافتراضي.
-Future<void> showAppSheet(BuildContext context, Widget child, {bool compact = false}) {
+Future<void> showAppSheet(BuildContext context, Widget child,
+    {bool compact = false, bool startFull = false}) {
   sheetDepth.value++;
   final amt = blurScale;
   final blurOk = AppScope.of(context).perf != Perf.low && amt > 0;
@@ -97,7 +98,8 @@ Future<void> showAppSheet(BuildContext context, Widget child, {bool compact = fa
             data: icons,
             child: Material(
               type: MaterialType.transparency,
-              child: _HalfSheet(compact: compact, child: child),
+              child: _HalfSheet(
+                  compact: compact, startFull: startFull, child: child),
             ),
           ),
         ),
@@ -147,7 +149,12 @@ Future<void> showAppSheet(BuildContext context, Widget child, {bool compact = fa
 class _HalfSheet extends StatefulWidget {
   final Widget child;
   final bool compact;
-  const _HalfSheet({required this.child, this.compact = false});
+
+  /// (251) يفتح على ٩٢٪ على طول بدل ٥٥٪: للفورم الطويلة (شيت الإضافة) اللي
+  /// محتاجة الشاشة كلها من أول لحظة، وبرضه بتنزل بالنص الأول وبعدين بتقفل.
+  final bool startFull;
+  const _HalfSheet(
+      {required this.child, this.compact = false, this.startFull = false});
 
   @override
   State<_HalfSheet> createState() => _HalfSheetState();
@@ -165,6 +172,11 @@ class _HalfSheetState extends State<_HalfSheet>
   @override
   void initState() {
     super.initState();
+    if (widget.startFull) {
+      _frac = _full;
+      _from = _full;
+      _to = _full;
+    }
     _ac.addListener(() => setState(
         () => _frac = _from + (_to - _from) * Curves.easeOut.transform(_ac.value)));
   }

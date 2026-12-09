@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme/display_prefs.dart';
+import 'row_flash.dart';
+
+/// (256) السطر الجديد بيفتح مكانه في القايمة وينزل فيه من فوق.
+///
+/// بيقعد **بره** [RowFlash] مش جوّه، عشان [lastSavedTx] بيتبلّى (null) جوه
+/// RowFlash بعد ما ياخد الإشارة. اللي برّه بيقرا القيمة قبلها ومايمسحهاش.
+/// الارتفاع بيتفتح من صفر لطوله الطبيعي، فاللي تحته بينزل لوحده، والسطر نفسه
+/// بينزل من فوق ٢٢ نقطة ويكبر من ٩٧٪ لواحد.
+class RowDrop extends StatefulWidget {
+  final String txId;
+  final Widget child;
+  const RowDrop({super.key, required this.txId, required this.child});
+
+  @override
+  State<RowDrop> createState() => _RowDropState();
+}
+
+class _RowDropState extends State<RowDrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    lastSavedTx.addListener(_check);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (!mounted || lastSavedTx.value != widget.txId) return;
+    setState(() {
+      _on = true;
+      if (noAnim) {
+        _c.value = 1;
+      } else {
+        _c.value = 0;
+        _c.forward();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    lastSavedTx.removeListener(_check);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_on || noAnim) return widget.child;
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (ctx, ch) {
+        final t = Curves.easeOutCubic.transform(_c.value);
+        final f = Curves.easeOut.transform(
+            ((_c.value - .25) / .75).clamp(0.0, 1.0));
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: t,
+            child: Opacity(
+              opacity: f,
+              child: Transform.translate(
+                offset: Offset(0, -22 * (1 - f)),
+                child: Transform.scale(
+                  scale: .97 + .03 * t,
+                  alignment: Alignment.topCenter,
+                  child: ch,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}

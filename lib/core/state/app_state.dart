@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../i18n/strings.dart';
+import '../logic/budget_alerts.dart';
 import '../logic/commit_logic.dart';
 import '../notify/reminders.dart';
 import '../logic/plan_logic.dart';
@@ -18,9 +20,28 @@ class AppNotifier extends StateNotifier<AppData> {
   AppNotifier(super.state);
 
   void _set(AppData d) {
+    final before = state;
     state = d;
     Store.saveSoon(d);
     Reminders.syncSoon(d);
+    _budgetAlerts(before, d);
+  }
+
+  /// تنبيه ميزانية مرة واحدة في الشهر لكل بند: قرب من الحد (٨٠٪) وبعدها تعدّى.
+  /// بيتنادى مع أي تغيير في الحركات، فبيغطي الإضافة والصوت والرسائل والمرتب.
+  void _budgetAlerts(AppData before, AppData after) {
+    if (identical(before.tx, after.tx)) return;
+    if (after.rest['budgets'] is! Map) return;
+    final scan = scanBudgets(after);
+    if (scan.fresh.isEmpty) return;
+    state = state.copyWith(rest: {...state.rest, 'budAlerts': scan.store});
+    Store.saveSoon(state);
+    final tr = Tr(state.settings.lang);
+    for (var i = 0; i < scan.fresh.length; i++) {
+      Reminders.showNow(budgetAlertTitle(tr),
+          budgetAlertBody(tr, scan.fresh[i], state.settings.cur),
+          id: 24600 + i);
+    }
   }
 
   void setTheme(String v) =>
@@ -258,6 +279,14 @@ class AppNotifier extends StateNotifier<AppData> {
       m[cat] = v;
     }
     setRest('budgets', m);
+  }
+
+  /// (246) ودجات الرئيسية: مفتاح لكل ودج، بيتحفظ مع باقي الإعدادات
+  void setHomeWidget(String k, bool v) {
+    final cur = state.rest['homeWidgets'];
+    final m = cur is Map ? Map<String, dynamic>.from(cur) : <String, dynamic>{};
+    m[k] = v;
+    setRest('homeWidgets', m);
   }
 
   List<Map<String, dynamic>> _maps(String k) {

@@ -11,6 +11,8 @@ import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
+import 'flight.dart';
+import 'tick_num.dart';
 import 'wheel_pickers.dart';
 import 'wallet_accounts.dart';
 import 'widgets.dart';
@@ -61,6 +63,9 @@ class WalletsScreen extends ConsumerStatefulWidget {
 class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   int _sel = 0;
 
+  /// (258) مقاسات كروت المحافظ — عملة التحويل بتطير من كارت للتاني.
+  final Map<String, GlobalKey> _cardKeys = {};
+
   Future<void> _newWallet() => openAccountSheet(context);
 
   Future<void> _editWallet(Wallet w, num bal) =>
@@ -74,7 +79,47 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       _toast(context, t('need2'));
       return;
     }
-    await showAppSheet(context, _TransferSheet(wallets: ws));
+    _TransferDone? done;
+    await showAppSheet(
+        context, _TransferSheet(wallets: ws, onDone: (r) => done = r));
+    if (!mounted || done == null) return;
+    _flyCoin(done!);
+  }
+
+  /// (258) عملة بتطلع من كارت المحفظة اللي اتحوّل منها وتنزل في الكارت التاني،
+  /// والرصيدين بيعّدوا لوحدهم (TickNum).
+  void _flyCoin(_TransferDone res) {
+    final fr =
+        _cardKeys[res.from]?.currentContext?.findRenderObject() as RenderBox?;
+    final tr =
+        _cardKeys[res.to]?.currentContext?.findRenderObject() as RenderBox?;
+    if (fr == null || tr == null || !fr.hasSize || !tr.hasSize) return;
+    final f = fr.localToGlobal(Offset.zero) & fr.size;
+    final g = tr.localToGlobal(Offset.zero) & tr.size;
+    Rect at(Rect r) => Rect.fromCenter(
+        center: Offset(r.center.dx, r.top + 36), width: 30, height: 30);
+    flyItem(
+      context,
+      from: at(f),
+      to: at(g),
+      arc: 46,
+      duration: const Duration(milliseconds: 560),
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFCC4D),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFD6A028), width: 1.4),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: .18),
+                blurRadius: 8,
+                offset: const Offset(0, 3)),
+          ],
+        ),
+      ),
+    );
   }
 
   /// كروت متراكبة: اللي مختار قدام بالكامل، وتحته لحد 3 شرايط من اللي بعده
@@ -122,16 +167,19 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                         }
                       }
                     : null,
-                child: i == sel
-                    ? AccountFace(
-                        w: ws[i],
-                        bal: bal[ws[i].id] ?? 0,
-                        cur: cur,
-                        idx: i,
-                        expanded: true,
-                      )
-                    : _StripFace(
-                        w: ws[i], bal: bal[ws[i].id] ?? 0, cur: cur, idx: i),
+                child: KeyedSubtree(
+                  key: _cardKeys.putIfAbsent(ws[i].id, () => GlobalKey()),
+                  child: i == sel
+                      ? AccountFace(
+                          w: ws[i],
+                          bal: bal[ws[i].id] ?? 0,
+                          cur: cur,
+                          idx: i,
+                          expanded: true,
+                        )
+                      : _StripFace(
+                          w: ws[i], bal: bal[ws[i].id] ?? 0, cur: cur, idx: i),
+                ),
               ),
             ),
         ],
@@ -325,9 +373,17 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   }
 }
 
+/// (258) اللي اتحوّل: من محفظة، لمحفظة، بكام.
+class _TransferDone {
+  final String from, to;
+  final num amt;
+  const _TransferDone(this.from, this.to, this.amt);
+}
+
 class _TransferSheet extends ConsumerStatefulWidget {
   final List<Wallet> wallets;
-  const _TransferSheet({required this.wallets});
+  final ValueChanged<_TransferDone>? onDone;
+  const _TransferSheet({required this.wallets, this.onDone});
 
   @override
   ConsumerState<_TransferSheet> createState() => _TransferSheetState();
@@ -385,6 +441,7 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
           w: _from,
           w2: _to,
         ));
+    widget.onDone?.call(_TransferDone(_from, _to, v));
     Navigator.pop(context);
     _toast(context, t('done_transfer'));
   }
@@ -475,7 +532,9 @@ class _StripFace extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     fontSize: 13)),
           ),
-          Text('${fmtNum(bal.round())} $cur'.trim(),
+          TickNum(
+              value: bal,
+              cur: cur,
               style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,

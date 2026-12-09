@@ -389,10 +389,10 @@ class TransferScreen extends ConsumerWidget {
                     }),
                   );
                 }),
-                _bigBtn(a, t('bk_csv'), () async {
-                  await Clipboard.setData(ClipboardData(text: Backup.exportCsv(d, a.tr)));
-                  _toastLocal(t('bk_csv_copied'));
-                }),
+                _bigBtn(a, t('bk_xlsx'), () => showShareSheet(context,
+                    name: 'mycash-${isoDay(DateTime.now())}.xlsx',
+                    kind: t('share_xls_kind'),
+                    build: () async => Backup.exportXlsx(d, a.tr))),
                 Text(t('bk_howto'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
               ]),
             ],

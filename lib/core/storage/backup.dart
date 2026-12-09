@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -7,8 +8,9 @@ import '../i18n/strings.dart';
 import '../models/cats.dart';
 import '../models/models.dart';
 import '../util/format.dart';
+import 'xlsx.dart';
 
-/// نسخ احتياطي واستيراد: JSON بنفس شكل النسخة القديمة + CSV + نسخ تلقائي جوه التطبيق.
+/// نسخ احتياطي واستيراد: JSON بنفس شكل النسخة القديمة + Excel + نسخ تلقائي جوه التطبيق.
 class Backup {
   static String exportJson(AppData d) => jsonEncode(d.toJson());
 
@@ -86,8 +88,8 @@ class Backup {
     return '${seg[seg.length - 2]}/${seg.last}';
   }
 
-  static String exportCsv(AppData d, Tr tr) {
-    String q(Object v) => '"${'$v'.replaceAll('"', '""')}"';
+  /// تصدير كل الحركات كملف Excel حقيقي (xlsx) بيتفتح في إكسل وشيتس
+  static Uint8List exportXlsx(AppData d, Tr tr) {
     final first = d.wallets.isEmpty ? null : d.wallets.first;
     String wname(Tx t) {
       final id = t.w ?? first?.id;
@@ -97,23 +99,27 @@ class Backup {
       return '';
     }
 
-    final rows = <List<Object>>[
-      [tr.t('csv_date'), tr.t('csv_type'), tr.t('csv_cat'), tr.t('csv_note'),
-        tr.t('csv_amount'), tr.t('csv_cur'), tr.t('csv_wallet')],
+    final rows = <List<Object?>>[
+      [tr.t('xl_date'), tr.t('xl_type'), tr.t('xl_cat'), tr.t('xl_note'),
+        tr.t('xl_amount'), tr.t('xl_cur'), tr.t('xl_wallet')],
     ];
     final sorted = [...d.tx]..sort((a, b) => a.date.compareTo(b.date));
     for (final t in sorted) {
       rows.add([
         t.date,
         tr.t('type_${t.type}'),
-        t.cat,
+        catLabel(t.cat, tr.lang),
         t.note,
-        '${signOf(t.type) > 0 ? '' : '-'}${t.amt}',
+        signOf(t.type) > 0 ? t.amt : -t.amt,
         d.settings.cur,
         wname(t),
       ]);
     }
-    return '\uFEFF${rows.map((r) => r.map(q).join(',')).join('\r\n')}';
+    return Xlsx.build(
+      sheet: tr.t('xl_sheet'),
+      rows: rows,
+      widths: [12, 10, 14, 30, 12, 8, 16],
+    );
   }
 
   // ---------- ملفات داخل التطبيق ----------
