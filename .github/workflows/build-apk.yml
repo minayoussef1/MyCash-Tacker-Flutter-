@@ -236,13 +236,24 @@ jobs:
             echo "signing=missing" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "$KS_B64" | base64 -d > android/app/upload-keystore.jks
-          {
+          DECODE_OK=1
+          echo "$KS_B64" | base64 -d > android/app/upload-keystore.jks 2>/dev/null || DECODE_OK=0
+          if [ "$DECODE_OK" != "1" ] || [ ! -s android/app/upload-keystore.jks ]; then
+            rm -f android/app/upload-keystore.jks
+            echo "::warning::UPLOAD_KEYSTORE_B64 is set but does not decode to a keystore file. The APK still builds with the debug keystore; the Play bundle step will stop with an error."
+            echo "signing=broken" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! {
             echo "storePassword=$KS_PASS"
             echo "keyPassword=${KEY_PASS:-$KS_PASS}"
             echo "keyAlias=$KEY_ALIAS"
             echo "storeFile=upload-keystore.jks"
-          } > android/key.properties
+          } > android/key.properties; then
+            echo "::warning::could not write android/key.properties. The APK still builds with the debug keystore; the Play bundle step will stop with an error."
+            echo "signing=broken" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           chmod 600 android/key.properties
           echo "signing=upload" >> "$GITHUB_OUTPUT"
           echo "upload keystore written: $(stat -c%s android/app/upload-keystore.jks) bytes; key.properties written (values not printed)"
@@ -547,29 +558,33 @@ jobs:
             fi
           done
 
-      - name: Build release app bundle (Google Play upload)
-        run: |
-          if [ ! -f android/key.properties ] || [ ! -f android/app/upload-keystore.jks ]; then
-            echo "::error::The Play bundle needs the upload keystore and UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD / UPLOAD_KEY_ALIAS are not set. Refusing to build a debug-signed bundle that Play will reject."
-            exit 1
-          fi
-          sed -i 's/^mycash.signing=.*/mycash.signing=upload/' android/gradle.properties
-          grep -q '^mycash.signing=' android/gradle.properties || echo 'mycash.signing=upload' >> android/gradle.properties
-          echo "signing mode for this build: UPLOAD key (Google Play)"
-          echo "== AAB for Play: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }} signing=${{ steps.ks.outputs.signing }}"
-          flutter build appbundle --release \
-            --build-name="${{ steps.ver.outputs.name }}" \
-            --build-number="${{ steps.ver.outputs.code }}"
-        env:
-          ANDROID_SDK_HOME: /home/runner
-
       - name: Build release APK (install on the phone)
         run: |
           sed -i 's/^mycash.signing=.*/mycash.signing=debug/' android/gradle.properties
           grep -q '^mycash.signing=' android/gradle.properties || echo 'mycash.signing=debug' >> android/gradle.properties
           echo "signing mode for this build: DEBUG keystore (his phone, unchanged signature)"
-          echo "== APK for direct install: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }} signing=${{ steps.ks.outputs.signing }}"
+          echo "== APK for direct install: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }}"
           flutter build apk --release \
+            --build-name="${{ steps.ver.outputs.name }}" \
+            --build-number="${{ steps.ver.outputs.code }}"
+        env:
+          ANDROID_SDK_HOME: /home/runner
+
+      - name: Build release app bundle (Google Play, skipped without the upload key)
+        run: |
+          if [ "${{ steps.ks.outputs.signing }}" = "missing" ]; then
+            echo "::notice::no upload key yet - Play bundle skipped (UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD / UPLOAD_KEY_ALIAS are not set). The APK from the previous step is your build."
+            exit 0
+          fi
+          if [ "${{ steps.ks.outputs.signing }}" != "upload" ] || [ ! -s android/app/upload-keystore.jks ] || [ ! -f android/key.properties ]; then
+            echo "::error::the upload key secrets are set but the keystore could not be prepared (see the keystore step). The Play bundle was not built; the APK from the previous step is fine."
+            exit 1
+          fi
+          sed -i 's/^mycash.signing=.*/mycash.signing=upload/' android/gradle.properties
+          grep -q '^mycash.signing=' android/gradle.properties || echo 'mycash.signing=upload' >> android/gradle.properties
+          echo "signing mode for this build: UPLOAD key (Google Play)"
+          echo "== AAB for Play: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }}"
+          flutter build appbundle --release \
             --build-name="${{ steps.ver.outputs.name }}" \
             --build-number="${{ steps.ver.outputs.code }}"
         env:
@@ -609,17 +624,29 @@ jobs:
           AAB=build/app/outputs/bundle/release/app-release.aab
           APK=build/app/outputs/flutter-apk/app-release.apk
           echo "================= what is in each artifact ================="
-          echo "AAB -> Google Play upload, signed with the UPLOAD key"
+          if [ -f "$AAB" ]; then
+            echo "AAB -> Google Play upload, signed with the UPLOAD key"
+          else
+            echo "AAB -> not built in this run (no upload key set)"
+          fi
           echo "APK -> install on his phone, signed with the DEBUG keystore on purpose"
           echo "============================================================"
-          echo "===== AAB signer, read back from the file ====="
-          keytool -printcert -jarfile "$AAB" | grep -E "Owner:|Issuer:|SHA1:|SHA256:|Valid from" || echo "::error::could not read the AAB certificate"
-          echo "===== APK signer, read back from the file ====="
-          AS=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
-          if [ -n "$AS" ]; then
-            "$AS" verify --print-certs "$APK" || true
+          if [ -f "$AAB" ]; then
+            echo "===== AAB signer, read back from the file ====="
+            keytool -printcert -jarfile "$AAB" | grep -E "Owner:|Issuer:|SHA1:|SHA256:|Valid from" || echo "::error::could not read the AAB certificate"
           else
-            echo "apksigner not found"
+            echo "===== no Play bundle in this run (upload key not set) - nothing to verify there ====="
+          fi
+          if [ -f "$APK" ]; then
+            echo "===== APK signer, read back from the file ====="
+            AS=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+            if [ -n "$AS" ]; then
+              "$AS" verify --print-certs "$APK" || true
+            else
+              echo "apksigner not found"
+            fi
+          else
+            echo "::error::the APK is missing - the phone build did not produce a file"
           fi
           echo "===== merged release manifest (same variant for both builds) ====="
           for f in $(find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release); do
@@ -633,19 +660,22 @@ jobs:
           AAB=build/app/outputs/bundle/release/app-release.aab
           APK=build/app/outputs/flutter-apk/app-release.apk
           MAP=build/app/outputs/mapping/release/mapping.txt
-          ls -l "$AAB" "$APK" || true
           {
             echo "| artifact | what it is |"
             echo "| --- | --- |"
-            echo "| app-release.aab | Google Play upload (Play Console > Testing or Production) |"
-            echo "| app-release.apk | direct install on the phone (sideload) |"
+            echo "| app-release.apk | direct install on the phone (sideload), debug keystore, same signature as every build so far |"
+            if [ -f "$AAB" ]; then
+              echo "| app-release.aab | Google Play upload (Play Console > Testing or Production), upload key |"
+            else
+              echo "| (no bundle this run) | the upload key secrets are not set, so the Play bundle was skipped |"
+            fi
             echo "| mapping.txt | R8 names, keep it to read crash reports |"
             echo ""
             echo "versionName ${{ steps.ver.outputs.name }}, versionCode ${{ steps.ver.outputs.code }}"
-            echo "AAB = upload key (Google Play). APK = debug keystore (his phone, same signature as every build so far)."
           } >> "$GITHUB_STEP_SUMMARY"
-          sha256sum "$AAB" "$APK" 2>/dev/null || true
-          sha256sum "$MAP" 2>/dev/null || true
+          for f in "$APK" "$AAB" "$MAP"; do
+            if [ -f "$f" ]; then ls -l "$f"; sha256sum "$f"; fi
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -656,6 +686,7 @@ jobs:
         with:
           name: mycash-aab
           path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
