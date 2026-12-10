@@ -122,6 +122,9 @@ jobs:
               s = s.replace('<application', perms + '<application', 1)
           if 'android.speech.RecognitionService' not in s:
               s = s.replace('<application', queries + '<application', 1)
+          queries2 = '<queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent></queries>'
+          if 'android.speech.action.RECOGNIZE_SPEECH' not in s:
+              s = s.replace('<application', queries2 + '<application', 1)
           recv = (
               '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>'
               '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">'
@@ -162,8 +165,43 @@ jobs:
           grep -c RECORD_AUDIO android/app/src/main/AndroidManifest.xml
           grep -n "Desugaring" android/app/build.gradle* || true
           echo "=== MANIFEST CHECK (source, after mic patch) ==="
-          grep -n -E "uses-permission|<queries|</queries>|RecognitionService|<intent>|</intent>" android/app/src/main/AndroidManifest.xml || true
+          grep -n -E "uses-permission|<queries|</queries>|RecognitionService|RECOGNIZE_SPEECH|<intent>|</intent>" android/app/src/main/AndroidManifest.xml || true
           echo "=== END MANIFEST CHECK ==="
+
+      - name: Native voice dialog bridge (system speech dialog fallback)
+        run: |
+          if [ -d native/voice ]; then
+            python3 native/voice/install.py
+          else
+            echo "native/voice missing - the app runs without the system speech dialog fallback"
+          fi
+          echo "=== VOICE BRIDGE CHECK ==="
+          grep -rn "VoiceBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -20 || true
+          echo "=== END VOICE BRIDGE CHECK ==="
+
+      - name: Screen privacy (FLAG_SECURE)
+        run: |
+          if [ -d native/priv ]; then
+            python3 native/priv/install.py
+          else
+            echo "native/priv missing - screenshots and the recents thumbnail will not be blocked"
+          fi
+          echo "=== PRIV CHECK ==="
+          grep -rn "FLAG_SECURE" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -10 || true
+          echo "=== END PRIV CHECK ==="
+
+      - name: Home screen widget
+        run: |
+          if [ -d native/widget ]; then
+            python3 native/widget/install.py
+          else
+            echo "native/widget missing - the home screen widget will not be in the APK"
+          fi
+          echo "=== WIDGET CHECK ==="
+          grep -rn "MyCashWidgetProvider" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -10 || true
+          grep -n "appwidget" android/app/src/main/AndroidManifest.xml || true
+          ls android/app/src/main/res/xml android/app/src/main/res/layout 2>/dev/null | grep mycash_w || true
+          echo "=== END WIDGET CHECK ==="
 
       - run: flutter pub get
 
@@ -261,7 +299,7 @@ jobs:
           find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release || true
           for f in $(find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release); do
             echo "--- $f"
-            grep -n -E "uses-permission|<queries|</queries>|RecognitionService|<intent>|</intent>|<action|targetSdkVersion|minSdkVersion|<uses-sdk" "$f" || true
+            grep -n -E "uses-permission|<queries|</queries>|RecognitionService|RECOGNIZE_SPEECH|<intent>|</intent>|<action|targetSdkVersion|minSdkVersion|<uses-sdk" "$f" || true
           done
           echo "=== END MERGED MANIFEST CHECK ==="
 
