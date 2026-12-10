@@ -203,6 +203,264 @@ jobs:
           ls android/app/src/main/res/xml android/app/src/main/res/layout 2>/dev/null | grep mycash_w || true
           echo "=== END WIDGET CHECK ==="
 
+      # ---- added for Play (phase 278): version numbers, upload key, R8 ----
+      - name: Version numbers
+        id: ver
+        run: |
+          # versionName comes from pubspec.yaml ("version: 1.1.0+277" -> 1.1.0).
+          # versionCode is computed here so it always goes up for every Play
+          # upload: 1000 + the workflow run number. The "+N" in pubspec.yaml is
+          # ignored at build time. If this workflow file is ever renamed or
+          # recreated the run number starts again at 1, so raise the 1000 base
+          # above the highest versionCode already on Play.
+          NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\)+.*/\1/p' pubspec.yaml | head -1)"
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          if [ -z "$NAME" ]; then
+            echo "::error::could not read versionName from pubspec.yaml"
+            exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "versionName=$NAME versionCode=$CODE"
+
+      - name: Upload keystore for the Play bundle
+        id: ks
+        env:
+          KS_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::warning::UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD / UPLOAD_KEY_ALIAS are not set. The APK still builds and installs with the debug keystore as before, but the Play bundle cannot be produced: its build step will fail on purpose."
+            echo "signing=missing" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$KS_PASS"
+            echo "keyPassword=${KEY_PASS:-$KS_PASS}"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
+          chmod 600 android/key.properties
+          echo "signing=upload" >> "$GITHUB_OUTPUT"
+          echo "upload keystore written: $(stat -c%s android/app/upload-keystore.jks) bytes; key.properties written (values not printed)"
+
+      - name: Release config (upload signing + R8/minify)
+        run: |
+          if [ -f native/proguard-rules.pro ]; then
+            cp native/proguard-rules.pro android/app/proguard-rules.pro
+            echo "proguard rules from native/proguard-rules.pro: $(grep -c '^-' android/app/proguard-rules.pro) directives"
+          else
+            echo "::warning::native/proguard-rules.pro not found - writing the same rule set from this workflow. Upload phase-278.zip (or later) so the repo copy is the source of truth."
+          python3 - <<'PYRULES'
+          RULES = """
+          # R8 / ProGuard rules for My Cash Tracker (phase 278).
+          #
+          # Deliberately conservative: whole plugin packages are kept instead of chasing
+          # individual members, so a plugin update cannot silently lose a class. Minify is
+          # on, resource shrinking is off (the workflow sets isShrinkResources = false),
+          # so nothing reached only by a resource name at runtime can disappear either.
+
+          -keepattributes Signature
+          -keepattributes *Annotation*
+          -keepattributes EnclosingMethod
+          -keepattributes InnerClasses
+          -keepattributes SourceFile,LineNumberTable
+
+          # --- Flutter engine / embedding (the engine ships consumer rules; belt and braces)
+          -keep class io.flutter.** { *; }
+          -keep class io.flutter.plugins.** { *; }
+          -dontwarn io.flutter.**
+
+          # --- Our own Kotlin: MainActivity, SMS bridge + receiver, widget provider, voice bridge
+          -keep class com.mycash.app.mycash.** { *; }
+
+          # --- flutter_local_notifications: GSON models + receivers are looked up by name
+          -keep class com.dexterous.** { *; }
+          -keep class com.google.gson.** { *; }
+          -keep class * extends com.google.gson.TypeAdapter
+          -keep class * implements com.google.gson.TypeAdapterFactory
+          -keep class * implements com.google.gson.JsonSerializer
+          -keep class * implements com.google.gson.JsonDeserializer
+          -keepclassmembers,allowobfuscation class * { @com.google.gson.annotations.SerializedName <fields>; }
+          -dontwarn com.google.gson.**
+
+          # --- workmanager: Worker classes are instantiated from their class name
+          -keep class androidx.work.** { *; }
+          -keep class * extends androidx.work.ListenableWorker { <init>(...); }
+          -keep class * extends androidx.work.Worker { <init>(...); }
+          -keep class * extends androidx.work.CoroutineWorker { <init>(...); }
+          -keep class be.tramckrijte.workmanager.** { *; }
+          -dontwarn androidx.work.**
+
+          # --- speech_to_text
+          -keep class com.csdcorp.speech_to_text.** { *; }
+          -dontwarn com.csdcorp.speech_to_text.**
+
+          # --- permission_handler
+          -keep class com.baseflow.permissionhandler.** { *; }
+
+          # --- flutter_secure_storage
+          -keep class com.it_nomads.fluttersecurestorage.** { *; }
+
+          # --- other plugins in use: share_plus, connectivity_plus, path_provider,
+          #     package_info_plus, image_picker, url_launcher
+          -keep class dev.fluttercommunity.plus.** { *; }
+          -keep class io.flutter.plugins.imagepicker.** { *; }
+          -keep class io.flutter.plugins.connectivity.** { *; }
+          -keep class io.flutter.plugins.pathprovider.** { *; }
+          -keep class io.flutter.plugins.packageinfo.** { *; }
+          -keep class io.flutter.plugins.urllauncher.** { *; }
+          -keep class io.flutter.plugins.share.** { *; }
+
+          # --- optional classes referenced by transitive libraries but not shipped
+          -dontwarn javax.annotation.**
+          -dontwarn javax.lang.model.**
+          -dontwarn org.checkerframework.**
+          -dontwarn com.google.errorprone.annotations.**
+          -dontwarn org.bouncycastle.**
+          -dontwarn org.conscrypt.**
+          -dontwarn org.openjsse.**
+          -dontwarn java.lang.invoke.**"""
+          open('android/app/proguard-rules.pro', 'w', encoding='utf-8').write(RULES.lstrip('\n'))
+          print('proguard rules written from the workflow copy:', len(RULES.splitlines()), 'lines')
+          PYRULES
+          fi
+          python3 - <<'PY'
+          import os, re, sys
+
+          KTS = 'android/app/build.gradle.kts'
+          GRV = 'android/app/build.gradle'
+          path = KTS if os.path.exists(KTS) else (GRV if os.path.exists(GRV) else None)
+          if not path:
+              print('::error::no android/app/build.gradle(.kts) found')
+              sys.exit(1)
+          kts = path.endswith('.kts')
+          t = open(path, encoding='utf-8').read()
+
+          if kts:
+              imports = 'import java.util.Properties\nimport java.io.FileInputStream\n\n'
+              decls = (
+                  'val keystoreProperties = Properties()\n'
+                  'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+                  'if (keystorePropertiesFile.exists()) {\n'
+                  '    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n'
+                  '}\n'
+                  '\n'
+                  'val signingMode = (findProperty("mycash.signing") as String?) ?: "debug"\n'
+                  'if (signingMode == "upload" && !keystorePropertiesFile.exists()) {\n'
+                  '    throw GradleException("mycash.signing=upload but android/key.properties is missing - set the upload keystore secrets")\n'
+                  '}\n'
+                  '\n')
+              sign_cfg = (
+                  '    signingConfigs {\n'
+                  '        if (keystorePropertiesFile.exists()) {\n'
+                  '            create("release") {\n'
+                  '                storeFile = file(keystoreProperties["storeFile"] as String)\n'
+                  '                storePassword = keystoreProperties["storePassword"] as String\n'
+                  '                keyAlias = keystoreProperties["keyAlias"] as String\n'
+                  '                keyPassword = keystoreProperties["keyPassword"] as String\n'
+                  '            }\n'
+                  '        }\n'
+                  '    }\n'
+                  '\n')
+              rel_block = (
+                  '            if (signingMode == "upload") {\n'
+                  '                signingConfig = signingConfigs.getByName("release")\n'
+                  '            } else {\n'
+                  '                signingConfig = signingConfigs.getByName("debug")\n'
+                  '            }\n'
+                  '            isMinifyEnabled = true\n'
+                  '            isShrinkResources = false\n'
+                  '            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")\n')
+              rel_pat = r'^[ \t]*signingConfig = signingConfigs\.getByName\("debug"\)[ \t]*$'
+          else:
+              imports = ''
+              decls = (
+                  'def keystoreProperties = new Properties()\n'
+                  "def keystorePropertiesFile = rootProject.file('key.properties')\n"
+                  'if (keystorePropertiesFile.exists()) {\n'
+                  '    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n'
+                  '}\n'
+                  '\n'
+                  "def signingMode = findProperty('mycash.signing') ?: 'debug'\n"
+                  "if (signingMode == 'upload' && !keystorePropertiesFile.exists()) {\n"
+                  "    throw new GradleException('mycash.signing=upload but android/key.properties is missing - set the upload keystore secrets')\n"
+                  '}\n'
+                  '\n')
+              sign_cfg = (
+                  '    signingConfigs {\n'
+                  '        if (keystorePropertiesFile.exists()) {\n'
+                  '            release {\n'
+                  "                storeFile file(keystoreProperties['storeFile'])\n"
+                  "                storePassword keystoreProperties['storePassword']\n"
+                  "                keyAlias keystoreProperties['keyAlias']\n"
+                  "                keyPassword keystoreProperties['keyPassword']\n"
+                  '            }\n'
+                  '        }\n'
+                  '    }\n'
+                  '\n')
+              rel_block = (
+                  '            if (signingMode == \'upload\') {\n'
+                  '                signingConfig signingConfigs.release\n'
+                  '            } else {\n'
+                  '                signingConfig signingConfigs.debug\n'
+                  '            }\n'
+                  '            minifyEnabled true\n'
+                  '            shrinkResources false\n'
+                  "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\n")
+              rel_pat = r'^[ \t]*signingConfig signingConfigs\.debug[ \t]*$'
+
+          if 'keystorePropertiesFile' not in t:
+              if kts:
+                  t = imports + t
+                  m = re.search(r'^plugins \{.*?^\}\n', t, re.S | re.M)
+                  if not m:
+                      print('::error::plugins block not found in ' + path)
+                      sys.exit(1)
+                  t = t[:m.end()] + '\n' + decls + t[m.end():]
+              else:
+                  t = decls + t
+          if 'signingConfigs {' not in t:
+              t = t.replace('    buildTypes {', sign_cfg + '    buildTypes {', 1)
+          t, n = re.subn(rel_pat, lambda m: rel_block, t, count=1, flags=re.M)
+          if n == 0:
+              print('::error::release signing block not found in ' + path + ' - the gradle template changed')
+              sys.exit(1)
+          open(path, 'w', encoding='utf-8').write(t)
+
+          gp = 'android/gradle.properties'
+          if os.path.exists(gp):
+              g = open(gp, encoding='utf-8').read()
+              changed = False
+              if 'enableR8.fullMode' not in g:
+                  if not g.endswith('\n'):
+                      g += '\n'
+                  g += ('# R8 full mode is more aggressive; WorkManager and the notification\n'
+                        '# plugin rely on reflection, so it stays off on purpose.\n'
+                        'android.enableR8.fullMode=false\n')
+                  changed = True
+                  print('gradle.properties: R8 full mode disabled')
+              if 'mycash.signing' not in g:
+                  if not g.endswith('\n'):
+                      g += '\n'
+                  g += 'mycash.signing=debug\n'
+                  changed = True
+                  print('gradle.properties: default signing mode = debug (the AAB step switches it to upload)')
+              if changed:
+                  open(gp, 'w', encoding='utf-8').write(g)
+
+          m = re.search(r'buildTypes \{.*?\n    \}', t, re.S)
+          print('--- patched ' + path + ' ---')
+          print(m.group(0) if m else '(buildTypes block not printed)')
+          print('minify on:', ('isMinifyEnabled = true' in t) or ('minifyEnabled true' in t))
+          print('signing mode switch wired:', 'signingMode' in t)
+          PY
+          grep -n "enableR8" android/gradle.properties || true
+          ls -l android/app/proguard-rules.pro android/app/build.gradle.kts
+
       - run: flutter pub get
 
       - name: Install NDK
@@ -289,7 +547,31 @@ jobs:
             fi
           done
 
-      - run: flutter build apk --release
+      - name: Build release app bundle (Google Play upload)
+        run: |
+          if [ ! -f android/key.properties ] || [ ! -f android/app/upload-keystore.jks ]; then
+            echo "::error::The Play bundle needs the upload keystore and UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD / UPLOAD_KEY_ALIAS are not set. Refusing to build a debug-signed bundle that Play will reject."
+            exit 1
+          fi
+          sed -i 's/^mycash.signing=.*/mycash.signing=upload/' android/gradle.properties
+          grep -q '^mycash.signing=' android/gradle.properties || echo 'mycash.signing=upload' >> android/gradle.properties
+          echo "signing mode for this build: UPLOAD key (Google Play)"
+          echo "== AAB for Play: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }} signing=${{ steps.ks.outputs.signing }}"
+          flutter build appbundle --release \
+            --build-name="${{ steps.ver.outputs.name }}" \
+            --build-number="${{ steps.ver.outputs.code }}"
+        env:
+          ANDROID_SDK_HOME: /home/runner
+
+      - name: Build release APK (install on the phone)
+        run: |
+          sed -i 's/^mycash.signing=.*/mycash.signing=debug/' android/gradle.properties
+          grep -q '^mycash.signing=' android/gradle.properties || echo 'mycash.signing=debug' >> android/gradle.properties
+          echo "signing mode for this build: DEBUG keystore (his phone, unchanged signature)"
+          echo "== APK for direct install: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }} signing=${{ steps.ks.outputs.signing }}"
+          flutter build apk --release \
+            --build-name="${{ steps.ver.outputs.name }}" \
+            --build-number="${{ steps.ver.outputs.code }}"
         env:
           ANDROID_SDK_HOME: /home/runner
 
@@ -322,7 +604,61 @@ jobs:
           done
           echo "===== end of keystore scan ====="
 
+      - name: Verify artifacts (real signer + merged manifest)
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          echo "================= what is in each artifact ================="
+          echo "AAB -> Google Play upload, signed with the UPLOAD key"
+          echo "APK -> install on his phone, signed with the DEBUG keystore on purpose"
+          echo "============================================================"
+          echo "===== AAB signer, read back from the file ====="
+          keytool -printcert -jarfile "$AAB" | grep -E "Owner:|Issuer:|SHA1:|SHA256:|Valid from" || echo "::error::could not read the AAB certificate"
+          echo "===== APK signer, read back from the file ====="
+          AS=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$AS" ]; then
+            "$AS" verify --print-certs "$APK" || true
+          else
+            echo "apksigner not found"
+          fi
+          echo "===== merged release manifest (same variant for both builds) ====="
+          for f in $(find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release); do
+            echo "--- $f"
+            grep -n -E "uses-permission|uses-sdk|targetSdkVersion|minSdkVersion|<application|<activity|<receiver|<service|<queries" "$f" || true
+          done
+          echo "===== end of verification ====="
+
+      - name: Artifact summary (which file is which)
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          MAP=build/app/outputs/mapping/release/mapping.txt
+          ls -l "$AAB" "$APK" || true
+          {
+            echo "| artifact | what it is |"
+            echo "| --- | --- |"
+            echo "| app-release.aab | Google Play upload (Play Console > Testing or Production) |"
+            echo "| app-release.apk | direct install on the phone (sideload) |"
+            echo "| mapping.txt | R8 names, keep it to read crash reports |"
+            echo ""
+            echo "versionName ${{ steps.ver.outputs.name }}, versionCode ${{ steps.ver.outputs.code }}"
+            echo "AAB = upload key (Google Play). APK = debug keystore (his phone, same signature as every build so far)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$AAB" "$APK" 2>/dev/null || true
+          sha256sum "$MAP" 2>/dev/null || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: mycash-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mycash-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mycash-mapping
+          path: build/app/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
