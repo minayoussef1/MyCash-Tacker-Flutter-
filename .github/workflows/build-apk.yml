@@ -127,6 +127,10 @@ jobs:
           queries2 = '<queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent></queries>'
           if 'android.speech.action.RECOGNIZE_SPEECH' not in s:
               s = s.replace('<application', queries2 + '<application', 1)
+          # (296) الرد بالصوت: أندرويد 11+ بيطلب الإعلان عن خدمة الكلام
+          queries3 = '<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>'
+          if 'android.intent.action.TTS_SERVICE' not in s:
+              s = s.replace('<application', queries3 + '<application', 1)
           recv = (
               '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>'
               '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">'
@@ -217,6 +221,11 @@ jobs:
             python3 native/voice/install.py
           else
             echo "native/voice missing - the app runs without the system speech dialog fallback"
+          fi
+          if [ -d native/tts ]; then
+            python3 native/tts/install.py
+          else
+            echo "native/tts missing - no spoken reply"
           fi
           echo "=== VOICE BRIDGE CHECK ==="
           grep -rn "VoiceBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -20 || true
