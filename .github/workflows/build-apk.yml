@@ -170,6 +170,47 @@ jobs:
           grep -n -E "uses-permission|<queries|</queries>|RecognitionService|RECOGNIZE_SPEECH|<intent>|</intent>" android/app/src/main/AndroidManifest.xml || true
           echo "=== END MANIFEST CHECK ==="
 
+      - name: Native notification capture + bank SMS bridge (APK reads SMS, the bundle will not)
+        run: |
+          # نسخة احتياطية من المصدر قبل أي تعديل، عشان الرجوع يبقى ممكن بأمر واحد
+          mkdir -p .native-bak
+          cp android/app/src/main/AndroidManifest.xml .native-bak/AndroidManifest.before-sms.xml
+          ACT=$(find android/app/src/main -name MainActivity.kt | head -1)
+          echo "activity: $ACT"
+          cp "$ACT" .native-bak/MainActivity.before-sms.kt
+          if [ -d native/notif ]; then
+            python3 native/notif/install.py
+          else
+            echo "native/notif missing - the app runs without notification capture"
+          fi
+          if [ -d native/sms ]; then
+            python3 native/sms/install.py
+          else
+            echo "native/sms missing - the APK will not read bank SMS"
+          fi
+          echo "=== NOTIF CHECK ==="
+          grep -rn "NotifListener\|NotifBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -10 || true
+          grep -n "BIND_NOTIFICATION_LISTENER_SERVICE" android/app/src/main/AndroidManifest.xml || true
+          echo "=== SMS CHECK ==="
+          grep -n "READ_SMS\|RECEIVE_SMS\|SmsReceiver" android/app/src/main/AndroidManifest.xml || true
+          grep -c "override fun configureFlutterEngine" "$ACT" || true
+          grep -n "mycash/bank_notif\|mycash/bank_sms\|WidgetBridge.attach\|VoiceBridge.attach" "$ACT" || true
+          echo "=== END NATIVE CHECK ==="
+
+      - name: Native device info bridge (both builds)
+        run: |
+          # معلومات الجهاز لسجل الأخطاء: موديل + أندرويد + versionName/versionCode
+          if [ -d native/dev ]; then
+            python3 native/dev/install.py
+          else
+            echo "native/dev missing - the error log will show the app version as unknown"
+          fi
+          echo "=== DEVICE BRIDGE CHECK ==="
+          grep -rn "DevBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -5 || true
+          ACT=$(find android/app/src/main -name MainActivity.kt | head -1)
+          grep -n "mycash/device" "$ACT" || true
+          echo "=== END DEVICE BRIDGE CHECK ==="
+
       - name: Native voice dialog bridge (system speech dialog fallback)
         run: |
           if [ -d native/voice ]; then
@@ -475,6 +516,19 @@ jobs:
           ls -l android/app/proguard-rules.pro android/app/build.gradle.kts
 
       - run: flutter pub get
+      - name: Analyze and test (errors fail the build, the old lint baseline does not)
+        run: |
+          echo "=== FLUTTER ANALYZE ==="
+          # --no-fatal-infos/--no-fatal-warnings: the 49 existing lint notes stay
+          # notes; a real analyzer error still exits non-zero and stops the build.
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          echo "=== FLUTTER TEST ==="
+          if ls test/*_test.dart >/dev/null 2>&1; then
+            flutter test
+          else
+            echo "::notice::no tests found in this build"
+          fi
+
 
       - name: Install NDK
         run: |
@@ -572,6 +626,29 @@ jobs:
         env:
           ANDROID_SDK_HOME: /home/runner
 
+      - name: Remove bank SMS from the source (Play bundle reads notifications only)
+        run: |
+          if [ -f native/sms/uninstall.py ]; then
+            python3 native/sms/uninstall.py
+          else
+            echo "::error::native/sms/uninstall.py missing - refusing to build a bundle that may carry SMS permissions"
+            exit 1
+          fi
+          ACT=$(find android/app/src/main -name MainActivity.kt | head -1)
+          echo "=== SOURCE CHECK BEFORE THE BUNDLE ==="
+          echo "sms permissions left: $(grep -c 'READ_SMS\|RECEIVE_SMS' android/app/src/main/AndroidManifest.xml || true)"
+          grep -n "BIND_NOTIFICATION_LISTENER_SERVICE" android/app/src/main/AndroidManifest.xml || echo "WARN: notif service missing"
+          grep -n "mycash/bank_notif\|WidgetBridge.attach\|VoiceBridge.attach" "$ACT" || true
+          if grep -q "READ_SMS\|RECEIVE_SMS\|SmsReceiver" android/app/src/main/AndroidManifest.xml; then
+            echo "::error::SMS still in the source manifest - the bundle would request SMS access"
+            exit 1
+          fi
+          if ! grep -q "BIND_NOTIFICATION_LISTENER_SERVICE" android/app/src/main/AndroidManifest.xml; then
+            echo "::error::notification listener missing from the source manifest"
+            exit 1
+          fi
+          echo "=== END SOURCE CHECK ==="
+
       - name: Build release app bundle (Google Play, skipped without the upload key)
         run: |
           if [ "${{ steps.ks.outputs.signing }}" = "missing" ]; then
@@ -591,6 +668,26 @@ jobs:
             --build-number="${{ steps.ver.outputs.code }}"
         env:
           ANDROID_SDK_HOME: /home/runner
+
+      - name: Play bundle manifest check (notifications only, no SMS)
+        run: |
+          AAB=$(find build/app/outputs/bundle -name '*.aab' 2>/dev/null | head -1)
+          if [ -z "$AAB" ]; then
+            echo "::notice::no bundle was built in this run - bundle manifest check skipped"
+            exit 0
+          fi
+          echo "bundle: $AAB"
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > /tmp/aab-manifest.bin
+          echo "=== AAB MANIFEST CHECK ==="
+          grep -a -o -E "READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE" /tmp/aab-manifest.bin | sort | uniq -c || true
+          echo "=== END AAB MANIFEST CHECK ==="
+          if grep -a -q -E "READ_SMS|RECEIVE_SMS" /tmp/aab-manifest.bin; then
+            echo "::error::the Play bundle carries SMS permissions - it must read notifications only"
+            exit 1
+          fi
+          if ! grep -a -q "BIND_NOTIFICATION_LISTENER_SERVICE" /tmp/aab-manifest.bin; then
+            echo "::warning::the notification listener service is missing from the Play bundle"
+          fi
 
       - name: Show merged manifest (what ships in the APK)
         run: |
