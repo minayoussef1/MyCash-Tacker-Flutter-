@@ -246,6 +246,16 @@ jobs:
           ls android/app/src/main/res/xml android/app/src/main/res/layout 2>/dev/null | grep mycash_w || true
           echo "=== END WIDGET CHECK ==="
 
+      # (282) فحص الكوتلن قبل Gradle: أي import ناقص أو R.x.y مش موجود بيوقف
+      # البيلد هنا في ثانية، بدل ما يفشل بعد 7 دقايق في compileReleaseKotlin.
+      - name: Static Kotlin check (imports + R references)
+        run: |
+          if [ ! -f native/check_kotlin.py ]; then
+            echo "::error::native/check_kotlin.py missing - refusing to build without the check"
+            exit 1
+          fi
+          python3 native/check_kotlin.py android
+
       # ---- added for Play (phase 278): version numbers, upload key, R8 ----
       - name: Version numbers
         id: ver
