@@ -5,6 +5,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -693,3 +695,43 @@ jobs:
           name: mycash-mapping
           path: build/app/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
+
+      - name: Publish GitHub Release (APK, bundle, mapping)
+        if: success() && hashFiles('build/app/outputs/flutter-apk/app-release.apk') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          MAP=build/app/outputs/mapping/release/mapping.txt
+          FILES="$APK"
+          if [ -f "$AAB" ]; then FILES="$FILES $AAB"; fi
+          if [ -f "$MAP" ]; then FILES="$FILES $MAP"; fi
+          NOTES=/tmp/mycash-release-notes.md
+          {
+            echo "MyCash Tracker $TAG"
+            echo ""
+            echo "- versionName: ${{ steps.ver.outputs.name }}"
+            echo "- versionCode: ${{ steps.ver.outputs.code }}"
+            echo "- app-release.apk: install this one on the phone. Debug keystore, same signature as every earlier build, so it updates over the installed app."
+            if [ -f "$AAB" ]; then
+              echo "- app-release.aab: Google Play upload, signed with the upload key."
+            else
+              echo "- no .aab in this run: the upload key secrets are not set yet."
+            fi
+            if [ -f "$MAP" ]; then
+              echo "- mapping.txt: R8 names, needed to read crash reports."
+            fi
+            echo ""
+            echo "Built from run ${{ github.run_number }} of ${{ github.workflow }}."
+          } > "$NOTES"
+          echo "tag: $TAG"
+          echo "assets: $FILES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists - replacing its assets"
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file "$NOTES" $FILES
+          fi
+          gh release view "$TAG" --json url,tagName,assets --jq '.url, (.assets[].name)' || true
