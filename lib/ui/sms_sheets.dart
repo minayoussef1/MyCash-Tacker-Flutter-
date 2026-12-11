@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MissingPluginException, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -343,8 +344,8 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
                 children: [
                   Icon(
                       _remember
-                          ? Icons.check_box_rounded
-                          : Icons.check_box_outline_blank_rounded,
+                          ? CupertinoIcons.checkmark_square_fill
+                          : CupertinoIcons.square,
                       size: 20,
                       color: _remember ? a.acc[0] : p.mut),
                   const SizedBox(width: 8),
@@ -377,7 +378,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(_listening ? Icons.stop_rounded : Icons.mic_rounded,
+                Icon(_listening ? CupertinoIcons.stop : CupertinoIcons.mic,
                     size: 18, color: _listening ? Colors.white : p.text),
                 const SizedBox(width: 8),
                 Flexible(

@@ -1,0 +1,133 @@
+/// (269) حاسبة خانة المبلغ: بتفك تعبير زي «٤٥+٣٠+٢٠» أو «٣٤٠/٣» أو «١٢٠٠*٢».
+///
+/// القواعد اللي بنمشي عليها:
+/// - الضرب والقسمة قبل الجمع والطرح، والباقي من الشمال لليمين.
+/// - الأرقام العربية (٠-٩) والعلامة العشرية العربية (٫) والفاصلة بتتقري زي
+///   ما [parseAmount] بيقراها، فالمستخدم بيكتب بنفس الطريقة في كل حتة.
+/// - سالب في الأول مسموح (مش بنستخدمه في المبلغ بس بنحسبه صح).
+/// - أي حاجة مش سليمة بترجع null: حرف غريب، علامة في الآخر، قسمة على صفر.
+library;
+
+const String _arDigits = '٠١٢٣٤٥٦٧٨٩';
+
+/// بيوحّد التعبير لأرقام إنجليزي وعلامات حسابية واحدة.
+String normalizeExpr(String raw) {
+  final b = StringBuffer();
+  for (final ch in raw.trim().split('')) {
+    final i = _arDigits.indexOf(ch);
+    if (i >= 0) {
+      b.write(i);
+      continue;
+    }
+    if (ch == '٫' || ch == ',' || ch == '٬') {
+      b.write('.');
+      continue;
+    }
+    if (ch == '×' || ch == 'x' || ch == 'X' || ch == '·') {
+      b.write('*');
+      continue;
+    }
+    if (ch == '÷' || ch == ':') {
+      b.write('/');
+      continue;
+    }
+    if (ch == '−' || ch == '–' || ch == '—' || ch == 'ـ') {
+      b.write('-');
+      continue;
+    }
+    if (ch == ' ' || ch == '\u200f' || ch == '\u200e' || ch == '\u00a0') continue;
+    b.write(ch);
+  }
+  return b.toString();
+}
+
+/// هل النص فيه عملية حسابية؟ (بيتحكم في ظهور زرار «=»)
+bool isExpr(String raw) {
+  final s = normalizeExpr(raw);
+  if (s.isEmpty) return false;
+  for (var i = 0; i < s.length; i++) {
+    final c = s[i];
+    if (c == '+' || c == '*' || c == '/') return true;
+    if (c == '-' && i > 0) return true;
+  }
+  return false;
+}
+
+bool _isDigit(String c) => c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57;
+
+/// نتيجة التعبير، أو null لو مش سليم.
+num? evalExpr(String raw) {
+  final s = normalizeExpr(raw);
+  if (s.isEmpty) return null;
+
+  final nums = <num>[];
+  final ops = <String>[];
+  var i = 0;
+  var expectNum = true;
+
+  while (i < s.length) {
+    if (expectNum) {
+      var neg = false;
+      if (s[i] == '-') {
+        neg = true;
+        i++;
+        if (i >= s.length) return null;
+      }
+      final st = i;
+      var dots = 0;
+      while (i < s.length && (_isDigit(s[i]) || s[i] == '.')) {
+        if (s[i] == '.' && ++dots > 1) return null;
+        i++;
+      }
+      if (i == st) return null;
+      final v = num.tryParse(s.substring(st, i));
+      if (v == null) return null;
+      nums.add(neg ? -v : v);
+      expectNum = false;
+    } else {
+      final c = s[i];
+      if (c != '+' && c != '-' && c != '*' && c != '/') return null;
+      ops.add(c);
+      i++;
+      expectNum = true;
+    }
+  }
+  if (expectNum || nums.isEmpty || ops.length != nums.length - 1) return null;
+
+  // الضرب والقسمة الأول
+  final n2 = <num>[nums.first];
+  final o2 = <String>[];
+  for (var k = 0; k < ops.length; k++) {
+    final v = nums[k + 1];
+    switch (ops[k]) {
+      case '*':
+        n2[n2.length - 1] = n2.last * v;
+      case '/':
+        if (v == 0) return null;
+        n2[n2.length - 1] = n2.last / v;
+      default:
+        o2.add(ops[k]);
+        n2.add(v);
+    }
+  }
+
+  var acc = n2.first;
+  for (var k = 0; k < o2.length; k++) {
+    acc = o2[k] == '+' ? acc + n2[k + 1] : acc - n2[k + 1];
+  }
+  // بنشيل زغللة الكسور العشرية (0.30000000000000004) قبل ما تظهر للمستخدم
+  final r = (acc * 1000000).roundToDouble() / 1000000;
+  return r;
+}
+
+/// نص التعبير الناتج للخانة: عدد صحيح من غير «.0»، وكسر من غير أصفار زيادة.
+String exprText(num v) {
+  final r = (v * 1000000).roundToDouble() / 1000000;
+  if (r == r.truncateToDouble()) return '${r.toInt()}';
+  var s = r.toString();
+  if (s.contains('.')) {
+    s = s.replaceAll(RegExp(r'0+$'), '');
+    if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+  }
+  return s;
+}

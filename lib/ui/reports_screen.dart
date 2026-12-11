@@ -14,6 +14,7 @@ import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'export_sheet.dart';
+import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
@@ -91,12 +92,33 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final L = inRange(d.tx, r);
     final sm = sumsOf(L);
     String money(num v) => '${fmtNum(v.round())} $cur'.trim();
+    // (271) العملات: الأرقام فوق كلها بالعملة الأساسية، وبنقول بأي سعر
+    // اتحوّلت، ولو فيه عمليات من غير سعر بنقول إنها مش داخلة في الأرقام.
+    final fxUsed = <String>{};
+    var fxSkip = 0;
+    for (final x in L) {
+      if (x.cur.isEmpty) continue;
+      if (rateOf(d, x.cur) > 0) {
+        fxUsed.add(x.cur);
+      } else {
+        fxSkip++;
+      }
+    }
+    final fxLine = <String>[
+      if (fxUsed.isNotEmpty)
+        t('rep_fx').replaceFirst(
+            '{x}',
+            fxUsed.map((c) => '${d2a(rateOf(d, c))} $cur/$c').join(' · ')),
+      if (fxSkip > 0) t('rep_fx_skip').replaceFirst('{n}', d2a(fxSkip)),
+    ];
 
     final subTitles = {
       'cat': t('rep_cat'),
       'time': t(_mode == 'y' ? 'rep_time_m' : (_mode == 'q' ? 'rep_time_w' : 'rep_time_d')),
       'cmp': t('rep_cmp'),
       'ins': t('rep_ins'),
+      'payee': t('rep_payee'),
+      'tag': t('rep_tag'),
     };
 
     Widget body;
@@ -112,9 +134,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       body = _cmpBody(a, d, now);
     } else if (_sub == 'ins') {
       body = _insBody(a, L, cur);
+    } else if (_sub == 'payee') {
+      body = _groupBody(a, expenseByPayee(L), sm.expense, cur, t('rep_no_payee'));
+    } else if (_sub == 'tag') {
+      body = _groupBody(a, expenseByTag(L), sm.expense, cur, t('rep_no_tag'));
     } else {
       body = Column(
         children: [
+          // (268) السنة: اتجاه 12 شهر قبل الأرقام
+          if (_mode == 'y') ...[
+            _yearCard(a, d, r, cur),
+            const SizedBox(height: 12),
+          ],
           IosGroup(rows: [
             IosRow(
               icon: CupertinoIcons.arrow_up_right,
@@ -151,6 +182,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               valueColor: sm.bal >= 0 ? incText(p) : expText(p),
             ),
           ]),
+          if (fxLine.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final line in fxLine)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(line,
+                          style: TextStyle(fontSize: 11.5, color: p.mut)),
+                    ),
+                ],
+              ),
+            ),
           IosGroup(rows: [
             IosRow(
               icon: CupertinoIcons.chart_pie_fill,
@@ -176,6 +222,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               color: const Color(0xFF30B0C7),
               label: subTitles['ins']!,
               onTap: () => setState(() => _sub = 'ins'),
+            ),
+            // (268) تجميع بالمكان والتاجر أو بالوسم
+            IosRow(
+              icon: CupertinoIcons.briefcase_fill,
+              color: const Color(0xFF8E8E93),
+              label: subTitles['payee']!,
+              onTap: () => setState(() => _sub = 'payee'),
+            ),
+            IosRow(
+              icon: CupertinoIcons.tag_fill,
+              color: const Color(0xFF34C759),
+              label: subTitles['tag']!,
+              onTap: () => setState(() => _sub = 'tag'),
             ),
           ]),
         ],
@@ -360,6 +419,198 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
+  /// (268) قايمة تجميع بسيطة: اسم، مبلغ، ونسبة من المصروف الكلي.
+  Widget _groupBody(AppScope a, List<MapEntry<String, num>> ent, num total,
+      String cur, String emptyName) {
+    final t = a.tr.t;
+    final p = a.pal;
+    if (ent.isEmpty) {
+      return _Card(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(t('rep_no_exp'), style: TextStyle(color: p.mut)),
+          ),
+        ),
+      );
+    }
+    final mx = ent.first.value;
+    return _Card(
+      child: Column(
+        children: [
+          for (final e in ent)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                            e.key.isEmpty ? emptyName : e.key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: e.key.isEmpty ? p.mut : p.text)),
+                        const SizedBox(height: 5),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: Container(
+                            height: 5,
+                            width: (mx <= 0 ? 0 : 160 * (e.value / mx))
+                                .clamp(2, 160)
+                                .toDouble(),
+                            color: a.acc[0].withValues(alpha: .55),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('${fmtNum(e.value)} $cur',
+                          style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: p.text)),
+                      if (total > 0)
+                        Text('${d2a('${(e.value / total * 100).round()}')}%',
+                            style: TextStyle(fontSize: 11.5, color: p.mut)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// (268) السنة كلها: 12 شهر، دخل ومصروف جانب لجانب، والمجموع تحت.
+  Widget _yearCard(AppScope a, AppData d, ReportRange r, String cur) {
+    final t = a.tr.t;
+    final p = a.pal;
+    final year = r.s.year;
+    final tr = yearTrend(d.tx, year);
+    num mx = 1;
+    num inc = 0, exp = 0;
+    for (final m in tr) {
+      mx = math.max(mx, math.max(m.income, m.expense));
+      inc += m.income;
+      exp += m.expense;
+    }
+    const green = Color(0xFF34C759);
+    const red = Color(0xFFFF3B30);
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(t('rep_year'),
+                  style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: p.text)),
+              const Spacer(),
+              Text('$year',
+                  style: TextStyle(fontSize: 13, color: p.mut)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 118,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final m in tr)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 5,
+                                height: 4 + 84 * (m.income / mx),
+                                decoration: BoxDecoration(
+                                  color: green,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Container(
+                                width: 5,
+                                height: 4 + 84 * (m.expense / mx),
+                                decoration: BoxDecoration(
+                                  color: red,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(d2a('${m.m}'),
+                              style: TextStyle(fontSize: 9.5, color: p.mut)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                      color: green, shape: BoxShape.circle)),
+              const SizedBox(width: 5),
+              Text(t('rep_trend_in'),
+                  style: TextStyle(fontSize: 11.5, color: p.mut)),
+              const SizedBox(width: 12),
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration:
+                      const BoxDecoration(color: red, shape: BoxShape.circle)),
+              const SizedBox(width: 5),
+              Text(t('rep_trend_out'),
+                  style: TextStyle(fontSize: 11.5, color: p.mut)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text('${fmtNum(inc)} $cur',
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: green)),
+              const Spacer(),
+              Text('${fmtNum(exp)} $cur',
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: red)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---------- صافي الثروة ----------
   Widget _netWorth(AppScope a, AppData d, DateTime now) {
     final t = a.tr.t;
@@ -397,8 +648,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final t = a.tr.t;
     final p = a.pal;
     if (d.tx.isEmpty) {
+      // (276) حالة فاضية حقيقية بدل سطر رمادي في كارت فاضي
       return _Card(
-        child: Center(child: Text(t('rep_no_data'), style: TextStyle(color: p.mut))),
+        child: EmptyState(
+          a: a,
+          icon: CupertinoIcons.chart_bar,
+          title: t('rep_no_data'),
+          sub: t('rep_no_data_sub'),
+        ),
       );
     }
     final data = monthCompare(d, now);

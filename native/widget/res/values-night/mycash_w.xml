@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mycash_w_bg">#F21C1C1E</color>
+    <color name="mycash_w_pill">#1FFFFFFF</color>
+    <color name="mycash_w_text">#F5F5F7</color>
+    <color name="mycash_w_mut">#9A9AA0</color>
+    <color name="mycash_w_pos">#34C759</color>
+    <color name="mycash_w_neg">#FF453A</color>
+</resources>

@@ -17,16 +17,14 @@ import shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 MANIFEST = 'android/app/src/main/AndroidManifest.xml'
 
-ACTIVITY_BODY = '''    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycash/bank_sms")
+SMS_BLOCK = '''        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycash/bank_sms")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "available" -> result.success(SmsBridge.canRead(this))
                     "request" -> {
                         if (android.os.Build.VERSION.SDK_INT >= 23) {
                             requestPermissions(
-                                arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS),
+                                arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_SMS),
                                 4711
                             )
                         }
@@ -39,14 +37,14 @@ ACTIVITY_BODY = '''    override fun configureFlutterEngine(flutterEngine: Flutte
                     else -> result.notImplemented()
                 }
             }
-    }
 '''
 
-ACTIVITY_IMPORTS = (
-    'import io.flutter.embedding.engine.FlutterEngine\n'
-    'import io.flutter.plugin.common.MethodChannel\n'
-    'import android.Manifest\n'
-)
+# (282) البلوك بيستخدم android.Manifest بالاسم الكامل، فمش محتاج import خالص —
+# وده مقصود عشان نفس نوع الفشل ما يتكررش لو الـimports اتخطتت.
+ACTIVITY_IMPORTS = [
+    'io.flutter.embedding.engine.FlutterEngine',
+    'io.flutter.plugin.common.MethodChannel',
+]
 
 SMS_PERMS = (
     '<uses-permission android:name="android.permission.READ_SMS"/>'
@@ -74,6 +72,40 @@ def patch_manifest():
         s = re.sub(r'(<application\b[^>]*>)', lambda m: m.group(1) + SMS_RECEIVER, s, count=1)
         print('manifest: sms receiver added')
     open(MANIFEST, 'w', encoding='utf-8').write(s)
+
+
+def ensure_imports(t, names):
+    """كل اسم في القايمة لازم يبقى متعمله import قبل الكلاس، من غير تكرار.
+
+    (282) الفشل اللي حصل: الأ installer بتاع الرسائل كان بيضيف الـimports بتاعته
+    كلها جوه شرط "لو FlutterEngine مش موجود". جسر الإشعارات بيشتغل قبله وبيضيف
+    FlutterEngine، فالشرط بيبقى غلط والـimports كلها بتتخطى — بما فيها
+    android.Manifest — والبلوك بيفضل بيستخدم Manifest من غير import.
+    دلوقتي كل import بيتحقق لوحده، وكل بلوك بيضمن احتياجاته.
+    """
+    for n in names:
+        if re.search(r'^\s*import\s+' + re.escape(n) + r'\s*$', t, re.M):
+            continue
+        line = 'import ' + n + '\n'
+        m = re.search(r'^import [^\n]*\n', t, re.M)
+        if m:
+            t = t[:m.start()] + line + t[m.start():]
+        else:
+            t = re.sub(r'(^package[^\n]*\n)', lambda mm: mm.group(1) + '\n' + line,
+                       t, count=1, flags=re.M)
+        print('activity: import added ->', n)
+    return t
+
+
+def check_imports(t, names):
+    """بيتأكد إن اللي اتكتب فعلًا فيه الـimports اللي البلوك محتاجها."""
+    bad = [n for n in names
+           if not re.search(r'^\s*import\s+' + re.escape(n) + r'\s*$', t, re.M)]
+    for n in bad:
+        print('ERROR: MainActivity is missing import', n)
+    if not bad:
+        print('activity: imports ok ->', ', '.join(names))
+    return not bad
 
 
 def find_activity():
@@ -105,28 +137,45 @@ def copy_sources(pkg, out_dir):
 def patch_activity(path):
     t = open(path, encoding='utf-8').read()
     t = t.replace('FlutterActivity', 'FlutterFragmentActivity')
+    # (279) flutter create بيطلّع الكلاس من غير أقواس: class MainActivity : FlutterActivity()
+    # لازم نضيف القوسين الأول، وإلا مفيش مكان نضيف فيه الكود.
+    mm0 = re.search(r'class\s+MainActivity\s*(?::|extends)\s*[\w.]+\s*\(\s*\)', t)
+    if mm0:
+        rest = t[mm0.end():].lstrip()
+        if not rest.startswith('{'):
+            t = t[:mm0.end()] + ' {\n}\n' + t[mm0.end():]
+
+
     if 'mycash/bank_sms' in t:
         print('activity: channel already registered')
+        t = ensure_imports(t, ACTIVITY_IMPORTS)
+        check_imports(t, ACTIVITY_IMPORTS)
         open(path, 'w', encoding='utf-8').write(t)
         return
-    if 'import io.flutter.embedding.engine.FlutterEngine' not in t:
-        anchor = 'import io.flutter.embedding.android.FlutterFragmentActivity'
-        if anchor in t:
-            t = t.replace(anchor, anchor + '\n' + ACTIVITY_IMPORTS.rstrip('\n'), 1)
-        else:
-            t = re.sub(r'(^package[^\n]*\n)', r'\1\n' + ACTIVITY_IMPORTS,
-                       t, count=1, flags=re.M)
-    m = re.search(r'class\s+MainActivity\s*(?::|extends)\s*FlutterFragmentActivity\s*\(\s*\)\s*\{', t)
+    t = ensure_imports(t, ACTIVITY_IMPORTS)
+
+    m = re.search(
+        r'configureFlutterEngine\s*\(\s*flutterEngine\s*:\s*[\w.]*FlutterEngine\s*\)[^{]*\{', t)
     if m:
-        t = t[:m.end()] + '\n' + ACTIVITY_BODY + t[m.end():]
-        print('activity: channel registered')
+        sup = re.search(r'super\.configureFlutterEngine\([^)]*\)', t[m.end():])
+        at = m.end() + (sup.end() if sup else 0)
+        t = t[:at] + '\n' + SMS_BLOCK + t[at:]
+        print('activity: sms channel attached to existing configureFlutterEngine')
     else:
-        i = t.rstrip().rfind('}')
-        if i < 0:
-            print('WARN: could not patch MainActivity, native sms disabled')
-            return
-        t = t[:i] + '\n' + ACTIVITY_BODY + t[i:]
-        print('activity: channel appended (fallback)')
+        body = ('    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {\n'
+                '        super.configureFlutterEngine(flutterEngine)\n' + SMS_BLOCK + '    }\n')
+        mm = re.search(r'class\s+MainActivity\s*(?::|extends)\s*\w+\s*\(\s*\)\s*\{', t)
+        if mm:
+            t = t[:mm.end()] + '\n' + body + t[mm.end():]
+            print('activity: configureFlutterEngine added')
+        else:
+            i = t.rstrip().rfind('}')
+            if i < 0:
+                print('WARN: could not patch MainActivity, native sms disabled')
+                return
+            t = t[:i] + '\n' + body + t[i:]
+            print('activity: configureFlutterEngine appended (fallback)')
+    check_imports(t, ACTIVITY_IMPORTS)
     open(path, 'w', encoding='utf-8').write(t)
 
 
@@ -138,6 +187,9 @@ def light_splash():
     - launch_background.xml تدرّج فاتح #FAFAFD إلى #D4D6DF مع اللوجو في النص (أقدم من 12)
     أي مشكلة بيطبع تحذير ويكمّل، والبناء ما بيقفش.
     """
+    if os.environ.get('MYCASH_LIGHT_SPLASH', '0') != '1':
+        print('light splash: skipped (MYCASH_LIGHT_SPLASH != 1)')
+        return
     try:
         R = 'android/app/src/main/res'
         cp = R + '/values/colors.xml'

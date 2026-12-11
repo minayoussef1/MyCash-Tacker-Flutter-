@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/notif/capture_cat.dart';
+import '../core/notif/capture_dup.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -25,6 +27,18 @@ class SmsHomeBanner extends ConsumerWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final cur = d.settings.cur;
     final first = items.first;
+
+    final firstTx = first.kind == 'tx' ? first.tx! : null;
+    final dup = firstTx == null
+        ? false
+        : CaptureDup.inLedger(d.tx,
+            amount: firstTx.total, isIn: firstTx.isIn, when: firstTx.when);
+    final guessCat = firstTx == null ? null : CaptureCat.guess(d.tx, firstTx);
+    final who = firstTx == null
+        ? ''
+        : ((firstTx.party ?? '').isNotEmpty
+            ? firstTx.party!
+            : ((firstTx.terminal ?? '').isNotEmpty ? firstTx.terminal! : ''));
 
     String head;
     String sub;
@@ -75,11 +89,71 @@ class SmsHomeBanner extends ConsumerWidget {
           const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.only(left: 44, right: 4),
-            child: Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+                if (who.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(who,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600, color: p.text)),
+                ],
+                if (dup) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF2B01E).withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(t('cap_dup'),
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFB07A00))),
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    final n = ref.read(appProvider.notifier);
+                    if (first.kind == 'bill') {
+                      showSmsBill(context, first);
+                      return;
+                    }
+                    // تأكيد بضغطة واحدة بس لما نعرف البند من تاريخ المستخدم.
+                    // غير كده بيفتح المراجعة بدل ما نخترع بند.
+                    if (guessCat != null && !dup) {
+                      n.smsCommit(first.tx!.id, cat: guessCat);
+                      return;
+                    }
+                    showSmsReview(context, first.tx!);
+                  },
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: dup ? p.inp : a.acc[0],
+                      borderRadius: BorderRadius.circular(13),
+                      border: dup ? Border.all(color: p.line) : null,
+                    ),
+                    child: Text(t('confirm'),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: dup ? p.text : Colors.white)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: GestureDetector(
                   onTap: () => first.kind == 'bill'
@@ -89,30 +163,14 @@ class SmsHomeBanner extends ConsumerWidget {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: a.acc[0],
+                      color: dup ? a.acc[0] : p.inp,
                       borderRadius: BorderRadius.circular(13),
+                      border: dup ? null : Border.all(color: p.line),
                     ),
-                    child: Text(t('sms_yes'),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, color: Colors.white)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () =>
-                      ref.read(appProvider.notifier).smsDismiss(first.pid),
-                  child: Container(
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: p.inp,
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: p.line),
-                    ),
-                    child: Text(t('sms_skip'),
-                        style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                    child: Text(t('edit'),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: dup ? Colors.white : p.text)),
                   ),
                 ),
               ),

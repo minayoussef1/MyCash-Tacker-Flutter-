@@ -1,6 +1,7 @@
 import 'commit_pages.dart';
 import 'row_flash.dart';
 import 'row_drop.dart';
+import 'backup_nudge.dart';
 import 'sms_home_banner.dart';
 import 'stack_carousel.dart';
 import 'dart:math' as math;
@@ -287,6 +288,8 @@ class HomeScreen extends ConsumerWidget {
     // (246) ودجات الرئيسية الاختيارية — مقفولة افتراضيًا، وكل واحد بيرجع مكانه القديم
     final hw = HomeWidgets.from(d.rest);
     final smsBanner = hw.sms ? const SmsHomeBanner() : null;
+    // (280) عرض نسخة احتياطية مرة واحدة لما الدفتر يكبر (مش بيمنع أي حاجة)
+    const bakNudge = BackupNudge();
     final dailyQ = hw.daily ? const _DailyQCard() : null;
     final subsAlert = hw.subs ? const SubsAlert() : null;
 
@@ -337,6 +340,22 @@ class HomeScreen extends ConsumerWidget {
             ),
     );
 
+    // (276) البلوكات بتتبني كسولة واحدة واحدة مع السكرول، مش القايمة كلها مرة واحدة
+    final blocks = _blocks(
+          previewStyle ?? HomeStyle.of(d.rest['homeStyle']),
+          header: header,
+          hero: hero,
+          quietHero: quietHero,
+          dashTiles: dashTiles,
+          smsBanner: smsBanner,
+          bakNudge: bakNudge,
+          dailyQ: dailyQ,
+          subsAlert: subsAlert,
+          decks: decks,
+          rows: rowsBlock,
+          ops: opsBlock,
+    );
+
     return CustomScrollView(
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
@@ -344,24 +363,16 @@ class HomeScreen extends ConsumerWidget {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, dockBottomPad(context)),
           sliver: SliverList(
-            delegate: SliverChildListDelegate(staggerList([
-        ..._blocks(
-          previewStyle ?? HomeStyle.of(d.rest['homeStyle']),
-          header: header,
-          hero: hero,
-          quietHero: quietHero,
-          dashTiles: dashTiles,
-          smsBanner: smsBanner,
-          dailyQ: dailyQ,
-          subsAlert: subsAlert,
-          decks: decks,
-          rows: rowsBlock,
-          ops: opsBlock,
-        ),
-            ]))),
+            delegate: SliverChildBuilderDelegate(
+              (c, i) => i < 8
+                  ? FadeSlideIn(index: i, child: blocks[i])
+                  : blocks[i],
+              childCount: blocks.length,
+            ),
           ),
-        ],
-      );
+        ),
+      ],
+    );
   }
 
   /// (242) تجميع جسم الرئيسية من البلوكات المشتركة حسب الشكل المختار.
@@ -377,6 +388,7 @@ class HomeScreen extends ConsumerWidget {
     required Widget quietHero,
     required Widget dashTiles,
     Widget? smsBanner,
+    Widget? bakNudge,
     Widget? dailyQ,
     Widget? subsAlert,
     required Widget decks,
@@ -392,6 +404,7 @@ class HomeScreen extends ConsumerWidget {
           quietHero,
           const SizedBox(height: 8),
           if (smsBanner != null) smsBanner,
+          if (bakNudge != null) bakNudge,
           if (dailyQ != null) dailyQ,
           decks,
           const SizedBox(height: 4),
@@ -407,6 +420,7 @@ class HomeScreen extends ConsumerWidget {
           dashTiles,
           const SizedBox(height: 8),
           if (smsBanner != null) smsBanner,
+          if (bakNudge != null) bakNudge,
           if (dailyQ != null) dailyQ,
           decks,
           const SizedBox(height: 4),
@@ -421,6 +435,7 @@ class HomeScreen extends ConsumerWidget {
           hero,
           const SizedBox(height: 8),
           if (smsBanner != null) smsBanner,
+          if (bakNudge != null) bakNudge,
           if (dailyQ != null) dailyQ,
           decks,
           const SizedBox(height: 4),
@@ -768,29 +783,22 @@ class _UndoButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final a = AppScope.of(context);
-    final t = a.tr.t;
-    final d = ref.watch(appProvider);
-    if (d.tx.isEmpty) return const SizedBox.shrink();
+    // (276) بنسمع «فاضي ولا لأ» بس — مش بنعمل reduce على كل العمليات في الـ build
+    final empty = ref.watch(appProvider.select((d) => d.tx.isEmpty));
+    if (empty) return const SizedBox.shrink();
     return RoundBtn(
       size: 48,
       onTap: () {
-        final last = d.tx.reduce((x, y) => y.t >= x.t ? y : x);
+        // (275) الزر ده بقى «تراجع» عن آخر حاجة اتعملت من الستاك (حذف عملية،
+        // محفظة، بند، استرجاع...) — مش بس حذف آخر عملية بـ snackbar ٤ ثواني.
+        // ولو الستاك فاضي، بيمسح آخر عملية زي الأول وبيحطها في الستاك.
         final n = ref.read(appProvider.notifier);
-        n.deleteTx(last.id);
-        // التراجع الوحيد اللي فاضل SnackBar عشان محتاج زرار إجراء جواه — بنفس شكل الكبسولة
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.fromLTRB(40, 0, 40, dockBottomPad(context)),
-          shape: const StadiumBorder(),
-          backgroundColor: const Color(0xF21C1C1E),
-          content: Text(t('undo_done'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-          action: SnackBarAction(
-              label: t('undo_redo'),
-              textColor: const Color(0xFF64D2FF),
-              onPressed: () => n.addTx(last)),
-        ));
+        if (undoEntry.value != null) {
+          n.undoLast();
+          return;
+        }
+        // (276) البحث عن الأحدث بقى في الـ notifier، مش في الـ build
+        n.deleteNewestTx();
       },
       child: PngIcon('undo', size: 24, color: a.pal.text),
     );

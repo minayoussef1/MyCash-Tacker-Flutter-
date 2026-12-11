@@ -39,13 +39,70 @@ List<Tx> inRange(List<Tx> tx, ReportRange r) => [
         if (t.date.compareTo(r.si) >= 0 && t.date.compareTo(r.ei) <= 0) t
     ];
 
-/// المصروفات حسب البند (الأكبر أولاً)
+/// المصروفات حسب البند (الأكبر أولاً).
+/// (268) العملية المقسومة بتتحسب بأجزائها: كل جزء على بنده.
 List<MapEntry<String, num>> expenseByCat(List<Tx> l) {
   final m = <String, num>{};
   for (final t in l) {
-    if (t.type == 'expense') m[t.cat] = (m[t.cat] ?? 0) + t.amt;
+    if (t.type != 'expense') continue;
+    // (271) لو العملية بعملة غير الأساسية بنحوّل أجزاءها بنفس نسبة العملية
+    final k = t.amt == 0 ? 1 : t.base / t.amt;
+    for (final (cat, amt) in t.splitCats) {
+      m[cat] = (m[cat] ?? 0) + amt * k;
+    }
   }
   return m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+}
+
+/// (268) المصروف حسب التاجر/المحل. اللي مالوش تاجر بيتجمع في سطر واحد فاضي.
+List<MapEntry<String, num>> expenseByPayee(List<Tx> l) {
+  final m = <String, num>{};
+  for (final t in l) {
+    if (t.type != 'expense') continue;
+    final k = t.payee.trim();
+    m[k] = (m[k] ?? 0) + t.base;
+  }
+  final e = m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  return e;
+}
+
+/// (268) المصروف حسب الوسم. العملية اللي عليها وسوم بتتحسب في كل وسم منها.
+List<MapEntry<String, num>> expenseByTag(List<Tx> l) {
+  final m = <String, num>{};
+  for (final t in l) {
+    if (t.type != 'expense') continue;
+    for (final g in t.tags) {
+      final k = g.trim();
+      if (k.isEmpty) continue;
+      m[k] = (m[k] ?? 0) + t.base;
+    }
+  }
+  return m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+}
+
+/// (268) شهر في اتجاه السنة: دخل ومصروف.
+class MonthTrend {
+  final int m;
+  final num income, expense;
+  const MonthTrend(this.m, this.income, this.expense);
+  num get net => income - expense;
+}
+
+/// (268) اتجاه 12 شهر لسنة كاملة، من الشهر 1 لـ12.
+List<MonthTrend> yearTrend(List<Tx> l, int year) {
+  final inc = List<num>.filled(12, 0), exp = List<num>.filled(12, 0);
+  for (final t in l) {
+    if (t.date.length < 7) continue;
+    if (int.tryParse(t.date.substring(0, 4)) != year) continue;
+    final m = (int.tryParse(t.date.substring(5, 7)) ?? 0) - 1;
+    if (m < 0 || m > 11) continue;
+    if (t.type == 'income' || t.type == 'repay') {
+      inc[m] += t.base;
+    } else if (t.type == 'expense') {
+      exp[m] += t.base;
+    }
+  }
+  return [for (var i = 0; i < 12; i++) MonthTrend(i + 1, inc[i], exp[i])];
 }
 
 class Bar {
@@ -70,7 +127,7 @@ List<Bar> expenseBars(String mode, ReportRange r, List<Tx> l) {
     final b = [for (var i = 0; i < 12; i++) Bar('${i + 1}', 0)];
     for (final t in ex) {
       final m = (int.tryParse(t.date.length >= 7 ? t.date.substring(5, 7) : '') ?? 1) - 1;
-      if (m >= 0 && m < 12) b[m].v += t.amt;
+      if (m >= 0 && m < 12) b[m].v += t.base;
     }
     return b;
   }
@@ -79,7 +136,7 @@ List<Bar> expenseBars(String mode, ReportRange r, List<Tx> l) {
     final b = [for (var i = 0; i < n; i++) Bar('${i + 1}', 0)];
     for (final t in ex) {
       final k = ((_dn(t.date) - base) / 7).floor();
-      if (k >= 0 && k < n) b[k].v += t.amt;
+      if (k >= 0 && k < n) b[k].v += t.base;
     }
     return b;
   }
@@ -87,7 +144,7 @@ List<Bar> expenseBars(String mode, ReportRange r, List<Tx> l) {
   final b = [for (var i = 0; i < n; i++) Bar('${i + 1}', 0)];
   for (final t in ex) {
     final k = _dn(t.date) - base;
-    if (k >= 0 && k < n) b[k].v += t.amt;
+    if (k >= 0 && k < n) b[k].v += t.base;
   }
   return b;
 }
@@ -109,9 +166,9 @@ List<(int, num)> netWorthPoints(AppData d, DateTime now) {
     for (final t in d.tx) {
       if (t.date.isEmpty || t.date.compareTo(es) > 0 || t.type == 'transfer') continue;
       if (t.type == 'income' || t.type == 'repay') {
-        v += t.amt;
+        v += t.base;
       } else if (t.type == 'expense' || t.type == 'loan' || t.type == 'payback' || t.type == 'borrow') {
-        v -= t.amt;
+        v -= t.base;
       }
     }
     out.add((end.month, opens + v));
@@ -153,7 +210,7 @@ List<InsightItem> topItems(List<Tx> l) {
     if (t.type != 'expense') continue;
     final k = t.note.trim().isNotEmpty ? t.note.trim() : t.cat;
     final e = g[k] ?? (0, 0);
-    g[k] = (e.$1 + 1, e.$2 + t.amt);
+    g[k] = (e.$1 + 1, e.$2 + t.base);
   }
   final out = [for (final e in g.entries) InsightItem(e.key, e.value.$1, e.value.$2)]
     ..sort((a, b) => b.v.compareTo(a.v));

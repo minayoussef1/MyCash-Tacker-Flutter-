@@ -64,7 +64,7 @@ class MonthReportSheet extends ConsumerWidget {
 
     final by = <String, num>{};
     for (final x in L) {
-      if (x.type == 'expense') by[x.cat] = (by[x.cat] ?? 0) + x.amt;
+      if (x.type == 'expense') by[x.cat] = (by[x.cat] ?? 0) + x.base;
     }
     String topCat = '';
     num topVal = 0;

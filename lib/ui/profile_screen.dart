@@ -40,7 +40,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
     // الإحصائيات من الداتا الحقيقية
     final totalExp = d.tx
         .where((x) => x.type == 'expense')
-        .fold<num>(0, (v, x) => v + x.amt);
+        .fold<num>(0, (v, x) => v + x.base); // (271) الأساسية
     final avgMonth = months == 0 ? totalExp : totalExp / months;
 
     // التحليل الشخصي
@@ -385,14 +385,14 @@ List<_Insight> _insights(AppData d, String lang) {
   final prevTx = within(prevP);
 
   num expOf(Iterable<Tx> l) =>
-      l.where((t) => t.type == 'expense').fold<num>(0, (v, t) => v + t.amt);
+      l.where((t) => t.type == 'expense').fold<num>(0, (v, t) => v + t.base);
   num incOf(Iterable<Tx> l) =>
-      l.where((t) => t.type == 'income').fold<num>(0, (v, t) => v + t.amt);
+      l.where((t) => t.type == 'income').fold<num>(0, (v, t) => v + t.base);
   Map<String, num> byCat(Iterable<Tx> l) {
     final m = <String, num>{};
     for (final t in l) {
       if (t.type == 'expense' && t.cat.isNotEmpty) {
-        m[t.cat] = (m[t.cat] ?? 0) + t.amt;
+        m[t.cat] = (m[t.cat] ?? 0) + t.base;
       }
     }
     return m;

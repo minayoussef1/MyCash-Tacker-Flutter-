@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,7 +6,9 @@ import '../core/models/cats.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/theme/tokens.dart';
 import 'kit.dart';
+import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
 import 'stack_menu.dart';
@@ -45,13 +48,13 @@ class VoiceMemoryScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(word, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.text)),
+                    Text(word, style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text)),
                     Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut)),
                   ],
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.close_rounded, size: 20, color: p.mut),
+                icon: Icon(CupertinoIcons.xmark, size: 20, color: p.mut),
                 onPressed: onDel,
               ),
             ],
@@ -79,7 +82,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(t('vm_auto'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.text)),
+                          Text(t('vm_auto'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text)),
                           Text(t('vm_auto_sub'), style: TextStyle(fontSize: 12.5, color: p.mut)),
                         ],
                       ),
@@ -88,12 +91,16 @@ class VoiceMemoryScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: Sp.x14),
               if (empty)
+                // (276) الحالة الفاضية الموحّدة (المكوّن موجود ومستعمل في ٥ شاشات)
                 Padding(
-                  padding: const EdgeInsets.all(30),
-                  child: Text(t('vm_empty'),
-                      textAlign: TextAlign.center, style: TextStyle(color: p.mut, height: 1.7)),
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: EmptyState(
+                    a: a,
+                    icon: CupertinoIcons.wand_stars,
+                    title: t('vm_empty'),
+                  ),
                 ),
               if (vl.isNotEmpty) ...[
                 Padding(
@@ -116,7 +123,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: Sp.x14),
               ],
               if (vw.isNotEmpty) ...[
                 Padding(
@@ -135,7 +142,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: Sp.x14),
               ],
               if (!empty)
                 GestureDetector(
@@ -157,7 +164,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                     height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(Rd.xl),
                       border: Border.all(color: Sem.exp),
                     ),
                     child: Text('🗑 ${t('vm_clear')}',

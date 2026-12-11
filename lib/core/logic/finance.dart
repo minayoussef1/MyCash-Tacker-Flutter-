@@ -33,32 +33,90 @@ int daysLeftIn(Period p, DateTime now) {
   return v < 1 ? 1 : v;
 }
 
+/// (271) العملات: المحفظة ممكن تبقى بعملة غير الأساسية.
+/// العملة الفاضية = العملة الأساسية في الإعدادات (جنيه افتراضيًا).
+/// الأسعار محفوظة في rest['rates'] كـ {كود العملة: كام جنيه للوحدة}.
+Map<String, num> ratesOf(AppData d) {
+  final r = d.rest['rates'];
+  if (r is! Map) return const {};
+  final out = <String, num>{};
+  r.forEach((k, v) {
+    final n = v is num ? v : num.tryParse('$v');
+    if (n != null && n > 0) out['$k'] = n;
+  });
+  return out;
+}
+
+/// سعر العملة بالعملة الأساسية. 1 للأساسية، و0 لو مفيش سعر متسجل.
+num rateOf(AppData d, String cur) =>
+    cur.isEmpty ? 1 : (ratesOf(d)[cur] ?? 0);
+
+String walletCurOf(AppData d, String? id) {
+  if (id == null || id.isEmpty) return '';
+  for (final w in d.wallets) {
+    if (w.id == id) return w.cur;
+  }
+  return '';
+}
+
+/// العملات الأجنبية المستخدمة في المحافظ، مرتّبة.
+List<String> foreignCurs(AppData d) {
+  final s = <String>{for (final w in d.wallets) if (w.cur.isNotEmpty) w.cur};
+  final l = s.toList()..sort();
+  return l;
+}
+
+/// عمليات مش داخلة في الإجمالي لأن عملتها مالهاش سعر متسجل.
+int unconvertedCount(Iterable<Tx> list) {
+  var n = 0;
+  for (final t in list) {
+    if (t.cur.isNotEmpty && t.amtBase == null) n++;
+  }
+  return n;
+}
+
+/// أرصدة المحافظ الأجنبية بعملاتها: {'USD': 120}.
+Map<String, num> foreignBalances(AppData d) {
+  final first = d.wallets.isEmpty ? '' : d.wallets.first.id;
+  final m = <String, num>{};
+  for (final w in d.wallets) {
+    if (w.cur.isEmpty) continue;
+    m[w.cur] = (m[w.cur] ?? 0) + walletBalance(w, d.tx, first);
+  }
+  return m;
+}
+
 class Sums {
   num income = 0, expense = 0, loan = 0, repay = 0;
   num borrow = 0, payback = 0, save = 0, unsave = 0;
   num get bal => income + repay + borrow + unsave - expense - loan - payback - save;
 }
 
+/// (271) المجاميع بالعملة الأساسية: العملية الأجنبية بتتحسب بقيمتها الأساسية
+/// (المبلغ × السعر وقت التسجيل)، ولو مفيش سعر ليها بتتساب برة المجموع خالص
+/// بدل ما تتجمع على الجنيه بالغلط.
 Sums sumsOf(Iterable<Tx> list) {
   final r = Sums();
   for (final t in list) {
+    if (t.cur.isNotEmpty && t.amtBase == null) continue;
+    final v = t.base;
     switch (t.type) {
       case 'income':
-        r.income += t.amt;
+        r.income += v;
       case 'expense':
-        r.expense += t.amt;
+        r.expense += v;
       case 'loan':
-        r.loan += t.amt;
+        r.loan += v;
       case 'repay':
-        r.repay += t.amt;
+        r.repay += v;
       case 'borrow':
-        r.borrow += t.amt;
+        r.borrow += v;
       case 'payback':
-        r.payback += t.amt;
+        r.payback += v;
       case 'save':
-        r.save += t.amt;
+        r.save += v;
       case 'unsave':
-        r.unsave += t.amt;
+        r.unsave += v;
     }
   }
   return r;
@@ -78,10 +136,22 @@ num walletBalance(Wallet w, List<Tx> tx, String firstId) {
 }
 
 /// لو مفيش محافظ: رصيد الشهر الحالي. لو فيه: مجموع أرصدة المحافظ.
+/// (271) الإجمالي بالعملة الأساسية: المحفظة الأجنبية بتتحوّل بسعرها الحالي،
+/// واللي مالهاش سعر بتتساب برة الرقم (وبتتعرض لوحدها في foreignBalances).
 num totalBalance(AppData d, Sums period) {
   if (d.wallets.isEmpty) return period.bal;
   final first = d.wallets.first.id;
-  return d.wallets.fold<num>(0, (a, w) => a + walletBalance(w, d.tx, first));
+  num v = 0;
+  for (final w in d.wallets) {
+    final b = walletBalance(w, d.tx, first);
+    if (w.cur.isEmpty) {
+      v += b;
+    } else {
+      final r = rateOf(d, w.cur);
+      if (r > 0) v += b * r;
+    }
+  }
+  return v;
 }
 
 /// تقدير مبسط للسلف المستحقة: سلف - استرداد (الربط بكل سلفة على حدة في مرحلة الديون).

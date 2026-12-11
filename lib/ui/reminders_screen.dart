@@ -127,7 +127,7 @@ class _BellSheet extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, size: 18, color: p.mut),
+                    icon: Icon(CupertinoIcons.xmark, size: 18, color: p.mut),
                     onPressed: () {
                       final cur = d.rest['remDone'];
                       final m = cur is Map ? Map<String, dynamic>.from(cur) : <String, dynamic>{};

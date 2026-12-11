@@ -61,8 +61,8 @@ num goalSaved(Goal g, List<Tx> tx) {
   num s = 0;
   for (final t in tx) {
     if (t.goal != g.id) continue;
-    if (t.type == 'save') s += t.amt;
-    if (t.type == 'unsave') s -= t.amt;
+    if (t.type == 'save') s += t.base; // (271) الأساسية
+    if (t.type == 'unsave') s -= t.base;
   }
   return s;
 }

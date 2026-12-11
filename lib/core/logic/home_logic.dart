@@ -27,8 +27,10 @@ Forecast forecast(AppData d, Period p, List<Tx> L, int left, num hero, DateTime 
       if (t.type == 'expense' && t.bill == null && t.extra['rec'] == null && t.extra['sub'] == null) t
   ];
   if (varTx.length < 3 || el < 2) return const Forecast('need');
-  final varSo = varTx.fold<num>(0, (a, t) => a + t.amt);
-  final todaySp = varTx.where((t) => t.date == td).fold<num>(0, (a, t) => a + t.amt);
+  // (271) كل الأرقام بالعملة الأساسية
+  final varSo = varTx.fold<num>(0, (a, t) => a + t.base);
+  final todaySp =
+      varTx.where((t) => t.date == td).fold<num>(0, (a, t) => a + t.base);
   final avg = varSo / el;
   final plan = PlanData.from(d.rest);
   final c = CommitData.from(d.rest);
@@ -71,10 +73,10 @@ WeekSummary? weekSummary(List<Tx> all, DateTime now) {
   for (final t in all) {
     if (t.type != 'expense') continue;
     if (t.date.compareTo(a0) >= 0 && t.date.compareTo(td) <= 0) {
-      cur += t.amt;
-      by[t.cat] = (by[t.cat] ?? 0) + t.amt;
+      cur += t.base;
+      by[t.cat] = (by[t.cat] ?? 0) + t.base;
     } else if (t.date.compareTo(b0) >= 0 && t.date.compareTo(b1) <= 0) {
-      prev += t.amt;
+      prev += t.base;
     }
   }
   String? top;
@@ -113,7 +115,7 @@ Tip getTip({
   final plan = PlanData.from(d.rest);
   final spentBy = <String, num>{};
   for (final x in L) {
-    if (x.type == 'expense') spentBy[x.cat] = (spentBy[x.cat] ?? 0) + x.amt;
+    if (x.type == 'expense') spentBy[x.cat] = (spentBy[x.cat] ?? 0) + x.base;
   }
   final ov = [for (final e in plan.budgets.entries) if ((spentBy[e.key] ?? 0) > e.value) e.key];
   if (ov.isNotEmpty) return Tip('🚧', t('tip_budget').replaceFirst('{c}', ov.map((k) => catLabel(k, tr.lang)).join(', ')));

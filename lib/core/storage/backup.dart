@@ -10,6 +10,22 @@ import '../models/models.dart';
 import '../util/format.dart';
 import 'xlsx.dart';
 
+/// نتيجة قراءة ملف استيراد: بنفرّق بين الأنواع عشان الرسالة تبقى واضحة،
+/// ومفيش حالة واحدة عامة "مش قادر أقرا".
+enum ImportKind { ok, empty, wrongType, corrupt }
+
+class ImportResult {
+  final ImportKind kind;
+  final AppData? data;
+
+  /// ملف من إصدار أقدم (مفيهوش الإعدادات أو rest) — بيتقرا عادي، بس بنقول.
+  final bool older;
+
+  const ImportResult(this.kind, {this.data, this.older = false});
+
+  bool get ok => kind == ImportKind.ok && data != null;
+}
+
 /// نسخ احتياطي واستيراد: JSON بنفس شكل النسخة القديمة + Excel + نسخ تلقائي جوه التطبيق.
 class Backup {
   static String exportJson(AppData d) => jsonEncode(d.toJson());
@@ -28,6 +44,34 @@ class Backup {
       }
     } catch (_) {}
     return null;
+  }
+
+  /// قراءة ملف استيراد بنتيجة مفصّلة: فاضي / نوع غلط / تالف / تمام.
+  /// ما بتلمسش أي بيانات موجودة — القراءة بس.
+  static ImportResult readText(String text) {
+    final s = text.trim();
+    if (s.isEmpty) return const ImportResult(ImportKind.empty);
+    dynamic j;
+    try {
+      j = jsonDecode(s);
+    } catch (_) {
+      return const ImportResult(ImportKind.corrupt);
+    }
+    if (j is! Map || j['tx'] is! List) {
+      return const ImportResult(ImportKind.wrongType);
+    }
+    final m = Map<String, dynamic>.from(j);
+    final older = m['rest'] is! Map || m['settings'] is! Map;
+    m.remove('photos');
+    m.remove('gid');
+    m.remove('drive');
+    m.remove('files');
+    try {
+      final d = AppData.fromJson(m);
+      return ImportResult(ImportKind.ok, data: d, older: older);
+    } catch (_) {
+      return const ImportResult(ImportKind.corrupt);
+    }
   }
 
   /// نسخة كاملة فيها المرفقات (صور وصوت) مكتوبة base64 جوه الـ JSON.

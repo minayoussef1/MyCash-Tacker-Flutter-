@@ -1,7 +1,7 @@
 name: mycash
 description: My Cash Tracker
 publish_to: "none"
-version: 1.0.0+1
+version: 1.1.0+282
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -50,6 +50,11 @@ dependencies:
   # من غير ما ترمي. مش بنلمس بلوك shaders في pubspec: الباكدج بتعلن شيدرزها
   # بنفسها فبتتحزم مع الـ APK تلقائيًا.
   liquid_glass_easy: 5.2.0
+
+dev_dependencies:
+  # (280) اختبارات الوحدة للاستيراد والسجل. dev بس: مفيش أي حاجة منها في الـAPK.
+  flutter_test:
+    sdk: flutter
 
 dependency_overrides:
   # flutter_secure_storage_windows 4.2+ بيطلب win32 ^6 برضه، فبنثبت 4.1.0 (win32 ^5.5.4)

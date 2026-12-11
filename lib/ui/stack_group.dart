@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/models/models.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
+import '../core/theme/palette.dart';
 import 'ios_list.dart';
 
 /// ستاك على طريقة إشعارات iOS: أول صف ظاهر ككارت، والباقي مزحوم وراه وبيبان
@@ -75,7 +76,7 @@ class _StackGroupState extends State<StackGroup> {
     final dark = a.pal.brightness == Brightness.dark;
     final low = a.perf == Perf.low;
     final p = a.pal;
-    final surface = dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .92);
+    final surface = dark ? Colors.white.withValues(alpha: .08) : Colors.white;
     final bandFill =
         widget.bandColor ?? (dark ? Colors.white.withValues(alpha: .06) : Colors.white.withValues(alpha: .72));
 
@@ -199,6 +200,8 @@ class _StackGroupState extends State<StackGroup> {
         decoration: BoxDecoration(
           color: surface,
           borderRadius: r,
+          // (244) حد 1px في الفاتح زي باقي الكروت
+          border: dark ? null : Border.all(color: kCardLine, width: 1),
           boxShadow: low
               ? null
               : [

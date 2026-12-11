@@ -40,7 +40,7 @@ BudgetScan scanBudgets(AppData d, {DateTime? now}) {
   for (final x in d.tx) {
     if (x.type != 'expense') continue;
     if (x.date.compareTo(per.si) < 0 || x.date.compareTo(per.ei) > 0) continue;
-    spent[x.cat] = (spent[x.cat] ?? 0) + x.amt;
+    spent[x.cat] = (spent[x.cat] ?? 0) + x.base; // (271) الأساسية
   }
 
   final fresh = <BudgetAlert>[];

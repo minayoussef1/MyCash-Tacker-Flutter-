@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mycash_w_bg">#F2FFFFFF</color>
+    <color name="mycash_w_pill">#14000000</color>
+    <color name="mycash_w_text">#0A0A0A</color>
+    <color name="mycash_w_mut">#8E8E93</color>
+    <color name="mycash_w_pos">#1E9E45</color>
+    <color name="mycash_w_neg">#D93025</color>
+    <string name="mycash_w_net">صافي النهاردة</string>
+    <string name="mycash_w_empty">مفيش عمليات لسه</string>
+    <string name="mycash_w_name">ماي كاش</string>
+    <string name="mycash_w_voice">صوت</string>
+    <string name="mycash_w_add">+</string>
+    <string name="mycash_w_repeat">كرر</string>
+    <string name="mycash_w_desc">صافي النهاردة وأزرار سريعة للإضافة</string>
+</resources>

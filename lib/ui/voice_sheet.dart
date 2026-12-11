@@ -10,6 +10,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../core/logic/plan_logic.dart';
 import '../core/logic/voice_intent.dart';
+import '../core/logic/voice_dialogue.dart';
 import '../core/logic/voice_logic.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
@@ -316,6 +317,9 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
   String? _wOverride;
   bool _walManual = false;
   VoiceResult? _res;
+
+  /// (274) جولة الحوار: سؤال واحد أو نتيجة محسومة.
+  VoiceTurn? _turn;
   int _shown = 0;
 
   // (٢٤٩) الخيط: بعد أول حفظ الشيت ما بيقفلش، بيكمل محادثة.
@@ -780,11 +784,133 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
 
   void _reparse() {
     final d = ref.read(appProvider);
-    _res = parseVoice(_tc.text, d.wallets, d.settings.lang,
-        learned: _asMap(d.rest['vlearn']), learnedW: _asMap(d.rest['vlearnW']));
-    _wOverride = null;
+    // (274) تصحيح بالكلام بيعدّل النتيجة الحالية وبيتعلّم فورًا
+    final corr = parseCorrection(_tc.text, d.wallets);
+    if (corr != null && _res != null) {
+      _applyCorrection(corr.$1, corr.$2);
+      return;
+    }
+    // (274) الحوار بيشتغل على نفس النص: يا بيحل، يا بيسأل سؤال واحد
+    final turn = dialogue(_tc.text, d.wallets, d.settings.lang,
+        VoicePatterns.of(d));
+    _turn = turn;
+    _res = turn.result ??
+        parseVoice(_tc.text, d.wallets, d.settings.lang,
+            learned: _asMap(d.rest['vlearn']),
+            learnedW: _asMap(d.rest['vlearnW']));
+    // اللي اتعبّى من نمط متعلّم بيتعرض في كارت المراجعة (مش بيتخبّى)
+    _wOverride = turn.wallet;
     _walManual = false;
     _scheduleReveal();
+  }
+
+  /// تصحيح المستخدم: بيتطبّق على النتيجة الحالية، وبيتسجل بوزن تصحيح
+  /// (3 أضعاف القبول الصامت) عشان الاقتراح الجاي يتغيّر على طول.
+  void _applyCorrection(String slot, String id) {
+    final d = ref.read(appProvider);
+    final n = ref.read(appProvider.notifier);
+    final r = _res;
+    if (r == null) return;
+    var pat = VoicePatterns.of(d);
+    if (slot == 'tw') {
+      // القديم بيتنسي نصه والجديد بياخد وزن تصحيح
+      final old = pat.transferWallet.top ?? _res?.w;
+      pat = pat.correct('tw', old, id);
+      setState(() {
+        _wOverride = id;
+        _walManual = true;
+        _tc.clear();
+      });
+    } else if (slot == 'pc') {
+      pat = pat.correctCat(r.items.first.note, r.items.first.cat, id);
+      final items = [...r.items];
+      items[0] = items[0].copyWith(cat: id, manual: true);
+      setState(() {
+        _res = VoiceResult(items, r.w, r.dOff);
+        _tc.clear();
+      });
+    }
+    n.setRest(VoicePatterns.key, pat.toMap());
+  }
+
+  /// إجابة على السؤال الواحد: بنحل تاني بالإجابة، وبنحفظ النمط عشان المرة
+  /// الجاية ما نسألش.
+  void _answer(String slot, String id) {
+    final d = ref.read(appProvider);
+    final n = ref.read(appProvider.notifier);
+    final pat = VoicePatterns.of(d);
+    final turn = dialogue(_tc.text, d.wallets, d.settings.lang, pat,
+        answerSlot: slot, answerId: id);
+    // (274) بنتعلّم من الإجابة نفسها: عدّاد واحد، مش قيمة أخيرة
+    VoicePatterns next = pat;
+    if (slot == 'transfer_target' && id == 'person') {
+      next = pat.bumpNested('pp', 'person', 'person');
+    } else if (slot == 'transfer_target') {
+      next = pat.bump('tw', id);
+    } else if (slot == 'sold_or_sent') {
+      next = pat.bump('sold', id == 'sold' ? 'income' : 'expense');
+    }
+    n.setRest(VoicePatterns.key, next.toMap());
+    setState(() {
+      _turn = turn;
+      if (turn.result != null) _res = turn.result;
+      if (turn.wallet != null) _wOverride = turn.wallet;
+      _shown = turn.result?.items.length ?? _shown;
+    });
+  }
+
+  /// (274) سطر صغير: القيمة دي جت من عادة متعلّمة، ومكانها في كارت المراجعة
+  /// عشان يغيّرها لو غلط. مش مخبّية.
+  Widget _filledRow(AppScope a) {
+    final t = a.tr.t;
+    final p = a.pal;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(t('voice_filled'),
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12.5, color: p.mut)),
+    );
+  }
+
+  /// شريط السؤال: سطر واحد + شرائح الإجابة. سؤال واحد بس في المرة.
+  Widget _askRow(AppScope a) {
+    final t = a.tr.t;
+    final p = a.pal;
+    final ask = _turn!.ask!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t(ask.questionKey),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text)),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in ask.chips)
+              GestureDetector(
+                onTap: () => _answer(ask.slot, c.$1),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                      color: a.acc[0].withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(16)),
+                  child: Text(
+                      c.$2.startsWith('voice_') ? t(c.$2) : c.$2,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: a.acc[0])),
+                ),
+              ),
+          ],
+        ),
+      ]),
+    );
   }
 
   void _scheduleReveal() {
@@ -1147,6 +1273,11 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         }
       }
     }
+    // (274) عدّادات الوعي: محفظة التحويل، محفظة المصروف، التاجر->البند
+    final pat2 = learnCommit(VoicePatterns.of(d), r, w,
+        walletCorrected: _walManual,
+        catCorrected: r.items.any((it) => it.manual));
+    n.setRest(VoicePatterns.key, pat2.toMap());
     if (learnedAny) n.setRest('vlearn', vl);
     if (learnedWal) n.setRest('vlearnW', vw);
   }
@@ -1241,7 +1372,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 border: Border.all(color: on ? a.acc[0] : p.line, width: 1.4),
               ),
               child: on
-                  ? const Icon(Icons.check_rounded,
+                  ? const Icon(CupertinoIcons.checkmark,
                       size: 15, color: Colors.white)
                   : null,
             ),
@@ -1463,7 +1594,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                   decoration:
                       BoxDecoration(color: a.acc[0], shape: BoxShape.circle),
                   child:
-                      const Icon(Icons.mic_rounded, size: 19, color: Colors.white),
+                      const Icon(CupertinoIcons.mic, size: 19, color: Colors.white),
                 ),
               ),
             ],
@@ -1504,6 +1635,9 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       children: [
         _head(t, p),
         const SizedBox(height: 8),
+        if (!_asking && _turn?.ask != null) _askRow(a),
+        if (!_asking && _turn?.ask == null && _turn?.filledFrom != null)
+          _filledRow(a),
         if (_asking)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 7),
@@ -1553,7 +1687,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(color: a.acc[0], shape: BoxShape.circle),
-                child: const Icon(Icons.mic_rounded, size: 30, color: Colors.white),
+                child: const Icon(CupertinoIcons.mic, size: 30, color: Colors.white),
               ),
             ),
           ),
@@ -1729,7 +1863,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               onTap: () => _editNum(i),
               child: Padding(
                 padding: const EdgeInsets.all(3),
-                child: Icon(Icons.tune_rounded, size: 15, color: p.mut),
+                child: Icon(CupertinoIcons.slider_horizontal_3, size: 15, color: p.mut),
               ),
             ),
           const SizedBox(width: 6),
@@ -1746,7 +1880,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               onTap: () => _removeAt(i),
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 6),
-                child: Icon(Icons.close_rounded, size: 15, color: p.mut),
+                child: Icon(CupertinoIcons.xmark, size: 15, color: p.mut),
               ),
             ),
         ],

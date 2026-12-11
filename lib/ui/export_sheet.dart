@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../core/export/report_docx.dart';
@@ -184,7 +185,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                   ),
                 ),
                 if (on)
-                  Icon(Icons.check_rounded, size: 20, color: a.acc[0]),
+                  Icon(CupertinoIcons.checkmark, size: 20, color: a.acc[0]),
               ],
             ),
           ),
@@ -202,9 +203,9 @@ class _ExportSheetState extends State<_ExportSheet> {
                   fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
-        opt(t('fmt_word'), t('fmt_word_note'), Icons.description_outlined, 'word'),
-        opt(t('fmt_pdf'), t('fmt_pdf_note'), Icons.picture_as_pdf_outlined, 'pdf'),
-        opt(t('fmt_excel'), t('fmt_excel_note'), Icons.table_chart_outlined, 'excel'),
+        opt(t('fmt_word'), t('fmt_word_note'), CupertinoIcons.doc_text, 'word'),
+        opt(t('fmt_pdf'), t('fmt_pdf_note'), CupertinoIcons.doc_richtext, 'pdf'),
+        opt(t('fmt_excel'), t('fmt_excel_note'), CupertinoIcons.rectangle_grid_3x2, 'excel'),
       ],
     );
   }

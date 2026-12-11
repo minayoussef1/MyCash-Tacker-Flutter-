@@ -352,7 +352,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       title = t('plan_bud');
       final by = <String, num>{};
       for (final x in month) {
-        if (x.type == 'expense') by[x.cat] = (by[x.cat] ?? 0) + x.amt;
+        if (x.type == 'expense') by[x.cat] = (by[x.cat] ?? 0) + x.base;
       }
       body = Column(children: [
         for (final c in kExpenseCats)
@@ -820,7 +820,7 @@ class PlanCards extends ConsumerWidget {
 
     final by = <String, num>{};
     for (final x in month) {
-      if (x.type == 'expense') by[x.cat] = (by[x.cat] ?? 0) + x.amt;
+      if (x.type == 'expense') by[x.cat] = (by[x.cat] ?? 0) + x.base;
     }
 
     return Column(

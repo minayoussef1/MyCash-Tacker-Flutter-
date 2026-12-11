@@ -192,6 +192,14 @@ class PinKeys extends StatelessWidget {
 
 /// بوابة القفل: بتغلف الشاشة الرئيسية، وبتقفل لو القفل مفعّل
 /// عند البداية، أو بعد أكتر من 30 ثانية في الخلفية (زي القديم).
+/// (269) مدة القفل التلقائي بالثواني بعد ما التطبيق يروح للخلفية.
+/// 0 = فورًا، 30 = الافتراضي، -1 = مفيش قفل تلقائي (القفل اليدوي بس).
+int lockDelaySec(AppData d) {
+  final v = d.rest['lockDelay'];
+  if (v is num) return v.toInt();
+  return 30;
+}
+
 class LockGate extends ConsumerStatefulWidget {
   final Widget child;
   const LockGate({super.key, required this.child});
@@ -228,7 +236,13 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     } else if (st == AppLifecycleState.resumed) {
       final h = _hiddenAt;
       _hiddenAt = null;
-      if (h != null && lockOn(ref.read(appProvider)) && DateTime.now().difference(h).inSeconds > 30) {
+      // (269) المدة بقت إعداد في شاشة القفل بدل ما تكون ٣٠ ثانية ثابتة
+      final d = ref.read(appProvider);
+      final delay = lockDelaySec(d);
+      if (h != null &&
+          delay >= 0 &&
+          lockOn(d) &&
+          DateTime.now().difference(h).inSeconds >= delay) {
         setState(() {
           _locked = true;
           _err = '';

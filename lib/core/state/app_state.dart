@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/strings.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/commit_logic.dart';
 import '../notify/reminders.dart';
+import '../notify/widget_sync.dart';
 import '../logic/plan_logic.dart';
 import '../models/models.dart';
 import '../sms/bank_sms.dart';
@@ -16,14 +18,40 @@ final appProvider = StateNotifierProvider<AppNotifier, AppData>(
   (ref) => AppNotifier(AppData.empty()),
 );
 
+/// (275) نوع اللي اتحذف — عشان التراجع يعرف يرجّعه في مكانه بالظبط.
+enum UndoKind { tx, wallet, bill, rec, gam, sub, img, restore }
+
+/// (275) عنصر واحد في ستاك التراجع: الحاجة اللي اتشالت + مكانها + جملة تتعرض
+/// في شريط التراجع. مفيش نسخة كاملة من البيانات هنا (ماعدا الاسترجاع، لأن
+/// العملية نفسها بتستبدل كل حاجة).
+class UndoEntry {
+  final UndoKind kind;
+  final Object? item;
+  final int index;
+
+  /// مفتاح الترجمة اللي بيتعرض في الشريط
+  final String label;
+  const UndoEntry(this.kind, this.item, this.index, this.label);
+}
+
+/// الستاك نفسه: عنصر واحد بس في المرة — «آخر حاجة اتعملت» — والشريط بيفضل
+/// ظاهر لحد أول إجراء تاني (مش ٤ ثواني زي الـ snackbar).
+final ValueNotifier<UndoEntry?> undoEntry = ValueNotifier<UndoEntry?>(null);
+
 class AppNotifier extends StateNotifier<AppData> {
   AppNotifier(super.state);
+
+  /// وقت التراجع نفسه مش عايزين نمسح العنصر اللي بنستخدمه
+  bool _undoing = false;
 
   void _set(AppData d) {
     final before = state;
     state = d;
+    if (!_undoing) undoEntry.value = null;
     Store.saveSoon(d);
     Reminders.syncSoon(d);
+    // (270) ملخص الويدجت بيتحدّث مع أي تغيير
+    WidgetSync.syncSoon(d);
     _budgetAlerts(before, d);
   }
 
@@ -297,8 +325,13 @@ class AppNotifier extends StateNotifier<AppData> {
   }
 
   void addBill(Bill b) => setRest('bills', [..._maps('bills'), b.toJson()]);
-  void delBill(String id) => setRest(
-      'bills', [for (final m in _maps('bills')) if ('${m['id']}' != id) m]);
+  void delBill(String id) {
+    final l = _maps('bills');
+    final i = l.indexWhere((m) => '${m['id']}' == id);
+    if (i < 0) return;
+    setRest('bills', [for (final m in l) if ('${m['id']}' != id) m]);
+    undoEntry.value = UndoEntry(UndoKind.bill, l[i], i, 'undo_bill');
+  }
 
   void addGoal(Goal g) => setRest('goals', [..._maps('goals'), g.toJson()]);
   void updateGoal(String id, String name, num target) => setRest('goals', [
@@ -536,8 +569,13 @@ class AppNotifier extends StateNotifier<AppData> {
     runRecurring();
   }
 
-  void delRec(String id) =>
-      setRest('rec', [for (final m in _maps('rec')) if ('${m['id']}' != id) m]);
+  void delRec(String id) {
+    final l = _maps('rec');
+    final i = l.indexWhere((m) => '${m['id']}' == id);
+    if (i < 0) return;
+    setRest('rec', [for (final m in l) if ('${m['id']}' != id) m]);
+    undoEntry.value = UndoEntry(UndoKind.rec, l[i], i, 'undo_rec');
+  }
 
   void updateRec(String id, num amt, int day, bool applyNow) {
     final recs = [
@@ -564,8 +602,13 @@ class AppNotifier extends StateNotifier<AppData> {
   }
 
   void addGam(Gam g) => setRest('gams', [..._maps('gams'), g.toJson()]);
-  void delGam(String id) =>
-      setRest('gams', [for (final m in _maps('gams')) if ('${m['id']}' != id) m]);
+  void delGam(String id) {
+    final l = _maps('gams');
+    final i = l.indexWhere((m) => '${m['id']}' == id);
+    if (i < 0) return;
+    setRest('gams', [for (final m in l) if ('${m['id']}' != id) m]);
+    undoEntry.value = UndoEntry(UndoKind.gam, l[i], i, 'undo_gam');
+  }
 
   void gamPayNow(Gam g, String ym, String? w, String note) {
     final now = DateTime.now();
@@ -589,8 +632,13 @@ class AppNotifier extends StateNotifier<AppData> {
   void updateSub(Sub s) => setRest('subs', [
         for (final m in _maps('subs')) '${m['id']}' == s.id ? {...m, ...s.toJson()} : m
       ]);
-  void delSub(String id) =>
-      setRest('subs', [for (final m in _maps('subs')) if ('${m['id']}' != id) m]);
+  void delSub(String id) {
+    final l = _maps('subs');
+    final i = l.indexWhere((m) => '${m['id']}' == id);
+    if (i < 0) return;
+    setRest('subs', [for (final m in l) if ('${m['id']}' != id) m]);
+    undoEntry.value = UndoEntry(UndoKind.sub, l[i], i, 'undo_sub');
+  }
 
   void subPay(Sub x) {
     final now = DateTime.now();
@@ -630,12 +678,16 @@ class AppNotifier extends StateNotifier<AppData> {
         rest.remove(k);
       }
     }
+    // (275) الاسترجاع نفسه بيتسجل في ستاك التراجع كنسخة كاملة من اللي كان:
+    // ده أخطر إجراء في التطبيق، لازم يقدر يرجّعه.
+    final before = state;
     _set(AppData(
       settings: x.settings.copyWith(perf: keep),
       tx: x.tx,
       wallets: x.wallets,
       rest: rest,
     ));
+    undoEntry.value = UndoEntry(UndoKind.restore, before, 0, 'undo_restore');
     runRecurring();
   }
 
@@ -643,8 +695,14 @@ class AppNotifier extends StateNotifier<AppData> {
   void addWallet(Wallet w) => _set(state.copyWith(wallets: [...state.wallets, w]));
   void updateWallet(Wallet w) => _set(state.copyWith(
       wallets: [for (final x in state.wallets) x.id == w.id ? w : x]));
-  void deleteWallet(String id) => _set(state.copyWith(
-      wallets: [for (final x in state.wallets) if (x.id != id) x]));
+  void deleteWallet(String id) {
+    final i = state.wallets.indexWhere((x) => x.id == id);
+    if (i < 0) return;
+    final w = state.wallets[i];
+    _set(state.copyWith(
+        wallets: [for (final x in state.wallets) if (x.id != id) x]));
+    undoEntry.value = UndoEntry(UndoKind.wallet, w, i, 'undo_wallet');
+  }
 
   // ---- تخصيص الرئيسية (محفوظ في rest بنفس شكل النسخة القديمة) ----
   void _putRest(String k, dynamic v) =>
@@ -752,15 +810,89 @@ class AppNotifier extends StateNotifier<AppData> {
   }
 
   void addTx(Tx t) => _set(state.copyWith(tx: [...state.tx, t]));
-  void deleteTx(String id) =>
-      _set(state.copyWith(tx: [for (final t in state.tx) if (t.id != id) t]));
+  void deleteTx(String id) {
+    final i = state.tx.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    final t = state.tx[i];
+    _set(state.copyWith(tx: [for (final x in state.tx) if (x.id != id) x]));
+    undoEntry.value = UndoEntry(UndoKind.tx, t, i, 'undo_tx');
+  }
+
+  /// (276) حذف آخر عملية (الأحدث بالوقت) من غير أي شغل في الواجهة:
+  /// البحث كان بيتعمل reduce جوه build زرار التراجع على كل rebuild.
+  void deleteNewestTx() {
+    if (state.tx.isEmpty) return;
+    var last = state.tx.first;
+    for (final t in state.tx) {
+      if (t.t >= last.t) last = t;
+    }
+    deleteTx(last.id);
+  }
+
+  /// (275) التراجع: بيرجّع الحاجة اللي اتشالت في نفس مكانها، وبيمسح الشريط.
+  void undoLast() {
+    final u = undoEntry.value;
+    if (u == null) return;
+    undoEntry.value = null;
+    _undoing = true;
+    try {
+      switch (u.kind) {
+        case UndoKind.tx:
+          final l = [...state.tx];
+          l.insert(u.index.clamp(0, l.length), u.item as Tx);
+          _set(state.copyWith(tx: l));
+        case UndoKind.wallet:
+          final l = [...state.wallets];
+          l.insert(u.index.clamp(0, l.length), u.item as Wallet);
+          _set(state.copyWith(wallets: l));
+        case UndoKind.img:
+          final t = u.item as Tx;
+          final l = [...state.tx];
+          final at = l.indexWhere((x) => x.id == t.id);
+          if (at >= 0) {
+            l[at] = t;
+          } else {
+            l.insert(u.index.clamp(0, l.length), t);
+          }
+          _set(state.copyWith(tx: l));
+        case UndoKind.bill:
+        case UndoKind.rec:
+        case UndoKind.gam:
+        case UndoKind.sub:
+          final k = switch (u.kind) {
+            UndoKind.bill => 'bills',
+            UndoKind.rec => 'rec',
+            UndoKind.gam => 'gams',
+            _ => 'subs',
+          };
+          final l = [..._maps(k)];
+          l.insert(u.index.clamp(0, l.length),
+              Map<String, dynamic>.from(u.item as Map));
+          setRest(k, l);
+        case UndoKind.restore:
+          _set(u.item as AppData);
+      }
+    } finally {
+      _undoing = false;
+      undoEntry.value = null;
+    }
+  }
 
   /// تعديل معاملة موجودة: بيستبدل اللي ليها نفس الـ id (مرحلة 166).
   void updateTx(Tx t) => _set(state.copyWith(
       tx: [for (final x in state.tx) if (x.id == t.id) t else x]));
 
   /// يمسح صورة الإيصال بس من العملية (شاشة الإيصالات)
-  void clearTxImg(String id) => _set(state.copyWith(tx: [
+  void clearTxImg(String id) {
+    final i = state.tx.indexWhere((t) => t.id == id);
+    final old = i < 0 ? null : state.tx[i];
+    _clearTxImgNow(id);
+    if (old != null) {
+      undoEntry.value = UndoEntry(UndoKind.img, old, i, 'undo_img');
+    }
+  }
+
+  void _clearTxImgNow(String id) => _set(state.copyWith(tx: [
         for (final t in state.tx)
           if (t.id != id)
             t

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models/models.dart';
+import '../core/storage/profiles.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/backup.dart';
 import '../core/theme/app_scope.dart';
@@ -29,7 +30,7 @@ void openTransfer(BuildContext c) => Navigator.of(c)
 
 /// تأكيد الاستبدال ثم الاسترجاع (مع نسخة أمان قبلها)
 Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData incoming,
-    {DateTime? backupDate}) async {
+    {DateTime? backupDate, bool older = false}) async {
   final a = AppScope.of(context);
   final t = a.tr.t;
   final cur = ref.read(appProvider);
@@ -42,6 +43,10 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
   final tail = hasLocal
       ? t('bk_confirm_warn').replaceFirst('{a}', d2a(cur.tx.length))
       : t('bk_confirm_empty');
+  // (275) المعاينة: مش أرقام عمليات وبس — كل حاجة بتتغيّر بتتعرض في كلامه،
+  // قبل ما يضغط استرجاع. سطر لكل حاجة مختلف بس.
+  final lines = _restoreDiff(cur, incoming, t,
+      profiles: ref.read(profilesProvider).list.length);
   final ok = await showIosAlert<bool>(
     context,
     title: Row(
@@ -57,7 +62,40 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
         ),
       ],
     ),
-    content: Text('$head $tail', style: TextStyle(color: a.pal.text, height: 1.6)),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$head $tail', style: TextStyle(color: a.pal.text, height: 1.6)),
+        const SizedBox(height: 8),
+        Text(
+          t('imp_counts')
+              .replaceFirst('{t}', d2a(incoming.tx.length))
+              .replaceFirst('{c}', d2a({for (final x in incoming.tx) x.cat}.length))
+              .replaceFirst('{w}', d2a(incoming.wallets.length)),
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w700, color: a.pal.text),
+        ),
+        if (older) ...[
+          const SizedBox(height: 4),
+          Text(t('imp_older'),
+              style: TextStyle(fontSize: 12.5, color: a.pal.mut, height: 1.5)),
+        ],
+        if (lines.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(t('bk_preview_head'),
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w800, color: a.pal.text)),
+          const SizedBox(height: 4),
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text('• $l',
+                  style: TextStyle(fontSize: 13, height: 1.5, color: a.pal.mut)),
+            ),
+        ],
+      ],
+    ),
     actions: [
       IosAlertAction(t('cancel'), null),
       IosAlertAction(t('bk_restore_btn'), true, destructive: hasLocal, bold: !hasLocal),
@@ -158,7 +196,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ref.read(appProvider.notifier).setRest('lastBackup', isoDay(DateTime.now()));
       _toast(t('bk_file_saved'));
     } catch (_) {
-      _toast(t('bk_file_err'));
+      // (276) فشل الحفظ بقى له «جرّب تاني» بدل رسالة تختفي
+      if (!mounted) return;
+      toastRetry(context, t('bk_file_err'), _saveFile, retryLabel: t('retry'));
     }
   }
 
@@ -174,16 +214,29 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         _toast(t('bk_read_err'));
         return;
       }
-      final data = await Backup.parseFull(utf8.decode(bytes, allowMalformed: true));
-      if (data == null) {
-        _toast(t('bk_read_err'));
+      final text = utf8.decode(bytes, allowMalformed: true);
+      // (280) القراءة بتفرّق بين: فاضي / نوع غلط / تالف. كل واحدة ليها رسالة،
+      // ومفيش حالة واحدة عامة، ومفيش أي لمس للبيانات الموجودة قبل التأكيد.
+      final res = Backup.readText(text);
+      if (!res.ok) {
+        _toast(switch (res.kind) {
+          ImportKind.empty => t('imp_empty'),
+          ImportKind.wrongType => t('imp_wrong_type'),
+          ImportKind.corrupt => t('imp_corrupt'),
+          ImportKind.ok => t('bk_read_err'),
+        });
         return;
       }
+      // ملف فيه مرفقات (صور/صوت) بيتقرا بالطريقة الكاملة، والباقي عادي.
+      final full = text.contains('"files"') ? await Backup.parseFull(text) : null;
+      final data = full ?? res.data!;
       if (!mounted) return;
-      await confirmAndRestore(context, ref, data);
+      await confirmAndRestore(context, ref, data, older: res.older);
       await _refresh();
     } catch (_) {
-      if (mounted) _toast(t('bk_file_err'));
+      if (mounted) {
+        toastRetry(context, t('bk_file_err'), _pickFile, retryLabel: t('retry'));
+      }
     }
   }
 
@@ -483,14 +536,69 @@ class _PasteSheetState extends State<_PasteSheet> {
             toastOv(sm, t('bk_empty_paste'));
             return;
           }
-          final d = await Backup.parseFull(_c.text);
-          if (d == null) {
-            toastOv(sm, t('bk_invalid'));
+          final res = Backup.readText(_c.text);
+          if (!res.ok) {
+            toastOv(
+                sm,
+                switch (res.kind) {
+                  ImportKind.empty => t('imp_empty'),
+                  ImportKind.wrongType => t('imp_wrong_type'),
+                  ImportKind.corrupt => t('imp_corrupt'),
+                  ImportKind.ok => t('bk_invalid'),
+                });
             return;
           }
-          widget.onRestore(d);
+          widget.onRestore(res.data!);
         }, primary: true),
       ],
     );
   }
 }
+
+/// (275) فرق الاسترجاع بكلام المستخدم: كل سطر «اللي عنده → اللي جاي»،
+/// والسطور اللي مش هتتغيّر مش بتظهر خالص.
+List<String> _restoreDiff(
+    AppData cur, AppData inc, String Function(String) t,
+    {required int profiles}) {
+  final out = <String>[];
+  int len(dynamic v) => v is List ? v.length : (v is Map ? v.length : 0);
+  int cats(AppData d) => {for (final x in d.tx) x.cat}.length;
+
+  void line(String label, num a, num b) {
+    if (a != b) out.add('$label: ${d2a(a)} → ${d2a(b)}');
+  }
+
+  line(t('bk_diff_tx'), cur.tx.length, inc.tx.length);
+  line(t('bk_diff_wal'), cur.wallets.length, inc.wallets.length);
+  line(t('bk_diff_cat'), cats(cur), cats(inc));
+  line(t('bk_diff_plan'), len(cur.rest['bills']) + len(cur.rest['budgets']),
+      len(inc.rest['bills']) + len(inc.rest['budgets']));
+  line(t('bk_diff_rec'), len(cur.rest['rec']), len(inc.rest['rec']));
+  line(t('bk_diff_sub'), len(cur.rest['subs']), len(inc.rest['subs']));
+  line(t('bk_diff_gam'), len(cur.rest['gams']), len(inc.rest['gams']));
+  line(t('bk_diff_goal'), len(cur.rest['goals']), len(inc.rest['goals']));
+
+  if (cur.settings.cur != inc.settings.cur) {
+    final a = cur.settings.cur.isEmpty ? '-' : cur.settings.cur;
+    final b = inc.settings.cur.isEmpty ? '-' : inc.settings.cur;
+    out.add('${t('bk_diff_cur')}: $a → $b');
+  }
+  if (cur.settings.lang != inc.settings.lang) {
+    out.add('${t('bk_diff_lang')}: ${_langName(cur.settings.lang)} → '
+        '${_langName(inc.settings.lang)}');
+  }
+  // عدد الحسابات: مش جاي في الملف، بيتقارن باللي على الجهاز
+  if (profiles > 1) out.add('${t('bk_diff_prof')}: ${d2a(profiles)}');
+  return out;
+}
+
+String _langName(String c) => switch (c) {
+      'ar' => 'العربي',
+      'en' => 'English',
+      'fr' => 'Français',
+      'de' => 'Deutsch',
+      'it' => 'Italiano',
+      'zh' => '中文',
+      'ja' => '日本語',
+      _ => c,
+    };

@@ -10,6 +10,7 @@ import '../core/util/format.dart';
 import '../core/util/build_info.dart';
 import '../core/models/models.dart';
 import '../core/notify/reminders.dart';
+import '../core/notif/notif_sources.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_icons.dart';
@@ -33,6 +34,8 @@ import 'ios_feedback.dart';
 import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'reminders_screen.dart';
+import 'crash_log_screen.dart';
+import 'notif_apps_screen.dart';
 import 'sms_screen.dart';
 import 'salary_screen.dart';
 import 'stack_menu.dart';
@@ -59,6 +62,7 @@ class SettingsScreen extends ConsumerWidget {
     final vmCount = (d.rest['vlearn'] is Map ? (d.rest['vlearn'] as Map).length : 0) +
         (d.rest['vlearnW'] is Map ? (d.rest['vlearnW'] as Map).length : 0);
     final smsPend = SmsInbox.pending(d).length;
+    final notifApps = NotifSources.known(d).length;
     final profName = ps.current.name.isEmpty ? t('prof_me') : ps.current.name;
     final now = DateTime.now();
     final lastLabel = last == null
@@ -136,6 +140,21 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => openBankSms(context),
           ),
           SettingsRow(
+            icon: CupertinoIcons.bell_fill,
+            color: const Color(0xFF5AC8FA),
+            label: t('notif_apps_title'),
+            value: notifApps == 0 ? '' : d2a(notifApps),
+            onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const NotifAppsScreen())),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.exclamationmark_bubble_fill,
+            color: const Color(0xFF8E8E93),
+            label: t('log_title'),
+            onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CrashLogScreen())),
+          ),
+          SettingsRow(
             icon: CupertinoIcons.device_phone_portrait,
             color: const Color(0xFF5856D6),
             label: t('set_transfer'),
@@ -189,6 +208,28 @@ class LockSettingsScreen extends ConsumerWidget {
     final t = a.tr.t;
     final p = a.pal;
     final cur = lockMode(ref.watch(appProvider));
+    final delay = lockDelaySec(ref.watch(appProvider));
+
+    // (269) صف مدة القفل التلقائي
+    Widget dly(int secs, String label) {
+      final on = delay == secs;
+      return PressHighlight(
+        onTap: () => ref.read(appProvider.notifier).setRest('lockDelay', secs),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+              ),
+              if (on) Icon(CupertinoIcons.checkmark_alt, size: 20, color: a.acc[0]),
+            ],
+          ),
+        ),
+      );
+    }
 
     Widget opt(String m, IconData i, Color c, String label) {
       final on = cur == m;
@@ -245,6 +286,28 @@ class LockSettingsScreen extends ConsumerWidget {
                 opt('pin', CupertinoIcons.number, const Color(0xFF007AFF), t('lock_pin')),
                 opt('bio', Icons.fingerprint_rounded, const Color(0xFF34C759), t('lock_bio')),
               ]),
+              if (cur != 'none') ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+                  child: Text(t('lock_auto'),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: p.mut)),
+                ),
+                IosGroup(rows: [
+                  dly(0, t('lock_auto_now')),
+                  dly(30, t('lock_auto_30')),
+                  dly(60, t('lock_auto_1m')),
+                  dly(300, t('lock_auto_5m')),
+                  dly(-1, t('lock_auto_off')),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                  child: Text(t('lock_secure'),
+                      style: TextStyle(fontSize: 13, height: 1.5, color: p.mut)),
+                ),
+              ],
               if (cur == 'pin') ...[
                 IosGroup(dividerIndent: 16, rows: [
                   act(t('lock_change_pin'), () async {

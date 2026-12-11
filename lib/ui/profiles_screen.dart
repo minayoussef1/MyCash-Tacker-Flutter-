@@ -299,7 +299,7 @@ class ProfilesScreen extends ConsumerWidget {
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(10),
-                    child: Icon(Icons.edit_rounded, size: 20, color: p.mut),
+                    child: Icon(CupertinoIcons.pencil, size: 20, color: p.mut),
                   ),
                 ),
                 if (!active)
@@ -320,7 +320,7 @@ class ProfilesScreen extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(10),
                       child:
-                          Icon(Icons.delete_outline_rounded, size: 20, color: Sem.exp),
+                          Icon(CupertinoIcons.delete, size: 20, color: Sem.exp),
                     ),
                   ),
               ],
@@ -362,7 +362,7 @@ class ProfilesScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(7),
                 ),
                 child:
-                    const Icon(Icons.picture_as_pdf_rounded, size: 18, color: Colors.white),
+                    const Icon(CupertinoIcons.doc_richtext, size: 18, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(

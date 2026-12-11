@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/notif/notif_capture.dart';
 import '../core/sms/sms_auto.dart';
 import '../core/state/app_state.dart';
 
@@ -39,6 +40,13 @@ class _SmsWatcherState extends ConsumerState<SmsWatcher> with WidgetsBindingObse
       await SmsAuto.sync(ref.read(appProvider), ref.read(appProvider.notifier));
     } catch (_) {
       // أي مشكلة في القناة مش بتوقف التطبيق
+    }
+    // نفس اللحظة: إشعارات التطبيقات اللي اتسمح بيها (لو الخدمة مفعّلة)
+    try {
+      await NotifCapture.sync(
+          ref.read(appProvider), ref.read(appProvider.notifier));
+    } catch (_) {
+      // الخدمة مش مركّبة أو الإذن مقفول: التطبيق بيكمل عادي
     }
   }
 

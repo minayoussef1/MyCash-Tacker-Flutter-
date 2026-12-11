@@ -7,6 +7,7 @@ import 'wheel_pickers.dart';
 
 import '../core/logic/debt_logic.dart';
 import '../core/logic/entry_logic.dart';
+import '../core/logic/expr.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
@@ -26,6 +27,7 @@ import 'ios_feedback.dart';
 import 'cat_picker.dart';
 import 'flight.dart';
 import 'save_morph.dart';
+import 'split_sheet.dart';
 import 'row_flash.dart';
 
 /// (211) preType/preCat/preNote/preAmt/preW: تعبئة مسبقة من شيت الإضافة (كرر آخر عملية
@@ -39,6 +41,9 @@ Future<void> openAddScreen(BuildContext c,
         String? preNote,
         num? preAmt,
         String? preW,
+        String? prePayee,
+        String? preTags,
+        bool focusAmount = false,
         bool openTypes = false}) =>
     showAppSheet(
         c,
@@ -48,6 +53,9 @@ Future<void> openAddScreen(BuildContext c,
             preNote: preNote,
             preAmt: preAmt,
             preW: preW,
+            prePayee: prePayee,
+            preTags: preTags,
+            focusAmount: focusAmount,
             openTypes: openTypes,
             inSheet: true),
         startFull: true);
@@ -59,6 +67,11 @@ DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 class AddScreen extends ConsumerStatefulWidget {
   final String? preType, preCat, preNote, preW;
   final num? preAmt;
+
+  /// (270) تعبئة التاجر والوسوم من الويدجت، وتركيز على المبلغ لو الخانة
+  /// هي اللي مطلوبة أول ما الشيت يفتح.
+  final String? prePayee, preTags;
+  final bool focusAmount;
   final bool openTypes;
 
   /// (251) جوه شيت: من غير PageBackground/Scaffold/SafeArea، ومحتواه عمود
@@ -71,6 +84,9 @@ class AddScreen extends ConsumerStatefulWidget {
       this.preNote,
       this.preAmt,
       this.preW,
+      this.prePayee,
+      this.preTags,
+      this.focusAmount = false,
       this.openTypes = false,
       this.inSheet = false});
 
@@ -91,7 +107,14 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   DateTime? _due;
   bool _split = false;
   final _amt = TextEditingController();
+  // (270) تركيز على المبلغ لما الشيت يتفتح من الويدجت
+  final _amtFn = FocusNode();
   final _note = TextEditingController();
+
+  /// (268) التاجر والوسوم والأجزاء على بنود.
+  final _payee = TextEditingController();
+  final _tags = TextEditingController();
+  List<TxPart> _parts = const [];
   final _qk = TextEditingController();
   String? _img, _voice;
   bool _imgBusy = false;
@@ -110,6 +133,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       _w = d.wallets.first.id;
     }
     _qk.addListener(() => setState(() {}));
+    // (271) اقتراح البند بيتحسب مع كل حرف في التاجر
+    _payee.addListener(() {
+      if (mounted) setState(() {});
+    });
     // (211) تعبئة مسبقة: مصروف/دخل بس، والمستخدم بيراجع ويحفظ بنفسه
     final pt = widget.preType;
     if (pt == 'expense' || pt == 'income') {
@@ -124,6 +151,14 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       final pa = widget.preAmt ?? 0;
       if (pa > 0) _amt.text = '${pa == pa.truncate() ? pa.toInt() : pa}';
       _note.text = widget.preNote ?? '';
+      // (270) من الويدجت: التاجر والوسوم زي آخر عملية
+      if (widget.prePayee != null) _payee.text = widget.prePayee!;
+      if (widget.preTags != null) _tags.text = widget.preTags!;
+    }
+    if (widget.focusAmount) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _amtFn.requestFocus();
+      });
     }
     if (widget.openTypes) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,7 +170,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   @override
   void dispose() {
     _amt.dispose();
+    _amtFn.dispose();
     _note.dispose();
+    _payee.dispose();
+    _tags.dispose();
     _rec.dispose();
     _qk.dispose();
     for (final c in _sp.values) {
@@ -386,7 +424,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final name = await _askText(a.tr.t('tpl_name'), '');
     if (name == null) return;
     final list = Tpl.listFrom(ref.read(appProvider).rest['tpl']);
-    list.add(Tpl(name, _type, _cat, _w, parseAmount(_amt.text) ?? 0, _note.text.trim()));
+    list.add(Tpl(name, _type, _cat, _w, _amountNow(), _note.text.trim()));
     ref.read(appProvider.notifier).setRest('tpl', [for (final x in list) x.toJson()]);
     _toast(a.tr.t('tpl_saved'));
   }
@@ -459,7 +497,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       }
       amount = parts.fold<num>(0, (x, e) => x + e.$2);
     } else {
-      amount = parseAmount(_amt.text) ?? 0;
+      amount = _amountNow();
     }
     if (amount <= 0) {
       _toast(t('need_amount'));
@@ -482,20 +520,46 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         _due != null && isDebt ? {'due': isoDay(_due!)} : <String, dynamic>{};
     if (_img != null) extra['img'] = _img;
     if (_voice != null) extra['voice'] = _voice;
-    final cat = isDebt ? 'الديون' : (_type == 'transfer' ? '' : _cat);
+    // (268) لو مقسومة على بنود: المبلغ مجموع الأجزاء والبند بند الجزء الأول،
+    // والتقارير بتقرا الأجزاء نفسها.
+    final partsCat = _parts.isEmpty ? null : _parts.first.cat;
+    if (_parts.isNotEmpty) {
+      amount = _parts.fold<num>(0, (x, e) => x + e.amt);
+    }
+    final cat = isDebt
+        ? 'الديون'
+        : (_type == 'transfer' ? '' : (partsCat ?? _cat));
+    final payee = _type == 'transfer' ? '' : _payee.text.trim();
+    final tags = _type == 'transfer'
+        ? const <String>[]
+        : [
+            for (final x in _tags.text.split(RegExp(r'[,،]')))
+              if (x.trim().isNotEmpty) x.trim()
+          ];
 
-    Tx mk(String sid, num amt, String? w, [String? w2]) => Tx(
-          id: sid,
-          type: _type,
-          cat: cat,
-          amt: amt,
-          note: _type == 'transfer' ? '' : note,
-          date: ds,
-          t: now.millisecondsSinceEpoch,
-          w: w,
-          w2: w2,
-          extra: extra,
-        );
+    // (271) عملة المحفظة وقيمتها الأساسية وقت التسجيل
+    final rates = ratesOf(d);
+    Tx mk(String sid, num amt, String? w, [String? w2]) {
+      final c = _type == 'transfer' ? '' : walletCurOf(d, w);
+      final r = c.isEmpty ? 1 : (rates[c] ?? 0);
+      return Tx(
+        id: sid,
+        type: _type,
+        cat: cat,
+        amt: amt,
+        note: _type == 'transfer' ? '' : note,
+        date: ds,
+        t: now.millisecondsSinceEpoch,
+        w: w,
+        w2: w2,
+        payee: payee,
+        tags: tags,
+        parts: _type == 'transfer' ? const <TxPart>[] : _parts,
+        cur: c,
+        amtBase: (c.isEmpty || r <= 0) ? null : amt * r,
+        extra: extra,
+      );
+    }
 
     String? usedW;
     if (isSplit) {
@@ -547,6 +611,46 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final warn = budgetWarning(ref.read(appProvider), a.tr, r.type, r.cat);
     Navigator.of(context).pop();
     toast(context, warn ?? a.tr.t('quick_done'));
+  }
+
+  /// (269) المبلغ زي ما هو في الخانة: تعبير حسابي لو فيه، وإلا رقم عادي.
+  num _amountNow() => evalExpr(_amt.text) ?? parseAmount(_amt.text) ?? 0;
+
+  /// (269) زرار «=»: بيحسب التعبير ويحط الناتج مكانه.
+  void _solve() {
+    final v = evalExpr(_amt.text);
+    if (v == null) return;
+    setState(() => _amt.text = exprText(v));
+  }
+
+  /// (269) شرائح الاقتراح من تاريخه: ضغطة واحدة بتملا الخانة بدل الكتابة.
+  Widget _chips(AppScope a, List<String> items, void Function(String) onTap) {
+    final p = a.pal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final v in items)
+            GestureDetector(
+              onTap: () => onTap(v),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: p.text.withValues(alpha: .07),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(v,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: p.text)),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   // ---------- واجهة ----------
@@ -614,6 +718,46 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         ? (ws.isEmpty ? null : ws.first)
         : ws.firstWhere((w) => w.id == _w);
     final qkr = qkParse(_qk.text);
+    // (269) الاقتراحات بتتلم من تاريخه: التاجر والوسم اللي بيكتبهم أكتر بيتصدروا
+    final payeeHist = <String, int>{};
+    for (final x in d.tx) {
+      if (x.payee.isEmpty) continue;
+      payeeHist[x.payee] = (payeeHist[x.payee] ?? 0) + 1;
+    }
+    final payeeSugg = payeeHist.keys.toList()
+      ..sort((b, c) => (payeeHist[c] ?? 0).compareTo(payeeHist[b] ?? 0));
+    final tagHist = <String, int>{};
+    for (final x in d.tx) {
+      for (final g in x.tags) {
+        tagHist[g] = (tagHist[g] ?? 0) + 1;
+      }
+    }
+    final tagHistSorted = tagHist.keys.toList()
+      ..sort((b, c) => (tagHist[c] ?? 0).compareTo(tagHist[b] ?? 0));
+    // (271) أكتر بند اتسجل لنفس التاجر: اقتراح بس، مش بيتطبق لوحده
+    final payeeNow = _payee.text.trim();
+    String? payeeCat;
+    if (payeeNow.isNotEmpty) {
+      final cnt = <String, int>{};
+      for (final x in d.tx) {
+        if (x.type != _type || x.payee != payeeNow || x.cat.isEmpty) continue;
+        cnt[x.cat] = (cnt[x.cat] ?? 0) + 1;
+      }
+      if (cnt.isNotEmpty) {
+        final keys = cnt.keys.toList()
+          ..sort((b, c) => cnt[c]!.compareTo(cnt[b]!));
+        if (keys.first != _cat) payeeCat = keys.first;
+      }
+    }
+    final wCur = walletCurOf(d, _w);
+    final wRate = wCur.isEmpty ? 1 : (ratesOf(d)[wCur] ?? 0);
+    final curTags = _tags.text
+        .split(RegExp(r'[,،]'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    final tagSugg =
+        tagHistSorted.where((v) => !curTags.contains(v)).take(6).toList();
     final catIconStr = cats.where((c) => c.$2 == _cat).isEmpty
         ? '🏷️'
         : cats.firstWhere((c) => c.$2 == _cat).$1;
@@ -757,13 +901,68 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               ),
 
               // المبلغ
-              TextField(
-                controller: _amt,
-                readOnly: spl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text),
-                decoration: _dec(a, t('amount'), suffix: cur),
+              // (269) لو الخانة فيها عملية حسابية بيظهر جنبها زرار «=»
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _amt,
+                builder: (c, v, _) {
+                  final has = isExpr(v.text);
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _amt,
+                          focusNode: _amtFn,
+                          readOnly: spl,
+                          keyboardType:
+                              const TextInputType.numberWithOptions(decimal: true),
+                          style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              color: p.text),
+                          decoration: _dec(a, t('amount'), suffix: cur),
+                        ),
+                      ),
+                      if (has) ...[
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          onTap: _solve,
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: a.acc[0],
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Text('=',
+                                style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white)),
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
+              // (271) المحفظة بعملة غير الأساسية: بنوضّح السعر اللي بيتحسب بيه
+              if (wCur.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                  child: Text(
+                    wRate > 0
+                        ? t('fx_hint')
+                            .replaceFirst('{c}', wCur)
+                            .replaceFirst('{r}', fmtNum(wRate))
+                            .replaceFirst('{base}', d.settings.cur)
+                        : t('fx_missing').replaceFirst('{c}', wCur),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        color: wRate > 0 ? p.mut : const Color(0xFFFF9F0A)),
+                  ),
+                ),
               const SizedBox(height: 12),
 
               _secTitle(a, t('sec_details')),
@@ -844,6 +1043,18 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                             ),
                           ),
                         ),
+                      // (271) اقتراح البند المعتاد للتاجر: بيتعرض بس، وبيتطبق
+                      // لما يدوس عليه
+                      if (isMain && payeeCat != null)
+                        _row(
+                          a,
+                          Icon(Icons.auto_awesome, size: 18, color: a.acc[0]),
+                          t('cat_suggest'),
+                          Text(catLabel(payeeCat),
+                              style: TextStyle(
+                                  color: a.acc[0], fontWeight: FontWeight.w700)),
+                          onTap: () => setState(() => _cat = payeeCat!),
+                        ),
                       if (ws.isNotEmpty && !spl)
                         _row(
                           a,
@@ -887,6 +1098,82 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           ),
                         ),
                       ),
+                      // (268) التاجر والوسوم اختياريين، والتقسيم على بنود.
+                      // مش بنعرضهم في التحويل ولا في الديون.
+                      if (isMain) ...[
+                        if (payeeSugg.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 6),
+                            child: _chips(a, payeeSugg.take(6).toList(), (v) {
+                              setState(() {
+                                _payee.text = v;
+                                _payee.selection = TextSelection.collapsed(
+                                    offset: v.length);
+                              });
+                            }),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: TextField(
+                            controller: _payee,
+                            style: TextStyle(color: p.text),
+                            decoration:
+                                _dec(a, t('payee'), hint: t('payee_hint')),
+                          ),
+                        ),
+                        if (tagSugg.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 6),
+                            child: _chips(a, tagSugg, (v) {
+                              setState(() {
+                                final txt = _tags.text.trim();
+                                _tags.text = txt.isEmpty ? v : '$txt، $v';
+                                _tags.selection = TextSelection.collapsed(
+                                    offset: _tags.text.length);
+                              });
+                            }),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: TextField(
+                            controller: _tags,
+                            style: TextStyle(color: p.text),
+                            decoration:
+                                _dec(a, t('tags'), hint: t('tags_hint')),
+                          ),
+                        ),
+                        _row(
+                          a,
+                          Icon(Icons.call_split_rounded, size: 20, color: p.mut),
+                          t('split_cats'),
+                          Text(
+                              _parts.isEmpty
+                                  ? t('split_none')
+                                  : t('split_n')
+                                      .replaceFirst('{n}', d2a(_parts.length)),
+                              style: TextStyle(
+                                  color: _parts.isEmpty ? p.mut : a.acc[0],
+                                  fontWeight: FontWeight.w700)),
+                          onTap: () => showAppSheet(
+                            context,
+                            SplitSheet(
+                              initial: _parts,
+                              total: _amountNow(),
+                              income: _type == 'income',
+                              onDone: (v) => setState(() {
+                                _parts = v;
+                                if (v.isNotEmpty) {
+                                  final sum =
+                                      v.fold<num>(0, (x, e) => x + e.amt);
+                                  _amt.text = sum == sum.truncate()
+                                      ? '${sum.toInt()}'
+                                      : '$sum';
+                                }
+                              }),
+                            ),
+                          ),
+                        ),
+                      ],
                       if (!isDebt && _type != 'transfer')
                         _row(
                           a,

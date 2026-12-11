@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -568,7 +569,27 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         if (edit != null && ref.watch(appProvider).wallets.length > 1) ...[
           const SizedBox(height: 10),
           GestureDetector(
-            onTap: () {
+            // (275) الحذف بقى بسؤال زي باقي الحاجات، وبعدها شريط تراجع —
+            // قبل كده كان بيمسح المحفظة على طول من غير أي سؤال.
+            onTap: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => CupertinoAlertDialog(
+                  content: Text(t('wal_del_q').replaceFirst('{n}', edit.name),
+                      style: TextStyle(color: a.pal.text)),
+                  actions: [
+                    CupertinoDialogAction(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: Text(t('cancel'))),
+                    CupertinoDialogAction(
+                        isDestructiveAction: true,
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(t('delete'))),
+                  ],
+                ),
+              );
+              if (ok != true) return;
+              if (!context.mounted) return;
               Navigator.pop(context);
               ref.read(appProvider.notifier).deleteWallet(edit.id);
             },

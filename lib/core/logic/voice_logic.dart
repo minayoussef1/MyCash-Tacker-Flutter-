@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import 'entry_logic.dart';
+import 'voice_lexicon.dart';
 
 /// محلل الكلام العربي (مصري) للإدخال الصوتي: أرقام بالحروف، تواريخ، محافظ، أكتر من عملية في جملة.
 class VoiceItem {
@@ -74,6 +75,24 @@ const _stop = {
 };
 const _connectors = {'وكمان', 'كمان', 'وبعدين', 'بعدين'};
 
+/// (273) الكلمات اللي بتتشال من النص: كل قاموس الوقت + العملات + كلمات
+/// العلاقة اللي مش أسماء.
+final Set<String> _stopAll = <String>{
+  ..._stop,
+  ...kDayWords.keys,
+  ...kTimeOfDayWords,
+  ...kCurrencyWords,
+};
+
+/// (273) كلمات العلاقة: اللي في المحلل + اللي في القاموس.
+final Set<String> _relAll = <String>{..._kRelWords, ...kRelWords};
+
+/// (273) العملات: اللي في المحلل + اللي في القاموس.
+final Set<String> _currAll = <String>{..._curr, ...kCurrencyWords};
+
+/// (273) الكميات: اللي في المحلل + اللي في القاموس.
+final Set<String> _qtyAll = <String>{..._qty, ...kQtyWords};
+
 class _Num {
   final double v;
   final String k;
@@ -94,12 +113,20 @@ _Num? _direct(String x, bool conn, bool price) {
   if (_thou.contains(x)) return _Num(1000, 'k', conn, price);
   if (x == 'الفين') return _Num(2000, 'k2', conn, price);
   if (x == 'مليون') return _Num(1000000, 'm', conn, price);
+  // (273) كسور: نص / ربع / تلت — بتتجمع على الوحدة اللي قبلها
+  final f = kFractions[x];
+  if (f != null) return _Num(f.toDouble(), 'f', conn, price);
   return null;
 }
 
 _Num? _numTok(String t) {
   var r = _direct(t, false, false);
   if (r != null) return r;
+  // (273) «الميتين» و«الالف» بيقولوها كده كتير
+  if (t.length > 3 && t.startsWith('ال')) {
+    r = _direct(t.substring(2), false, false);
+    if (r != null) return r;
+  }
   if (t.length > 1 && t[0] == 'و') {
     r = _direct(t.substring(1), true, false);
     if (r != null) return r;
@@ -133,11 +160,18 @@ List<_G> _groups(List<String> t) {
     }
     var total = 0.0, cur = 0.0, e = i;
     final price = a.price;
+    // (273) آخر وحدة اتطبقت، عشان «ميتين ونص» = 250 و«الف ونص» = 1500
+    var mag = 1.0;
     void apply(_Num n) {
       switch (n.k) {
+        case 'f':
+          cur += n.v * mag;
         case 'd':
         case 'u':
+          mag = 1;
+          cur += n.v;
         case 't':
+          mag = 10;
           cur += n.v;
         case 'h':
           if (n.v == 100 && cur >= 3 && cur <= 9) {
@@ -145,14 +179,18 @@ List<_G> _groups(List<String> t) {
           } else {
             cur += n.v;
           }
+          mag = 100;
         case 'k':
           total += (cur > 0 ? cur : 1) * 1000;
           cur = 0;
+          mag = 1000;
         case 'k2':
           total += 2000;
+          mag = 1000;
         case 'm':
           total += (cur > 0 ? cur : 1) * 1000000;
           cur = 0;
+          mag = 1000000;
       }
     }
 
@@ -242,7 +280,7 @@ String _personOf(List<String> tk) {
   ];
   var i = 0;
   while (i < w.length &&
-      (_kRelWords.contains(vNorm(w[i])) || _kNameStop.contains(vNorm(w[i])))) {
+      (_relAll.contains(vNorm(w[i])) || _kNameStop.contains(vNorm(w[i])))) {
     i++;
   }
   // كله قرابة ومفيش اسم بعدها: بنسيبها هي نفسها («سلفت أخويا»).
@@ -279,7 +317,7 @@ bool _isConnWord(String t) =>
 /// كلمات الوصف اللي ينفع تتعلّمها (3 حروف فأكتر ومش كلمات ربط)
 List<String> learnableWords(String note) => [
       for (final w in note.split(RegExp(r'\s+')))
-        if (vNorm(w).length >= 3 && !_stop.contains(vNorm(w))) vNorm(w)
+        if (vNorm(w).length >= 3 && !_stopAll.contains(vNorm(w))) vNorm(w)
     ];
 
 VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang,
@@ -330,7 +368,7 @@ VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang,
   final wUsed = bestWn.toSet();
 
   var gs = _groups(t).where((g) => g.val > 0).toList();
-  gs = [for (final g in gs) if (!(g.e + 1 < t.length && _qty.contains(t[g.e + 1]))) g];
+  gs = [for (final g in gs) if (!(g.e + 1 < t.length && _qtyAll.contains(t[g.e + 1]))) g];
   // كمية قبل سعر: "3 تفاحات بخمسين" => نشيل الـ3
   final kept = <_G>[];
   for (var k = 0; k < gs.length; k++) {
@@ -384,20 +422,33 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
   final seg = [for (final i in idx) t[i]];
   final text = ' ${seg.join(' ')} ';
   var kind = 'expense';
+  // (273) القاموس الأول: أقوى دليل هو الفعل اللي قاله
+  String? lx;
+  for (final w in seg) {
+    final k = intentOfWord(w);
+    if (k == null) continue;
+    if (k == 'loan' || k == 'borrow' || k == 'transfer' || k == 'repay') {
+      lx = k;
+      break;
+    }
+    lx ??= k;
+  }
   if (seg.any(_isLoanW)) {
     kind = 'loan';
   } else if (seg.any(_isBorrowW) || _isTookFrom(seg)) {
     kind = 'borrow';
   } else if (_incV.hasMatch(text) || (_sal.hasMatch(text) && !_expV.hasMatch(text))) {
     kind = 'income';
+  } else if (lx != null && lx != 'expense') {
+    kind = lx;
   }
   final numIdx = {for (var i = g.s; i <= g.e; i++) i};
   final plain = <int>[];
   for (final i in idx) {
     final w = t[i];
-    if (numIdx.contains(i) || _curr.contains(w) || dUsed.contains(w) || wUsed.contains(w)) continue;
+    if (numIdx.contains(i) || _currAll.contains(w) || dUsed.contains(w) || wUsed.contains(w)) continue;
     final sp = ' $w ';
-    if (_stop.contains(w) || _expV.hasMatch(sp) || _incV.hasMatch(sp)) continue;
+    if (_stopAll.contains(w) || _expV.hasMatch(sp) || _incV.hasMatch(sp)) continue;
     if (_isLoanW(w) || _isBorrowW(w) || _kTook.contains(vNorm(_bareW(w)))) continue;
     plain.add(i);
   }
@@ -413,7 +464,16 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
   }
   final seg0 = seg.join(' ');
   String? cat;
+  // (273) البند من القاموس (كلمة = بند) قبل تخمين الـ regex
+  for (final w in seg) {
+    final k = catOfWord(w);
+    if (k != null) {
+      cat = k;
+      break;
+    }
+  }
   for (final c in _cats) {
+    if (cat != null) break;
     if (c.$1 != kind) continue;
     if (c.$3.hasMatch(seg0)) {
       cat = c.$2;

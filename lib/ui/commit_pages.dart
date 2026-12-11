@@ -1,5 +1,6 @@
 import 'ios_list.dart';
 import 'wheel_pickers.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -135,7 +136,12 @@ class FixedCard extends ConsumerWidget {
             Text(t('fixed_title'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
             const SizedBox(height: 8),
             if (s.items.isEmpty)
-              Text(t('fixed_empty'), style: TextStyle(color: p.mut))
+              // (276) الحالة الفاضية بنفس مكوّن التطبيق
+              EmptyState(
+                a: a,
+                icon: CupertinoIcons.doc_text,
+                title: t('fixed_empty'),
+              )
             else ...[
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -920,7 +926,7 @@ class GamPage extends ConsumerWidget {
                           final ok = await _confirm(context, t('gam_del_q'));
                           if (ok) ref.read(appProvider.notifier).delGam(g.id);
                         },
-                        child: Icon(Icons.delete_outline_rounded, color: p.mut, size: 20),
+                        child: Icon(CupertinoIcons.delete, color: p.mut, size: 20),
                       ),
                     ],
                   ),

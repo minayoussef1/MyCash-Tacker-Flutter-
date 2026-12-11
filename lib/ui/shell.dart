@@ -9,9 +9,12 @@ import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
 
 import '../core/notify/reminders.dart';
+import '../core/notify/widget_sync.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import 'debts_screen.dart';
+import 'add_screen.dart';
+import 'stack_menu.dart';
 import 'dock.dart';
 import 'home_screen.dart';
 import 'log_screen.dart';
@@ -91,8 +94,11 @@ class _ShellState extends ConsumerState<Shell> {
   void initState() {
     super.initState();
     remRoute.addListener(_onRoute);
+    // (270) ضغطة من ويدجت الشاشة الرئيسية
+    widgetIntent.addListener(_onWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onRoute();
+      _onWidget();
       _maybeTour();
       if (mounted) maybeMonthReport(context, ref);
     });
@@ -111,7 +117,39 @@ class _ShellState extends ConsumerState<Shell> {
   @override
   void dispose() {
     remRoute.removeListener(_onRoute);
+    widgetIntent.removeListener(_onWidget);
     super.dispose();
+  }
+
+  /// (270) voice = شيت الصوت، add = إضافة مصروف والمبلغ في التركيز،
+  /// repeat:<id> = نفس آخر عملية جاهزة للمراجعة والحفظ.
+  void _onWidget() {
+    final v = widgetIntent.value;
+    if (v == null || !mounted) return;
+    widgetIntent.value = null;
+    final parts = v.split(':');
+    final act = parts.first;
+    if (act == 'voice') {
+      showAppSheet(context, const VoiceSheet());
+      return;
+    }
+    if (act == 'repeat' && parts.length > 1) {
+      final d = ref.read(appProvider);
+      final hits = d.tx.where((x) => x.id == parts[1]).toList();
+      if (hits.isNotEmpty) {
+        final x = hits.first;
+        openAddScreen(context,
+            preType: x.type,
+            preCat: x.cat,
+            preNote: x.note,
+            preAmt: x.amt,
+            preW: x.w,
+            prePayee: x.payee,
+            preTags: x.tags.join('، '));
+        return;
+      }
+    }
+    openAddScreen(context, preType: 'expense', focusAmount: true);
   }
 
   /// فتح الشاشة المناسبة لما تدوس على إشعار أو على عنصر في الجرس

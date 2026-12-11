@@ -95,6 +95,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   // الفلتر المتقدم
   String _w = '';
   String _cat = '';
+  // (269) فلتر التاجر والوسم
+  String _payee = '';
+  String _tag = '';
   String _period = 'all';
   String _min = '';
   String _max = '';
@@ -110,6 +113,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     var n = 0;
     if (_w.isNotEmpty) n++;
     if (_cat.isNotEmpty) n++;
+    if (_payee.isNotEmpty) n++;
+    if (_tag.isNotEmpty) n++;
     if (_period != 'all') n++;
     if (_min.isNotEmpty) n++;
     if (_max.isNotEmpty) n++;
@@ -143,6 +148,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (_f == 'other' && (x.type == 'expense' || x.type == 'income')) return false;
     if (_w.isNotEmpty && x.w != _w && x.w2 != _w) return false;
     if (_cat.isNotEmpty && x.cat != _cat) return false;
+    // (269) التاجر والوسم بقوا جزء من الفلتر
+    if (_payee.isNotEmpty && x.payee != _payee) return false;
+    if (_tag.isNotEmpty && !x.tags.contains(_tag)) return false;
     if (_day.isNotEmpty && x.date != _day) return false;
     final b = _bounds(now);
     if (b.$1.isNotEmpty && x.date.compareTo(b.$1) < 0) return false;
@@ -153,15 +161,22 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (mx != null && x.amt > mx) return false;
     if (_q.isEmpty) return true;
     final q = _q.toLowerCase();
+    // (269) البحث بقى بيلاقي التاجر والوسوم كمان
     return x.cat.toLowerCase().contains(q) ||
         x.note.toLowerCase().contains(q) ||
+        x.payee.toLowerCase().contains(q) ||
+        x.tags.any((g) => g.toLowerCase().contains(q)) ||
         '${x.amt}'.contains(q);
   }
 
   Future<void> _openFilter(AppData d) async {
     final cats = <String>{for (final x in d.tx) if (x.cat.isNotEmpty) x.cat}.toList()..sort();
+    // (269) التجار والوسوم اللي اتكتبت فعلًا، عشان الفلتر ما يعرضش حاجة فاضية
+    final payees = <String>{for (final x in d.tx) if (x.payee.isNotEmpty) x.payee}.toList()
+      ..sort();
+    final tags = <String>{for (final x in d.tx) ...x.tags}.toList()..sort();
     sheetDepth.value++;
-    final r = await showModalBottomSheet<(String, String, String, String, String)>(
+    final r = await showModalBottomSheet<(String, String, String, String, String, String, String)>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -173,7 +188,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             child: _FilterSheet(
               wallets: d.wallets,
               cats: cats,
-              init: (_w, _cat, _period, _min, _max),
+              payees: payees,
+              tags: tags,
+              init: (_w, _cat, _period, _min, _max, _payee, _tag),
             ),
           ),
         );
@@ -186,6 +203,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _period = r.$3;
       _min = r.$4;
       _max = r.$5;
+      _payee = r.$6;
+      _tag = r.$7;
     });
   }
 
@@ -199,6 +218,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     setState(() {
       _w = '';
       _cat = '';
+      _payee = '';
+      _tag = '';
       _period = 'all';
       _min = '';
       _max = '';
@@ -239,6 +260,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
     final total = list.fold<num>(0, (s, x) => s + signOf(x.type) * x.amt);
     final nf = _filters();
+    // (276) مفاتيح الأيام بالترتيب — القايمة الكسولة بتتبني من دي
+    final dayKeys = days.keys.toList();
 
     return LargeTitlePage(
       title: t('nav_log'),
@@ -400,15 +423,32 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                           CupertinoSliverRefreshControl(onRefresh: _refresh),
                           SliverPadding(
                             padding: EdgeInsets.fromLTRB(14, 0, 14, dockBottomPad(context)),
+                            // (276) قايمة كسولة: كل يوم بيتبني لما يظهر على الشاشة،
+                            // مش كل أيام الشهر مرة واحدة قبل أول فريم.
                             sliver: SliverList(
-                              // (251) صفوف السجل بتدخل واحد ورا التاني (نفس تدرّج الرئيسية)
-                              // بدل ما تظهر كلها مرة واحدة.
-                              delegate: SliverChildListDelegate(staggerList([
-                                for (final e in days.entries) ...[
-                                  _dayHeader(a, dayLabel(e.key), net[e.key] ?? 0, cur),
-                                  ..._dayUnits(a, e.key, e.value, cur),
-                                ],
-                              ])),
+                              delegate: SliverChildBuilderDelegate(
+                                (c, i) {
+                                  final k = dayKeys[i];
+                                  final block = <Widget>[
+                                    _dayHeader(a, dayLabel(k), net[k] ?? 0, cur),
+                                    ..._dayUnits(a, k, days[k]!, cur),
+                                  ];
+                                  // (251) تدرّج الدخول للأول بس (زي الأول) — الباقي
+                                  // من غير أنيميشن عشان ما نعملش controller لكل يوم.
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (var j = 0; j < block.length; j++)
+                                        (i * 4 + j < 8)
+                                            ? FadeSlideIn(
+                                                index: i * 4 + j, child: block[j])
+                                            : block[j],
+                                    ],
+                                  );
+                                },
+                                childCount: dayKeys.length,
+                              ),
                             ),
                           ),
                         ],
@@ -430,29 +470,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   GlobalKey<_SwipeRevealState> _swipeKey(Tx x) => _swipeKeys.putIfAbsent(
       identityHashCode(x), () => GlobalKey<_SwipeRevealState>());
 
-  /// حذف من غير سؤال تأكيد (246): الأنيميشن بيلع الصف، وفيه «إعادة» ٤ ثواني.
+  /// حذف من غير سؤال تأكيد (246): الأنيميشن بيلع الصف.
+  /// (275) مفيش snackbar خلاص: الحذف بيدخل ستاك التراجع، وشريط التراجع اللي
+  /// فوق الدوك بيفضل ظاهر لحد أول إجراء تاني — مش ٤ ثواني وتختفي.
   void _deleteTx(Tx x) {
-    final a = AppScope.of(context);
-    final n = ref.read(appProvider.notifier);
-    final messenger = ScaffoldMessenger.maybeOf(context);
     _swipeKeys.remove(identityHashCode(x));
-    n.deleteTx(x.id);
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 4),
-      margin: EdgeInsets.fromLTRB(40, 0, 40, dockBottomPad(context)),
-      shape: const StadiumBorder(),
-      backgroundColor: const Color(0xF21C1C1E),
-      content: Text(a.tr.t('del_done'),
-          textAlign: TextAlign.center,
-          style:
-              const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-      action: SnackBarAction(
-          label: a.tr.t('undo_redo'),
-          textColor: const Color(0xFF64D2FF),
-          onPressed: () => n.addTx(x)),
-    ));
+    ref.read(appProvider.notifier).deleteTx(x.id);
   }
 
   /// نفس الحذف من قايمة الضغط المطوّل — بنشغّل أنيميشن الصف لو لسه مبني.
@@ -1059,9 +1082,17 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 class _FilterSheet extends StatefulWidget {
   final List<Wallet> wallets;
   final List<String> cats;
-  final (String, String, String, String, String) init;
+  final List<String> payees;
+  final List<String> tags;
+  final (String, String, String, String, String, String, String) init;
 
-  const _FilterSheet({required this.wallets, required this.cats, required this.init});
+  const _FilterSheet({
+    required this.wallets,
+    required this.cats,
+    required this.payees,
+    required this.tags,
+    required this.init,
+  });
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -1071,6 +1102,8 @@ class _FilterSheetState extends State<_FilterSheet> {
   late String _w = widget.init.$1;
   late String _cat = widget.init.$2;
   late String _period = widget.init.$3;
+  late String _payee = widget.init.$6;
+  late String _tag = widget.init.$7;
   late final TextEditingController _minC = TextEditingController(text: widget.init.$4);
   late final TextEditingController _maxC = TextEditingController(text: widget.init.$5);
 
@@ -1165,6 +1198,38 @@ class _FilterSheetState extends State<_FilterSheet> {
             ],
             onChanged: (v) => setState(() => _cat = v ?? ''),
           ),
+          if (widget.payees.isNotEmpty) ...[
+            _lab(a, t('payee')),
+            DropdownButton<String>(
+              value: widget.payees.contains(_payee) ? _payee : '',
+              isExpanded: true,
+              dropdownColor: p.panel,
+              underline: const SizedBox.shrink(),
+              style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+              items: [
+                DropdownMenuItem(value: '', child: Text(t('all'))),
+                for (final v in widget.payees)
+                  DropdownMenuItem(value: v, child: Text(v)),
+              ],
+              onChanged: (v) => setState(() => _payee = v ?? ''),
+            ),
+          ],
+          if (widget.tags.isNotEmpty) ...[
+            _lab(a, t('tags')),
+            DropdownButton<String>(
+              value: widget.tags.contains(_tag) ? _tag : '',
+              isExpanded: true,
+              dropdownColor: p.panel,
+              underline: const SizedBox.shrink(),
+              style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+              items: [
+                DropdownMenuItem(value: '', child: Text(t('all'))),
+                for (final v in widget.tags)
+                  DropdownMenuItem(value: v, child: Text(v)),
+              ],
+              onChanged: (v) => setState(() => _tag = v ?? ''),
+            ),
+          ],
           _lab(a, t('log_period')),
           Seg<String>(
             value: _period,
@@ -1190,7 +1255,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               Expanded(
                 child: GestureDetector(
                   onTap: () => Navigator.pop(
-                      context, ('', '', 'all', '', '')),
+                      context, ('', '', 'all', '', '', '', '')),
                   child: Container(
                     height: 46,
                     alignment: Alignment.center,
@@ -1207,8 +1272,8 @@ class _FilterSheetState extends State<_FilterSheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(
-                  onTap: () => Navigator.pop(context,
-                      (_w, _cat, _period, _minC.text.trim(), _maxC.text.trim())),
+                  onTap: () => Navigator.pop(context, (_w, _cat, _period,
+                      _minC.text.trim(), _maxC.text.trim(), _payee, _tag)),
                   child: Container(
                     height: 46,
                     alignment: Alignment.center,

@@ -241,7 +241,7 @@ class ReceiptsScreen extends ConsumerWidget {
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: signOf(x.type) > 0 ? Sem.inc : Sem.exp),
+                        color: signOf(x.type) > 0 ? incText(p) : expText(p)),
                   ),
                 ],
               ),

@@ -81,8 +81,9 @@ List<RemItem> remItems(AppData d, Tr tr, DateTime now) {
   num pe = 0, pi = 0;
   for (final t in d.tx) {
     if (!t.date.startsWith(pms)) continue;
-    if (t.type == 'expense') pe += t.amt;
-    if (t.type == 'income') pi += t.amt;
+    // (271) بالعملة الأساسية عشان ملخص الشهر ما يجمعش عملتين
+    if (t.type == 'expense') pe += t.base;
+    if (t.type == 'income') pi += t.base;
   }
   if (rem.on && (pe > 0 || pi > 0)) {
     out.add(RemItem('summary$pms', tr.t('rem_summary_title'),

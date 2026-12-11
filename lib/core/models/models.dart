@@ -6,12 +6,80 @@ Map<String, dynamic> restOf(Map<String, dynamic> j, Set<String> known) =>
 num _num(dynamic v) => v is num ? v : (num.tryParse('$v') ?? 0);
 String? _s(dynamic v) => v == null ? null : '$v';
 
+/// (268) وسوم: من غير فراغات، من غير تكرار، وبحد أقصى 8.
+List<String> _tags(dynamic v) {
+  if (v is! List) return const [];
+  final out = <String>[];
+  for (final x in v) {
+    final s = '$x'.trim();
+    if (s.isEmpty || out.contains(s)) continue;
+    out.add(s);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+/// (268) الأجزاء: بنرمي أي جزء مبلغه صفر أو أقل.
+List<TxPart> _parts(dynamic v) {
+  if (v is! List) return const [];
+  final out = <TxPart>[];
+  for (final x in v) {
+    if (x is! Map) continue;
+    final p = TxPart.fromJson(Map<String, dynamic>.from(x));
+    if (p.amt <= 0) continue;
+    out.add(p);
+  }
+  return out;
+}
+
+/// (268) جزء من عملية مقسومة: بند ومبلغ. العملية الواحدة ممكن تتقسم على
+/// بندين أو أكتر، والمجموع هو مبلغ العملية.
+class TxPart {
+  final String cat, note;
+  final num amt;
+
+  const TxPart({this.cat = '', required this.amt, this.note = ''});
+
+  factory TxPart.fromJson(Map<String, dynamic> j) => TxPart(
+        cat: '${j['cat'] ?? ''}',
+        amt: _num(j['amt']),
+        note: '${j['note'] ?? ''}',
+      );
+
+  Map<String, dynamic> toJson() => {
+        if (cat.isNotEmpty) 'cat': cat,
+        'amt': amt,
+        if (note.isNotEmpty) 'note': note,
+      };
+}
+
 /// معاملة. نفس شكل JSON بتاع نسخة HTML القديمة عشان نقدر نستورد النسخة الاحتياطية.
 class Tx {
   final String id, type, cat, note, date;
   final num amt;
   final int t;
   final String? w, w2, ref, bill, goal;
+
+  /// (271) عملة العملية وقت تسجيلها: فاضية = العملة الأساسية.
+  final String cur;
+
+  /// (271) قيمة العملية بالعملة الأساسية وقت التسجيل (المبلغ × سعر اليوم اللي
+  /// اتسجلت فيه). null = العملية بالعملة الأساسية أصلًا أو مفيش سعر معروف.
+  final num? amtBase;
+
+  /// (271) المبلغ اللي بيتجمع في التقارير والأرصدة: القيمة الأساسية لو معروفة،
+  /// وإلا المبلغ زي ما هو. عشان الإجماليات ما تجمعش دولار على جنيه بالغلط.
+  num get base => amtBase ?? amt;
+
+  /// (268) التاجر أو المحل. فاضي = مش محدد.
+  final String payee;
+
+  /// (268) وسوم حرة على العملية، من غير تكرار.
+  final List<String> tags;
+
+  /// (268) لو العملية مقسومة على أكتر من بند. فاضية = عملية عادية ببند واحد.
+  final List<TxPart> parts;
+
   final Map<String, dynamic> extra;
 
   const Tx({
@@ -27,11 +95,56 @@ class Tx {
     this.ref,
     this.bill,
     this.goal,
+    this.payee = '',
+    this.tags = const [],
+    this.parts = const [],
+    this.cur = '',
+    this.amtBase,
     this.extra = const {},
   });
 
+  /// (268) البنود والمبالغ اللي العملية بتتحسب بيها في التقارير: الأجزاء لو
+  /// موجودة، وإلا البند الواحد بالمبلغ كله.
+  List<(String, num)> get splitCats => parts.isEmpty
+      ? <(String, num)>[(cat, amt)]
+      : [for (final x in parts) (x.cat, x.amt)];
+
+  bool get isSplit => parts.length > 1;
+
+  Tx copyWith({
+    String? cat,
+    num? amt,
+    String? note,
+    String? date,
+    String? payee,
+    List<String>? tags,
+    List<TxPart>? parts,
+  }) =>
+      Tx(
+        id: id,
+        type: type,
+        cat: cat ?? this.cat,
+        amt: amt ?? this.amt,
+        note: note ?? this.note,
+        date: date ?? this.date,
+        t: t,
+        w: w,
+        w2: w2,
+        ref: ref,
+        bill: bill,
+        goal: goal,
+        payee: payee ?? this.payee,
+        tags: tags ?? this.tags,
+        parts: parts ?? this.parts,
+        // (271) لو المبلغ اتغير بإيده، القيمة الأساسية القديمة بقت غلط فبنشيلها
+        cur: cur,
+        amtBase: amt == null ? amtBase : null,
+        extra: extra,
+      );
+
   static const _k = {
-    'id', 'type', 'cat', 'amt', 'note', 'date', 't', 'w', 'w2', 'ref', 'bill', 'goal'
+    'id', 'type', 'cat', 'amt', 'note', 'date', 't', 'w', 'w2', 'ref', 'bill',
+    'goal', 'payee', 'tags', 'parts', 'cur', 'amtBase'
   };
 
   factory Tx.fromJson(Map<String, dynamic> j) => Tx(
@@ -47,6 +160,11 @@ class Tx {
         ref: _s(j['ref']),
         bill: _s(j['bill']),
         goal: _s(j['goal']),
+        payee: '${j['payee'] ?? ''}'.trim(),
+        tags: _tags(j['tags']),
+        parts: _parts(j['parts']),
+        cur: '${j['cur'] ?? ''}',
+        amtBase: j['amtBase'] == null ? null : _num(j['amtBase']),
         extra: restOf(j, _k),
       );
 
@@ -64,12 +182,21 @@ class Tx {
         if (ref != null) 'ref': ref,
         if (bill != null) 'bill': bill,
         if (goal != null) 'goal': goal,
+        if (payee.isNotEmpty) 'payee': payee,
+        if (tags.isNotEmpty) 'tags': tags,
+        if (parts.isNotEmpty) 'parts': [for (final x in parts) x.toJson()],
+        if (cur.isNotEmpty) 'cur': cur,
+        if (amtBase != null) 'amtBase': amtBase,
       };
 }
 
 class Wallet {
   final String id, name, ico;
   final num open;
+
+  /// (271) عملة المحفظة. فاضية = العملة الأساسية اللي في الإعدادات (جنيه
+  /// افتراضيًا)، فكل المحافظ القديمة بتفضل زي ما هي بالحرف.
+  final String cur;
   final Map<String, dynamic> extra;
 
   const Wallet({
@@ -77,21 +204,29 @@ class Wallet {
     this.name = '',
     this.ico = '👛',
     this.open = 0,
+    this.cur = '',
     this.extra = const {},
   });
 
-  static const _k = {'id', 'name', 'ico', 'open'};
+  static const _k = {'id', 'name', 'ico', 'open', 'cur'};
 
   factory Wallet.fromJson(Map<String, dynamic> j) => Wallet(
         id: '${j['id']}',
         name: '${j['name'] ?? ''}',
         ico: '${j['ico'] ?? '👛'}',
         open: _num(j['open']),
+        cur: '${j['cur'] ?? ''}',
         extra: restOf(j, _k),
       );
 
-  Map<String, dynamic> toJson() =>
-      {...extra, 'id': id, 'name': name, 'ico': ico, 'open': open};
+  Map<String, dynamic> toJson() => {
+        ...extra,
+        'id': id,
+        'name': name,
+        'ico': ico,
+        'open': open,
+        if (cur.isNotEmpty) 'cur': cur,
+      };
 }
 
 class Settings {
@@ -187,6 +322,9 @@ class Settings {
 /// كل بيانات التطبيق. `rest` بيحفظ أي حاجة لسه ما اتعملتلهاش موديل
 /// (ميزانيات، فواتير، أهداف...) عشان ما تضيعش.
 class AppData {
+  /// (268) رقم شكل الملف. 1 = قبل التاجر والوسوم والتقسيم، 2 = بعدهم.
+  static const int schema = 2;
+
   final Settings settings;
   final List<Tx> tx;
   final List<Wallet> wallets;
@@ -224,6 +362,32 @@ class AppData {
       tx: list(j['tx'], Tx.fromJson),
       wallets: list(j['wallets'], Wallet.fromJson),
       rest: restOf(j, {...Settings.keys, 'tx', 'wallets'}),
+    ).upgraded();
+  }
+
+  /// (268) ترقية لمرة واحدة لكل الملفات القديمة والنسخ الاحتياطية: الملف
+  /// القديم مالوش تاجر ولا وسوم ولا أجزاء، ودي بتتقري فاضية أصلًا فمفيش حاجة
+  /// بتتمس. اللي بنعمله: نثبّت رقم النسخة، ونصلّح عملية مقسومة مجموعها مش
+  /// مطابق لمبلغها (ممكن يحصل لو حد عدّل الملف بإيده).
+  AppData upgraded() {
+    final v = rest['schema'] is num ? (rest['schema'] as num).toInt() : 1;
+    if (v >= schema) return this;
+    final out = <Tx>[];
+    for (final t in tx) {
+      if (t.parts.length > 1) {
+        final sum = t.parts.fold<num>(0, (a, x) => a + x.amt);
+        if ((sum - t.amt).abs() > 0.009) {
+          out.add(t.copyWith(amt: sum));
+          continue;
+        }
+      }
+      out.add(t);
+    }
+    return AppData(
+      settings: settings,
+      tx: out,
+      wallets: wallets,
+      rest: {...rest, 'schema': schema},
     );
   }
 

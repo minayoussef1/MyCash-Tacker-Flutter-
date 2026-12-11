@@ -22,11 +22,11 @@ const List<LegalSection> privacySections = [
     p: {
       'ar': [
         '«My Cash: Tracker» تطبيق شخصي لتسجيل مصاريفك بيشتغل على جهازك. مابيطلبش حساب، ومفيش سيرفرات خاصة بمطوّر التطبيق بتستقبل أي حاجة منك.',
-        'آخر تحديث: 2 ديسمبر 2026 · إصدار السياسة: 2.',
+        'آخر تحديث: 11 ديسمبر 2026 · إصدار السياسة: 3.',
       ],
       'en': [
         'My Cash: Tracker is a personal expense app that runs on your own device. It asks for no account, and the app developer runs no servers that receive anything from you.',
-        'Last updated: 2 December 2026. Policy version: 2.',
+        'Last updated: 11 December 2026. Policy version: 3.',
       ],
     },
   ),
@@ -54,6 +54,19 @@ const List<LegalSection> privacySections = [
       'en': [
         'If you turn on Drive backup and sign in with a Google account, the app uploads a backup into a hidden area that belongs to the app (appDataFolder) inside your own Drive. The only permission it requests is drive.appdata, so it cannot see or read any other file in your Drive.',
         'The backup is encrypted with AES-256 using a password you choose. The password never leaves your device — it is kept in the device\'s secure storage only so automatic backups can run, and if you forget it there is no way to recover the backup. The backup file itself is stored by Google under Google\'s own privacy policy.',
+      ],
+    },
+  ),
+  LegalSection(
+    t: {'ar': 'الملف اللي بتصدّره بنفسك', 'en': 'The backup file you export yourself'},
+    p: {
+      'ar': [
+        'شاشة النسخ الاحتياطي فيها زرار بيحفظ ملف JSON فيه كل بياناتك. الملف ده مش متشفّر: بياناتك جواه نص عادي، وإنت اللي بتختار تحفظه فين من نافذة الجهاز. لو حفظته في درايف أو في مكان متزامن أو بعتّه لحد، النسخة دي بتسيب جهازك زي ما هي.',
+        'ولو عايز نسخة متشفّرة، استخدم النسخة الاحتياطية على درايف، اللي التطبيق بيشفّرها بكلمة سر إنت اللي بتختارها.',
+      ],
+      'en': [
+        'The backup screen has a button that saves a JSON file holding all your data. That file is not encrypted: your data sits inside it as plain text, and you choose where it goes in the system save dialog. If you save it to Drive, to a synced folder, or send it to someone, that copy leaves your device as it is.',
+        'For an encrypted copy, use the Drive backup, which the app encrypts with a password you choose.',
       ],
     },
   ),
@@ -107,10 +120,10 @@ const List<LegalSection> privacySections = [
     t: {'ar': 'اللي التطبيق مابيعملهوش', 'en': 'What the app does not do'},
     p: {
       'ar': [
-        'مفيش إعلانات، مفيش تحليلات أو تتبّع، مفيش مشاركة أو بيع لأي بيانات مع أي طرف تالت. الاتصال الوحيد بالإنترنت هو جوجل درايف لو فعّلت النسخة الاحتياطية، وأي لينك خارجي إنت بتفتحه بنفسك (زي تيليجرام أو يوتيوب من شاشة «عن التطبيق»).',
+        'مفيش إعلانات، مفيش تحليلات أو تتبّع، مفيش مشاركة أو بيع لأي بيانات مع أي طرف تالت. الاتصالات بالإنترنت تلاتة بس: جوجل درايف لو فعّلت النسخة الاحتياطية، وخدمة التعرف على الصوت بتاعة نظام جهازك لو استخدمت الإدخال الصوتي (زي ما فوق)، وأي لينك خارجي إنت بتفتحه بنفسك (زي تيليجرام أو يوتيوب من شاشة «عن التطبيق»).',
       ],
       'en': [
-        'No ads, no analytics, no tracking, and no sharing or selling of any data with anyone. The only internet connections are Google Drive if you enable backup, and any external link you choose to open yourself (like Telegram or YouTube from the About screen).',
+        'No ads, no analytics, no tracking, and no sharing or selling of any data with anyone. There are only three internet paths: Google Drive if you enable backup, your device\'s own speech recognition service if you use voice entry (as described above), and any external link you choose to open yourself (like Telegram or YouTube from the About screen).',
       ],
     },
   ),

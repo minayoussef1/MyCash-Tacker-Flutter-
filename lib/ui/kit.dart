@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_icons.dart';
@@ -8,8 +9,8 @@ import 'widgets.dart';
 /// سهم الصف/الرجوع: في RTL بيشاور ناحية البداية (زي التطبيق القديم)
 Widget chev(BuildContext c, {Color? color, double size = 22}) => Icon(
       Directionality.of(c) == TextDirection.rtl
-          ? Icons.chevron_right_rounded
-          : Icons.chevron_left_rounded,
+          ? CupertinoIcons.chevron_right
+          : CupertinoIcons.chevron_left,
       size: size,
       color: color ?? AppScope.of(c).pal.mut,
     );

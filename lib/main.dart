@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,9 +8,11 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'core/i18n/strings.dart';
+import 'core/log/crash_log.dart';
 import 'core/util/format.dart';
 import 'core/theme/display_prefs.dart';
 import 'core/notify/reminders.dart';
+import 'core/notify/widget_sync.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/backup.dart';
 import 'core/storage/drive_auto.dart';
@@ -27,6 +30,7 @@ import 'ui/shell.dart';
 import 'ui/sms_watcher.dart';
 import 'ui/backup_watcher.dart';
 import 'ui/stack_menu.dart';
+import 'ui/status_bar.dart';
 
 /// سحب لتحت والكيبورد مفتوحة يقفلها (175) — بستايل iOS. Listener على الأحداث
 /// الخام فمش بيدخل سباق الإيماءات: سحب رأسي لتحت واضح (أكتر من الأفقي) وهي
@@ -99,38 +103,126 @@ class _SheetBackdrop extends StatelessWidget {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final meta = await Profiles.loadMeta();
-  Store.activeId = meta.active;
-  final data = await Store.load();
-  await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
-  // (213) شادر الزجاج السائل: بنترجمه قبل أول فريم عشان الدوك يطلع زجاج من أول
-  // لحظة بدل ما يبان مثلّج لحظة. لو فشل لأي سبب، الباكدج نفسها بترجع زجاج
-  // مثلّج عادي، والتطبيق بيفتح عادي — عشان كده الـ catch فاضي.
-  try {
-    await LiquidGlassShaders.ensureLoaded();
-    // (215) الشادر اتحمّل: الدوك يقدر يستخدم العدسة الحقيقية. لو الكلام ده
-    // ماوصلش (استثناء أو الأصل مش في الـ APK) الدوك بيرجع للشريط القديم،
-    // عشان ما نعرضش زجاج مثلّج ونقول ده انكسار.
-    glassShaderOk = true;
-  } catch (_) {}
-  await Reminders.init();
-  Reminders.syncSoon(data);
-  unawaited(Backup.autoIfDue(data)); // نسخة تلقائية أسبوعية لو متفعّلة
-  try {
-    await Workmanager().initialize(driveAutoCallback);
-  } catch (_) {}
-  unawaited(DriveAuto.syncSchedule(data)); // جدولة نسخة درايف في الخلفية لو متفعّلة
-  runApp(ProviderScope(
-    overrides: [
-      profilesProvider.overrideWith((ref) => ProfilesNotifier(ref, meta)),
-      appProvider.overrideWith((ref) {
-        final n = AppNotifier(data);
-        n.runRecurring(); // تسجيل العمليات المتكررة المستحقة
-        return n;
-      }),
-    ],
-    child: const MyCashApp(),
-  ));
+  // سجل الأخطاء المحلي: بيتقفل على أخطاء Flutter والـasync قبل أول فريم
+  CrashLog.install();
+  // (276) أول فريم فورًا: شاشة بداية بسيطة، والتحميل بيحصل وراها بدل شاشة بيضا
+  // مستنية لحد ما كل حاجة (الملف، الخطوط، الشادر، الإشعارات، الويدجت) تخلص.
+  runApp(const _Boot());
+}
+
+/// اللي بيتحمّل قبل أول شاشة حقيقية: ملف البيانات + الحسابات + الخطوط.
+class _BootData {
+  final ProfileState meta;
+  final AppData data;
+  const _BootData(this.meta, this.data);
+}
+
+class _Boot extends StatefulWidget {
+  const _Boot();
+  @override
+  State<_Boot> createState() => _BootState();
+}
+
+class _BootState extends State<_Boot> {
+  late final Future<_BootData> _f = _start();
+
+  Future<_BootData> _start() async {
+    final meta = await Profiles.loadMeta();
+    Store.activeId = meta.active;
+    final data = await Store.load();
+    await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
+    // (213) شادر الزجاج: بنترجمه قبل أول فريم عشان الدوك يطلع زجاج من أول لحظة.
+    try {
+      await LiquidGlassShaders.ensureLoaded();
+      glassShaderOk = true;
+    } catch (_) {}
+    return _BootData(meta, data);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<_BootData>(
+      future: _f,
+      builder: (c, s) {
+        final b = s.data;
+        if (b == null) return const _Splash();
+        return _App(meta: b.meta, data: b.data);
+      },
+    );
+  }
+}
+
+/// شاشة البداية: خلفية النظام + سبينر آيفون رفيع.
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    return ColoredBox(
+      color: dark ? const Color(0xFF0B0B0C) : const Color(0xFFF2F2F7),
+      child: const Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CupertinoActivityIndicator(radius: 10),
+        ),
+      ),
+    );
+  }
+}
+
+/// الشجرة الحقيقية: بتبني الـ ProviderScope بالبيانات اللي اتقرت، وبعد أول فريم
+/// بتكمّل الباقي (إشعارات، ويدجت، نسخ احتياطي، وورك مانجر) من غير ما توقف الفتح.
+class _App extends StatefulWidget {
+  final ProfileState meta;
+  final AppData data;
+  const _App({required this.meta, required this.data});
+  @override
+  State<_App> createState() => _AppState();
+}
+
+class _AppState extends State<_App> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _afterBoot(widget.data));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      overrides: [
+        profilesProvider.overrideWith((ref) => ProfilesNotifier(ref, widget.meta)),
+        appProvider.overrideWith((ref) {
+          final n = AppNotifier(widget.data);
+          n.runRecurring(); // تسجيل العمليات المتكررة المستحقة
+          return n;
+        }),
+      ],
+      child: const MyCashApp(),
+    );
+  }
+}
+
+/// (276) الباقي بعد أول فريم — قبل كده كان بيتستنى كله قبل runApp.
+void _afterBoot(AppData data) {
+  unawaited(() async {
+    try {
+      await Reminders.init();
+      Reminders.syncSoon(data);
+    } catch (_) {}
+    WidgetSync.init();
+    try {
+      await WidgetSync.takeAtStart();
+    } catch (_) {}
+    unawaited(WidgetSync.push(data));
+    unawaited(Backup.autoIfDue(data)); // نسخة تلقائية أسبوعية لو متفعّلة
+    try {
+      await Workmanager().initialize(driveAutoCallback);
+    } catch (_) {}
+    unawaited(DriveAuto.syncSchedule(data)); // جدولة نسخة درايف في الخلفية
+  }());
 }
 
 class MyCashApp extends ConsumerWidget {
@@ -230,7 +322,9 @@ class MyCashApp extends ConsumerWidget {
               child: DefaultTextStyle.merge(
                 style: TextStyle(color: pal.text),
                 child: ScrollConfiguration(
-                    behavior: const IosScrollBehavior(), child: SmsWatcher(child: BackupWatcher(child: child!))),
+                    behavior: const IosScrollBehavior(),
+                    child: SmsWatcher(
+                        child: BackupWatcher(child: StatusOverlays(child: child!)))),
               ),
             ),
             // شريط 24 على الطرف الشمال للسحب-للرجعاء (EdgeBack) — جوه الزوم فالضغط

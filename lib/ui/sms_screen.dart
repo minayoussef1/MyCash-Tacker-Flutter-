@@ -16,6 +16,7 @@ import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'sms_senders_screen.dart';
@@ -207,13 +208,13 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : a.pal.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: primary ? null : Border.all(color: a.pal.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16,
+                      fontSize: Fs.bodyL,
                       color: primary ? Colors.white : a.pal.text)),
             ),
           ),
@@ -223,7 +224,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
   Widget _card(AppScope a, BankSms b, String cur) {
     final t = a.tr.t;
     final p = a.pal;
-    final col = b.isIn ? Sem.inc : Sem.exp;
+    final col = b.isIn ? incText(p) : expText(p);
     final head = b.isIn
         ? '${t('sms_in')}${b.party == null ? '' : ' · ${b.party}'}'
         : '${t('sms_out')}${b.terminal == null ? '' : ' · ${b.terminal}'}';
@@ -239,15 +240,15 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
             height: 38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: col.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
+                color: col.withValues(alpha: .15), borderRadius: BorderRadius.circular(Rd.s)),
             child: Icon(
                 b.kind == 'atm'
-                    ? Icons.local_atm_rounded
-                    : (b.isIn ? Icons.south_west_rounded : Icons.north_east_rounded),
+                    ? CupertinoIcons.creditcard
+                    : (b.isIn ? CupertinoIcons.arrow_down_left : CupertinoIcons.arrow_up_right),
                 size: 20,
                 color: col),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: Sp.x12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,8 +257,8 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                const SizedBox(height: 3),
-                Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+                const SizedBox(height: Sp.x3),
+                Text(sub, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 if (b.guess)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
@@ -270,7 +271,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: Sp.x8),
           Text('${b.isIn ? '+' : '-'}${fmtNum(b.total)} ${_curOf(b, cur)}',
               style: TextStyle(fontWeight: FontWeight.w800, color: col)),
         ],
@@ -292,10 +293,10 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
             height: 38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: Sem.loan.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.receipt_long_rounded, size: 20, color: Sem.loan),
+                color: Sem.loan.withValues(alpha: .15), borderRadius: BorderRadius.circular(Rd.s)),
+            child: const Icon(CupertinoIcons.doc_text, size: 20, color: Sem.loan),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: Sp.x12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,15 +305,15 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                const SizedBox(height: 3),
+                const SizedBox(height: Sp.x3),
                 Text('${t('sms_bill_due')} ${smsStamp(b.due)}',
-                    style: TextStyle(fontSize: 12, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: Sp.x8),
           Text('${fmtNum(b.amount)} $cur',
-              style: const TextStyle(fontWeight: FontWeight.w800, color: Sem.loan)),
+              style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
         ],
       ),
     );
@@ -339,17 +340,17 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
           Row(
             children: [
               Text(w.ico, style: const TextStyle(fontSize: 18)),
-              const SizedBox(width: 8),
+              const SizedBox(width: Sp.x8),
               Expanded(
                 child: Text(walletLabel(w.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: Sp.x8),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Sp.x8),
           Seg<String>(
             value: src ?? '',
             onChanged: (v) => ref
@@ -361,15 +362,15 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
             ],
           ),
           if (src != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: Sp.x6),
             Text(
                 bal == null
                     ? t('sms_no_bal')
                     : '${t('sms_bank_bal')} ${fmtNum(bal)} $cur',
-                style: TextStyle(fontSize: 12, color: p.mut)),
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
             if (diff is num)
               Text('${t('sms_diff')} ${fmtNum(diff.abs())} $cur',
-                  style: TextStyle(fontSize: 12, color: Sem.exp)),
+                  style: TextStyle(fontSize: Fs.small, color: Sem.exp)),
           ],
         ],
       ),
@@ -400,9 +401,9 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                   children: [
                     Text(t('sms_sub'),
                         style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Sp.x6),
                     Text(t('sms_local'),
-                        style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
+                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
                   ],
                 ),
               ),
@@ -422,8 +423,8 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                   child: Row(
                     children: [
                       Container(
-                        width: 30,
-                        height: 30,
+                        width: Sp.x30,
+                        height: Sp.x30,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                             color: const Color(0xFF34C759),
@@ -431,23 +432,23 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                         child: const Icon(CupertinoIcons.chat_bubble_text_fill,
                             size: 17, color: Colors.white),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: Sp.x12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(t('sms_on'),
                                 style: TextStyle(
-                                    fontSize: 17,
+                                    fontSize: Fs.title,
                                     fontWeight: FontWeight.w500,
                                     color: p.text)),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: Sp.x2),
                             Text(t('sms_on_sub'),
-                                style: TextStyle(fontSize: 12, color: p.mut, height: 1.5)),
+                                style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: Sp.x8),
                       IosSwitch(
                           value: on,
                           onChanged: (v) =>
@@ -464,13 +465,13 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                 child: Text(t('sms_wallets_sub'),
-                    style: TextStyle(fontSize: 12, color: p.mut, height: 1.5)),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
               ),
               if (d.wallets.isEmpty)
                 IosCard(
                   child: Text(t('sms_none'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: p.mut)),
+                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                 )
               else
                 IosGroup(rows: [for (final w in d.wallets) _walletTile(a, d, w)]),
@@ -480,20 +481,24 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
               ),
               if (pend.isEmpty)
+                // (276) مفيش رسائل مستنية: أيقونة + سطرين بدل سطر صغير
                 IosCard(
-                  child: Text(t('sms_none'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: p.mut)),
+                  child: EmptyState(
+                    a: a,
+                    icon: CupertinoIcons.tray,
+                    title: t('sms_none'),
+                    sub: t('sms_none_sub'),
+                  ),
                 )
               else
                 for (final it in pend)
                   it.kind == 'bill' ? _billCard(a, it, cur) : _card(a, it.tx!, cur),
-              const SizedBox(height: 6),
+              const SizedBox(height: Sp.x6),
               if (!_bridge && _native)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: Text(t('sms_perm_sub'),
-                      style: TextStyle(fontSize: 12, color: p.mut, height: 1.5)),
+                      style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
                 ),
               if (!_bridge && _native) _btn(a, t('sms_perm_btn'), _askPerm),
               _btn(a, t('sms_paste'), _paste, primary: true),
@@ -532,9 +537,9 @@ class _PickSheet extends StatelessWidget {
           child: Text(title,
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Sp.x4),
         Center(child: Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut))),
-        const SizedBox(height: 12),
+        const SizedBox(height: Sp.x12),
         Flexible(
           child: SingleChildScrollView(
             child: IosGroup(

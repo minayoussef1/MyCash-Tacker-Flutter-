@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 /// إصدار الوثائق القانونية (سياسة الخصوصية + شروط الاستخدام).
 /// لما النص يتغيّر بشكل مؤثر بنرفع الرقم ده، وأول فتح بعده التطبيق بيطلب
 /// الموافقة تاني. لازم يطابق الإصدار المكتوب في النصوص نفسها.
-const String legalVersion = '2';
+const String legalVersion = '3';
 
 /// عناوين الوثيقتين بلغة المستخدم.
 const Map<String, String> legalPrivacyTitles = {
