@@ -20,13 +20,16 @@ class RowDrop extends StatefulWidget {
 
 class _RowDropState extends State<RowDrop>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+  // (295) نفس باج row_flash: الكنترولر كان بيتعمل بالكسولة، فالسطر اللي
+  // مالمعش بيتشال قبل ما `_c` تتوجد، وييجي dispose يعملها على ودجت متشال.
+  late final AnimationController _c;
   bool _on = false;
 
   @override
   void initState() {
     super.initState();
+    _c = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 380), value: 1);
     lastSavedTx.addListener(_check);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }

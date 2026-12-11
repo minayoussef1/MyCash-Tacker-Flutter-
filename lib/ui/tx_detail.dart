@@ -85,6 +85,9 @@ class TxDetailPage extends ConsumerWidget {
       (t('category'), x.cat.isEmpty ? '-' : catLabel(x.cat)),
       (t('wallet'), wn.isEmpty ? '-' : wn),
       (t('date'), _day(ref, t, x.date)),
+      // (283) العملية بعملة تانية: القيمة اللي اتحسبت بيها في الإجماليات
+      if (baseLabel(x, cur) != null) (t('tx_base_cur'), baseLabel(x, cur)!),
+      if (x.cur.isNotEmpty && x.amtBase == null) (t('tx_base_cur'), t('no_rate')),
       if (x.note.trim().isNotEmpty) (t('tx_note'), x.note.trim()),
     ];
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -158,7 +161,7 @@ class TxDetailPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('${sign > 0 ? '+' : '-'}${fmtNum(x.amt)} $cur',
+                  Text('${sign > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
                       style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,

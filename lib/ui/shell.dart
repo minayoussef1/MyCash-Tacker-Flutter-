@@ -43,14 +43,27 @@ class _ShellState extends ConsumerState<Shell> {
   final ValueNotifier<bool> _scrolling = ValueNotifier<bool>(false);
   Timer? _scrollStop;
 
-  /// مفتاح جسم التاب الحالي (175): الضغط على التاب المفتوح أصلًا بيلفّه لفوق.
-  final GlobalKey _bodyKey = GlobalKey();
+  /// (285) مفتاح لكل تاب: الضغط على التاب المفتوح بيلفّه لفوق، ولازم يلاقي
+  /// الليست بتاعة التاب النشط مش أول ليست في الشجرة.
+  late final List<GlobalKey> _tabKeys = [
+    for (var i = 0; i < 4; i++) GlobalKey(),
+  ];
+
+  /// (285) التابات الأربعة بيتبنوا مرة واحدة وبيفضلوا في الشجرة. قبل كده كان
+  /// switch بيبني التاب النشط بس، فأي تبديل كان بيهد الشاشة ويبنيها من جديد:
+  /// السكرول بيرجع لفوق، وفلتر اليوم والبحث في السجل بيضيعوا.
+  late final List<Widget> _tabs = [
+    HomeScreen(onGo: (i) => setState(() => _i = i)),
+    ReportsScreen(onGo: (i) => setState(() => _i = i)),
+    const LogScreen(),
+    const SettingsScreen(),
+  ];
 
   /// ضغطة على التاب اللي مفتوح بالفعل = ارجع لفوق (iOS). بيدور على أول
   /// Scrollable رأسي في شجرة الشاشة الحالية ويعمل animateTo(0) — أو jumpTo
   /// لو noAnim شغال. الأفقي (PageView الكروت مثلًا) بيتتجاهل عمدًا.
   void _retapScroll() {
-    final el = _bodyKey.currentContext as Element?;
+    final el = _tabKeys[_i].currentContext as Element?;
     if (el == null) return;
     ScrollableState? found;
     void walk(Element e) {
@@ -173,12 +186,6 @@ class _ShellState extends ConsumerState<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final body = switch (_i) {
-      0 => HomeScreen(onGo: (i) => setState(() => _i = i)),
-      1 => ReportsScreen(onGo: (i) => setState(() => _i = i)),
-      2 => const LogScreen(),
-      _ => const SettingsScreen(),
-    };
 
     // (206) رجوع أندرويد: من أي تاب غير الرئيسية يرجّع للرئيسية الأول،
     // ويخرج من التطبيق من الرئيسية بس. أي شاشة/شيت مفتوح فوق الشل بيتقفل
@@ -195,9 +202,14 @@ class _ShellState extends ConsumerState<Shell> {
         body: SafeArea(
           bottom: false,
           child: NotificationListener<ScrollNotification>(
-            key: _bodyKey,
             onNotification: _onScroll,
-            child: body,
+            child: IndexedStack(
+              index: _i,
+              children: [
+                for (var i = 0; i < _tabs.length; i++)
+                  KeyedSubtree(key: _tabKeys[i], child: _tabs[i]),
+              ],
+            ),
           ),
         ),
         bottomNavigationBar: AppDock(

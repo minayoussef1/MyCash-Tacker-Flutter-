@@ -1,5 +1,28 @@
 import '../util/format.dart';
 
+/// (286) لغة التعرف على الصوت: عربي لمصر، وأي لغة تانية بلهجتها مع en-US
+/// كاحتياطي. قبل كده كان `lang == 'en' ? 'en-US' : 'ar-EG'` فكل اللغات
+/// التانية كانت بتسمع عربي.
+String speechLocale(String lang) {
+  switch (lang) {
+    case 'ar':
+      return 'ar-EG';
+    case 'en':
+      return 'en-US';
+    case 'fr':
+      return 'fr-FR';
+    case 'de':
+      return 'de-DE';
+    case 'it':
+      return 'it-IT';
+    case 'zh':
+      return 'zh-CN';
+    case 'ja':
+      return 'ja-JP';
+  }
+  return 'en-US';
+}
+
 /// أسماء الأيام والشهور في كل لغة، عشان كل الشاشات تعرضها بنفس الشكل.
 /// أي لغة مش موجودة بترجع إنجليزي.
 const Map<String, List<String>> wdLong = {

@@ -125,7 +125,8 @@ class _RulePageState extends ConsumerState<RulePage> {
         for (final x in d.tx) {
           if (x.type != 'expense' || x.cat != cat) continue;
           if (x.date.compareTo(per.si) >= 0 && x.date.compareTo(per.ei) <= 0) {
-            s += x.amt;
+            final b = baseOrNull(x);
+            if (b != null) s += b;
           }
         }
       }
@@ -168,10 +169,12 @@ class _RulePageState extends ConsumerState<RulePage> {
     num needsSp = 0, wantsSp = 0;
     for (final x in month) {
       if (x.type != 'expense') continue;
+      final b = baseOrNull(x);
+      if (b == null) continue;
       if (_wants.contains(x.cat)) {
-        wantsSp += x.amt;
+        wantsSp += b;
       } else {
-        needsSp += x.amt;
+        needsSp += b;
       }
     }
     final sv = sums.save - sums.unsave;

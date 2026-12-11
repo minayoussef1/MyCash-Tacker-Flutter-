@@ -34,6 +34,17 @@ class TxRow extends StatefulWidget {
 class _TxRowState extends State<TxRow> {
   bool _down = false;
 
+  /// (283) السطر التاني: الملاحظة أو نوع العملية، ومعاها القيمة بالعملة
+  /// الأساسية لو العملية بعملة تانية، أو «بدون سعر» لو مفيش سعر متسجل.
+  String _subLine(AppScope a, Tx x) {
+    final t = a.tr.t;
+    final base = x.note.isNotEmpty ? x.note : t('type_${x.type}');
+    final b = baseLabel(x, widget.cur);
+    if (b != null) return '$base · $b';
+    if (x.cur.isNotEmpty && x.amtBase == null) return '$base · ${t('no_rate')}';
+    return base;
+  }
+
   /// (251) الضغطة المطوّلة بتقفل الضغطة العادية: لو الأرينا ماحسمتش الأمر
   /// (أو الفتح اتأخر)، الضغط على الزر بيمنع صفحة التفاصيل إنها تفتح مع القايمة.
   bool _long = false;
@@ -65,7 +76,7 @@ class _TxRowState extends State<TxRow> {
             children: [
               Text(title,
                   style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-              Text(x.note.isNotEmpty ? x.note : a.tr.t('type_${x.type}'),
+              Text(_subLine(a, x),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: p.mut)),
@@ -74,7 +85,7 @@ class _TxRowState extends State<TxRow> {
         ),
         AttachIcons(extra: x.extra, color: p.mut),
         Text(
-          '${sign > 0 ? '+' : '-'}${fmtNum(x.amt)} ${widget.cur}',
+          '${sign > 0 ? '+' : '-'}${moneyLabel(x, widget.cur)}',
           style: TextStyle(
               fontWeight: FontWeight.w800,
               color: sign > 0 ? incText(p) : expText(p)),
@@ -99,8 +110,12 @@ class _TxRowState extends State<TxRow> {
             child: row,
           );
 
+    // (290) الصف بيتقرا كنص عادي من غير ما يقول إنه بيتفتح أو إن فيه ضغطة مطوّلة.
+    final tr = a.tr;
     return Builder(
-      builder: (rowCtx) => GestureDetector(
+      builder: (rowCtx) => Semantics(
+        hint: tr.t('tx_row_hint'),
+        child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) {
           _long = false;
@@ -153,6 +168,7 @@ class _TxRowState extends State<TxRow> {
             child: body,
           ),
         ),
+      ),
       ),
     );
   }

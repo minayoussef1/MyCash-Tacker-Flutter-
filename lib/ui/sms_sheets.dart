@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import '../core/i18n/names.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MissingPluginException, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,7 +141,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
         return;
       }
       final d = ref.read(appProvider);
-      final loc = d.settings.lang == 'en' ? 'en-US' : 'ar-EG';
+      final loc = speechLocale(d.settings.lang);
       if (!mounted) return;
       if (_err.isNotEmpty) setState(() => _err = '');
       await _stt.listen(
@@ -181,7 +182,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
     final d = ref.read(appProvider);
     try {
       final txt = await VoiceIntent.recognize(
-          lang: d.settings.lang == 'en' ? 'en-US' : 'ar-EG',
+          lang: speechLocale(d.settings.lang),
           prompt: t('voice_dialog_prompt'));
       if (!mounted || txt == null) return;
       final res = parseVoice(txt, d.wallets, d.settings.lang,

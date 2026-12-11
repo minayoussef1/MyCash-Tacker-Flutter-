@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+import '../storage/drive_auto.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/strings.dart';
@@ -7,6 +10,7 @@ import '../logic/commit_logic.dart';
 import '../notify/reminders.dart';
 import '../notify/widget_sync.dart';
 import '../logic/plan_logic.dart';
+import '../models/cats.dart';
 import '../models/models.dart';
 import '../sms/bank_sms.dart';
 import '../sms/bill_sms.dart';
@@ -19,7 +23,16 @@ final appProvider = StateNotifierProvider<AppNotifier, AppData>(
 );
 
 /// (275) نوع اللي اتحذف — عشان التراجع يعرف يرجّعه في مكانه بالظبط.
-enum UndoKind { tx, wallet, bill, rec, gam, sub, img, restore }
+enum UndoKind { tx, wallet, walletMove, bill, rec, gam, sub, img, restore }
+
+/// (283) اللي بيتحفظ عشان التراجع بعد حذف محفظة عليها عمليات: المحفظة نفسها
+/// ومكانها، وقيم w/w2 القديمة لكل عملية اتغيّرت.
+class WalletDeleteUndo {
+  final Wallet w;
+  final int index;
+  final Map<String, List<String?>> prev;
+  const WalletDeleteUndo(this.w, this.index, this.prev);
+}
 
 /// (275) عنصر واحد في ستاك التراجع: الحاجة اللي اتشالت + مكانها + جملة تتعرض
 /// في شريط التراجع. مفيش نسخة كاملة من البيانات هنا (ماعدا الاسترجاع، لأن
@@ -47,6 +60,7 @@ class AppNotifier extends StateNotifier<AppData> {
   void _set(AppData d) {
     final before = state;
     state = d;
+    applyUserCats(d.rest['cats']);
     if (!_undoing) undoEntry.value = null;
     Store.saveSoon(d);
     Reminders.syncSoon(d);
@@ -68,7 +82,7 @@ class AppNotifier extends StateNotifier<AppData> {
     for (var i = 0; i < scan.fresh.length; i++) {
       Reminders.showNow(budgetAlertTitle(tr),
           budgetAlertBody(tr, scan.fresh[i], state.settings.cur),
-          id: 24600 + i);
+          id: 24600 + i, on: RemPrefs.from(state.rest).on);
     }
   }
 
@@ -99,8 +113,11 @@ class AppNotifier extends StateNotifier<AppData> {
       _set(state.copyWith(settings: state.settings.copyWith(name: v)));
   void setCur(String v) =>
       _set(state.copyWith(settings: state.settings.copyWith(cur: v)));
+  // (286) اليوم بقى 1..31: مرتب يوم 30 ما كانش يتسجل خالص قبل كده.
   void setStartDay(int v) => _set(state.copyWith(
-      settings: state.settings.copyWith(startDay: v.clamp(1, 28).toInt())));
+      settings: state.settings.copyWith(startDay: v.clamp(1, 31).toInt())));
+  void setWeekStart(int v) => _set(state.copyWith(
+      settings: state.settings.copyWith(weekStart: v.clamp(1, 7).toInt())));
   void setTithe(num v) => _set(state.copyWith(
       settings: state.settings.copyWith(tithe: v.clamp(0, 100))));
 
@@ -295,6 +312,98 @@ class AppNotifier extends StateNotifier<AppData> {
       _smsAnchor(walletId, b.balance!, b.when.millisecondsSinceEpoch, b.id);
     }
     smsDismiss(item.pid);
+  }
+
+  // ---- (292) تصنيفات المستخدم: إضافة، تعديل، حذف ----
+  /// الفئات المدمجة بتفضل زي ما هي؛ اللي هنا بيتزاد عليها.
+  /// بنقرا من rest مباشرة مش من الكاش العام، عشان أي نسخة AppData تبقى
+  /// مستقلة (اختبارات، استرجاع نسخة، شاشة تانية).
+  List<CatDef> get cats => _catsIn(state.rest['cats']);
+
+  static List<CatDef> _catsIn(dynamic v) {
+    if (v is! List) return const [];
+    final out = <CatDef>[];
+    for (final e in v) {
+      if (e is! Map) continue;
+      final c = CatDef.fromJson(Map<String, dynamic>.from(e));
+      if (c.name.isNotEmpty) out.add(c);
+    }
+    return out;
+  }
+
+  void _saveCats(List<CatDef> list) =>
+      setRest('cats', [for (final c in list) c.toJson()]);
+
+  /// بيضيف فئة جديدة أو بيستبدل اللي بنفس الاسم.
+  void saveCat(CatDef c) {
+    final name = c.name.trim();
+    if (name.isEmpty) return;
+    final out = [for (final x in cats) if (x.name != name) x, c];
+    _saveCats(out);
+  }
+
+  /// تعديل فئة موجودة. لو الاسم اتغيّر، كل حاجة بتشاور على الاسم القديم
+  /// بتتغيّر معاه في نفس الحفظ: الحركات، أجزاء الحركة، الميزانيات.
+  void editCat(String oldName, CatDef next) {
+    final name = next.name.trim();
+    if (name.isEmpty) return;
+    final out = [for (final x in cats) if (x.name != oldName) x, next];
+    final renaming = name != oldName;
+    List<Tx> tx = state.tx;
+    Map<String, dynamic> rest = Map<String, dynamic>.from(state.rest);
+    if (renaming) {
+      tx = [
+        for (final t in tx)
+          if (t.cat == oldName || t.parts.any((p) => p.cat == oldName))
+            t.copyWith(
+              cat: t.cat == oldName ? name : t.cat,
+              parts: [
+                for (final p in t.parts)
+                  p.cat == oldName
+                      ? TxPart(cat: name, amt: p.amt, note: p.note)
+                      : p
+              ],
+            )
+          else
+            t
+      ];
+      final b = rest['budgets'];
+      if (b is Map && b.containsKey(oldName)) {
+        final m = Map<String, dynamic>.from(b);
+        m[name] = m.remove(oldName);
+        rest['budgets'] = m;
+      }
+    }
+    rest['cats'] = [for (final c in out) c.toJson()];
+    _set(state.copyWith(tx: tx, rest: rest));
+  }
+
+  /// حذف فئة. الحركات اللي عليها بتتنقل لفئة تانية، أو تفضل من غير تصنيف.
+  void deleteCat(String name, {String moveTo = ''}) {
+    final out = [for (final x in cats) if (x.name != name) x];
+    final tx = [
+      for (final t in state.tx)
+        if (t.cat == name || t.parts.any((p) => p.cat == name))
+          t.copyWith(
+            cat: t.cat == name ? moveTo : t.cat,
+            parts: [
+              for (final p in t.parts)
+                p.cat == name ? TxPart(cat: moveTo, amt: p.amt, note: p.note) : p
+            ],
+          )
+        else
+          t
+    ];
+    final rest = Map<String, dynamic>.from(state.rest);
+    final b = rest['budgets'];
+    if (b is Map) {
+      final m = Map<String, dynamic>.from(b);
+      final v = m.remove(name);
+      if (v != null && moveTo.isNotEmpty) m[moveTo] = v;
+      rest['budgets'] = m;
+    }
+    rest['cats'] = [for (final c in out) c.toJson()];
+    _set(state.copyWith(tx: tx, rest: rest));
   }
 
   // ---- الخطة: ميزانيات، فواتير، أهداف ----
@@ -665,6 +774,27 @@ class AppNotifier extends StateNotifier<AppData> {
     ));
   }
 
+  /// (286) مسح كل البيانات: التطبيق يرجع فاضي زي أول مرة، وقابل للتراجع في
+  /// نفس الجلسة زي أي إجراء تاني. القفل (pinS/pinH/lockMode) بيتشال مع rest،
+  /// والباسورد بتاع درايف بيتشال من التخزين الآمن، وملفات الإيصالات والتسجيلات
+  /// بتتمسح من الدوكيومنتس عشان ما تفضلش أوراق يتيمة.
+  Future<void> wipeAll() async {
+    final before = state;
+    _set(AppData.empty());
+    undoEntry.value = UndoEntry(UndoKind.restore, before, 0, 'undo_wipe');
+    try {
+      await DriveAuto.clearPass();
+      await DriveAuto.clearHint();
+    } catch (_) {}
+    try {
+      final d = await getApplicationDocumentsDirectory();
+      for (final sub in const ['receipts', 'voice']) {
+        final dir = Directory('${d.path}/$sub');
+        if (await dir.exists()) await dir.delete(recursive: true);
+      }
+    } catch (_) {}
+  }
+
   /// استرجاع بيانات (من نسخة احتياطية أو من التطبيق القديم). مستوى الأداء بيفضل بتاع الجهاز ده.
   void restoreData(AppData x) {
     final keep = state.settings.perf;
@@ -695,6 +825,11 @@ class AppNotifier extends StateNotifier<AppData> {
   void addWallet(Wallet w) => _set(state.copyWith(wallets: [...state.wallets, w]));
   void updateWallet(Wallet w) => _set(state.copyWith(
       wallets: [for (final x in state.wallets) x.id == w.id ? w : x]));
+  /// (283) عدد العمليات اللي بتشاور على المحفظة دي (كمصدر أو كهدف تحويل).
+  int walletTxCount(String id) =>
+      state.tx.where((t) => t.w == id || t.w2 == id).length;
+
+  /// حذف محفظة فاضية: نفس سلوك 275، من غير أي لمس للعمليات.
   void deleteWallet(String id) {
     final i = state.wallets.indexWhere((x) => x.id == id);
     if (i < 0) return;
@@ -702,6 +837,36 @@ class AppNotifier extends StateNotifier<AppData> {
     _set(state.copyWith(
         wallets: [for (final x in state.wallets) if (x.id != id) x]));
     undoEntry.value = UndoEntry(UndoKind.wallet, w, i, 'undo_wallet');
+  }
+
+  /// (283) حذف محفظة عليها عمليات: العمليات تتنقل لمحفظة تانية.
+  /// التراجع بيرجّع المحفظة ومعاها معرّفات العمليات زي ما كانت.
+  void deleteWalletMove(String id, String toId) =>
+      _deleteWalletWith(id, toId, 'undo_wallet_back');
+
+  /// (283) حذف محفظة والعمليات تفضل في السجل بس: معرّف المحفظة بيبقى فاضي،
+  /// فبتبان في مجاميع الفترة ومش بتتنسب لأي محفظة.
+  void deleteWalletKeep(String id) =>
+      _deleteWalletWith(id, '', 'undo_wallet_back');
+
+  void _deleteWalletWith(String id, String toId, String label) {
+    final i = state.wallets.indexWhere((x) => x.id == id);
+    if (i < 0) return;
+    final w = state.wallets[i];
+    final prev = <String, List<String?>>{};
+    final tx = <Tx>[];
+    for (final t in state.tx) {
+      if (t.w != id && t.w2 != id) {
+        tx.add(t);
+        continue;
+      }
+      prev[t.id] = [t.w, t.w2];
+      tx.add(t.withWallets(t.w == id ? toId : t.w, t.w2 == id ? toId : t.w2));
+    }
+    _set(state.copyWith(
+        wallets: [for (final x in state.wallets) if (x.id != id) x], tx: tx));
+    undoEntry.value = UndoEntry(
+        UndoKind.walletMove, WalletDeleteUndo(w, i, prev), i, label);
   }
 
   // ---- تخصيص الرئيسية (محفوظ في rest بنفس شكل النسخة القديمة) ----
@@ -845,6 +1010,20 @@ class AppNotifier extends StateNotifier<AppData> {
           final l = [...state.wallets];
           l.insert(u.index.clamp(0, l.length), u.item as Wallet);
           _set(state.copyWith(wallets: l));
+        case UndoKind.walletMove:
+          final u2 = u.item as WalletDeleteUndo;
+          final l = [...state.wallets];
+          l.insert(u2.index.clamp(0, l.length), u2.w);
+          _set(state.copyWith(
+            wallets: l,
+            tx: [
+              for (final t in state.tx)
+                if (u2.prev.containsKey(t.id))
+                  t.withWallets(u2.prev[t.id]![0], u2.prev[t.id]![1])
+                else
+                  t
+            ],
+          ));
         case UndoKind.img:
           final t = u.item as Tx;
           final l = [...state.tx];

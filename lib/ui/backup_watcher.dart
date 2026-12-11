@@ -56,9 +56,13 @@ class _BackupWatcherState extends ConsumerState<BackupWatcher>
             ? (ar
                 ? 'النسخ التلقائي محتاج كلمة السر من جديد (اتفتح شاشة النسخ الاحتياطي)'
                 : 'Automatic backup needs the password again (open the backup screen)')
-            : (ar
-                ? 'النسخة التلقائية فشلت — هنجرب تاني بعدين'
-                : 'Automatic backup failed - will retry later');
+            : err == 'offline'
+                ? (ar
+                    ? 'مفيش نت — النسخة هتشتغل أول ما الشبكة ترجع'
+                    : 'No connection - the backup will run when you are back online')
+                : (ar
+                    ? 'النسخة التلقائية فشلت — هنجرب تاني بعدين'
+                    : 'Automatic backup failed - will retry later');
         toast(context, msg, duration: const Duration(seconds: 4));
       }
     } catch (_) {}

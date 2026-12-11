@@ -42,13 +42,25 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
   late int _front = widget.initial;
   double _dx = 0; // إزاحة الكارت القدام أثناء السحب
   Tween<double>? _tween;
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 300),
-  )..addListener(() {
-      final tw = _tween;
-      if (tw != null) setState(() => _dx = tw.transform(Curves.easeOutCubic.transform(_anim.value)));
-    });
+  // (285) الكنترولر بيتعمل في initState مش lazy: النسخة الـ late كانت بتتعمل
+  // أول مرة وقت dispose لو الكاروسيل ما اتحركش، وده بيدور على TickerMode
+  // والويدجت بقى خارج الشجرة (assert في وضع الديبج).
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    )..addListener(() {
+        final tw = _tween;
+        if (tw != null) {
+          setState(
+              () => _dx = tw.transform(Curves.easeOutCubic.transform(_anim.value)));
+        }
+      });
+  }
 
   @override
   void dispose() {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../core/sms/sms_unread.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -138,6 +139,8 @@ class NotifAppsScreen extends ConsumerWidget {
                   onTap: () async {
                     await NotifBridge.clear();
                     n.setRest(NotifSources.seenKey, const <String>[]);
+                    // (288) ونفس الزرار بيمسح قائمة رسائل البنك اللي مقدرناش نقراها.
+                    SmsUnread.clear(n);
                     if (!context.mounted) return;
                     toast(context, t('notif_wipe_done'));
                   },

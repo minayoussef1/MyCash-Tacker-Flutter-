@@ -20,15 +20,17 @@ class RowFlash extends StatefulWidget {
 
 class _RowFlashState extends State<RowFlash>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-      value: 1);
+  // (293) الكنترولر بيتعمل في initState مش بالكسولة: السطر اللي مالمعش
+  // أبدًا كان بيتشال من غير ما `_c` تتعمل، فييجي dispose يعملها — ووقتها
+  // الودجت بقى متشال من الشجرة، و`TickerMode` مش بيلاقي أبوه.
+  late final AnimationController _c;
   bool _on = false;
 
   @override
   void initState() {
     super.initState();
+    _c = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 500), value: 1);
     lastSavedTx.addListener(_check);
     // لو القيمة كانت اتحطت قبل ما السطر يتبني (حفظ سريع) نلحقها في أول فريم
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());

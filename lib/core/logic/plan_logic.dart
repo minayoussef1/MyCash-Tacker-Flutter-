@@ -90,7 +90,8 @@ String? budgetWarning(AppData d, Tr tr, String type, String cat) {
         x.cat == cat &&
         x.date.compareTo(per.si) >= 0 &&
         x.date.compareTo(per.ei) <= 0) {
-      sp += x.amt;
+      final b = baseOrNull(x);
+      if (b != null) sp += b;
     }
   }
   if (sp > lim) return tr.t('bud_over').replaceFirst('{c}', catLabel(cat, tr.lang));

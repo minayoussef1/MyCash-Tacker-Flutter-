@@ -187,7 +187,12 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
         parent: _c, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
     final alpha = CurvedAnimation(parent: _c, curve: Curves.easeOut);
     final radius = BorderRadius.circular(26);
-    final body = Container(
+    // (290) التوست بيتقرا لوحده لما يظهر (liveRegion)، من غير كده رسالة
+    // النجاح أو الخطأ مش بتوصل لقارئ الشاشة خالص.
+    final body = Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
@@ -245,6 +250,7 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
             ),
           ],
         ],
+      ),
       ),
     );
     return Positioned(

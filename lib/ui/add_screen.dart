@@ -1,4 +1,7 @@
 import 'package:flutter/cupertino.dart';
+import '../core/theme/tokens.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart';
@@ -36,29 +39,36 @@ import 'row_flash.dart';
 /// وهي نازلة، وبتفتح على ٩٢٪ من الشاشة (مش النص) عشان الفورم الطويلة تفضل
 /// بطولها من أول لحظة.
 Future<void> openAddScreen(BuildContext c,
-        {String? preType,
-        String? preCat,
-        String? preNote,
-        num? preAmt,
-        String? preW,
-        String? prePayee,
-        String? preTags,
-        bool focusAmount = false,
-        bool openTypes = false}) =>
-    showAppSheet(
-        c,
-        AddScreen(
-            preType: preType,
-            preCat: preCat,
-            preNote: preNote,
-            preAmt: preAmt,
-            preW: preW,
-            prePayee: prePayee,
-            preTags: preTags,
-            focusAmount: focusAmount,
-            openTypes: openTypes,
-            inSheet: true),
-        startFull: true);
+    {String? preType,
+    String? preCat,
+    String? preNote,
+    num? preAmt,
+    String? preW,
+    String? prePayee,
+    String? preTags,
+    bool focusAmount = false,
+    bool openTypes = false}) {
+  // (284) مقبض على حالة الفورم: الشيت هو اللي بيسأل قبل ما يقفل، والحالة
+  // هي اللي بتقول إذا كان فيه حاجة اتكتبت.
+  final k = GlobalKey<_AddScreenState>();
+  return showAppSheet(
+      c,
+      AddScreen(
+          key: k,
+          preType: preType,
+          preCat: preCat,
+          preNote: preNote,
+          preAmt: preAmt,
+          preW: preW,
+          prePayee: prePayee,
+          preTags: preTags,
+          focusAmount: focusAmount,
+          openTypes: openTypes,
+          inSheet: true),
+      startFull: true,
+      canClose: () => !(k.currentState?.dirty ?? false),
+      onBlocked: () => k.currentState?.askLeave());
+}
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -165,6 +175,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         if (mounted) _typePicker();
       });
     }
+    // (284) البصمة بعد كل التعبئة المسبقة: الشيت اللي اتفتح من الويدجت بمبلغ
+    // جاهز ومحدش لمسه ما بيسألش، لأنه فعليًا ملوش تغييرات.
+    _snap = _sig();
   }
 
   @override
@@ -185,6 +198,53 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   void _toast(String m) =>
       toast(context, m);
 
+  /// (284) بصمة الفورم: أي حاجة المستخدم غيّرها بعد ما الشيت فتح.
+  String _sig() => [
+        _amt.text,
+        _note.text,
+        _payee.text,
+        _tags.text,
+        _qk.text,
+        _cat,
+        _type,
+        _w ?? '',
+        _w2 ?? '',
+        isoDay(_date),
+        _due == null ? '' : isoDay(_due!),
+        _img ?? '',
+        _voice ?? '',
+        _split ? '1' : '0',
+        [for (final p in _parts) '${p.cat}:${p.amt}'].join(','),
+        [for (final e in _sp.entries) '${e.key}=${e.value.text}'].join(','),
+      ].join('|');
+
+  late String _snap;
+
+  /// فيه حاجة اتكتبت/اتغيّرت من غير حفظ؟
+  bool get dirty => _sig() != _snap;
+
+  /// (284) بدل ما الشيت يقفل بالسكوت: نسأل. «سيبها» بتقفل، «كمّل» بتفضل.
+  Future<void> askLeave() async {
+    final t = AppScope.of(context).tr.t;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(t('add_leave_t')),
+        content: Text(t('add_leave_s')),
+        actions: [
+          CupertinoDialogAction(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('add_stay'))),
+          CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('add_leave'))),
+        ],
+      ),
+    );
+    if (ok == true && mounted) Navigator.of(context).pop();
+  }
+
   // حقل iOS: سطح مستدير بدون حدود، ونص label فوقه خفيف
   InputDecoration _dec(AppScope a, String label, {String? hint, String? suffix}) =>
       InputDecoration(
@@ -192,20 +252,20 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         hintText: hint,
         suffixText: suffix,
         labelStyle: TextStyle(color: a.pal.mut, fontWeight: FontWeight.w600),
-        hintStyle: TextStyle(color: a.pal.mut, fontSize: 13),
+        hintStyle: TextStyle(color: a.pal.mut, fontSize: Fs.sub),
         filled: true,
         fillColor: iosSurfaceOf(a.pal),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rd.l),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rd.l),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rd.l),
           borderSide: BorderSide(color: a.acc[0], width: 1.5),
         ),
       );
@@ -215,7 +275,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
         child: Text(text,
             style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut, letterSpacing: .2)),
+                fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut, letterSpacing: .2)),
       );
 
   Future<String?> _askText(String title, String initial) async {
@@ -224,7 +284,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final r = await showCupertinoDialog<String>(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: Text(title, style: TextStyle(color: a.pal.text, fontSize: 17)),
+        title: Text(title, style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         content: Padding(
           padding: const EdgeInsets.only(top: 10),
           child: CupertinoTextField(
@@ -234,7 +294,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
               color: a.pal.inp,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Rd.xs),
               border: Border.all(color: a.pal.line, width: .5),
             ),
             onSubmitted: (v) => Navigator.pop(ctx, v),
@@ -306,7 +366,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: p.inp,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               border: Border.all(color: p.line),
             ),
             child: Column(
@@ -316,7 +376,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                 const SizedBox(height: 2),
                 Text(t('type_hint_$ty'),
-                    style: TextStyle(fontSize: 12, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
               ],
             ),
           ),
@@ -329,7 +389,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           Center(
             child: Text(t('other_type'),
                 style: TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+                    fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
           ),
           const SizedBox(height: 12),
           item('loan'),
@@ -389,15 +449,31 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     });
   }
 
+  /// (284) الرفض بقى ليه رسالة وطريق: زرار «افتح الإعدادات» جنب الرسالة،
+  /// بدل توست عام بيقول «مش قادر أفتح الصورة» من غير سبب.
+  void _denied(String key) {
+    final t = AppScope.of(context).tr.t;
+    toastRetry(context, t(key), () => openAppSettings(),
+        retryLabel: t('open_settings'));
+  }
+
   Future<void> _pickImg(bool camera) async {
     setState(() => _imgBusy = true);
     try {
       final p = await ReceiptImage.pick(camera: camera);
       if (p != null && mounted) setState(() => _img = p);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        final t = AppScope.of(context).tr.t;
-        toast(context, t('att_img_fail'));
+        final code = e is PlatformException ? e.code : '';
+        if (code == 'camera_access_denied' ||
+            code == 'photo_access_denied' ||
+            code == 'camera_access_restricted' ||
+            code == 'photo_access_restricted') {
+          _denied(camera ? 'cam_denied' : 'gallery_denied');
+        } else {
+          final t = AppScope.of(context).tr.t;
+          toast(context, t('att_img_fail'));
+        }
       }
     } finally {
       if (mounted) setState(() => _imgBusy = false);
@@ -413,7 +489,11 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       });
       return;
     }
-    if (!await _rec.hasPermission()) return;
+    // (284) رفض الميكروفون كان بيرجع بالسكوت والزرار بيبقى ميّت.
+    if (!await _rec.hasPermission()) {
+      if (mounted) _denied('mic_denied');
+      return;
+    }
     final path = await newAttachPath('voice', 'm4a');
     await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
     if (mounted) setState(() => _recOn = true);
@@ -447,7 +527,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final oAmt = double.parse((amt * oRate / 100).toStringAsFixed(2));
     final r = await showIosAlert<String>(
       context,
-      title: Text(t('tithe_title'), style: TextStyle(color: a.pal.text, fontSize: 17)),
+      title: Text(t('tithe_title'), style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
       content: Text(
         t(zFirst ? 'zakat_q' : 'tithe_q')
             .replaceFirst('{p}', fmtPctNum(rate))
@@ -643,7 +723,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 ),
                 child: Text(v,
                     style: TextStyle(
-                        fontSize: 13,
+                        fontSize: Fs.sub,
                         fontWeight: FontWeight.w600,
                         color: p.text)),
               ),
@@ -689,7 +769,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               isDense: true,
               isExpanded: true,
               dropdownColor: a.pal.panel,
-              style: TextStyle(color: a.pal.text, fontSize: 15),
+              style: TextStyle(color: a.pal.text, fontSize: Fs.body),
               items: [
                 for (final w in ws)
                   DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
@@ -781,7 +861,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
                               color: p.inp,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(Rd.l),
                               border: Border.all(color: p.line),
                             ),
                             child: Text('⭐ ${x.name}',
@@ -794,7 +874,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: p.inp,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(Rd.l),
                             border: Border.all(color: p.line),
                           ),
                           child: const Text('⚙️'),
@@ -817,7 +897,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     color: isMain ? p.inp : a.acc[0].withValues(alpha: .18),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Rd.l),
                     border: Border.all(color: isMain ? p.line : a.acc[0]),
                   ),
                   child: Row(
@@ -851,7 +931,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                               width: 54,
                               margin: const EdgeInsetsDirectional.only(end: 8),
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(Rd.xl),
                                 gradient: sel ? LinearGradient(colors: a.acc) : null,
                                 color: sel ? null : p.inp,
                                 border: Border.all(color: sel ? Colors.transparent : p.line),
@@ -861,13 +941,13 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                                 children: [
                                   Text(wd,
                                       style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: Fs.cap,
                                           fontWeight: FontWeight.w600,
                                           color: sel ? Colors.white70 : p.mut)),
                                   const SizedBox(height: 2),
                                   Text(d2a(day.day),
                                       style: TextStyle(
-                                          fontSize: 20,
+                                          fontSize: Fs.titleL,
                                           fontWeight: FontWeight.w800,
                                           color: sel ? Colors.white : p.text)),
                                 ],
@@ -885,7 +965,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                         margin: const EdgeInsetsDirectional.only(start: 4),
                         decoration: BoxDecoration(
                           color: p.inp,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(Rd.xl),
                           border: Border.all(color: p.line),
                         ),
                         child: Icon(Icons.calendar_month_rounded, color: a.acc[0]),
@@ -897,7 +977,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 6, 4, 12),
                 child: Text(longDate(_date, d.settings.lang),
-                    style: TextStyle(fontSize: 12, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
               ),
 
               // المبلغ
@@ -906,7 +986,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 valueListenable: _amt,
                 builder: (c, v, _) {
                   final has = isExpr(v.text);
-                  return Row(
+                  // (293) معاينة الناتج تحت الخانة وهو بيكتب، قبل ما يدوس «=».
+                  final prev = has ? evalExpr(v.text) : null;
+                  final field = Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
@@ -933,16 +1015,31 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: a.acc[0],
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(Rd.l),
                             ),
                             child: const Text('=',
                                 style: TextStyle(
-                                    fontSize: 24,
+                                    fontSize: Fs.big,
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white)),
                           ),
                         ),
                       ],
+                    ],
+                  );
+                  if (prev == null) return field;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      field,
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
+                        child: Text('= ${exprText(prev)} $cur',
+                            style: TextStyle(
+                                fontSize: Fs.sub,
+                                fontWeight: FontWeight.w700,
+                                color: p.mut)),
+                      ),
                     ],
                   );
                 },
@@ -982,7 +1079,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                             child: KeyedSubtree(
                               key: _catIconKey,
                               child: Text(catIconStr,
-                                  style: const TextStyle(fontSize: 20)),
+                                  style: const TextStyle(fontSize: Fs.titleL)),
                             ),
                           ),
                           t('category'),
@@ -1244,7 +1341,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 5),
                           child: Row(
                             children: [
-                              Text(w.ico, style: const TextStyle(fontSize: 20)),
+                              Text(w.ico, style: const TextStyle(fontSize: Fs.titleL)),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(walletLabel(w.name),
@@ -1265,11 +1362,11 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                                     filled: true,
                                     fillColor: p.inp,
                                     border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(Rd.m),
                                       borderSide: BorderSide(color: p.line),
                                     ),
                                     enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(Rd.m),
                                       borderSide: BorderSide(color: p.line),
                                     ),
                                   ),
@@ -1304,7 +1401,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: p.inp,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(Rd.l),
                       border: Border.all(color: p.line),
                     ),
                     child: Text('⭐ ${t('tpl_save')}',
@@ -1339,7 +1436,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                             height: 52,
                             decoration: BoxDecoration(
                               color: a.acc[0],
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(Rd.l),
                             ),
                             child: const Icon(Icons.bolt_rounded, color: Colors.white),
                           ),
@@ -1351,7 +1448,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                         padding: const EdgeInsets.only(top: 8),
                         child: Text(
                           '${t('type_${qkr.type}')} • ${catLabel(qkr.cat)} • ${fmtNum(qkr.amt)} $cur',
-                          style: TextStyle(fontSize: 12, color: a.acc[0]),
+                          style: TextStyle(fontSize: Fs.small, color: a.acc[0]),
                         ),
                       ),
                   ],
@@ -1396,7 +1493,7 @@ class _TplManager extends ConsumerWidget {
       children: [
         Center(
           child: Text(t('tpl_manage'),
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         if (list.isEmpty)
@@ -1411,7 +1508,7 @@ class _TplManager extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
               color: p.inp,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               border: Border.all(color: p.line),
             ),
             child: Row(

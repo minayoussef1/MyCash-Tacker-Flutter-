@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import 'sms_unread.dart';
 import '../state/app_state.dart';
 import 'bank_sms.dart';
 import 'sms_detect.dart';
@@ -26,6 +27,9 @@ class SmsAuto {
     if (msgs.isEmpty) return 0;
     final banks = <BankSms>[];
     final bills = <BillSms>[];
+    // (288) رسائل من مرسل معلن مقدرناش نقراها: كانت بتختفي من غير أثر،
+    // فبقى بنسيب آخر 20 منها (مرسل + وقت + أول 120 حرف) عشان المستخدم يشوفها.
+    final unread = <Map<String, dynamic>>[];
     for (final m in msgs) {
       final body = '${m['body'] ?? ''}';
       final sender = m['sender'] == null ? null : '${m['sender']}';
@@ -35,13 +39,30 @@ class SmsAuto {
         if (type == null) continue; // مش من مرسل معلن: منقراهوش
         if (type == 'bills') {
           final b = BillSmsParser.parse(body, sender: sender);
-          if (b != null) bills.add(b);
+          if (b != null) {
+            bills.add(b);
+          } else {
+            // (294) من غير أي نص: المرسل والوقت بس.
+            unread.add({
+              's': sender,
+              't': DateTime.now().millisecondsSinceEpoch,
+            });
+          }
           continue;
         }
       }
       final b = SmsRoute.parseAuto(body, sender, d);
-      if (b != null) banks.add(b);
+      if (b != null) {
+        banks.add(b);
+      } else if (sender != null && sender.isNotEmpty) {
+        // (294) من غير أي نص: المرسل والوقت بس.
+        unread.add({
+          's': sender,
+          't': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
     }
+    if (unread.isNotEmpty) SmsUnread.add(n, d, unread);
     var added = 0;
     if (bills.isNotEmpty) added += n.smsAddBills(bills);
     if (banks.isNotEmpty) added += n.smsAdd(banks);

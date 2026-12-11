@@ -1,0 +1,118 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' show Color;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mycash/core/models/models.dart';
+import 'package:mycash/core/theme/palette.dart';
+import 'package:mycash/core/util/memo.dart';
+
+double _lin(double v) =>
+    v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+
+double _lum(Color c) =>
+    0.2126 * _lin(c.r) + 0.7152 * _lin(c.g) + 0.0722 * _lin(c.b);
+
+double _ratio(Color a, Color b) {
+  final la = _lum(a), lb = _lum(b);
+  final hi = math.max(la, lb), lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+void main() {
+  group('289 memo', () {
+    test('the same key is computed once, a new list is a new key', () {
+      var calls = 0;
+      final m = Memo<int>();
+      final tx = <Tx>[];
+      int make() => ++calls;
+      expect(m.of(tx, make), 1);
+      expect(m.of(tx, make), 1, reason: 'same list, same result');
+      expect(calls, 1);
+      expect(m.of(<Tx>[], make), 2, reason: 'a new list is a new key');
+      expect(calls, 2);
+    });
+
+    test('a changed filter value is a new key', () {
+      final m = Memo<String>();
+      final tx = <Tx>[];
+      expect(m.of((tx, 'a'), () => 'a'), 'a');
+      expect(m.of((tx, 'b'), () => 'b'), 'b');
+      expect(m.of((tx, 'a'), () => 'a'), 'a');
+    });
+  });
+
+  group('289 secondary text contrast', () {
+    test('the light greys clear 4.5:1 on the page and on white', () {
+      for (final pal in [Pal.light, Pal.glassLight]) {
+        final onPage = _ratio(pal.mut, pal.page);
+        final onWhite = _ratio(pal.mut, const Color(0xFFFFFFFF));
+        expect(onPage, greaterThanOrEqualTo(4.5),
+            reason: 'mut on the page colour: ${onPage.toStringAsFixed(2)}:1');
+        expect(onWhite, greaterThanOrEqualTo(4.5),
+            reason: 'mut on white: ${onWhite.toStringAsFixed(2)}:1');
+      }
+    });
+
+    test('the dark palette is untouched', () {
+      expect(Pal.dark.mut, const Color(0xFF9A9AA3));
+    });
+  });
+
+  group('290 accessibility wrappers', () {
+    String read(String p) => File(p).readAsStringSync();
+
+    test('the six places carry a Semantics or a semantic label', () {
+      expect(read('lib/ui/dock.dart'), contains("label: t('add_tx')"));
+      expect(read('lib/ui/dock.dart'), contains('excludeSemantics: true'));
+      expect(read('lib/ui/ios_list.dart'), contains('toggled: value'));
+      expect(read('lib/ui/kit.dart'), contains('toggled: value'));
+      expect(read('lib/ui/ios_feedback.dart'), contains('liveRegion: true'));
+      expect(read('lib/core/storage/attach.dart'), contains("'a11y_receipt'"));
+      expect(read('lib/core/storage/attach.dart'), contains("'a11y_voice'"));
+      expect(read('lib/ui/ios_list.dart'), contains("'a11y_back'"));
+      expect(read('lib/ui/reports_screen.dart'), contains("t('a11y_prev')"));
+      expect(read('lib/ui/tx_row.dart'), contains("t('tx_row_hint')"));
+    });
+
+    test('every new label exists in Arabic and in English', () {
+      final s = read('lib/core/i18n/strings.dart');
+      for (final k in [
+        'a11y_back',
+        'a11y_prev',
+        'a11y_next',
+        'a11y_receipt',
+        'a11y_voice',
+        'tx_row_hint',
+      ]) {
+        expect("'$k':".allMatches(s).length, 2, reason: '$k must exist in ar and en');
+      }
+    });
+  });
+
+  group('291 token migration', () {
+    const files = [
+      'lib/ui/commit_pages.dart',
+      'lib/ui/home_extras.dart',
+      'lib/ui/reports_screen.dart',
+      'lib/ui/appearance_screens.dart',
+      'lib/ui/add_screen.dart',
+    ];
+
+    test('the five biggest screens use Fs and Rd where a token is exact', () {
+      for (final f in files) {
+        final s = File(f).readAsStringSync();
+        for (final n in ['11', '12', '13', '14', '15', '16', '17', '20', '24']) {
+          expect(s.contains('fontSize: $n,'), isFalse,
+              reason: '$f still has a raw fontSize: $n');
+          expect(s.contains('fontSize: $n)'), isFalse,
+              reason: '$f still has a raw fontSize: $n');
+        }
+        for (final n in ['8', '10', '12', '14', '16', '24']) {
+          expect(s.contains('BorderRadius.circular($n)'), isFalse,
+              reason: '$f still has a raw radius $n');
+        }
+      }
+    });
+  });
+}

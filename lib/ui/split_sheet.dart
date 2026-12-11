@@ -90,12 +90,32 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
     });
   }
 
+  /// (283) مفتاح رسالة الخطأ اللي بتتعرض تحت المجموع، فاضية = مفيش خطأ.
+  String _err = '';
+
+  /// (283) «تمام» ما بقاش بيقفل الشيت لو الأجزاء مش مطابقة للمبلغ: قبل كده
+  /// كان بيرمي السطور الناقصة، وشاشة الإضافة بعدها بتخلي مبلغ العملية مجموع
+  /// الأجزاء، فالـ 500 بتتحول 400 من غير ما حد يقول حاجة.
   void _done() {
     final out = <TxPart>[];
+    var needCat = false;
     for (var i = 0; i < _amts.length; i++) {
       final v = _amtOf(i);
-      if (v <= 0 || _cats[i].isEmpty) continue;
+      if (v <= 0) continue; // سطر فاضي = مش مستخدم
+      if (_cats[i].isEmpty) {
+        needCat = true;
+        continue;
+      }
       out.add(TxPart(cat: _cats[i], amt: v));
+    }
+    if (needCat) {
+      setState(() => _err = 'split_need_cat');
+      return;
+    }
+    final sum = out.fold<num>(0, (a, p) => a + p.amt);
+    if (widget.total > 0 && (widget.total - sum).abs() > 0.009) {
+      setState(() => _err = 'split_not_total');
+      return;
     }
     widget.onDone(out);
     Navigator.pop(context);
@@ -159,7 +179,10 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                         income: widget.income,
                         onPick: (v) {
                           Navigator.pop(context);
-                          setState(() => _cats[i] = v);
+                          setState(() {
+                            _cats[i] = v;
+                            _err = '';
+                          });
                         },
                       ),
                     ),
@@ -210,7 +233,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                               controller: _amts[i],
                               keyboardType: TextInputType.number,
                               textAlign: TextAlign.end,
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) => setState(() => _err = ''),
                               style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
@@ -302,6 +325,16 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
               ],
             ),
           ),
+          if (_err.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(t(_err),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _kRed)),
+            ),
         ],
       ),
     );

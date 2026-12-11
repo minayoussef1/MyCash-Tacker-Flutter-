@@ -13,6 +13,7 @@ import '../core/sms/sms_auto.dart';
 import '../core/sms/sms_bridge.dart';
 import '../core/sms/sms_detect.dart';
 import '../core/sms/sms_inbox.dart';
+import '../core/sms/sms_unread.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
@@ -20,6 +21,7 @@ import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'sms_senders_screen.dart';
+import 'sms_unread_screen.dart';
 import 'sms_sheets.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
@@ -385,6 +387,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     final d = ref.watch(appProvider);
     final pend = SmsInbox.pending(d);
     final srcs = SmsInbox.sources(d);
+    final unread = SmsUnread.all(d);
     final on = SmsInbox.isOn(d);
     final cur = d.settings.cur;
     return PageBackground(
@@ -416,6 +419,16 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                   onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(builder: (_) => const SmsSendersScreen())),
                 ),
+                // (288) رسائل من مصدر متابع مقدرناش نقراها: مش بتختفي، بتتعد هنا.
+                if (unread.isNotEmpty)
+                  IosRow(
+                    icon: CupertinoIcons.question_diamond,
+                    color: const Color(0xFFFF9500),
+                    label: t('sms_unread_row'),
+                    value: d2a(unread.length),
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const SmsUnreadScreen())),
+                  ),
               ]),
               IosGroup(rows: [
                 Padding(

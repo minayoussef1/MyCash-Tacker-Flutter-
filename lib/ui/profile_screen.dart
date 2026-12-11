@@ -119,14 +119,14 @@ class ProfileSettingsScreen extends ConsumerWidget {
                   color: const Color(0xFF8E8E93),
                   label: t('set_cur'),
                   value: s.cur,
-                  onTap: () => showAppSheet(context, const _CurrencySheet(), compact: true),
+                  onTap: () => showAppSheet(context, const CurrencySheet(), compact: true),
                 ),
                 _PRow(
                   icon: CupertinoIcons.calendar_today,
                   color: const Color(0xFF007AFF),
                   label: t('set_startday'),
                   value: d2a(s.startDay),
-                  onTap: () => _editStepper(context, t('set_startday'), s.startDay,
+                  onTap: () => editStepper(context, t('set_startday'), s.startDay,
                       n.setStartDay, 1, 28, 1),
                 ),
                 _PRow(
@@ -140,7 +140,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                   value: fmtPct(s.tithe),
                   onTap: () => showAppSheet(
                     context,
-                    _TitheSheet(
+                    TitheSheet(
                       kind: titheKindOf(d.rest, s.tithe),
                       value: s.tithe,
                       onChange: (k, v) {
@@ -287,22 +287,29 @@ class ProfileSettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _editStepper(BuildContext context, String title, int value,
+  void editStepper(BuildContext context, String title, int value,
       ValueChanged<int> onChanged, int min, int max, int step,
-      {String suffix = ''}) {
-    showAppSheet(
-      context,
-      _StepperSheet(
-          title: title,
-          value: value,
-          onChanged: onChanged,
-          min: min,
-          max: max,
-          step: step,
-          suffix: suffix),
-      compact: true,
-    );
-  }
+      {String suffix = ''}) =>
+      editStepperSheet(context, title, value, onChanged, min, max, step,
+          suffix: suffix);
+}
+
+/// (286) ستيبر رقمي في شيت — مشترك بين البروفايل والإعدادات.
+void editStepperSheet(BuildContext context, String title, int value,
+    ValueChanged<int> onChanged, int min, int max, int step,
+    {String suffix = ''}) {
+  showAppSheet(
+    context,
+    _StepperSheet(
+        title: title,
+        value: value,
+        onChanged: onChanged,
+        min: min,
+        max: max,
+        step: step,
+        suffix: suffix),
+    compact: true,
+  );
 }
 
 /// صف مضغوط بنفس ستايل الإعدادات (148)
@@ -627,17 +634,17 @@ class _FieldState extends State<_Field> {
 /// شيت العشور والزكاة (191): مقسوم 3 (عشور 10 | زكاة 2.5 | مخصص)، القيمة كبيرة،
 /// وفي المخصص ستيبر − | + بخطوة 0.5. الاختيار بيتطبق فوراً (زي باقي الإعدادات)
 /// وزر تمام بيقفل. القيمة القديمة (10 مثلاً) بتظهر على قسم العشور من غير ترحيل.
-class _TitheSheet extends StatefulWidget {
+class TitheSheet extends StatefulWidget {
   final String kind;
   final num value;
   final void Function(String kind, num value) onChange;
-  const _TitheSheet({required this.kind, required this.value, required this.onChange});
+  const TitheSheet({required this.kind, required this.value, required this.onChange});
 
   @override
-  State<_TitheSheet> createState() => _TitheSheetState();
+  State<TitheSheet> createState() => TitheSheetState();
 }
 
-class _TitheSheetState extends State<_TitheSheet> {
+class TitheSheetState extends State<TitheSheet> {
   late String _k = widget.kind;
   late num _v = widget.value;
 
@@ -864,14 +871,14 @@ class _StepperSheetState extends State<_StepperSheet> {
 /// شيت اختيار العملة (181): عجلة iOS فيها العلم + الاسم الكامل + الرمز لكل عملة
 /// من kCurrencies. الاختيار بيتطبق أول ما العجلة توقف على سطر (ستايل iOS).
 /// الرمز المختصر هو اللي بيتخزن (زي ج.م)، فشكل الفلوس في التطبيق مابيتكسرش.
-class _CurrencySheet extends ConsumerStatefulWidget {
-  const _CurrencySheet();
+class CurrencySheet extends ConsumerStatefulWidget {
+  const CurrencySheet();
 
   @override
-  ConsumerState<_CurrencySheet> createState() => _CurrencySheetState();
+  ConsumerState<CurrencySheet> createState() => CurrencySheetState();
 }
 
-class _CurrencySheetState extends ConsumerState<_CurrencySheet> {
+class CurrencySheetState extends ConsumerState<CurrencySheet> {
   late final FixedExtentScrollController _c;
 
   int _initial() {

@@ -212,7 +212,10 @@ class Sw2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
-    return GestureDetector(
+    // (290) نفس حكاية IosSwitch: الحالة لازم تتقرا.
+    return Semantics(
+      toggled: value,
+      child: GestureDetector(
       onTap: () => onChanged(!value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -234,6 +237,7 @@ class Sw2 extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import '../core/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,7 +24,7 @@ import '../core/i18n/names.dart';
 
 Widget _head(AppScope a, String s) => Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 8),
-      child: Text(s, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: a.pal.text)),
+      child: Text(s, style: TextStyle(fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: a.pal.text)),
     );
 
 Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
@@ -34,7 +35,7 @@ Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: iosSurfaceOf(a.pal),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Rd.xl),
         ),
         child: child,
       ),
@@ -102,7 +103,7 @@ class UpcomingRow extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Text(
                           '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
-                          style: TextStyle(fontSize: 12, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ],
                   ),
                 ),
@@ -177,9 +178,9 @@ class ForecastCard extends ConsumerWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0].withValues(alpha: .18),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Rd.m),
             ),
-            child: Text(ic, style: const TextStyle(fontSize: 20)),
+            child: Text(ic, style: const TextStyle(fontSize: Fs.titleL)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -188,11 +189,11 @@ class ForecastCard extends ConsumerWidget {
               children: [
                 Text(t('fc_title'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
                 const SizedBox(height: 2),
-                Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: p.text, height: 1.6), children: body)),
+                Text.rich(TextSpan(style: TextStyle(fontSize: Fs.sub, color: p.text, height: 1.6), children: body)),
                 if (sub != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+                    child: Text(sub, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                   ),
               ],
             ),
@@ -236,7 +237,7 @@ class WeekCard extends ConsumerWidget {
         _head(a, t('wk_title')),
         _box(
           a,
-          Text(lines.join('\n'), style: TextStyle(fontSize: 14, height: 1.9, color: p.text)),
+          Text(lines.join('\n'), style: TextStyle(fontSize: Fs.bodyS, height: 1.9, color: p.text)),
         ),
       ],
     );
@@ -278,7 +279,7 @@ class TipCard extends ConsumerWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: a.acc[0].withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Rd.xl),
             border: Border.all(color: a.acc[0].withValues(alpha: .35)),
           ),
           child: Row(
@@ -287,7 +288,7 @@ class TipCard extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(tip.text,
-                    style: TextStyle(fontSize: 14, height: 1.7, fontWeight: FontWeight.w600, color: p.text)),
+                    style: TextStyle(fontSize: Fs.bodyS, height: 1.7, fontWeight: FontWeight.w600, color: p.text)),
               ),
             ],
           ),
@@ -335,7 +336,7 @@ class VerdictCard extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(Rd.xs)),
             child: Icon(
               danger
                   ? CupertinoIcons.exclamationmark_triangle_fill
@@ -347,7 +348,7 @@ class VerdictCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(msg,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+                style: TextStyle(fontSize: Fs.body, fontWeight: FontWeight.w600, color: p.text)),
           ),
         ],
       ),
@@ -385,7 +386,7 @@ class HomeOps extends StatelessWidget {
           children: [
             Text(title,
                 style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+                    fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
             GestureDetector(
               onTap: onAll,
               child: Text(allLabel,
@@ -461,7 +462,7 @@ class HomeQuickRows extends ConsumerWidget {
                   child: Text(value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: valueColor ?? p.mut)),
+                      style: TextStyle(fontSize: Fs.sub, color: valueColor ?? p.mut)),
                 ),
                 const SizedBox(width: 6),
               ],
@@ -555,7 +556,7 @@ class HomeQuickRows extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 7),
           child: Text(t('quick_look'),
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut)),
+                  fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
         ),
         IosGroup(rows: rows, dividerIndent: 16),
       ],

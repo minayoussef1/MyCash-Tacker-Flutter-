@@ -15,7 +15,63 @@ const Map<String, String> _extraIcons = {
   'الديون': '🤝', 'سلفة': '🤝', 'استرداد': '↩️',
 };
 
+/// (19) فئة من عند المستخدم: اسم + أيقونة + لون + النوع.
+/// التخزين في rest['cats'] كـ JSON، والبحث بيرجع للمدمجة لو القايمة فاضية.
+class CatDef {
+  final String name, icon, color;
+
+  /// 'expense' أو 'income' أو '' = تظهر في النوعين.
+  final String type;
+
+  const CatDef({
+    required this.name,
+    this.icon = '•',
+    this.color = '',
+    this.type = '',
+  });
+
+  factory CatDef.fromJson(Map<String, dynamic> j) => CatDef(
+        name: '${j['name'] ?? ''}'.trim(),
+        icon: '${j['icon'] ?? '•'}',
+        color: '${j['color'] ?? ''}',
+        type: '${j['type'] ?? ''}',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'icon': icon,
+        if (color.isNotEmpty) 'color': color,
+        if (type.isNotEmpty) 'type': type,
+      };
+}
+
+/// فئات المستخدم، مقروءة من rest['cats']. فاضية = الفئات المدمجة بس، وده
+/// الافتراضي لأي ملف اتحفظ قبل (19)، فمفيش حاجة محتاجة ترحيل.
+List<CatDef> userCats = const [];
+
+dynamic _lastCats;
+
+/// بيتنادى مع أي تغيير في البيانات (AppNotifier._set) ومع أول بناء.
+void applyUserCats(dynamic v) {
+  if (identical(v, _lastCats)) return;
+  _lastCats = v;
+  if (v is! List) {
+    userCats = const [];
+    return;
+  }
+  final out = <CatDef>[];
+  for (final e in v) {
+    if (e is! Map) continue;
+    final c = CatDef.fromJson(Map<String, dynamic>.from(e));
+    if (c.name.isNotEmpty) out.add(c);
+  }
+  userCats = out;
+}
+
 String catIcon(String name) {
+  for (final c in userCats) {
+    if (c.name == name) return c.icon;
+  }
   for (final c in [...kExpenseCats, ...kIncomeCats]) {
     if (c.$2 == name) return c.$1;
   }

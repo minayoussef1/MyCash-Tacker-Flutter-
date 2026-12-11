@@ -938,7 +938,11 @@ class IosSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    // (290) قارئ الشاشة: من غير toggled المفتاح بيتقرا «زرار» ومش بيقول
+    // شغال ولا مقفول.
+    return Semantics(
+      toggled: value,
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onChanged == null
           ? null
@@ -982,6 +986,7 @@ class IosSwitch extends StatelessWidget {
                 ),
               ),
             ),
+    ),
     );
   }
 }
@@ -1175,9 +1180,16 @@ class BackChevron extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Transform.flip(
-      flipX: rtl,
-      child: Icon(CupertinoIcons.back, color: color, size: 22),
+    // (290) سهم الرجوع كان بيتقرا «زرار» من غير اسم.
+    final tr = context.dependOnInheritedWidgetOfExactType<AppScope>()?.tr;
+    final lbl = tr?.t('a11y_back');
+    return Semantics(
+      button: true,
+      label: (lbl == null || lbl == 'a11y_back') ? 'Back' : lbl,
+      child: Transform.flip(
+        flipX: rtl,
+        child: Icon(CupertinoIcons.back, color: color, size: 22),
+      ),
     );
   }
 }

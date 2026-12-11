@@ -142,6 +142,29 @@ class Tx {
         extra: extra,
       );
 
+  /// (283) نسخة بمحفظة تانية (أو من غير محفظة خالص): نقل عمليات محفظة
+  /// بتتشال، والترحيل بيصلّح بيه المعرّفات القديمة.
+  Tx withWallets(String? w, String? w2) => Tx(
+        id: id,
+        type: type,
+        cat: cat,
+        amt: amt,
+        note: note,
+        date: date,
+        t: t,
+        w: w,
+        w2: w2,
+        ref: ref,
+        bill: bill,
+        goal: goal,
+        payee: payee,
+        tags: tags,
+        parts: parts,
+        cur: cur,
+        amtBase: amtBase,
+        extra: extra,
+      );
+
   static const _k = {
     'id', 'type', 'cat', 'amt', 'note', 'date', 't', 'w', 'w2', 'ref', 'bill',
     'goal', 'payee', 'tags', 'parts', 'cur', 'amtBase'
@@ -232,6 +255,10 @@ class Wallet {
 class Settings {
   final String name, theme, lang, cur, accent;
   final int startDay;
+
+  /// (286) أول يوم في الأسبوع: 1 = الاثنين … 7 = الأحد. الافتراضي السبت (6)
+  /// في العربي زي تقويم آبل في مصر، والاثنين في الإنجليزي.
+  final int weekStart;
   final num tithe;
   final Perf perf;
   final bool hide, done;
@@ -244,6 +271,7 @@ class Settings {
     this.cur = '',
     this.accent = 'blue',
     this.startDay = 1,
+    this.weekStart = 6,
     this.tithe = 10,
     this.perf = Perf.high,
     this.hide = false,
@@ -252,7 +280,7 @@ class Settings {
   });
 
   static const keys = {
-    'name', 'theme', 'lang', 'cur', 'accent', 'startDay', 'tithe',
+    'name', 'theme', 'lang', 'cur', 'accent', 'startDay', 'weekStart', 'tithe',
     'perf', 'lite', 'hide', 'done', 'accC'
   };
 
@@ -264,6 +292,7 @@ class Settings {
     String? name,
     String? cur,
     int? startDay,
+    int? weekStart,
     num? tithe,
     bool? hide,
     List<String>? accC,
@@ -275,6 +304,7 @@ class Settings {
         cur: cur ?? this.cur,
         accent: accent ?? this.accent,
         startDay: startDay ?? this.startDay,
+        weekStart: weekStart ?? this.weekStart,
         tithe: tithe ?? this.tithe,
         perf: perf ?? this.perf,
         hide: hide ?? this.hide,
@@ -288,13 +318,23 @@ class Settings {
       orElse: () => j['lite'] == true ? Perf.low : Perf.high,
     );
     final c = j['accC'];
+    // (286) اللغات الخمس التانية اتشالت من الاختيار: أي حد كان عليها بيرجع
+    // إنجليزي بدل ما يقلب عربي فجأة.
+    final rawLang = '${j['lang'] ?? 'ar'}';
+    final lang = rawLang == 'ar' ? 'ar' : 'en';
+    // (286) المفتاح الجديد: الملفات القديمة بتاخد افتراضي اللغة (السبت في
+    // العربي زي ما كان، والاثنين في الإنجليزي).
+    final ws = j['weekStart'] is num
+        ? (j['weekStart'] as num).toInt().clamp(1, 7)
+        : (lang == 'en' ? 1 : 6);
     return Settings(
       name: '${j['name'] ?? ''}',
       theme: '${j['theme'] ?? 'glass'}',
-      lang: j['lang'] == 'en' ? 'en' : 'ar',
+      lang: lang,
       cur: '${j['cur'] ?? ''}',
       accent: '${j['accent'] ?? 'blue'}',
       startDay: _num(j['startDay'] ?? 1).toInt(),
+      weekStart: ws,
       tithe: _num(j['tithe'] ?? 10),
       perf: perf,
       hide: j['hide'] == true,
@@ -310,6 +350,7 @@ class Settings {
         'cur': cur,
         'accent': accent,
         'startDay': startDay,
+        'weekStart': weekStart,
         'tithe': tithe,
         'perf': perf.name,
         'lite': perf == Perf.low,
@@ -322,8 +363,11 @@ class Settings {
 /// كل بيانات التطبيق. `rest` بيحفظ أي حاجة لسه ما اتعملتلهاش موديل
 /// (ميزانيات، فواتير، أهداف...) عشان ما تضيعش.
 class AppData {
-  /// (268) رقم شكل الملف. 1 = قبل التاجر والوسوم والتقسيم، 2 = بعدهم.
-  static const int schema = 2;
+  /// (268) رقم شكل الملف. 1 = قبل التاجر والوسوم والتقسيم، 2 = بعدهم،
+  /// 3 = (283) المحافظ بقت مطابقة بالظبط: مفيش عملية بتتنسب لمحفظة مش بتاعتها،
+  /// والعملية اللي محفظتها اتشالت بتتحفظ بمعرّف فاضي، وكمان مفتاح rest['cats']
+  /// بيتزرع فاضي من دلوقتي عشان فئات المستخدم (19) ما تحتاجش ترحيل تاني.
+  static const int schema = 3;
 
   final Settings settings;
   final List<Tx> tx;
@@ -372,23 +416,34 @@ class AppData {
   AppData upgraded() {
     final v = rest['schema'] is num ? (rest['schema'] as num).toInt() : 1;
     if (v >= schema) return this;
+    final ids = {for (final w in wallets) w.id};
+    // (283) العملية اللي محفظتها فاضية كانت بتتحسب على المحفظة الأولى قبل كده،
+    // فبنتحولها لمعرّفها عشان رصيد حد ما ينطش بعد الترقية.
+    final first = wallets.isEmpty ? null : wallets.first.id;
     final out = <Tx>[];
-    for (final t in tx) {
-      if (t.parts.length > 1) {
+    for (var t in tx) {
+      if (v < 2 && t.parts.length > 1) {
         final sum = t.parts.fold<num>(0, (a, x) => a + x.amt);
-        if ((sum - t.amt).abs() > 0.009) {
-          out.add(t.copyWith(amt: sum));
-          continue;
+        if ((sum - t.amt).abs() > 0.009) t = t.copyWith(amt: sum);
+      }
+      if (v < 3) {
+        String? fix(String? id) {
+          if (id == null) return first;
+          if (id.isEmpty) return '';
+          return ids.contains(id) ? id : '';
         }
+
+        final w = fix(t.w);
+        final w2 = fix(t.w2);
+        if (w != t.w || w2 != t.w2) t = t.withWallets(w, w2);
       }
       out.add(t);
     }
-    return AppData(
-      settings: settings,
-      tx: out,
-      wallets: wallets,
-      rest: {...rest, 'schema': schema},
-    );
+    final r = <String, dynamic>{...rest, 'schema': schema};
+    // (19) البذرة: القايمة فاضية، والبحث بيرجع للفئات المدمجة لحد ما المستخدم
+    // يضيف فئاته. كده إضافة الفئات بعدين مش محتاجة ترحيل تاني.
+    if (r['cats'] is! List) r['cats'] = <dynamic>[];
+    return AppData(settings: settings, tx: out, wallets: wallets, rest: r);
   }
 
   Map<String, dynamic> toJson() => {

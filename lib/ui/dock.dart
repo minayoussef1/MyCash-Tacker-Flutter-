@@ -104,8 +104,9 @@ const bool _kScrollBlur235 = true;
 const double _refBand = 10; // refractionHeight × pressProgress
 const double _refAmount = 14; // refractionAmount × pressProgress
 const double _refDisp = .5; // chromaticAberration
-const double _refPressScale = 78 / 56; // pressedScale = 1.3929
-const double _refTabScale = 1.2; // lerp(1, 1.2, pressProgress)
+// (295) كان 78/56 = 1.393 — الفقاعة كانت بتتضخّم تحت الصباع. بقى 64/56 = 1.143.
+const double _refPressScale = 64 / 56;
+const double _refTabScale = 1.08; // (295) كان 1.2
 
 /// (231) الحركة: spring(stiffness 1000, dampingRatio 1) يعني تخميد حرج،
 /// مفيش أوفرشوت. دايمبنج = 2 * sqrt(k*m) * ratio.
@@ -610,7 +611,14 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                     children: [
                       for (var i = 0; i < 4; i++)
                         Expanded(
-                          child: _Slot(
+                          // (290) قارئ الشاشة: التاب زرار باسم وحالة، والنص
+                          // اللي جواه مستبعد عشان ما يتقريش مرتين.
+                          child: Semantics(
+                            button: true,
+                            selected: i == (_dragging ? _hover : widget.index),
+                            label: t(keys[i]),
+                            excludeSemantics: true,
+                            child: _Slot(
                             i: i,
                             label: t(keys[i]),
                             selected: i == (_dragging ? _hover : widget.index),
@@ -621,6 +629,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                             onGlass: lensOn,
                             press: _kSpring231 ? _press.value : 0,
                             onTap: () => _select(i),
+                          ),
                           ),
                         ),
                     ],
@@ -706,12 +715,16 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                     top: (_barH - _fabD) / 2,
                     width: _fabD,
                     height: _fabD,
-                    child: _PlusCircle(
+                    child: Semantics(
+                      button: true,
+                      label: t('add_tx'),
+                      child: _PlusCircle(
                       onTap: widget.onFab,
                       perf: perf,
                       dark: dark,
                       accent: a.acc[0],
                       accent2: a.acc.length > 1 ? a.acc[1] : a.acc[0],
+                    ),
                     ),
                   ),
                 ],
@@ -828,18 +841,18 @@ class _BlurBar extends StatelessWidget {
   Widget build(BuildContext context) {
     // من غير بلور، اللي ورا الشريط بيبان حاد — فنرفع الصبغة عشان التابات
     // تفضل مقروءة (نفس فكرة الشيتات في 226).
-    final a = blurOn ? .50 : _refTintANoBlur; // (235) .84 كان بيسيب شبح
+    // (295) الشريط بقى زجاج أشفّ زي الفقاعة: .50 كان بيغطي اللي وراه.
+    final a = blurOn ? .30 : _refTintANoBlur; // (235) .84 كان بيسيب شبح
     final content = DecoratedBox(
       decoration: BoxDecoration(
         color: dark
             ? const Color(0xFF14141A).withValues(alpha: a)
             : Colors.white.withValues(alpha: a),
         borderRadius: BorderRadius.circular(radius),
+        // (295) نفس حرف الفقاعة: خط أبيض رفيع بدل الخط الأسود الخفيف.
         border: Border.all(
-          color: dark
-              ? Colors.white.withValues(alpha: .22)
-              : Colors.black.withValues(alpha: .07),
-          width: 1,
+          color: Colors.white.withValues(alpha: dark ? .30 : .65),
+          width: 1.4,
         ),
       ),
       child: Align(

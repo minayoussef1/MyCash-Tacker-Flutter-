@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../theme/app_scope.dart';
 
 /// مسار جديد داخل مجلد التطبيق للمرفقات (إيصالات / ملاحظات صوتية).
 Future<String> newAttachPath(String sub, String ext) async {
@@ -31,23 +34,37 @@ class AttachIcons extends StatelessWidget {
     final img = extra['img'] as String?;
     final voice = extra['voice'] as String?;
     if (img == null && voice == null) return const SizedBox.shrink();
+    // (290) الأيقونات دي 18px من غير كلام، فقارئ الشاشة كان بيقراها «زرار».
+    final tr = context.dependOnInheritedWidgetOfExactType<AppScope>()?.tr;
+    String lbl(String k, String fallback) {
+      final v = tr?.t(k);
+      return (v == null || v == k) ? fallback : v;
+    }
+
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (img != null)
-        _btn(Icons.receipt_long_rounded, () => showDialog(
-            context: context, builder: (_) => ImgView(path: img))),
+        _btn(
+            Icons.receipt_long_rounded,
+            lbl('a11y_receipt', 'Open the receipt photo'),
+            () => showDialog(context: context, builder: (_) => ImgView(path: img))),
       if (voice != null)
-        _btn(Icons.play_circle_rounded, () async {
+        _btn(Icons.play_circle_rounded, lbl('a11y_voice', 'Play the voice note'),
+            () async {
           await _player.stop();
           await _player.play(DeviceFileSource(voice));
         }),
     ]);
   }
 
-  Widget _btn(IconData i, VoidCallback f) => GestureDetector(
-        onTap: f,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Icon(i, size: 18, color: color),
+  Widget _btn(IconData i, String label, VoidCallback f) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: f,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(i, size: 18, color: color),
+          ),
         ),
       );
 }
@@ -100,7 +117,14 @@ class _ImgViewState extends State<ImgView> {
           transformationController: _tc,
           minScale: 0.8,
           maxScale: 8,
-          child: Center(child: Image.file(File(widget.path))),
+          // (289) لو الملف اتمسح من الجهاز، بلاش مربع أحمر.
+          child: Center(
+            child: Image.file(
+              File(widget.path),
+              errorBuilder: (c, e, st) => const Icon(CupertinoIcons.photo,
+                  color: Color(0xFF8E8E93), size: 40),
+            ),
+          ),
         ),
       ),
     );

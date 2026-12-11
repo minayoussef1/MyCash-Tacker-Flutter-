@@ -19,8 +19,13 @@ String normalizeExpr(String raw) {
       b.write(i);
       continue;
     }
-    if (ch == '٫' || ch == ',' || ch == '٬') {
+    if (ch == '٫') {
       b.write('.');
+      continue;
+    }
+    if (ch == ',' || ch == '٬') {
+      // (287) الفاصلة بتفضل فاصلة لحد ما نعرف هي آلاف ولا عشرية
+      b.write(',');
       continue;
     }
     if (ch == '×' || ch == 'x' || ch == 'X' || ch == '·') {
@@ -38,7 +43,13 @@ String normalizeExpr(String raw) {
     if (ch == ' ' || ch == '\u200f' || ch == '\u200e' || ch == '\u00a0') continue;
     b.write(ch);
   }
-  return b.toString();
+  // (287) فاصلة الآلاف جوه التعبير: «1,200+50» = 1250، و«12,5» = 12.5
+  var out = b.toString();
+  out = out.replaceAllMapped(RegExp(r',(?=\d{3}(?!\d))'), (_) => '');
+  out = out.replaceAll(',', '.');
+  // (293) كان بيرجّع b من غير التعديل، فـ«1,200+50» كانت بترجع null
+  // و«12,5+0,5» كمان — يعني فاصلة الآلاف والعشرية جوه التعبير مكانوش شغالين.
+  return out;
 }
 
 /// هل النص فيه عملية حسابية؟ (بيتحكم في ظهور زرار «=»)

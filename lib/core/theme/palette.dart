@@ -127,7 +127,9 @@ class Pal {
     brightness: Brightness.light,
     glassy: true,
     text: Color(0xFF000000),
-    mut: Color(0xFF8E8E93),
+    // (289) الرمادي القديم #8E8E93 كان 2.8:1 على الصفحة و3.3:1 على الأبيض،
+    // وهو مستعمل في 11-13px. #6B6B70 بيوصل ~4.6:1 على الصفحة و~5.4:1 على الأبيض.
+    mut: Color(0xFF6B6B70),
     glass: Color(0x80FFFFFF),
     line: Color(0xCCFFFFFF),
     panel: Color(0xEDFFFFFF),
@@ -169,7 +171,9 @@ class Pal {
     brightness: Brightness.light,
     glassy: false,
     text: Color(0xFF000000),
-    mut: Color(0xFF8E8E93),
+    // (289) الرمادي القديم #8E8E93 كان 2.8:1 على الصفحة و3.3:1 على الأبيض،
+    // وهو مستعمل في 11-13px. #6B6B70 بيوصل ~4.6:1 على الصفحة و~5.4:1 على الأبيض.
+    mut: Color(0xFF6B6B70),
     glass: Color(0xFFFFFFFF),
     line: Color(0xFFE5E5EA),
     panel: Color(0xFFFFFFFF),

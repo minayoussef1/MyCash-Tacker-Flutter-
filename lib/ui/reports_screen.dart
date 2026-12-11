@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../core/theme/tokens.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -259,7 +260,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 Expanded(
                   child: Center(
                     child: Text(subTitles[_sub]!,
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                        style: TextStyle(fontSize: Fs.titleL, fontWeight: FontWeight.w800, color: p.text)),
                   ),
                 ),
                 const SizedBox(width: 44),
@@ -285,7 +286,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   size: 46,
                   circle: false,
                   onTap: () => _go(-1),
-                  child: Icon(CupertinoIcons.chevron_left, color: p.text),
+                  child: Icon(CupertinoIcons.chevron_left,
+                      color: p.text, semanticLabel: t('a11y_prev')),
                 ),
                 AnimatedSwitcher(
                   duration: Duration(milliseconds: noAnim ? 0 : 280),
@@ -299,7 +301,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   size: 46,
                   circle: false,
                   onTap: () => _go(1),
-                  child: Icon(CupertinoIcons.chevron_right, color: p.text),
+                  child: Icon(CupertinoIcons.chevron_right,
+                      color: p.text, semanticLabel: t('a11y_next')),
                 ),
               ],
             ),
@@ -379,8 +382,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               total: total,
               cur: cur,
               valueStyle: TextStyle(
-                  fontWeight: FontWeight.w800, fontSize: 16, color: p.text),
-              curStyle: TextStyle(fontSize: 11, color: p.mut),
+                  fontWeight: FontWeight.w800, fontSize: Fs.bodyL, color: p.text),
+              curStyle: TextStyle(fontSize: Fs.cap, color: p.mut),
             ),
           ),
           const SizedBox(width: 14),
@@ -519,7 +522,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       color: p.text)),
               const Spacer(),
               Text('$year',
-                  style: TextStyle(fontSize: 13, color: p.mut)),
+                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
             ],
           ),
           const SizedBox(height: 12),
@@ -595,13 +598,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               Text('${fmtNum(inc)} $cur',
                   style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: Fs.bodyS,
                       fontWeight: FontWeight.w800,
                       color: green)),
               const Spacer(),
               Text('${fmtNum(exp)} $cur',
                   style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: Fs.bodyS,
                       fontWeight: FontWeight.w800,
                       color: red)),
             ],
@@ -708,11 +711,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               Container(width: 10, height: 10, decoration: const BoxDecoration(color: Sem.inc, shape: BoxShape.circle)),
               const SizedBox(width: 6),
-              Text(t('type_income'), style: TextStyle(color: p.mut, fontSize: 12)),
+              Text(t('type_income'), style: TextStyle(color: p.mut, fontSize: Fs.small)),
               const SizedBox(width: 14),
               Container(width: 10, height: 10, decoration: const BoxDecoration(color: Sem.exp, shape: BoxShape.circle)),
               const SizedBox(width: 6),
-              Text(t('type_expense'), style: TextStyle(color: p.mut, fontSize: 12)),
+              Text(t('type_expense'), style: TextStyle(color: p.mut, fontSize: Fs.small)),
             ],
           ),
           if (ch != null) ...[
@@ -720,7 +723,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(t('rep_vs_prev'), style: TextStyle(color: p.mut, fontSize: 13)),
+                Text(t('rep_vs_prev'), style: TextStyle(color: p.mut, fontSize: Fs.sub)),
                 Text(d2a('${ch > 0 ? '↑' : (ch < 0 ? '↓' : '')} ${ch.abs()}%'),
                     style: TextStyle(fontWeight: FontWeight.w800, color: ch > 0 ? expText(p) : incText(p))),
               ],
@@ -749,7 +752,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       num v = 0;
       for (final x in d.tx) {
         if (x.type != 'expense') continue;
-        if (x.date.compareTo(si) >= 0 && x.date.compareTo(ei) <= 0) v += x.amt;
+        if (x.date.compareTo(si) < 0 || x.date.compareTo(ei) > 0) continue;
+        final b = baseOrNull(x);
+        if (b != null) v += b;
       }
       return v;
     }
@@ -845,7 +850,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: color, borderRadius: BorderRadius.circular(12)),
+                  color: color, borderRadius: BorderRadius.circular(Rd.m)),
               child: Icon(icon, size: 22, color: const Color(0xFFFFFFFF)),
             ),
             const SizedBox(width: 12),
@@ -855,7 +860,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 children: [
                   Text(title,
                       style: TextStyle(
-                          fontSize: 16,
+                          fontSize: Fs.bodyL,
                           fontWeight: FontWeight.w700,
                           color: p.text)),
                   const SizedBox(height: 3),
@@ -887,7 +892,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               Expanded(
                 child: Text.rich(TextSpan(children: [
                   TextSpan(text: l, style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
-                  if (sub != null) TextSpan(text: ' · $sub', style: TextStyle(color: p.mut, fontSize: 12)),
+                  if (sub != null) TextSpan(text: ' · $sub', style: TextStyle(color: p.mut, fontSize: Fs.small)),
                 ])),
               ),
               Text('$v $cur'.trim(), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
@@ -1308,7 +1313,7 @@ class _Card extends StatelessWidget {
       padding: padding ?? const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: dark ? Colors.white.withValues(alpha: .08) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rd.l),
         // (244) حد 1px في الفاتح زي باقي الكروت
         border: dark ? null : Border.all(color: kCardLine, width: 1),
       ),

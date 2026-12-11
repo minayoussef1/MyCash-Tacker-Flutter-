@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'dart:ui' show ImageFilter;
+import '../core/logic/finance.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +12,7 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/util/memo.dart';
 import '../core/util/format.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
@@ -52,6 +56,16 @@ Widget _hlText(String s, String q, TextStyle st, Color hl, {int? maxLines}) {
 
 /// سجل المعاملات على طريقة iOS: عنوان كبير، بحث، شريط أسبوع بالنقط، فلتر متقدم،
 /// ومجموعات باليوم. سحب = تعديل/حذف، ضغطة مطوّلة = قائمة أكشنز (166).
+/// (289) نتيجة فلترة اليوميات: القايمة المرتّبة، التجميع باليوم، وصافي كل يوم.
+class _LogView {
+  final List<Tx> list;
+  final Map<String, List<Tx>> days;
+  final Map<String, num> net;
+  const _LogView(this.list, this.days, this.net);
+}
+
+final _logView = Memo<_LogView>();
+
 class LogScreen extends ConsumerStatefulWidget {
   const LogScreen({super.key});
 
@@ -67,6 +81,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   final TextEditingController _qc = TextEditingController();
   final FocusNode _qfn = FocusNode();
 
+  /// (289) البحث بيستنى 200ms بعد آخر حرف بدل ما يعيد الفلترة والفرز
+  /// والتجميع مع كل ضغطة.
+  Timer? _qT;
+
   void _openSearch() {
     setState(() => _searchOn = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -75,6 +93,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   void _closeSearch() {
+    _qT?.cancel();
     _qfn.unfocus();
     _qc.clear();
     setState(() {
@@ -85,6 +104,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
   @override
   void dispose() {
+    _qT?.cancel();
     _qc.dispose();
     _qfn.dispose();
     _calCtl.dispose();
@@ -236,19 +256,30 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final cur = d.settings.cur;
     final now = DateTime.now();
 
-    final list = d.tx.where((x) => _match(x, now)).toList()
-      ..sort((x, y) {
-        final c = y.date.compareTo(x.date);
-        return c != 0 ? c : y.t.compareTo(x.t);
-      });
-
-    // تجميع باليوم: كل يوم وصافيه ومعاملاته
-    final days = <String, List<Tx>>{};
-    final net = <String, num>{};
-    for (final x in list) {
-      (days[x.date] ??= []).add(x);
-      net[x.date] = (net[x.date] ?? 0) + signOf(x.type) * x.amt;
-    }
+    // (289) الفلترة والفرز والتجميع بيتحسبوا مرة واحدة لكل (هوية الحركات +
+    // كل فلتر + اليوم). البحث بقى بعد 200ms، فمش بيتحسب مع كل حرف.
+    final view = _logView.of(
+        (d.tx, _q, _w, _cat, _payee, _tag, _period, _min, _max, isoDay(now)),
+        () {
+      final list = d.tx.where((x) => _match(x, now)).toList()
+        ..sort((x, y) {
+          final c = y.date.compareTo(x.date);
+          return c != 0 ? c : y.t.compareTo(x.t);
+        });
+      // تجميع باليوم: كل يوم وصافيه ومعاملاته
+      final days = <String, List<Tx>>{};
+      final net = <String, num>{};
+      for (final x in list) {
+        (days[x.date] ??= []).add(x);
+        // (283) الصافي بالعملة الأساسية، والأجنبية اللي مالهاش سعر بتتساب برة.
+        if (x.cur.isNotEmpty && x.amtBase == null) continue;
+        net[x.date] = (net[x.date] ?? 0) + signOf(x.type) * x.base;
+      }
+      return _LogView(list, days, net);
+    });
+    final list = view.list;
+    final days = view.days;
+    final net = view.net;
 
     // الأيام اللي فيها عمليات (للنقط في شريط الأسبوع)
     final has = <String>{for (final x in d.tx) x.date};
@@ -258,7 +289,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     String dayLabel(String iso) =>
         iso == today ? t('today') : (iso == yest ? t('yesterday') : d2a(iso));
 
-    final total = list.fold<num>(0, (s, x) => s + signOf(x.type) * x.amt);
+    final total = netOf(list);
     final nf = _filters();
     // (276) مفاتيح الأيام بالترتيب — القايمة الكسولة بتتبني من دي
     final dayKeys = days.keys.toList();
@@ -323,7 +354,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                                     child: TextField(
                                       controller: _qc,
                                       focusNode: _qfn,
-                                      onChanged: (v) => setState(() => _q = v.trim()),
+                                      onChanged: (v) {
+                                        _qT?.cancel();
+                                        _qT = Timer(const Duration(milliseconds: 200), () {
+                                          if (mounted) setState(() => _q = v.trim());
+                                        });
+                                      },
                                       style: TextStyle(color: p.text, fontSize: 16),
                                       decoration: InputDecoration(
                                         hintText: t('search'),
@@ -394,7 +430,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
                 child: Row(
                   children: [
-                    Text('${d2a(list.length)} ${t('nav_log')}',
+                    Text(
+                        a.tr.isAr
+                            ? arCount(list.length, 'عملية', 'عمليتين',
+                                'عمليات', 'عملية')
+                            : '${d2a(list.length)} ${list.length == 1 ? 'entry' : 'entries'}',
                         style: TextStyle(fontSize: 13, color: p.mut)),
                     const SizedBox(width: 10),
                     Text('${t('net')}: ${fmtNum(total)} $cur',
@@ -580,8 +620,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   Widget _calPanel(AppScope a, Set<String> has, DateTime now) {
     final p = a.pal;
     final wd = wdNames(a.tr.lang, short: true);
-    // ترتيب الأسبوع بيبدأ السبت زي تقويم آبل في مصر (wdNames بتبدأ بالاثنين)
-    const order = [5, 6, 0, 1, 2, 3, 4];
+    // (286) ترتيب الأسبوع من إعداد «أول يوم الأسبوع». الافتراضي السبت في
+    // العربي (تقويم آبل في مصر) والاثنين في الإنجليزي. wdNames بتبدأ بالاثنين.
+    final ws = ref.watch(appProvider).settings.weekStart;
+    final order = [for (var i = 0; i < 7; i++) (ws - 1 + i) % 7];
     return ClipRect(
       child: AnimatedAlign(
         alignment: Alignment.topCenter,
@@ -627,7 +669,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   Widget _monthPage(AppScope a, int mk, Set<String> has, DateTime now) {
     final m = _monthAt(mk, now);
     final first = DateTime(m.year, m.month, 1);
-    final lead = (first.weekday - DateTime.saturday + 7) % 7;
+    final ws = ref.watch(appProvider).settings.weekStart;
+    final lead = (first.weekday - ws + 7) % 7;
     final dim = DateTime(m.year, m.month + 1, 0).day;
     final cells = <DateTime?>[];
     for (int i = 0; i < lead; i++) {
@@ -722,8 +765,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     num inn = 0;
     for (final x in d.tx) {
       if (x.date != _day) continue;
-      if (x.type == 'expense') out += x.amt;
-      if (x.type == 'income') inn += x.amt;
+      final v = baseOrNull(x);
+      if (v == null) continue;
+      if (x.type == 'expense') out += v;
+      if (x.type == 'income') inn += v;
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
@@ -833,16 +878,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       }
       final f = g.first;
       final sign = signOf(f.type);
-      var sum = 0.0;
-      for (final x in g) {
-        sum += x.amt.toDouble();
-      }
+      final sum = netOf(g);
       units.add(_TxGroupRow(
         key: ValueKey('$day|$k'),
         icon: catIcon(f.cat),
         color: typeColor(f.type),
         title: f.note.trim(),
-        sub: '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
+        sub: '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${a.tr.isAr ? arCount(g.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') : t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
         badge: 'x${d2a(g.length)}',
         amount: '${sign > 0 ? '+' : '-'}${fmtNum(sum)} $cur',
         amountColor: sign > 0 ? incText(p) : expText(p),
@@ -856,6 +898,16 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         moreLabel: t('n_more').replaceFirst('{n}', d2a(units.length - 1)),
       ),
     ];
+  }
+
+  /// (283) السطر التاني في صف السجل: الملاحظة أو النوع، ومعاها القيمة
+  /// بالعملة الأساسية لو العملية بعملة تانية، أو «بدون سعر» لو مفيش سعر.
+  String _subOf(AppScope a, Tx x, String cur) {
+    final base = x.note.isNotEmpty ? x.note : a.tr.t('type_${x.type}');
+    final b = baseLabel(x, cur);
+    if (b != null) return '$base · $b';
+    if (x.cur.isNotEmpty && x.amtBase == null) return '$base · ${a.tr.t('no_rate')}';
+    return base;
   }
 
   Widget _row(AppScope a, Tx x, String cur) {
@@ -892,8 +944,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _hlText(title, _q, TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text), a.acc[0]),
-                  _hlText(
-                      x.note.isNotEmpty ? x.note : a.tr.t('type_${x.type}'), _q,
+                  _hlText(_subOf(a, x, cur), _q,
                       TextStyle(fontSize: 13, color: p.mut), a.acc[0],
                       maxLines: 1),
                 ],
@@ -901,7 +952,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             ),
             const SizedBox(width: 8),
             Text(
-              '${sign > 0 ? '+' : '-'}${fmtNum(x.amt)} $cur',
+              '${sign > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
               style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,

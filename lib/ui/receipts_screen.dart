@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/export/report_pdf.dart';
+import '../core/logic/finance.dart';
 import '../core/i18n/names.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
@@ -56,9 +57,11 @@ class ReceiptsScreen extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
-            children: [
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                sliver: SliverList.list(children: [
               Row(
                 children: [
                   PressScale(
@@ -105,12 +108,22 @@ class ReceiptsScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 60),
                   child: EmptyState(
                       a: a, icon: CupertinoIcons.doc_text, title: t('rc_empty')),
-                )
-              else
-                for (final k in keys) ...[
-                  _monthHead(a, k, groups[k]!, cur),
-                  _grid(context, ref, a, groups[k]!, cur),
-                ],
+                ),
+                ]),
+              ),
+              // (289) كل شهر: عنوان في SliverList وشبكة في SliverGrid، فالبلاطات
+              // اللي تحت الشاشة مش بتتبني أصلًا بدل ما المية صورة تتفتح كلها.
+              for (final k in keys) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.list(children: [_monthHead(a, k, groups[k]!, cur)]),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: _grid(context, ref, a, groups[k]!, cur),
+                ),
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: 30)),
             ],
           ),
         ),
@@ -123,7 +136,9 @@ class ReceiptsScreen extends ConsumerWidget {
     final t = a.tr.t;
     num out = 0;
     for (final x in list) {
-      if (x.type == 'expense') out += x.amt;
+      if (x.type != 'expense') continue;
+      final v = baseOrNull(x);
+      if (v != null) out += v;
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
@@ -148,18 +163,20 @@ class ReceiptsScreen extends ConsumerWidget {
 
   Widget _grid(BuildContext context, WidgetRef ref, AppScope a, List<Tx> list, String cur) {
     final p = a.pal;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
+    // (289) الصورة بتتفك بحجم البلاطة، مش بالـ1400 بكسل الأصلي.
+    final cache = (MediaQuery.of(context).size.width / 3 *
+            MediaQuery.of(context).devicePixelRatio)
+        .round();
+    return SliverGrid(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
         mainAxisSpacing: 6,
         crossAxisSpacing: 6,
         childAspectRatio: 1,
       ),
-      itemCount: list.length,
-      itemBuilder: (ctx, i) {
+      delegate: SliverChildBuilderDelegate(
+      childCount: list.length,
+      (ctx, i) {
         final x = list[i];
         final path = x.extra['img'] as String;
         return GestureDetector(
@@ -172,6 +189,7 @@ class ReceiptsScreen extends ConsumerWidget {
               child: Image.file(
                 File(path),
                 fit: BoxFit.cover,
+                cacheWidth: cache,
                 errorBuilder: (c, e, s) => Center(
                   child: Icon(CupertinoIcons.photo, color: p.mut, size: 26),
                 ),
@@ -180,6 +198,7 @@ class ReceiptsScreen extends ConsumerWidget {
           ),
         );
       },
+      ),
     );
   }
 
@@ -237,7 +256,7 @@ class ReceiptsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${signOf(x.type) > 0 ? '+' : '-'}${fmtNum(x.amt)} $cur',
+                    '${signOf(x.type) > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,

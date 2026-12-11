@@ -261,7 +261,11 @@ class Reminders {
     }
   }
 
-  static Future<void> showNow(String title, String body, {int id = 1}) async {
+  /// (287) تنبيه فوري (الميزانية مثلًا) — بيحترم مفتاح التذكيرات: قبل كده
+  /// كان بيطلع حتى لو المستخدم قافل التذكيرات من الإعدادات.
+  static Future<void> showNow(String title, String body,
+      {int id = 1, bool? on}) async {
+    if (on == false) return;
     try {
       await _plugin.show(id, title, body, _details, payload: 'add|');
     } catch (_) {}

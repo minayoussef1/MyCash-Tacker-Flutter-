@@ -1,3 +1,5 @@
+import '../models/models.dart';
+
 /// نمط الأرقام المعروضة: 'western' (123) أو 'arabic' (٠١٢٣). بيتضبط مرة واحدة
 /// من main.dart (زي displayLang بالظبط) من rest['digits']، وبيتحدث فوريًا مع
 /// أول build بعد التغيير. الافتراضي western = سلوك النهارده.
@@ -56,21 +58,79 @@ String fmtNum(num v) {
   return d2a(neg ? '-$out' : out);
 }
 
-/// بيحوّل الأرقام العربية (٠-٩) لإنجليزي ويقبل الفاصلة العربية
+/// بيحوّل الأرقام العربية (٠-٩) لإنجليزي، وبيعامل الفاصلة صح:
+/// «1,200» = ١٢٠٠ (فاصلة آلاف)، و«12,5» = ١٢٫٥ (فاصلة عشرية)،
+/// و«1,200.50» = ١٢٠٠٫٥، و«1.200,50» = ١٢٠٠٫٥ (لصق أوروبي).
+/// قبل كده كل فاصلة كانت بتتحول نقطة، فلصق «1,200» كان بيتسجل 1.2.
 num? parseAmount(String s) {
   const ar = '٠١٢٣٤٥٦٧٨٩';
-  final b = StringBuffer();
+  final raw = StringBuffer();
   for (final ch in s.trim().split('')) {
     final i = ar.indexOf(ch);
     if (i >= 0) {
-      b.write(i);
-    } else if (ch == '٫' || ch == ',') {
-      b.write('.');
+      raw.write(i);
+    } else if (ch == '٫' || ch == '٬') {
+      raw.write(ch == '٫' ? '.' : ',');
     } else {
-      b.write(ch);
+      raw.write(ch);
     }
   }
-  return num.tryParse(b.toString());
+  return num.tryParse(normalizeSeparators(raw.toString()));
+}
+
+/// الفاصلة العشرية هي آخر فاصل لو وراها رقم أو رقمين، وإلا فهي فاصلة آلاف.
+String normalizeSeparators(String s) {
+  final t = s.replaceAll(RegExp(r'\s'), '');
+  final lastComma = t.lastIndexOf(',');
+  final lastDot = t.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    // الاتنين موجودين: المتأخر هو العشري
+    if (lastComma > lastDot) {
+      return t.replaceAll('.', '').replaceAll(',', '.');
+    }
+    return t.replaceAll(',', '');
+  }
+  if (lastComma >= 0) {
+    final tail = t.substring(lastComma + 1);
+    final digits = RegExp(r'^[0-9]+$').hasMatch(tail) ? tail.length : 0;
+    final head = t.substring(0, lastComma);
+    // «1,200» = آلاف، «12,5» = عشري، «1,200,300» = آلاف
+    if (digits == 3 && head.isNotEmpty) return t.replaceAll(',', '');
+    if (digits >= 1 && digits <= 2) {
+      return '${t.substring(0, lastComma).replaceAll(',', '')}.$tail';
+    }
+    return t.replaceAll(',', '');
+  }
+  return t;
 }
 
 String isoDay(DateTime d) => d.toIso8601String().substring(0, 10);
+
+/// (286) جمع عربي سليم: 0 → many، 1 → one، 2 → two، 3-10 → few، 11+ → many.
+/// بيرجع الكلمة بس؛ الرقم بيتنسّق برّه بـ d2a عشان الأرقام العربية تفضل شغالة.
+String arPlural(num n, String one, String two, String few, String many) {
+  final v = n.abs();
+  if (v == 1) return one;
+  if (v == 2) return two;
+  final r = v - v.truncate() == 0 ? v.toInt() % 100 : -1;
+  if (r >= 3 && r <= 10) return few;
+  return many;
+}
+
+/// (286) كلمة معدودة: «٤ عمليات» / «١١ عملية». الرقم بره d2a.
+String arCount(num n, String one, String two, String few, String many) =>
+    '${d2a(n)} ${arPlural(n, one, two, few, many)}';
+
+/// (286) مبلغ العملية بعملتها الحقيقية: "100 USD" أو "100 ج.م" لو بالعملة
+/// الأساسية. قبل كده كل صف كان بيطبع عملة الإعدادات، فدولار كان بيبان جنيه.
+String moneyLabel(Tx t, String baseCur) =>
+    '${fmtNum(t.amt)} ${t.cur.isEmpty ? baseCur : t.cur}';
+
+/// (283) نفس المبلغ بالعملة الأساسية، لو العملية بعملة تانية ومعاها سعر
+/// متسجل. null = مفيش حاجة تتعرض (عملية أساسية، أو أجنبية بدون سعر).
+String? baseLabel(Tx t, String baseCur) {
+  if (t.cur.isEmpty) return null;
+  final b = t.amtBase;
+  if (b == null) return null;
+  return '${fmtNum(b)} $baseCur';
+}

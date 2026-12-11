@@ -124,19 +124,26 @@ class _Boot extends StatefulWidget {
 }
 
 class _BootState extends State<_Boot> {
-  late final Future<_BootData> _f = _start();
+  late Future<_BootData> _f = _start();
 
   Future<_BootData> _start() async {
-    final meta = await Profiles.loadMeta();
-    Store.activeId = meta.active;
-    final data = await Store.load();
-    await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
-    // (213) شادر الزجاج: بنترجمه قبل أول فريم عشان الدوك يطلع زجاج من أول لحظة.
     try {
-      await LiquidGlassShaders.ensureLoaded();
-      glassShaderOk = true;
-    } catch (_) {}
-    return _BootData(meta, data);
+      final meta = await Profiles.loadMeta();
+      Store.activeId = meta.active;
+      final data = await Store.load();
+      await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
+      // (213) شادر الزجاج: بنترجمه قبل أول فريم عشان الدوك يطلع زجاج من أول لحظة.
+      try {
+        await LiquidGlassShaders.ensureLoaded();
+        glassShaderOk = true;
+      } catch (_) {}
+      return _BootData(meta, data);
+    } catch (e, st) {
+      // (284) أي استثناء غير متوقع بيتسجل في «الأخطاء الأخيرة» قبل ما الشاشة
+      // تظهر، عشان المستخدم يقدر يبعتهولنا بدل سبينر مالوش آخر.
+      unawaited(CrashLog.add(e, st, kind: 'boot'));
+      rethrow;
+    }
   }
 
   @override
@@ -144,10 +151,77 @@ class _BootState extends State<_Boot> {
     return FutureBuilder<_BootData>(
       future: _f,
       builder: (c, s) {
+        // (284) قبل كده أي خطأ كان بيسيب السبينر شغال للأبد.
+        if (s.hasError) {
+          return _BootError(
+            onRetry: () => setState(() => _f = _start()),
+          );
+        }
         final b = s.data;
         if (b == null) return const _Splash();
         return _App(meta: b.meta, data: b.data);
       },
+    );
+  }
+}
+
+/// (284) شاشة فشل الإقلاع: رسالة قصيرة وزرار «جرّب تاني». من غير أي لمس
+/// لبيانات المستخدم — اللي حصل إن حاجة في التحميل وقعت، والملف زي ما هو.
+class _BootError extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _BootError({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final fg = dark ? const Color(0xFFF5F5F7) : const Color(0xFF0A0A0A);
+    final mut = dark ? const Color(0xFF9A9AA0) : const Color(0xFF6B6B70);
+    final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
+    return ColoredBox(
+      color: dark ? const Color(0xFF0B0B0C) : const Color(0xFFF2F2F7),
+      child: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(CupertinoIcons.exclamationmark_triangle,
+                    size: 34, color: mut),
+                const SizedBox(height: 14),
+                Text('التطبيق مافتحش',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800, color: fg)),
+                const SizedBox(height: 8),
+                Text(
+                    'حصلت مشكلة وإحنا بنحمّل بياناتك. بياناتك زي ما هي ومحدش لمسها.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, height: 1.6, color: mut)),
+                const SizedBox(height: 18),
+                GestureDetector(
+                  onTap: onRetry,
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: mut.withValues(alpha: .35)),
+                    ),
+                    child: Text('جرّب تاني',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: fg)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -301,6 +375,7 @@ class MyCashApp extends ConsumerWidget {
         if (key == 'auto') key = b == Brightness.dark ? 'glass' : 'glasslight';
         var pal = Pal.resolve(key, b);
         displayLang = tr.lang;
+        applyUserCats(ref.watch(appProvider.select((d) => d.rest['cats'])));
         // تكبير الخط: textScaler على الشجرة كلها. تكبير الواجهة: تصغير المقاس المنطقي
         // ومضاعفة devicePixelRatio بنفس النسبة فالشجرة كلها بتتكبّر كأنها صورة واحدة.
         final mq = MediaQuery.of(context);
@@ -329,7 +404,16 @@ class MyCashApp extends ConsumerWidget {
             ),
             // شريط 24 على الطرف الشمال للسحب-للرجعاء (EdgeBack) — جوه الزوم فالضغط
             // يتترجم صح عند أي نسبة، وبيتخبى على الرئيسية
-            const Positioned(left: 0, top: 0, bottom: 0, width: 24, child: EdgeBack()),
+            // (285) الشريط على طرف البداية: شمال في الإنجليزي، يمين في العربي —
+            // سحب الرجوع في RTL من اليمين زي النظام.
+            Positioned.directional(
+              textDirection: Directionality.of(context),
+              start: 0,
+              top: 0,
+              bottom: 0,
+              width: 24,
+              child: const EdgeBack(),
+            ),
           ],
         )));
         if (uiZoom == 1.0) {

@@ -1,0 +1,431 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/models/cats.dart';
+import '../core/models/models.dart';
+import '../core/state/app_state.dart';
+import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
+import '../core/theme/tokens.dart';
+import '../core/util/format.dart';
+import 'cat_picker.dart';
+import 'ios_feedback.dart';
+import 'ios_list.dart';
+import 'stack_menu.dart';
+import 'widgets.dart';
+
+/// (292) تصنيفات المستخدم: إضافة وتعديل وحذف. المدمجة بتفضل زي ما هي،
+/// واللي بيتحفظ في rest['cats'] هو اللي المستخدم عمله.
+void openCats(BuildContext c) => Navigator.of(c)
+    .push(MaterialPageRoute<void>(builder: (_) => const CatsScreen()));
+
+class CatsScreen extends ConsumerWidget {
+  const CatsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final mine = userCats;
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            children: [
+              IosSubHeader(title: t('cat_manage')),
+              IosCard(
+                child: Text(t('cat_manage_sub'),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
+              ),
+              IosGroup(rows: [
+                IosRow(
+                  icon: CupertinoIcons.add_circled,
+                  color: const Color(0xFF34C759),
+                  label: t('cat_add'),
+                  onTap: () => _edit(context, null),
+                ),
+              ]),
+              if (mine.isEmpty)
+                IosCard(
+                  child: Text(t('cat_none_yet'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+                )
+              else
+                IosGroup(rows: [
+                  for (final c in mine)
+                    IosRow(
+                      icon: CupertinoIcons.tag,
+                      color: _colorOf(c),
+                      label: '${c.icon}  ${catLabel(c.name)}',
+                      value: _kindLabel(t, c.type),
+                      onTap: () => _edit(context, c),
+                    ),
+                ]),
+              IosSubHeader(title: t('cat_builtin')),
+              IosCard(
+                child: Wrap(
+                  spacing: Sp.x8,
+                  runSpacing: Sp.x8,
+                  children: [
+                    for (final c in [...kExpenseCats, ...kIncomeCats])
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: Sp.x10, vertical: Sp.x6),
+                        decoration: BoxDecoration(
+                          color: p.inp,
+                          borderRadius: BorderRadius.circular(Rd.s),
+                        ),
+                        child: Text('${c.$1} ${catLabel(c.$2)}',
+                            style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                      ),
+                  ],
+                ),
+              ),
+              _usage(context, d, p, t),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// (292) لون التصنيف اللي المستخدم اختاره، وإلا لون المدمج، وإلا الرمادي.
+  Color _colorOf(CatDef c) {
+    final v = int.tryParse(c.color.replaceAll('#', ''), radix: 16);
+    if (v != null) return Color(0xFF000000 | v);
+    return catColorOf(c.name);
+  }
+
+  String _kindLabel(String Function(String) t, String type) => switch (type) {
+        'expense' => t('type_expense'),
+        'income' => t('type_income'),
+        _ => t('cat_kind_both'),
+      };
+
+  Widget _usage(BuildContext _ctx, AppData d, Pal p, String Function(String) t) {
+    final n = d.tx.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Text(
+        t('cat_usage').replaceAll(
+            '{n}',
+            AppScope.of(_ctx).tr.isAr
+                ? arCount(n, 'حركة', 'حركتين', 'حركات', 'حركة')
+                : '${d2a(n)} ${n == 1 ? 'transaction' : 'transactions'}'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: Fs.small, color: p.mut),
+      ),
+    );
+  }
+
+  void _edit(BuildContext context, CatDef? old) =>
+      showAppSheet(context, CatEditSheet(original: old));
+}
+
+/// شيت الإضافة والتعديل: اسم، أيقونة، لون، نوع، وحذف لو الفئة موجودة.
+class CatEditSheet extends ConsumerStatefulWidget {
+  final CatDef? original;
+  const CatEditSheet({super.key, this.original});
+
+  @override
+  ConsumerState<CatEditSheet> createState() => _CatEditSheetState();
+}
+
+class _CatEditSheetState extends ConsumerState<CatEditSheet> {
+  late final TextEditingController _name =
+      TextEditingController(text: widget.original?.name ?? '');
+  late String _icon = widget.original?.icon ?? '🏷️';
+  late String _color = widget.original?.color ?? '';
+  late String _type = widget.original?.type ?? '';
+
+  static const _icons = [
+    '🏷️', '🍽️', '🚌', '🧾', '🛒', '❤️', '🎮', '🎓', '🏠', '💊',
+    '✈️', '🎁', '📱', '🐾', '👶', '💼', '💻', '💰', '⋯',
+  ];
+  static const _colors = [
+    '22C55E', '818CF8', 'F59E0B', 'EC4899', 'EF4444', '06B6D4',
+    'A3E635', '94A3B8', '8B5CF6', '0EA5E9',
+  ];
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final old = widget.original;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(old == null ? t('cat_add') : t('cat_edit'),
+              style: TextStyle(
+                  fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: Sp.x14),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
+            decoration: BoxDecoration(
+              color: p.inp,
+              borderRadius: BorderRadius.circular(Rd.s),
+            ),
+            child: Row(children: [
+              Text('$_icon ', style: const TextStyle(fontSize: 18)),
+              Expanded(
+                child: TextField(
+                  controller: _name,
+                  style: TextStyle(fontSize: Fs.body, color: p.text),
+                  cursorColor: a.acc[0],
+                  textAlignVertical: TextAlignVertical.center,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    hintText: t('cat_name'),
+                    hintStyle: TextStyle(fontSize: Fs.body, color: p.mut),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: Sp.x14),
+        _label(p, t('cat_icon')),
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+            children: [
+              for (final i in _icons)
+                GestureDetector(
+                  onTap: () => setState(() => _icon = i),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    margin: const EdgeInsetsDirectional.only(end: Sp.x6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _icon == i ? a.acc[0].withValues(alpha: .18) : p.inp,
+                      borderRadius: BorderRadius.circular(Rd.s),
+                      border: Border.all(
+                          color: _icon == i ? a.acc[0] : Colors.transparent),
+                    ),
+                    child: Text(i, style: const TextStyle(fontSize: 18)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Sp.x14),
+        _label(p, t('cat_color')),
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+            children: [
+              for (final c in _colors)
+                GestureDetector(
+                  onTap: () => setState(() => _color = c),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    margin: const EdgeInsetsDirectional.only(end: Sp.x8),
+                    decoration: BoxDecoration(
+                      color: Color(int.parse('FF$c', radix: 16)),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: _color == c ? p.text : Colors.transparent,
+                          width: 2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Sp.x14),
+        _label(p, t('cat_kind')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+          child: Seg<String>(
+            value: _type,
+            onChanged: (v) => setState(() => _type = v),
+            items: [
+              ('expense', t('type_expense')),
+              ('income', t('type_income')),
+              ('', t('cat_kind_both')),
+            ],
+          ),
+        ),
+        const SizedBox(height: Sp.x18),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+          child: PressScale(
+            onTap: _save,
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: a.acc[0],
+                borderRadius: BorderRadius.circular(Rd.l),
+              ),
+              child: Text(t('save'),
+                  style: const TextStyle(
+                      fontSize: Fs.bodyL,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white)),
+            ),
+          ),
+        ),
+        if (old != null) ...[
+          const SizedBox(height: Sp.x10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+            child: PressScale(
+              onTap: () {
+                Navigator.pop(context);
+                showAppSheet(context, CatDeleteSheet(name: old.name));
+              },
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                child: Text(t('cat_del'),
+                    style: const TextStyle(
+                        fontSize: Fs.body, fontWeight: FontWeight.w700, color: Color(0xFFFF3B30))),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: Sp.x20),
+      ],
+    );
+  }
+
+  Widget _label(Pal p, String s) => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(Sp.x16, 0, Sp.x16, Sp.x8),
+        child: Text(s,
+            style: TextStyle(
+                fontSize: Fs.small, fontWeight: FontWeight.w600, color: p.mut)),
+      );
+
+  void _save() {
+    final n = ref.read(appProvider.notifier);
+    final name = _name.text.trim();
+    final t = AppScope.of(context).tr.t;
+    if (name.isEmpty) return;
+    final taken = userCats.any((c) =>
+        c.name == name && c.name != (widget.original?.name ?? ''));
+    if (taken) {
+      toast(context, t('cat_name_taken'));
+      return;
+    }
+    final next = CatDef(name: name, icon: _icon, color: _color, type: _type);
+    if (widget.original == null) {
+      n.saveCat(next);
+    } else {
+      n.editCat(widget.original!.name, next);
+    }
+    Navigator.pop(context);
+    toast(context, t('cat_saved'));
+  }
+}
+
+/// حذف فئة: بيقول كام حركة عليها، وبيسأل الحركات تروح فين.
+class CatDeleteSheet extends ConsumerStatefulWidget {
+  final String name;
+  const CatDeleteSheet({super.key, required this.name});
+
+  @override
+  ConsumerState<CatDeleteSheet> createState() => _CatDeleteSheetState();
+}
+
+class _CatDeleteSheetState extends ConsumerState<CatDeleteSheet> {
+  String _moveTo = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final n = ref.read(appProvider.notifier);
+    final used = d.tx.where((x) => x.cat == widget.name).length;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+          child: Text(
+            t('cat_del_q')
+                .replaceAll('{n}', catLabel(widget.name))
+                .replaceAll('{c}', d2a(used)),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: Fs.body, color: p.text, height: 1.6),
+          ),
+        ),
+        const SizedBox(height: Sp.x16),
+        IosGroup(rows: [
+          IosRow(
+            icon: CupertinoIcons.arrow_right_arrow_left,
+            color: p.mut,
+            label: t('cat_del_move'),
+            value: _moveTo.isEmpty ? t('cat_del_none') : catLabel(_moveTo),
+            onTap: () => showAppSheet(
+              context,
+              CatPickerSheet(
+                current: _moveTo,
+                income: false,
+                onPick: (c) {
+                  Navigator.of(context).pop();
+                  setState(() => _moveTo = c);
+                },
+              ),
+            ),
+          ),
+        ]),
+        const SizedBox(height: Sp.x16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+          child: PressScale(
+            onTap: () {
+              n.deleteCat(widget.name, moveTo: _moveTo);
+              Navigator.pop(context);
+              toast(context, t('cat_saved'));
+            },
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF3B30),
+                borderRadius: BorderRadius.circular(Rd.l),
+              ),
+              child: Text(t('cat_del_go'),
+                  style: const TextStyle(
+                      fontSize: Fs.bodyL,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white)),
+            ),
+          ),
+        ),
+        const SizedBox(height: Sp.x20),
+      ],
+    );
+  }
+}

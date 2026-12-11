@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'cats_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -47,6 +48,10 @@ class IosPickerSheet extends StatefulWidget {
   final String title, searchHint, resultsHeader, emptyText, current;
   final List<PickerSection> sections;
   final ValueChanged<String> onPick;
+
+  /// (292) اختياري: زرار تحت القايمة بيفتح إدارة التصنيفات.
+  final String? manageLabel;
+  final VoidCallback? onManage;
   const IosPickerSheet(
       {super.key,
       required this.title,
@@ -55,7 +60,9 @@ class IosPickerSheet extends StatefulWidget {
       required this.emptyText,
       required this.current,
       required this.sections,
-      required this.onPick});
+      required this.onPick,
+      this.manageLabel,
+      this.onManage});
 
   @override
   State<IosPickerSheet> createState() => _IosPickerSheetState();
@@ -199,6 +206,19 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                     if (s.header.isNotEmpty) head(s.header),
                     group(s.items),
                   ],
+                  if (widget.onManage != null && q.isEmpty) ...[
+                    const SizedBox(height: 14),
+                    Center(
+                      child: GestureDetector(
+                        onTap: widget.onManage,
+                        child: Text(widget.manageLabel ?? '',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: a.acc[0])),
+                      ),
+                    ),
+                  ],
                 ],
         ),
       ],
@@ -274,8 +294,19 @@ List<String> _recentsOf(AppData d, bool income) {
   return out;
 }
 
-PickerItem _catItem(String c) => PickerItem(
-    id: c, label: catLabel(c), icon: catIcon(c), color: catColorOf(c));
+PickerItem _catItem(String c) {
+  // (292) لون التصنيف اللي المستخدم عمله هو اللي بيتعرض، مش لون المدمج.
+  for (final u in userCats) {
+    if (u.name == c && u.color.isNotEmpty) {
+      final v = int.tryParse(u.color.replaceAll('#', ''), radix: 16);
+      if (v != null) {
+        return PickerItem(
+            id: c, label: catLabel(c), icon: u.icon, color: Color(0xFF000000 | v));
+      }
+    }
+  }
+  return PickerItem(id: c, label: catLabel(c), icon: catIcon(c), color: catColorOf(c));
+}
 
 /// منتقي البند: «الأخيرة» من سجله، وبعدها نوع العملية اللي بيضيفها، وبعده التاني.
 class CatPickerSheet extends ConsumerWidget {
@@ -297,6 +328,11 @@ class CatPickerSheet extends ConsumerWidget {
     final first = income ? inc : exp;
     final second = income ? exp : inc;
     final rec = _recentsOf(d, income);
+    final kind = income ? 'income' : 'expense';
+    final mine = [
+      for (final c in userCats)
+        if (c.type.isEmpty || c.type == kind) c.name
+    ];
     return IosPickerSheet(
       title: t('category'),
       searchHint: t('cat_search'),
@@ -304,7 +340,14 @@ class CatPickerSheet extends ConsumerWidget {
       emptyText: t('cat_none'),
       current: current,
       onPick: onPick,
+      manageLabel: t('cat_manage_short'),
+      onManage: () {
+        Navigator.of(context).pop();
+        openCats(context);
+      },
       sections: [
+        if (mine.isNotEmpty)
+          PickerSection(t('cat_mine'), [for (final c in mine) _catItem(c)]),
         if (rec.isNotEmpty)
           PickerSection(t('cat_recent'), [for (final c in rec) _catItem(c)]),
         PickerSection(t(income ? 'type_income' : 'type_expense'),

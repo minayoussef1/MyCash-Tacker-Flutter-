@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/i18n/names.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -9,6 +10,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../core/logic/plan_logic.dart';
+import '../core/voice/tts.dart';
 import '../core/logic/voice_intent.dart';
 import '../core/logic/voice_dialogue.dart';
 import '../core/logic/voice_logic.dart';
@@ -295,6 +297,28 @@ const bool kVoiceDiag = false;
 
 class _VoiceSheetState extends ConsumerState<VoiceSheet> {
   final SpeechToText _stt = SpeechToText();
+
+  /// (296) بيقول اللي اتسجل: بعد الحفظ بس، ولو المفتاح شغال والصوت متاح.
+  /// المستمع بيتوقف الأول (الكلام والاستماع بيتخانقوا)، وأي فشل بيسكت بهدوء.
+  Future<void> _saySaved(List<VoiceItem> items, AppData d) async {
+    _spoke = false;
+    if (d.rest['ttsOn'] != true) return;
+    final ar = AppScope.of(context).tr.isAr;
+    final st = await Tts.check(lang: ar ? 'ar' : 'en');
+    if (st != TtsStatus.ok) {
+      _ttsWhy = st;
+      return;
+    }
+    try {
+      await _stt.stop();
+    } catch (_) {}
+    final cur = d.settings.cur;
+    final list = [
+      for (final it in items) TtsItem(it.type, it.cat, it.amt, name: it.note)
+    ];
+    final line = ttsReply(list, ar: ar, cur: ar ? cur : '');
+    if (line.isNotEmpty) _spoke = await Tts.speak(line, lang: ar ? 'ar' : 'en');
+  }
   final _tc = TextEditingController();
 
   // شريط الصوت: حلقة مستويات، ٠ = سكون (نقطة صغيرة على الخط).
@@ -327,6 +351,10 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
   String _live = '';
   String _lastWords = '';
   int _savedTotal = 0;
+
+  /// (297) هل الكلام طلع فعلًا، ولو لأ ليه — بيتقال للمستخدم بعد الحفظ.
+  bool _spoke = false;
+  TtsStatus? _ttsWhy;
   bool _heard = false;
 
   Timer? _tick;
@@ -510,7 +538,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         return;
       }
       final lang = ref.read(appProvider).settings.lang;
-      final loc = lang == 'en' ? 'en-US' : 'ar-EG';
+      final loc = speechLocale(lang);
       if (!mounted) return;
       // (261) الإقلاع نجح: أي رسالة خطأ قديمة من محاولة فاشلة قبل كده تتشال.
       if (_err.isNotEmpty || _diag.isNotEmpty) {
@@ -674,7 +702,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     if (_err.isNotEmpty) setState(() => _err = '');
     try {
       final txt = await VoiceIntent.recognize(
-          lang: lang == 'en' ? 'en-US' : 'ar-EG', prompt: t('voice_dialog_prompt'));
+          lang: speechLocale(lang), prompt: t('voice_dialog_prompt'));
       if (!mounted || txt == null) return;
       // (263) «لأ / خلاص / كفاية» بتقفل الحكاية.
       // (264) وبتكتب كل اللي اتجمع في الجلسة، والتوست بيقول العدد.
@@ -1026,9 +1054,13 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       _stt.cancel();
     } catch (_) {}
     final n = _savedTotal;
+    final t = AppScope.of(context).tr.t;
+    final spoken = _spoke
+        ? ' · ${t('tts_spoke')}'
+        : (_ttsWhy != null ? ' · ${t('tts_no')}' : '');
     Navigator.pop(context);
     toastOv(Overlay.of(context, rootOverlay: true),
-        AppScope.of(context).tr.t('voice_saved').replaceFirst('{n}', d2a(n)));
+        '${t('voice_saved').replaceFirst('{n}', d2a(n))}$spoken');
   }
 
   // (265) ونافذة النظام هي المتاحة، الشكل بيبقى المحادثة من أول لحظة:
@@ -1256,6 +1288,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     ];
     n.addTxs(txs);
     _savedTotal += txs.length;
+    // (296) الرد بالصوت: بعد الحفظ بس، ولو المفتاح شغال والصوت متاح.
+    _saySaved(r.items, d);
     if (w != null) n.setRest('lastW', w);
     final vl = _asMap(d.rest['vlearn']) ?? <String, dynamic>{};
     final vw = _asMap(d.rest['vlearnW']) ?? <String, dynamic>{};

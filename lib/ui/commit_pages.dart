@@ -1,4 +1,5 @@
 import 'ios_list.dart';
+import '../core/theme/tokens.dart';
 import 'wheel_pickers.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -30,11 +31,11 @@ InputDecoration _dec(AppScope a, String label) => InputDecoration(
       fillColor: a.pal.inp,
       isDense: true,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rd.l),
         borderSide: BorderSide(color: a.pal.line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rd.l),
         borderSide: BorderSide(color: a.pal.line),
       ),
     );
@@ -48,13 +49,13 @@ Widget _btn(AppScope a, String label, VoidCallback f,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: primary ? (color ?? a.acc[0]) : a.pal.inp,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rd.l),
           border: primary ? null : Border.all(color: a.pal.line),
         ),
         child: Text(label,
             style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 16,
+                fontSize: Fs.bodyL,
                 color: fg ?? (primary ? Colors.white : a.pal.text))),
       ),
     );
@@ -72,7 +73,7 @@ Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: iosSurfaceOf(a.pal),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Rd.xl),
         ),
         child: child,
       ),
@@ -103,7 +104,7 @@ Widget _walletDrop(AppScope a, List<Wallet> ws, String? v, ValueChanged<String> 
           isDense: true,
           isExpanded: true,
           dropdownColor: a.pal.panel,
-          style: TextStyle(color: a.pal.text, fontSize: 15),
+          style: TextStyle(color: a.pal.text, fontSize: Fs.body),
           items: [
             for (final w in ws)
               DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
@@ -147,14 +148,14 @@ class FixedCard extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('${fmtNum(s.total.round())} $cur'.trim(),
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.text)),
+                      style: TextStyle(fontSize: Fs.big, fontWeight: FontWeight.w800, color: p.text)),
                   if (s.pct != null)
                     // s.pct property عامة فمش بتتضيق تلقائي — الـ if فوق ضامن إنها موجودة
                     Text(t('fixed_pct').replaceFirst('{p}', d2a(s.pct!)),
                         style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
                 ],
               ),
-              Text(t('fixed_total'), style: TextStyle(fontSize: 12, color: p.mut)),
+              Text(t('fixed_total'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
               const SizedBox(height: 8),
               for (final x in s.items.take(6))
                 Padding(
@@ -209,7 +210,7 @@ class SubsPage extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l, style: TextStyle(fontSize: 12, color: p.mut)),
+                Text(l, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -253,10 +254,10 @@ class SubsPage extends ConsumerWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: a.acc[0].withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Rd.m),
                     ),
                     child: Text(s.cat == 'ترفيه' ? '📺' : catIcon(s.cat),
-                        style: const TextStyle(fontSize: 20)),
+                        style: const TextStyle(fontSize: Fs.titleL)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -268,7 +269,7 @@ class SubsPage extends ConsumerWidget {
                             '${s.next} · ${t(s.cycle == 'y' ? 'cycle_y' : 'cycle_m')}'
                             '${daysTo(s.next) <= 3 ? ' · ${_subBadge(a.tr, daysTo(s.next))}' : ''}',
                             style: TextStyle(
-                                fontSize: 12,
+                                fontSize: Fs.small,
                                 color: daysTo(s.next) <= 3 ? Sem.exp : p.mut)),
                       ],
                     ),
@@ -286,11 +287,11 @@ class SubsPage extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
                         color: p.inp,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(Rd.m),
                         border: Border.all(color: p.line),
                       ),
                       child: Text(t('sub_paid_btn'),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.text)),
+                          style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.text)),
                     ),
                   ),
                 ],
@@ -452,7 +453,7 @@ class SubsAlert extends ConsumerWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: const Color(0x38F59E0B),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Rd.m),
                     ),
                     child: const Text('🔔', style: TextStyle(fontSize: 18)),
                   ),
@@ -471,7 +472,7 @@ class SubsAlert extends ConsumerWidget {
                                   : o.$2 == 1
                                       ? t('sub_renew_tom')
                                       : t('sub_renew_in').replaceFirst('{n}', d2a(o.$2)),
-                          style: TextStyle(fontSize: 12, color: p.mut),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut),
                         ),
                       ],
                     ),
@@ -525,7 +526,7 @@ Widget _wdChips(AppScope a, List<int> sel, void Function(int) onTap) => Wrap(
               ),
               child: Text(wdNames(a.tr.lang, short: true)[wd - 1],
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: Fs.sub,
                       fontWeight: FontWeight.w700,
                       color: sel.contains(wd) ? a.acc[0] : a.pal.text)),
             ),
@@ -569,7 +570,7 @@ class RecPage extends ConsumerWidget {
                               : _daysOf(r.extra['days']).isNotEmpty
                               ? '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_daysOf(r.extra['days']), a.tr.lang))} • ${catLabel(r.cat)}'
                               : '${t('rec_day_line').replaceFirst('{d}', d2a(r.day))} • ${catLabel(r.cat)}',
-                          style: TextStyle(fontSize: 12, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ],
                   ),
                 ),
@@ -698,7 +699,7 @@ class _RecAddState extends ConsumerState<_RecAdd> {
         if (_week) ...[
           const SizedBox(height: 12),
           Text(t('rec_days_hint'),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 8),
           _wdChips(a, _days, (wd) {
             setState(() {
@@ -795,7 +796,7 @@ class _RecEditState extends ConsumerState<_RecEdit> {
           ),
           const SizedBox(height: 12),
           Text(t('rec_days_hint'),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 8),
           _wdChips(a, _days, (wd) {
             setState(() {
@@ -919,7 +920,7 @@ class GamPage extends ConsumerWidget {
                       Expanded(
                         child: Text(g.name,
                             style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+                                fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
                       ),
                       GestureDetector(
                         onTap: () async {
@@ -955,7 +956,7 @@ class GamPage extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text('${t('gam_starts_in')} ${monthLabel(ms.first, lang)}',
-                          style: TextStyle(fontSize: 12, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ),
                   if (nx != null) ...[
                     const SizedBox(height: 8),
@@ -1128,7 +1129,7 @@ class _GamGetState extends ConsumerState<_GamGet> {
       children: [
         _title(a, '💰 ${widget.gam.name}'),
         const SizedBox(height: 6),
-        Center(child: Text(t('gam_get_hint'), style: TextStyle(color: p.mut, fontSize: 13))),
+        Center(child: Text(t('gam_get_hint'), style: TextStyle(color: p.mut, fontSize: Fs.sub))),
         const SizedBox(height: 12),
         TextField(
           controller: _amt,

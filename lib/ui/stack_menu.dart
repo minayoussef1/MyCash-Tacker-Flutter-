@@ -52,8 +52,14 @@ final ValueNotifier<int> sheetDepth = ValueNotifier<int>(0);
 /// compact: شيت صغير بيتقاس على محتواه (من غير ارتفاع ثابت 55%)، بنفس المقبض
 /// وبسحبة لتحت بيقفل. للشيتات القصيرة (قيمة واحدة، عجلة، قايمة قصيرة).
 /// الشيتات الطويلة (الفورمات) سيبها على الوضع الافتراضي.
+/// (284) canClose/onBlocked: شيت فيه بيانات لسه ما اتحفظتش. لما canClose ترجع
+/// false، السحبة لتحت ولمسة الحاجز وزرار الرجوع كلهم بيمروا من هنا، فمفيش
+/// طريق يقفل الشيت بالسكوت ويضيّع اللي اتكتب.
 Future<void> showAppSheet(BuildContext context, Widget child,
-    {bool compact = false, bool startFull = false}) {
+    {bool compact = false,
+    bool startFull = false,
+    bool Function()? canClose,
+    VoidCallback? onBlocked}) {
   sheetDepth.value++;
   final amt = blurScale;
   final blurOk = AppScope.of(context).perf != Perf.low && amt > 0;
@@ -88,18 +94,30 @@ Future<void> showAppSheet(BuildContext context, Widget child,
         : Colors.black.withValues(alpha: .30),
     transitionDuration: dur,
     reverseTransitionDuration: dur,
-    pageBuilder: (ctx, _, __) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: DefaultTextStyle(
-          style: baseText,
-          child: IconTheme(
-            data: icons,
-            child: Material(
-              type: MaterialType.transparency,
-              child: _HalfSheet(
-                  compact: compact, startFull: startFull, child: child),
+    pageBuilder: (ctx, _, __) => PopScope(
+      // canClose == null: الشيت زي ما كان، بيقفل بأي لمسة.
+      canPop: canClose == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || canClose == null) return;
+        if (canClose()) {
+          Navigator.of(ctx).pop();
+        } else {
+          onBlocked?.call();
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: DefaultTextStyle(
+            style: baseText,
+            child: IconTheme(
+              data: icons,
+              child: Material(
+                type: MaterialType.transparency,
+                child: _HalfSheet(
+                    compact: compact, startFull: startFull, child: child),
+              ),
             ),
           ),
         ),

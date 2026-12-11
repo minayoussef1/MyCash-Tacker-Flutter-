@@ -263,6 +263,10 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
   late final TextEditingController _balC;
   late final TextEditingController _name;
 
+  /// (283) خطوة تانية جوه نفس الشيت: لو المحفظة عليها عمليات بنسأل تنقلها فين
+  /// بدل ما نحذفها بالسكوت ونعمل عمليات معلّقة في الهوا.
+  int _delStep = 0;
+
   @override
   void initState() {
     super.initState();
@@ -326,6 +330,67 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
                   color: on ? a.acc[0] : a.pal.text)),
         ),
       );
+
+  /// (283) الخطوة التانية: المحفظة عليها عمليات. اختار محفظة تتنقل لها،
+  /// أو سيبها في السجل من غير محفظة. الاتنين قابلين للتراجع من الشريط.
+  Widget _delPanel(AppScope a, String Function(String) t, Pal p, Wallet edit) {
+    final d = ref.watch(appProvider);
+    final n = ref.read(appProvider.notifier).walletTxCount(edit.id);
+    final others = [for (final w in d.wallets) if (w.id != edit.id) w];
+    void go(String to) {
+      Navigator.pop(context);
+      final nt = ref.read(appProvider.notifier);
+      if (to.isEmpty) {
+        nt.deleteWalletKeep(edit.id);
+      } else {
+        nt.deleteWalletMove(edit.id, to);
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Sem.exp),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('wal_del_has').replaceFirst('{n}', d2a(n)),
+            style: TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final w in others)
+                _chip(a, '${w.ico} ${walletLabel(w.name)}', false, () => go(w.id)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => go(''),
+            child: Text(t('wal_del_keep'),
+                style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Sem.exp)),
+          ),
+          const SizedBox(height: 8),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _delStep = 0),
+            child: Text(t('cancel'),
+                style: TextStyle(fontSize: 13.5, color: p.mut)),
+          ),
+        ],
+      ),
+    );
+  }
 
   String _defName() {
     switch (_kind) {
@@ -416,6 +481,14 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     final p = a.pal;
     final edit = widget.edit;
     final card = _kind == 'visa' || _kind == 'bank';
+    // (283) خطوة الحذف بتحل محل الفورم كله: الشيت مش طويل كفاية إن اللوحة
+    // تبان تحته، وكانت بتتقص.
+    if (_delStep == 1 && edit != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+        child: _delPanel(a, t, p, edit),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -568,43 +641,52 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         ),
         if (edit != null && ref.watch(appProvider).wallets.length > 1) ...[
           const SizedBox(height: 10),
-          GestureDetector(
-            // (275) الحذف بقى بسؤال زي باقي الحاجات، وبعدها شريط تراجع —
-            // قبل كده كان بيمسح المحفظة على طول من غير أي سؤال.
-            onTap: () async {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => CupertinoAlertDialog(
-                  content: Text(t('wal_del_q').replaceFirst('{n}', edit.name),
-                      style: TextStyle(color: a.pal.text)),
-                  actions: [
-                    CupertinoDialogAction(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: Text(t('cancel'))),
-                    CupertinoDialogAction(
-                        isDestructiveAction: true,
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: Text(t('delete'))),
-                  ],
+          if (_delStep == 0)
+            GestureDetector(
+              // (275) الحذف بقى بسؤال زي باقي الحاجات، وبعدها شريط تراجع —
+              // قبل كده كان بيمسح المحفظة على طول من غير أي سؤال.
+              // (283) ولو عليها عمليات، بنسأل الأول تتنقل فين.
+              onTap: () async {
+                final n = ref.read(appProvider.notifier).walletTxCount(edit.id);
+                if (n > 0) {
+                  setState(() => _delStep = 1);
+                  return;
+                }
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => CupertinoAlertDialog(
+                    content: Text(t('wal_del_q').replaceFirst('{n}', edit.name),
+                        style: TextStyle(color: a.pal.text)),
+                    actions: [
+                      CupertinoDialogAction(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: Text(t('cancel'))),
+                      CupertinoDialogAction(
+                          isDestructiveAction: true,
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text(t('delete'))),
+                    ],
+                  ),
+                );
+                if (ok != true) return;
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                ref.read(appProvider.notifier).deleteWallet(edit.id);
+              },
+              child: Container(
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Sem.exp),
                 ),
-              );
-              if (ok != true) return;
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              ref.read(appProvider.notifier).deleteWallet(edit.id);
-            },
-            child: Container(
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Sem.exp),
+                child: Text('🗑 ${t('wal_delete')}',
+                    style: const TextStyle(
+                        color: Sem.exp, fontWeight: FontWeight.w700)),
               ),
-              child: Text('🗑 ${t('wal_delete')}',
-                  style: const TextStyle(
-                      color: Sem.exp, fontWeight: FontWeight.w700)),
-            ),
-          ),
+            )
+          else
+            _delPanel(a, t, p, edit),
         ],
       ],
     );

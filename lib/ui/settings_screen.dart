@@ -1,4 +1,6 @@
 import 'ios_list.dart';
+import '../core/voice/tts.dart';
+import 'cats_screen.dart';
 import '../core/security/app_lock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +18,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/theme/tokens.dart';
 import '../core/logic/commit_logic.dart';
 import '../core/logic/daily_questions.dart';
 import '../core/models/cats.dart';
@@ -123,6 +126,63 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => openSalary(context),
           ),
         ]),
+        // (286) مجموعة «المال»: العملة وأول يوم شهر وأول يوم أسبوع والعشور
+        // بقت في الإعدادات مباشرة بدل ما تكون مخفية جوه بيانات البروفايل.
+        IosGroup(rows: [
+          SettingsRow(
+            icon: CupertinoIcons.creditcard_fill,
+            color: const Color(0xFF8E8E93),
+            label: t('set_cur'),
+            value: s.cur,
+            onTap: () =>
+                showAppSheet(context, const CurrencySheet(), compact: true),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.calendar_today,
+            color: const Color(0xFF007AFF),
+            label: t('set_startday'),
+            value: d2a(s.startDay),
+            onTap: () => editStepperSheet(
+                context,
+                t('set_startday'),
+                s.startDay,
+                ref.read(appProvider.notifier).setStartDay,
+                1,
+                31,
+                1),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.calendar,
+            color: const Color(0xFF5AC8FA),
+            label: t('set_weekstart'),
+            value: wdNames(a.tr.lang, short: true)[s.weekStart.clamp(1, 7) - 1],
+            onTap: () =>
+                showAppSheet(context, const _WeekStartSheet(), compact: true),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.percent,
+            color: const Color(0xFF34C759),
+            label: titheKindOf(d.rest, s.tithe) == 'zakat'
+                ? t('set_zakat')
+                : (titheKindOf(d.rest, s.tithe) == 'custom'
+                    ? t('tithe_custom_label')
+                    : t('set_tithe')),
+            value: fmtPct(s.tithe),
+            onTap: () => showAppSheet(
+              context,
+              TitheSheet(
+                kind: titheKindOf(d.rest, s.tithe),
+                value: s.tithe,
+                onChange: (k, v) {
+                  final n = ref.read(appProvider.notifier);
+                  n.setRest('titheKind', k);
+                  n.setTithe(v);
+                },
+              ),
+              compact: true,
+            ),
+          ),
+        ]),
         IosGroup(rows: [
           SettingsRow(
             icon: CupertinoIcons.cloud_fill,
@@ -131,6 +191,22 @@ class SettingsScreen extends ConsumerWidget {
             value: lastLabel,
             valueColor: stale ? Sem.exp : null,
             onTap: () => openBackup(context),
+          ),
+          // (296) الرد بالصوت: مقفول افتراضيًا، وبيتقفل لوحده لو الجهاز مفيهوش صوت.
+          SettingsRow(
+            icon: CupertinoIcons.speaker_2_fill,
+            color: const Color(0xFF8E8E93),
+            label: t('tts_on'),
+            value: d.rest['ttsOn'] == true ? t('tts_val_on') : t('tts_val_off'),
+            onTap: () => _ttsSheet(context, ref),
+          ),
+          // (292) تصنيفات المستخدم: من هنا بيتضاف ويعدّل ويتحذف.
+          SettingsRow(
+            icon: CupertinoIcons.tag_fill,
+            color: const Color(0xFFFF9500),
+            label: t('cat_manage'),
+            value: d2a(userCats.length),
+            onTap: () => openCats(context),
           ),
           SettingsRow(
             icon: CupertinoIcons.chat_bubble_text_fill,
@@ -191,8 +267,176 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => push(const _AboutHubScreen()),
           ),
         ]),
+        // (286) مسح كل البيانات: كان مستخبي ورا «نسيت الرقم السري»، ومعاه
+        // عرض نسخة الأول وكتابة تأكيد وشريط تراجع.
+        IosGroup(rows: [
+          SettingsRow(
+            icon: CupertinoIcons.trash_fill,
+            color: Sem.exp,
+            label: t('wipe_row'),
+            onTap: () => showAppSheet(context, const _WipeSheet(), compact: true),
+          ),
+        ]),
       ],
     ),
+    );
+  }
+}
+
+/// (286) مسح كل البيانات: عرض نسخة أولًا، بعدها كتابة تأكيد، وبعدها مسح
+/// قابل للتراجع من شريط التراجع زي أي إجراء تاني.
+class _WipeSheet extends ConsumerStatefulWidget {
+  const _WipeSheet();
+
+  @override
+  ConsumerState<_WipeSheet> createState() => _WipeSheetState();
+}
+
+class _WipeSheetState extends ConsumerState<_WipeSheet> {
+  final _c = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final ok = _c.text.trim() == t('wipe_word');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t('wipe_title'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+          const SizedBox(height: 8),
+          Text(t('wipe_body'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, height: 1.6, color: p.mut)),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () {
+              Navigator.of(context).pop();
+              openBackup(context);
+            },
+            child: Container(
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.inp,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: p.line),
+              ),
+              child: Text(t('wipe_backup_first'),
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: p.text)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            onChanged: (_) => setState(() {}),
+            style: TextStyle(color: p.text),
+            decoration: InputDecoration(
+              hintText: t('wipe_type_hint').replaceFirst('{w}', t('wipe_word')),
+              hintStyle: TextStyle(color: p.mut, fontSize: 13),
+              filled: true,
+              fillColor: p.inp,
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: ok && !_busy
+                ? () async {
+                    setState(() => _busy = true);
+                    await ref.read(appProvider.notifier).wipeAll();
+                    if (context.mounted) Navigator.of(context).pop();
+                  }
+                : null,
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: ok ? Sem.exp : p.inp,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Text(t('wipe_do'),
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: ok ? Colors.white : p.mut)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// (286) اختيار أول يوم في الأسبوع: سبعة أيام بأسماء اللغة الحالية.
+class _WeekStartSheet extends ConsumerWidget {
+  const _WeekStartSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final cur = ref.watch(appProvider).settings.weekStart;
+    final names = wdNames(a.tr.lang, short: false);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t('set_weekstart'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+          const SizedBox(height: 10),
+          for (var i = 0; i < 7; i++)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                ref.read(appProvider.notifier).setWeekStart(i + 1);
+                Navigator.of(context).pop();
+              },
+              child: Container(
+                height: 42,
+                alignment: AlignmentDirectional.centerStart,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(names[i],
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: p.text)),
+                    ),
+                    if (cur == i + 1)
+                      Icon(CupertinoIcons.checkmark_alt,
+                          size: 18, color: a.acc[0]),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1266,6 +1510,125 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// (296) شيت مفتاح الرد بالصوت. لو الجهاز مفيهوش صوت عربي، المفتاح بيتقفل
+/// والسبب بيتقال مرة واحدة — من غير ما نمنع الحفظ أو نرمي أي خطأ.
+void _ttsSheet(BuildContext c, WidgetRef ref) {
+  final d = ref.read(appProvider);
+  final n = ref.read(appProvider.notifier);
+  final on = d.rest['ttsOn'] == true;
+  showAppSheet(
+    c,
+    _TtsSheet(on: on, onChange: (v) => n.setRest('ttsOn', v)),
+    compact: true,
+  );
+}
+
+class _TtsSheet extends StatefulWidget {
+  final bool on;
+  final ValueChanged<bool> onChange;
+  const _TtsSheet({required this.on, required this.onChange});
+
+  @override
+  State<_TtsSheet> createState() => _TtsSheetState();
+}
+
+class _TtsSheetState extends State<_TtsSheet> {
+  late bool _on = widget.on;
+  bool _checked = false;
+  TtsStatus _st = TtsStatus.failed;
+
+  @override
+  void initState() {
+    super.initState();
+    Tts.check().then((st) {
+      if (mounted) setState(() {
+        _st = st;
+        _checked = true;
+      });
+    });
+  }
+
+  /// (298) الجملة الوحيدة اللي بتظهر تحت المفتاح.
+  String _note(String Function(String) t) {
+    if (!_checked || _st == TtsStatus.ok) return t('tts_on_sub');
+    if (_st == TtsStatus.noLanguage) return t('tts_off_sub');
+    return t('tts_why').replaceFirst('{r}', _why(t));
+  }
+
+  /// (297) سبب الفشل بالنص، مش سكوت.
+  String _why(String Function(String) t) {
+    switch (_st) {
+      case TtsStatus.ok:
+        return '';
+      case TtsStatus.missingBridge:
+        return t('tts_r_bridge');
+      case TtsStatus.noEngine:
+        return t('tts_r_engine');
+      case TtsStatus.noLanguage:
+        return t('tts_r_lang');
+      case TtsStatus.failed:
+        return t('tts_r_other');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(t('tts_title'),
+              style: TextStyle(
+                  fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: Sp.x14),
+        IosGroup(rows: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(t('tts_on'),
+                      style: TextStyle(
+                          fontSize: Fs.body, fontWeight: FontWeight.w600, color: p.text)),
+                ),
+                IosSwitch(
+                  // (298) المفتاح بيفضل شكله زي ما المستخدم سيبه لحد ما الفحص
+                  // يخلص؛ بعدها بيتقفل لو الصوت مش شغال.
+                  value: _on && (!_checked || _st == TtsStatus.ok),
+                  onChanged: (v) {
+                    if (_checked && _st != TtsStatus.ok) return;
+                    setState(() => _on = v);
+                    widget.onChange(v);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ]),
+        // (298) سطر واحد بس للسبب، ومصدره واحد. «الصوت مش متاح على الجهاز»
+        // بتتقال بس لما السبب فعلًا إن مفيش صوت عربي على الجهاز — مش لما
+        // تكون المشكلة في البناء أو المحرك.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(_note(t),
+              style: TextStyle(
+                  fontSize: Fs.small,
+                  color: _checked && _st != TtsStatus.ok && _st != TtsStatus.noLanguage
+                      ? const Color(0xFFFF3B30)
+                      : p.mut,
+                  height: 1.7)),
+        ),
+        const SizedBox(height: Sp.x20),
       ],
     );
   }

@@ -22,6 +22,7 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/util/memo.dart';
 import '../core/theme/css_color.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
@@ -76,6 +77,9 @@ Widget _homeOpsRow(Tx x, int i, String cur) {
   return i == 0 ? RowDrop(txId: x.id, child: row) : row;
 }
 
+final _homePeriod = Memo<List<Tx>>();
+final _homeRecent = Memo<List<Tx>>();
+
 class HomeScreen extends ConsumerWidget {
   final ValueChanged<int> onGo;
 
@@ -96,10 +100,11 @@ class HomeScreen extends ConsumerWidget {
     final prefs = HomePrefs.from(d.rest);
 
     final per = periodOf(s.startDay, now);
-    final L = [
-      for (final x in d.tx)
-        if (x.date.compareTo(per.si) >= 0 && x.date.compareTo(per.ei) <= 0) x
-    ];
+    // (289) فلترة الشهر بتتحسب مرة لكل (هوية الحركات + الفترة) بدل كل بناء.
+    final L = _homePeriod.of((d.tx, per.si, per.ei), () => [
+          for (final x in d.tx)
+            if (x.date.compareTo(per.si) >= 0 && x.date.compareTo(per.ei) <= 0) x
+        ]);
     final sm = sumsOf(L);
     final plan = PlanData.from(d.rest);
     final unpaid = [for (final b in plan.bills) if (!billPaid(b, L)) b];
@@ -123,16 +128,20 @@ class HomeScreen extends ConsumerWidget {
     num paidTithe = 0;
     for (final x in L) {
       if (x.type == 'expense' && (x.cat == 'عشور' || x.cat == 'زكاة')) {
-        paidTithe += x.amt;
+        final b = baseOrNull(x);
+        if (b != null) paidTithe += b;
       }
     }
     final titheDue = math.max<num>(0, sm.income * s.tithe / 100 - paidTithe);
     String money(num v) => '${fmtNum(v.round())} $cur'.trim();
-    final recent = [...L]..sort((x, y) => y.t.compareTo(x.t));
+    final recent = _homeRecent.of(L, () => [...L]..sort((x, y) => y.t.compareTo(x.t)));
 
     final all = <String, _Stat>{
       'd': _Stat('d', CupertinoIcons.calendar, t('days_left'),
-          '${d2a(left)} ${t('days_unit')}', t('until_end')),
+          a.tr.isAr
+              ? arCount(left, 'يوم', 'يومين', 'أيام', 'يوم')
+              : '${d2a(left)} ${left == 1 ? 'day' : 'days'}',
+          t('until_end')),
       'y': _Stat('y', CupertinoIcons.money_dollar_circle_fill, t('daily_avail'), money(daily),
           t('approx_daily')),
       if (plan.goals.isNotEmpty)
@@ -235,7 +244,7 @@ class HomeScreen extends ConsumerWidget {
                   (
                     w.ico,
                     walletLabel(w.name),
-                    fmtNum(walletBalance(w, d.tx, d.wallets.first.id).round()),
+                    fmtNum(walletBalance(w, d.tx).round()),
                   ),
               ],
         debtsText: (!s.hide && debtOut > 0)
@@ -252,7 +261,7 @@ class HomeScreen extends ConsumerWidget {
     // (243) الشكل ٢١: كارت رصيد مجمّع بدل الهيرو الملوّن — نفس الأرقام
     final walletsLine = [
       for (final w in d.wallets)
-        '${walletLabel(w.name)} ${fmtNum(walletBalance(w, d.tx, d.wallets.first.id).round())}'
+        '${walletLabel(w.name)} ${fmtNum(walletBalance(w, d.tx).round())}'
     ].join(' · ');
     final quietHero = _QuietHero(
       label: t('total_balance'),

@@ -231,8 +231,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     final cur = d.settings.cur;
-    final first = d.wallets.isEmpty ? '' : d.wallets.first.id;
-    final bal = {for (final w in d.wallets) w.id: walletBalance(w, d.tx, first)};
+    final bal = {for (final w in d.wallets) w.id: walletBalance(w, d.tx)};
     // (271) الإجمالي بالعملة الأساسية: كل محفظة بعملتها وبسعرها
     num convOf(Wallet w) {
       final b = bal[w.id] ?? 0;

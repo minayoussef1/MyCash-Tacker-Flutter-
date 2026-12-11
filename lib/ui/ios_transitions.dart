@@ -47,8 +47,13 @@ class _EdgeBackState extends State<EdgeBack> {
           onHorizontalDragEnd: (d) {
             final nav = appNavKey.currentState;
             if (nav == null || !nav.canPop()) return;
-            final fast = (d.primaryVelocity ?? 0) > 250;
-            if (_dx > 64 || (fast && _dx > 16)) nav.maybePop();
+            // (285) في العربي السحب بيبدأ من اليمين وبيتحرك لليسار، فالاتجاه
+            // اللي بيتحسب هو عكس اللي في الإنجليزي.
+            final rtl = Directionality.of(context) == TextDirection.rtl;
+            final travel = rtl ? -_dx : _dx;
+            final v = d.primaryVelocity ?? 0;
+            final fast = rtl ? v < -250 : v > 250;
+            if (travel > 64 || (fast && travel > 16)) nav.maybePop();
           },
           child: const SizedBox.expand(),
         );

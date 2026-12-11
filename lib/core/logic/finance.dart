@@ -77,11 +77,10 @@ int unconvertedCount(Iterable<Tx> list) {
 
 /// أرصدة المحافظ الأجنبية بعملاتها: {'USD': 120}.
 Map<String, num> foreignBalances(AppData d) {
-  final first = d.wallets.isEmpty ? '' : d.wallets.first.id;
   final m = <String, num>{};
   for (final w in d.wallets) {
     if (w.cur.isEmpty) continue;
-    m[w.cur] = (m[w.cur] ?? 0) + walletBalance(w, d.tx, first);
+    m[w.cur] = (m[w.cur] ?? 0) + walletBalance(w, d.tx);
   }
   return m;
 }
@@ -122,15 +121,38 @@ Sums sumsOf(Iterable<Tx> list) {
   return r;
 }
 
-num walletBalance(Wallet w, List<Tx> tx, String firstId) {
+/// (283) مطابقة بالظبط: العملية بتنتمي للمحفظة اللي معرّفها متسجل فيها وبس.
+/// قبل كده كانت `t.w ?? firstId`، فكل عملية من غير محفظة كانت بتتحسب على
+/// المحفظة الأولى، وأي معرّف لمحفظة اتشالت كان بيختفي من كل الأرصدة.
+/// معرّف فاضي ('') = العملية في السجل بس، مش على أي محفظة.
+num walletBalance(Wallet w, List<Tx> tx) {
   num v = w.open;
   for (final t in tx) {
     if (t.type == 'transfer') {
       if (t.w == w.id) v -= t.amt;
       if (t.w2 == w.id) v += t.amt;
-    } else if ((t.w ?? firstId) == w.id) {
-      v += signOf(t.type) * t.amt;
+    } else if (t.w == w.id) {
+      v += signOf(t.type) * t.base;
     }
+  }
+  return v;
+}
+
+/// (283) المبلغ اللي بيدخل في أي مجموع بالعملة الأساسية: القيمة الأساسية لو
+/// العملية أجنبية ومعاها سعر، وإلا المبلغ زي ما هو. null = مش داخلة في المجموع
+/// (أجنبية بدون سعر) — بتتعرض في القوائم بعلامة «بدون سعر» بدل ما تتجمع غلط.
+num? baseOrNull(Tx t) {
+  if (t.cur.isNotEmpty && t.amtBase == null) return null;
+  return t.base;
+}
+
+/// (283) صافي مجموعة عمليات بالعملة الأساسية، بنفس قاعدة [sumsOf]:
+/// العملية الأجنبية اللي مالهاش سعر بتتساب برة بدل ما تتجمع على الجنيه.
+num netOf(Iterable<Tx> list) {
+  num v = 0;
+  for (final t in list) {
+    if (t.cur.isNotEmpty && t.amtBase == null) continue;
+    v += signOf(t.type) * t.base;
   }
   return v;
 }
@@ -140,10 +162,9 @@ num walletBalance(Wallet w, List<Tx> tx, String firstId) {
 /// واللي مالهاش سعر بتتساب برة الرقم (وبتتعرض لوحدها في foreignBalances).
 num totalBalance(AppData d, Sums period) {
   if (d.wallets.isEmpty) return period.bal;
-  final first = d.wallets.first.id;
   num v = 0;
   for (final w in d.wallets) {
-    final b = walletBalance(w, d.tx, first);
+    final b = walletBalance(w, d.tx);
     if (w.cur.isEmpty) {
       v += b;
     } else {
@@ -158,8 +179,10 @@ num totalBalance(AppData d, Sums period) {
 num outstandingLoans(List<Tx> tx) {
   num l = 0, r = 0;
   for (final t in tx) {
-    if (t.type == 'loan') l += t.amt;
-    if (t.type == 'repay') r += t.amt;
+    final b = baseOrNull(t);
+    if (b == null) continue;
+    if (t.type == 'loan') l += b;
+    if (t.type == 'repay') r += b;
   }
   return l > r ? l - r : 0;
 }

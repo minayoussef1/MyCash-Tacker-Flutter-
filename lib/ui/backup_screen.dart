@@ -205,11 +205,29 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   Future<void> _pickFile() async {
     final t = AppScope.of(context).tr.t;
     try {
-      final r = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+      // (284) الملف ما بيتحمّلش في الذاكرة وقت الاختيار: اختيار فيديو بالغلط
+      // كان بياخد كل الرام ويقفل التطبيق. الحجم بيتشاف الأول، والقراءة بتحصل
+      // من المسار بعد كده.
+      final r = await FilePicker.platform.pickFiles(
+          type: FileType.any, withData: false);
       if (r == null || r.files.isEmpty) return;
       final f = r.files.first;
-      List<int>? bytes = f.bytes;
-      if (bytes == null && f.path != null) bytes = await File(f.path!).readAsBytes();
+      const cap = 10 * 1024 * 1024;
+      if (f.size > cap) {
+        _toast(t('imp_too_big'));
+        return;
+      }
+      List<int>? bytes;
+      if (f.path != null) {
+        final file = File(f.path!);
+        if (await file.length() > cap) {
+          _toast(t('imp_too_big'));
+          return;
+        }
+        bytes = await file.readAsBytes();
+      } else {
+        bytes = f.bytes;
+      }
       if (bytes == null) {
         _toast(t('bk_read_err'));
         return;

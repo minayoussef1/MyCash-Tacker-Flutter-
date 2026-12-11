@@ -53,13 +53,18 @@ void duplicateTx(WidgetRef ref, Tx x) {
 
 /// شيت التعديل: مبلغ + ملاحظة + فئة (للمصروف/الدخل) + تاريخ. باقي الحقول بتفضل
 /// زي ما هي (updateTx بيبني Tx جديد واخد القيم القديمة).
-Future<void> showTxEdit(BuildContext context, Tx x, {required String cur}) =>
-    showAppSheet(context, _TxEdit(x: x, cur: cur));
+Future<void> showTxEdit(BuildContext context, Tx x, {required String cur}) {
+  // (284) نفس بوابة شيت الإضافة: تعديل مفتوح ومحدش حفظه ما يتقفلش بالسكوت.
+  final k = GlobalKey<_TxEditState>();
+  return showAppSheet(context, _TxEdit(key: k, x: x, cur: cur),
+      canClose: () => !(k.currentState?.dirty ?? false),
+      onBlocked: () => k.currentState?.askLeave());
+}
 
 class _TxEdit extends ConsumerStatefulWidget {
   final Tx x;
   final String cur;
-  const _TxEdit({required this.x, required this.cur});
+  const _TxEdit({super.key, required this.x, required this.cur});
 
   @override
   ConsumerState<_TxEdit> createState() => _TxEditState();
@@ -81,6 +86,32 @@ class _TxEditState extends ConsumerState<_TxEdit> {
 
   void _onAmt() {
     if (mounted) setState(() {});
+  }
+
+  String _sig() => '${_amt.text}|${_note.text}|$_cat|${isoDay(_date)}';
+  late final String _snap = _sig();
+
+  bool get dirty => _sig() != _snap;
+
+  Future<void> askLeave() async {
+    final t = AppScope.of(context).tr.t;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(t('add_leave_t')),
+        content: Text(t('add_leave_s')),
+        actions: [
+          CupertinoDialogAction(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('add_stay'))),
+          CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('add_leave'))),
+        ],
+      ),
+    );
+    if (ok == true && mounted) Navigator.of(context).pop();
   }
 
   @override

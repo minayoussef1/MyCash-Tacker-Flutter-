@@ -1,4 +1,6 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'dart:io';
+import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -127,7 +129,12 @@ class DriveAuto {
       n.setRest('lastAutoBk', now.toIso8601String());
       n.setRest('lastBackup', isoDay(now));
       return null;
-    } catch (_) {
+    } catch (e) {
+      // (287) «مفيش نت» مشكلة تانية خالص عن «الحساب/الرفع فشل»: بنفرّقهم
+      // عشان الرسالة تقول الحقيقة بدل «النسخة فشلت وهنجرب تاني».
+      if (e is SocketException || e is TimeoutException || e is HttpException) {
+        return 'offline';
+      }
       return 'fail';
     }
   }

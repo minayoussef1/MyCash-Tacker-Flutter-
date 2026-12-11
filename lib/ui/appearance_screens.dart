@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import '../core/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,7 +34,7 @@ Widget _header(BuildContext context, AppScope a, String top, String big, String 
             RoundBtn(onTap: () => Navigator.of(context).pop(), child: chev(context, color: a.pal.text)),
             Expanded(
               child: Center(
-                child: Text(top, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: a.pal.text)),
+                child: Text(top, style: TextStyle(fontSize: Fs.titleL, fontWeight: FontWeight.w700, color: a.pal.text)),
               ),
             ),
             const SizedBox(width: 44),
@@ -42,7 +43,7 @@ Widget _header(BuildContext context, AppScope a, String top, String big, String 
         const SizedBox(height: 18),
         Text(big, style: TextStyle(fontSize: 38, fontWeight: FontWeight.w800, color: a.pal.text)),
         const SizedBox(height: 6),
-        Text(sub, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: a.pal.mut)),
+        Text(sub, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.bodyL, color: a.pal.mut)),
         const SizedBox(height: 22),
       ],
     );
@@ -61,10 +62,10 @@ Widget _selRow(AppScope a, String title, String sub, bool sel, VoidCallback? onT
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: a.pal.text)),
+                      style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: a.pal.text)),
                   if (sub.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(sub, style: subStyle ?? TextStyle(fontSize: 14, color: a.pal.mut)),
+                    Text(sub, style: subStyle ?? TextStyle(fontSize: Fs.bodyS, color: a.pal.mut)),
                   ],
                 ],
               ),
@@ -77,14 +78,14 @@ Widget _selRow(AppScope a, String title, String sub, bool sel, VoidCallback? onT
 
 Widget _footnote(AppScope a, String s) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Text(s, style: TextStyle(fontSize: 13, color: a.pal.mut, height: 1.5)),
+      child: Text(s, style: TextStyle(fontSize: Fs.sub, color: a.pal.mut, height: 1.5)),
     );
 
 /// (237) عنوان قسم برّه الكارت، زي iOS Settings
 Widget _section(AppScope a, String s) => Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 7),
       child: Text(s,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut)),
+          style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
     );
 
 /// (237) صف بمفتاح: نفس مقاسات IosRow بالظبط، والمفتاح في آخر الصف
@@ -106,13 +107,13 @@ Widget _switchRow(AppScope a, IconData icon, Color color, String label, bool val
             child: sub == null
                 ? Text(label,
                     style: TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w500, color: a.pal.text))
+                        fontSize: Fs.title, fontWeight: FontWeight.w500, color: a.pal.text))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(label,
                           style: TextStyle(
-                              fontSize: 17,
+                              fontSize: Fs.title,
                               fontWeight: FontWeight.w500,
                               color: a.pal.text)),
                       const SizedBox(height: 2),
@@ -139,7 +140,7 @@ Widget _blurRow(AppScope a, bool enabled, double value, ValueChanged<double> onC
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 42),
                 child: Text(a.tr.t('look_blur'),
-                    style: TextStyle(fontSize: 15, color: a.pal.mut)),
+                    style: TextStyle(fontSize: Fs.body, color: a.pal.mut)),
               ),
               // (243) سلايدر المظهر بمقبض رمادي فاتح بدل الأبيض
               SizedBox(
@@ -167,7 +168,7 @@ Widget _card(AppScope a, List<Widget> kids) => Padding(
 
 Widget _cardLabel(AppScope a, String s) => Padding(
       padding: const EdgeInsets.only(bottom: 14, top: 2),
-      child: Text(s, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: a.pal.mut)),
+      child: Text(s, style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w600, color: a.pal.mut)),
     );
 
 class _Swatch extends StatelessWidget {
@@ -419,7 +420,7 @@ class FontScreen extends ConsumerWidget {
           current == key,
           ok ? () => n.setRest('font', key) : null,
           subStyle: TextStyle(
-              fontSize: 17,
+              fontSize: Fs.title,
               color: p.mut,
               fontFamily: (ok && key != 'system') ? key : null),
         ),
@@ -541,7 +542,7 @@ class _ColorsScreenState extends ConsumerState<ColorsScreen> {
                               height: 48,
                               decoration: BoxDecoration(
                                 color: pair[i],
-                                borderRadius: BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(Rd.xxl),
                                 border: Border.all(
                                     color: _slot == i ? p.text : Colors.transparent, width: 3),
                               ),
@@ -578,7 +579,7 @@ class _ColorsScreenState extends ConsumerState<ColorsScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                Text(t('cc_note'), style: TextStyle(fontSize: 14, color: p.mut, height: 1.6)),
+                Text(t('cc_note'), style: TextStyle(fontSize: Fs.bodyS, color: p.mut, height: 1.6)),
               ]),
               _card(a, [
                 _cardLabel(a, t('ap_colors')),
@@ -630,7 +631,7 @@ class _HueSlider extends StatelessWidget {
                     bottom: 5,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(Rd.l),
                         gradient: LinearGradient(colors: [
                           for (var i = 0; i <= 12; i++) HSLColor.fromAHSL(1, i * 30.0, 1, .5).toColor(),
                         ]),
@@ -705,7 +706,7 @@ class _StyleSheet extends ConsumerWidget {
         children: [
           Text(t('ap_home_style'),
               style: TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
+                  fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text)),
           const SizedBox(height: 16),
           // العرض بيتقاس على الشاشة (أقصى 114) عشان ما يفيضش على الأجهزة الضيقة
           LayoutBuilder(builder: (ctx, c) {
