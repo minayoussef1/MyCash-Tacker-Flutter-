@@ -549,10 +549,34 @@ jobs:
           fi
 
 
-      - name: Install NDK
+      # (297) الـNDK مش اختياري هنا: path_provider_android 2.3.x بيعتمد على
+      # package:jni اللي عنده externalNativeBuild + CMake، وبياخد نسخة الـNDK
+      # من flutter.ndkVersion (28.2.13676358 في فلاتر 3.41). بس مش بنمسحه
+      # ونعيد تحميله كل مرة: بنحمّله لو ناقص بس، وبإعادة محاولة، وبنتحقق بعدها.
+      - name: Install NDK (only when it is missing)
         run: |
-          rm -rf $ANDROID_HOME/ndk/28.2.13676358
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358"
+          NDK=28.2.13676358
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          if [ -d "$ANDROID_HOME/ndk/$NDK" ]; then
+            echo "NDK $NDK already present"
+          else
+            for i in 1 2 3; do
+              echo "::group::sdkmanager ndk;$NDK attempt $i"
+              if yes | "$SDK" --install "ndk;$NDK"; then
+                echo "::endgroup::"
+                break
+              fi
+              echo "::endgroup::"
+              echo "attempt $i failed, cleaning the partial download"
+              rm -rf "$ANDROID_HOME/ndk/$NDK" "$ANDROID_HOME/.temp" "$ANDROID_HOME/.downloadIntermediates"
+              sleep 10
+            done
+          fi
+          if [ ! -d "$ANDROID_HOME/ndk/$NDK" ]; then
+            echo "::error::NDK $NDK is not installed and the download failed 3 times"
+            exit 1
+          fi
+          echo "NDK ready: $(ls $ANDROID_HOME/ndk/$NDK | head -3 | tr '\n' ' ')"
 
       - name: Fixed signing key
         run: |
