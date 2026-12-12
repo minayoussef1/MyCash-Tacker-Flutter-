@@ -28,6 +28,27 @@ jobs:
             unzip -o "$z"
           done
 
+      # (300) النسخة اللي بتتعرض في «عن التطبيق» بتتكتب من pubspec.yaml،
+      # فمش ممكن تفضل قديمة زي «1.0 · phase 240».
+      - name: Stamp build info (version shown in About)
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          pub = pathlib.Path('pubspec.yaml').read_text(encoding='utf-8')
+          m = re.search(r'^version:\s*([0-9][0-9.]*)\+([0-9]+)', pub, re.M)
+          if not m:
+              raise SystemExit('could not read version from pubspec.yaml')
+          ver, num = m.group(1), m.group(2)
+          f = pathlib.Path('lib/core/util/build_info.dart')
+          s = f.read_text(encoding='utf-8')
+          s = re.sub(r"const String kAppVersion = '[^']*';",
+                     "const String kAppVersion = '%s';" % ver, s)
+          s = re.sub(r"const int kBuildNumber = \d+;",
+                     "const int kBuildNumber = %s;" % num, s)
+          f.write_text(s, encoding='utf-8')
+          print('build info stamped: %s+%s' % (ver, num))
+          PY
+
       - name: Generate android folder
         run: |
           if [ ! -d android ]; then
