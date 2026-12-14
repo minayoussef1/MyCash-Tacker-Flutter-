@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/theme/tokens.dart';
+
 /// ستاك الويدجت على طريقة iOS: كارت قدام، وكروت ورا بتطلع من فوق وبتتصغّر.
 /// بالسحب، الكارت اللي قدام بيتبع الصباع، والكارت اللي ورا بيطلع يبقى قدام.
 /// لو سحبت لحد نص الكارت تقريباً (أو بسرعة) بيطير الكارت وياخد مكانه آخر الستاك.
@@ -10,11 +12,22 @@ class StackCarousel extends StatefulWidget {
   final int initial;
   final double fraction; // عرض الكارت كنسبة من عرض الشاشة
   final double peekSign; // اتجاه تزاح الكروت اللي ورا (+1 يمين / -1 شمال)
+  /// (336) عمق الستاك زي الموك: الكارت اللي ورا بيتصغّر وينزل ويتغمّق
+  final double depthScale1, depthScale2, depthDy1, depthDy2;
+  final double depthDim1, depthDim2;
+  /// (336) مسافة الزحف الجانبي للكروت اللي ورا (صفر = عمق رأسي بس زي الموك)
+  final double peekX;
+  /// (336) منحنى ومدة الاستقرار: 480ms بمنحنى أوفرشوت زي الموك
+  final int settleMs;
+  final Curve settleCurve;
   /// (189) سحب في اتجاه واحد بس: ناحية peekSign (للخارج). السحب للداخل
   /// بيترفض تمامًا فالكارت مستحيل يتزحلق فوق الستاك المجاور.
   final bool oneWay;
   /// (243) عادي: كارت واحد قدّام من غير طبقات ورا (الكروت «عادية» في المظهر)
   final bool flat;
+  /// (336) الموك: الكارت القدام مالي الصندوق بالكامل (inset: 0)، فمفيش رفع
+  /// 12pt. الستاك القديم بيفضل على 12.
+  final double lift;
   final ValueChanged<int> onPage;
   final Widget Function(BuildContext, int) itemBuilder;
 
@@ -24,23 +37,42 @@ class StackCarousel extends StatefulWidget {
     required this.initial,
     required this.fraction,
     this.peekSign = 1.0,
+    this.depthScale1 = 0.95,
+    this.depthScale2 = 0.90,
+    this.depthDy1 = 10,
+    this.depthDy2 = 19,
+    this.depthDim1 = 0.92,
+    this.depthDim2 = 0.84,
+    this.peekX = 0,
+    this.settleMs = 480,
+    this.settleCurve = const Cubic(0.22, 1.15, 0.36, 1),
     this.oneWay = false,
     this.flat = false,
+    this.lift = 12,
     required this.onPage,
     required this.itemBuilder,
   });
 
   @override
-  State<StackCarousel> createState() => _StackCarouselState();
+  State<StackCarousel> createState() => StackCarouselState();
 }
 
-class _StackCarouselState extends State<StackCarousel> with SingleTickerProviderStateMixin {
-  static const _lift = 12.0; // المسافة من فوق للكارت القدام
-  static const _peekX = 14.0; // كل كارت ورا بيتزاح ناحية الحرف بالقدر ده
+class StackCarouselState extends State<StackCarousel> with SingleTickerProviderStateMixin {
   static const _down = 8.0; // وبينزل تحت اللي قبله بالقدر ده
 
   late int _front = widget.initial;
-  double _dx = 0; // إزاحة الكارت القدام أثناء السحب
+  bool _drag = false;
+  // (336) الموك: التقليب مش طيران برّه الشاشة — كل الكروت بتتنقل بين المراتب
+  // في نفس الوقت على نفس المنحنى. _t هو تقدّم التقليب 0→1.
+  double _t = 0;
+  bool _flipping = false;
+  double _cardW = 0;
+  double _dx = 0; // إزاحة الكارت القدام أثناء السحب (الصباع كامل)
+  double _dy = 0;
+  // (336) الموك: الكارت بيتبع الصباع بـ 0.45 عرضي و0.35 رأسي و0.04° لكل بكسل،
+  // والحد اللي بيقلب عنده 32 أفقي و28 رأسي، واللمسة النضيفة تحت 8.
+  static const _followX = 0.45, _followY = 0.35, _rotPerPx = 0.04;
+  static const _flipX = 32.0, _flipY = 28.0, _tapSlop = 8.0;
   Tween<double>? _tween;
   // (285) الكنترولر بيتعمل في initState مش lazy: النسخة الـ late كانت بتتعمل
   // أول مرة وقت dispose لو الكاروسيل ما اتحركش، وده بيدور على TickerMode
@@ -52,12 +84,12 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
     super.initState();
     _anim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: Duration(milliseconds: widget.settleMs),
     )..addListener(() {
         final tw = _tween;
         if (tw != null) {
-          setState(
-              () => _dx = tw.transform(Curves.easeOutCubic.transform(_anim.value)));
+          setState(() => _dx =
+              tw.transform(widget.settleCurve.transform(_anim.value)));
         }
       });
   }
@@ -68,54 +100,117 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
     super.dispose();
   }
 
-  void _release(double vx, double w) {
-    // oneWay: القرار من مسافة السحب بس (مفيش طيران بسرعة عكسية)، والاتجاه
-    // دايمًا للخارج. غير كده: السلوك القديم (اتجاهين).
-    final fly = _dx.abs() > w * 0.22 || (!widget.oneWay && vx.abs() > 700);
-    final dir = widget.oneWay
-        ? (widget.peekSign >= 0 ? 1.0 : -1.0)
-        : ((vx.abs() > 700 ? vx : _dx) < 0 ? -1.0 : 1.0);
-    _tween = Tween(begin: _dx, end: fly ? dir * w * 1.1 : 0.0);
+  /// (336) تقليب الستاك من برّه: نفس حركة الطيران بتاعة السحب، عشان دوسة
+  /// على جسم الكارت تقلّب زي الموك بالظبط.
+  void cycle() {
+    if (_anim.isAnimating || _cardW == 0) return;
+    _flip();
+  }
+
+  /// تقليب: الكارت القدام بينزل أعمق مرتبة، اللي وراه بيطلع قدام، والباقي
+  /// بيتزح مرتبة — كله على 480ms بنفس منحنى الموك، ومفيش كارت بيخرج برّه.
+  void _flip() {
+    setState(() {
+      _flipping = true;
+      _t = 0;
+    });
     _anim.forward(from: 0).then((_) {
       if (!mounted) return;
-      if (fly) {
-        setState(() {
-          _front = (_front + 1) % widget.count;
-          _dx = 0;
-        });
-        widget.onPage(_front);
-      }
+      setState(() {
+        _front = (_front + 1) % widget.count;
+        _flipping = false;
+        _t = 0;
+        _dx = 0;
+        _dy = 0;
+      });
+      widget.onPage(_front);
+    }).catchError((_) {});
+  }
+
+  void _release(double vx, double w) {
+    // (336) الموك: تقليب لو |dx| > 32 أو |dy| > 28؛ غير كده الكارت بيرجع
+    // مكانه بنفس منحنى الاستقرار (480ms بأوفرشوت).
+    final flip = _dx.abs() > _flipX || _dy.abs() > _flipY;
+    if (flip) {
+      _flip();
+      return;
+    }
+    _dy = 0;
+    _tween = Tween(begin: _dx, end: 0.0);
+    _anim.forward(from: 0).then((_) {
+      if (!mounted) return;
+      setState(() => _dx = 0);
     }).catchError((_) {});
   }
 
   /// كارت بترتيب k (0 = القدام). r = ترتيبه الحالي بعد السحب
-  Widget _card(int i, int k, double cardW, double w, double h, double p) {
-    final isFront = k == 0;
-    final r = isFront ? 0.0 : (k - p);
-    final x = isFront ? _dx : widget.peekSign * _peekX * r;
-    final scale = 1 - 0.06 * r;
+  /// مرتبة الكارت كرقم عشري: 0 قدام، 1 الوسط، 2 الأعمق. أثناء التقليب
+  /// الكارت القدام بينزل للأعمق، والباقي بيطلع مرتبة واحدة.
+  double _depthOf(int i) => _depthWith(i, _t);
+
+  double _depthWith(int i, double t) {
+    final n = widget.count;
+    final d0 = ((i - _front) % n + n) % n;
+    if (!_flipping) return d0.toDouble();
+    if (d0 == 0) return (n - 1) * t;
+    return d0 - t;
+  }
+
+  double _lerpSlot(double d, double a, double b, double c) {
+    if (d <= 1) return a + (b - a) * d;
+    return b + (c - b) * (d - 1);
+  }
+
+  Widget _card(int i, double cardW, double w, double h, double p) {
+    final n = widget.count;
+    final d = _depthOf(i);
+    final isFront = d < 0.001;
+    // الموك: الترانسفورم 0.48s والشفافية/الفلتر 0.38s ease — التغميق بيوصل
+    // قبل الترانسفورم بشوية.
+    final td = _flipping
+        ? Curves.ease.transform((_t * 480 / 380).clamp(0.0, 1.0))
+        : _t;
+    final dDim = _flipping ? _depthWith(i, td) : d;
+    final scale = _lerpSlot(d, 1, widget.depthScale1, widget.depthScale2);
+    final dy = _lerpSlot(d, 0, widget.depthDy1, widget.depthDy2);
+    final dim = _lerpSlot(dDim, 1, widget.depthDim1, widget.depthDim2);
+    final x = widget.peekSign * widget.peekX * d;
+    final live = isFront && _drag;
+    // الكارت اللي الصباع ماسكه بيتبع الصباع؛ وأول ما تسيبه بيتحرّك من مكانه
+    // ده بالظبط للمرتبة الجديدة (مفيش قفزة).
+    final dragX = _dx * _followX * (1 - _t);
+    final dragY = _dy * _followY * (1 - _t);
     return Positioned(
       left: (w - cardW) / 2 + x,
-      top: _lift + _down * r,
+      top: widget.lift + dy,
       width: cardW,
-      height: h - _lift,
-      child: Transform.scale(
-        scale: scale,
-        child: Stack(
-          children: [
-            Positioned.fill(child: widget.itemBuilder(context, i)),
-            if (r > 0.01)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.20 * r),
-                      borderRadius: BorderRadius.circular(30),
+      height: h - widget.lift,
+      child: Transform.translate(
+        offset: Offset(live || _flipping ? dragX : 0, live || _flipping ? dragY : 0),
+        child: Transform.rotate(
+          angle: (live || _flipping) ? _dx * _rotPerPx * math.pi / 180 * (1 - _t) : 0,
+          child: Transform.scale(
+            scale: scale,
+            // (336) كل كارت في طبقة رسم لوحده: قلب كارت مش بيعيد رسم الصفحة.
+            child: RepaintBoundary(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: widget.itemBuilder(context, i)),
+                  if (d > 0.01)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: (1 - dim).clamp(0.0, 1.0)),
+                            borderRadius: BorderRadius.circular(Rd.xxl),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                ],
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );
@@ -128,18 +223,32 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
         final w = box.maxWidth;
         final h = box.maxHeight;
         final cardW = w * widget.fraction;
+        _cardW = cardW;
         final p = (_dx.abs() / cardW).clamp(0.0, 1.0).toDouble();
         final depth = widget.flat ? 0 : math.min(widget.count - 1, 2);
         // الكروت الأبعد الأول، والقدام آخراً عشان يبقى فوق
+        final order = [
+          for (var k = 0; k <= depth; k++) (_front + k) % widget.count
+        ]..sort((a, b) => _depthOf(b).compareTo(_depthOf(a)));
         final children = <Widget>[
-          for (var k = depth; k >= 0; k--)
-            _card((_front + k) % widget.count, k, cardW, w, h, p),
+          for (final i in order) _card(i, cardW, w, h, p),
         ];
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: (_) => _anim.stop(),
+          // (336) سحب أفقي بس: لو استخدمنا pan، أي سحبة رأسية تبدأ على الكارت
+          // بتاخد الجستة من القايمة وتمنع الاسكرول. الرأسي بيتتبع جوه السحب
+          // الأفقي عشان الكارت يتبع الصباع في الاتجاهين.
+          onHorizontalDragStart: (_) {
+            _anim.stop();
+            setState(() {
+              _drag = true;
+              _dx = 0;
+              _dy = 0;
+            });
+          },
           onHorizontalDragUpdate: (d) => setState(() {
             _dx += d.delta.dx;
+            _dy += d.delta.dy;
             // oneWay: الكارت يتحرك للخارج بس — أي سحب عكسي بيتقصّ على الصفر.
             if (widget.oneWay) {
               _dx = widget.peekSign >= 0
@@ -147,7 +256,10 @@ class _StackCarouselState extends State<StackCarousel> with SingleTickerProvider
                   : math.min(0.0, _dx);
             }
           }),
-          onHorizontalDragEnd: (d) => _release(d.primaryVelocity ?? 0, cardW),
+          onHorizontalDragEnd: (d) {
+            setState(() => _drag = false);
+            _release(d.primaryVelocity ?? 0, cardW);
+          },
           child: Stack(clipBehavior: Clip.none, children: children),
         );
       },

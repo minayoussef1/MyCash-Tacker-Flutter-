@@ -23,7 +23,7 @@ import '../core/i18n/names.dart';
 
 
 Widget _head(AppScope a, String s) => Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      padding: const EdgeInsets.only(top: Sp.x10, bottom: Sp.x8),
       child: Text(s, style: TextStyle(fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: a.pal.text)),
     );
 
@@ -31,11 +31,11 @@ Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: Sp.x8),
+        padding: const EdgeInsets.all(Sp.x12),
         decoration: BoxDecoration(
           color: iosSurfaceOf(a.pal),
-          borderRadius: BorderRadius.circular(Rd.xl),
+          borderRadius: BorderRadius.circular(cardRadiusLgOf(a.pal)),
         ),
         child: child,
       ),
@@ -80,7 +80,7 @@ class UpcomingRow extends ConsumerWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => remRoute.value = (it.to, it.ref),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
                   child: Row(
                     children: [
                       Container(
@@ -192,7 +192,7 @@ class ForecastCard extends ConsumerWidget {
                 Text.rich(TextSpan(style: TextStyle(fontSize: Fs.sub, color: p.text, height: 1.6), children: body)),
                 if (sub != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: Sp.x4),
                     child: Text(sub, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                   ),
               ],
@@ -276,7 +276,7 @@ class TipCard extends ConsumerWidget {
       children: [
         _head(a, t('tip_title')),
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(Sp.x14),
           decoration: BoxDecoration(
             color: a.acc[0].withValues(alpha: .12),
             borderRadius: BorderRadius.circular(Rd.xl),
@@ -434,33 +434,47 @@ class HomeQuickRows extends ConsumerWidget {
     // (242) صفوف iOS مجمّعة زي المعتمد ٢٦: عنوان 16، قيمة 13 رمادي (maxWidth 150)،
     // سهم 18، من غير مربعات إيموجي، والخطوط الفاصلة بتوصل لأول الصف.
     // muted: سطر الحاشية (النصيحة) — ثانوي بس مقروء.
+    // (336) الموك: كل صف بأيقونة مربعة 28 ملوّنة، عنوان 14، والفاصل بادئ
+    // بعد الأيقونة (52pt).
     Widget row(String label,
         {String value = '',
         Color? valueColor,
         VoidCallback? onTap,
         bool muted = false,
-        double maxValue = 150}) {
+        double maxValue = 150,
+        int maxLines = 1,
+        IconData icon = CupertinoIcons.circle_fill,
+        Color iconColor = const Color(0xFF8E8E93)}) {
       final p = a.pal;
       return PressHighlight(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
           child: Row(
             children: [
+              Container(
+                width: Sp.x28,
+                height: Sp.x28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: iconColor, borderRadius: BorderRadius.circular(Rd.xs)),
+                child: Icon(icon, size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: Sp.x12),
               Expanded(
                 child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: muted ? 15 : 16,
-                        fontWeight: FontWeight.w500,
+                        fontSize: Fs.bodyS,
+                        fontWeight: muted ? FontWeight.w500 : FontWeight.w600,
                         color: muted ? p.mut : p.text)),
               ),
               if (value.isNotEmpty) ...[
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: maxValue),
                   child: Text(value,
-                      maxLines: 1,
+                      maxLines: maxLines,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: Fs.sub, color: valueColor ?? p.mut)),
                 ),
@@ -482,6 +496,8 @@ class HomeQuickRows extends ConsumerWidget {
       final rt = it.title.replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
       rows.add(row(rt.isEmpty ? it.title : rt,
           value: '${wds[it.at.weekday - 1]} ${d2a(it.at.day)} ${monthName(it.at.month, d.settings.lang)}',
+          icon: CupertinoIcons.calendar,
+          iconColor: const Color(0xFF3B82F6),
           onTap: () => remRoute.value = (it.to, it.ref)));
     }
 
@@ -500,7 +516,11 @@ class HomeQuickRows extends ConsumerWidget {
         v = '${t('home_debts_b')} ${fmtNum(debtSum.round())} $cur'.trim();
       }
       rows.add(row(t('home_debts_title'),
-          value: v, maxValue: 190, onTap: () => openDebts(context)));
+          value: v,
+          maxValue: 190,
+          icon: CupertinoIcons.money_dollar,
+          iconColor: const Color(0xFF10B981),
+          onTap: () => openDebts(context)));
     }
 
     // 2) ملخص الأسبوع
@@ -515,7 +535,11 @@ class HomeQuickRows extends ConsumerWidget {
               : ' - ${t('wk_more2').replaceFirst('{n}', d2a(((w.cur / w.prev - 1) * 100).round()))}';
         }
       }
-      rows.add(row(t('wk_title'), value: v, maxValue: 190));
+      rows.add(row(t('wk_title'),
+          value: v,
+          maxValue: 190,
+          icon: CupertinoIcons.calendar_today,
+          iconColor: const Color(0xFF3B82F6)));
     }
 
     // 3) توقع نهاية الشهر
@@ -533,32 +557,45 @@ class HomeQuickRows extends ConsumerWidget {
         v = d2a('${f.day}/${f.month}');
         c = const Color(0xFFFF9500);
       }
-      rows.add(row(t('fc_title'), value: v, valueColor: c));
+      rows.add(row(t('fc_title'),
+          value: v,
+          valueColor: c,
+          icon: CupertinoIcons.chart_bar_alt_fill,
+          iconColor: const Color(0xFF8B5CF6)));
     }
 
     // 4) الفواتير والخطة
     final plan = PlanData.from(d.rest);
-    rows.add(row(plan.bills.isEmpty && plan.budgets.isEmpty ? t('plan_cta') : t('bills_month'),
-        value: plan.bills.isEmpty ? '' : d2a(plan.bills.length), onTap: onPlan));
+    // (336) الصف الخامس كان بيكرر «فواتير الشهر» بتاع أول صف (تذكير) —
+    // بقى صف الخطة زي الموك، والقيمة عدد الفواتير لما يكون فيه فواتير.
+    rows.add(row(t('plan_cta'),
+        value: plan.bills.isEmpty ? '' : d2a(plan.bills.length),
+        icon: CupertinoIcons.scope,
+        iconColor: const Color(0xFFF59E0B),
+        onTap: onPlan));
 
     // 5) نصيحة اليوم
     final tip = getTip(
         d: d, tr: a.tr, s: s, avail: avail, p: per, L: L, left: left, tithe: tithe, now: now);
+    // (311) P3-02: النصيحة على سطرين بدل ما تتقطع بـ«…»
     rows.add(row(t('tip_title'),
         value: tip.text,
-        maxValue: 210,
+        maxValue: 240,
+        maxLines: 2,
+        icon: CupertinoIcons.lightbulb,
+        iconColor: const Color(0xFFEC4899),
         onTap: () => toast(context, tip.text)));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 7),
+          padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 7),
           child: Text(t('quick_look'),
               style: TextStyle(
                   fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
         ),
-        IosGroup(rows: rows, dividerIndent: 16),
+        IosGroup(rows: rows, dividerIndent: 52),
       ],
     );
   }

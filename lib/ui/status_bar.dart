@@ -9,6 +9,7 @@ import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'backup_screen.dart';
 import 'kit.dart';
+import 'stack_menu.dart';
 
 /// (275) شريطين فوق التطبيق كله:
 /// ١) فوق: حالة التخزين — «مش قادر أحفظ» أو «مش قادر أقرا الملف»، وكل واحد
@@ -44,8 +45,10 @@ class _StatusOverlaysState extends State<StatusOverlays>
   void didChangeAppLifecycleState(AppLifecycleState st) {
     if (st == AppLifecycleState.paused ||
         st == AppLifecycleState.inactive ||
-        st == AppLifecycleState.hidden) {
+        st == AppLifecycleState.hidden ||
+        st == AppLifecycleState.detached) {
       // (275) تفريغ فوري: مفيش نافذة ٧٠٠ مللي تضيع فيها آخر عملية
+      // (306) detached كمان: النظام بيقفل العملية من غير paused في بعض الحالات
       Store.flushPending();
     }
   }
@@ -60,10 +63,12 @@ class _StatusOverlaysState extends State<StatusOverlays>
           left: 0,
           right: 0,
           top: 0,
-          child: ValueListenableBuilder<StoreHealth>(
-            valueListenable: storeHealth,
-            builder: (ctx, h, _) =>
-                h.ok ? const SizedBox.shrink() : _banner(ctx, h),
+          child: Consumer(
+            builder: (ctx, ref, _) => ValueListenableBuilder<StoreHealth>(
+              valueListenable: storeHealth,
+              builder: (c, h, _) =>
+                  h.ok ? const SizedBox.shrink() : _banner(c, h, ref),
+            ),
           ),
         ),
         Positioned(
@@ -82,17 +87,19 @@ class _StatusOverlaysState extends State<StatusOverlays>
 
   /// شريط الخطر اللي فوق: بيتغطى بالـ safe area، ألوانه من الثيم عشان يبان
   /// في الفاتح والداكن.
-  Widget _banner(BuildContext context, StoreHealth h) {
+  Widget _banner(BuildContext context, StoreHealth h, WidgetRef ref) {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
     final corrupt = h.fault == StoreFault.loadCorrupt;
+    // (306) تالف ومقدرناش ننقله: الحفظ مقفول، والمستخدم لازم يختار.
+    final blocked = corrupt && h.blocked;
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+        padding: const EdgeInsets.fromLTRB(Sp.x10, Sp.x6, Sp.x10, 0),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          padding: const EdgeInsets.fromLTRB(Sp.x12, Sp.x10, Sp.x10, Sp.x10),
           decoration: BoxDecoration(
             color: p.panel,
             borderRadius: BorderRadius.circular(Rd.xl),
@@ -114,21 +121,28 @@ class _StatusOverlaysState extends State<StatusOverlays>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      corrupt
-                          ? t('store_load_failed_title')
-                          : t('store_save_failed_title'),
+                      blocked
+                          ? t('store_load_blocked_title')
+                          : corrupt
+                              ? t('store_load_failed_title')
+                              : t('store_save_failed_title'),
                       style: TextStyle(
                           fontSize: Fs.bodyS, fontWeight: FontWeight.w800, color: p.text),
                     ),
                     const SizedBox(height: Sp.x3),
                     Text(
-                      corrupt
-                          ? t('store_load_failed_sub')
-                              .replaceFirst('{p}', h.badPath ?? '-')
-                          : t('store_save_failed_sub'),
-                      textDirection:
-                          corrupt ? TextDirection.ltr : TextDirection.rtl,
-                      textAlign: corrupt ? TextAlign.left : TextAlign.right,
+                      blocked
+                          ? t('store_load_blocked_sub')
+                          : corrupt
+                              ? t('store_load_failed_sub')
+                                  .replaceFirst('{p}', h.badPath ?? '-')
+                              : t('store_save_failed_sub'),
+                      textDirection: corrupt && !blocked
+                          ? TextDirection.ltr
+                          : TextDirection.rtl,
+                      textAlign: corrupt && !blocked
+                          ? TextAlign.left
+                          : TextAlign.right,
                       style: TextStyle(
                           fontSize: 11.5, height: 1.5, color: p.mut),
                     ),
@@ -146,7 +160,7 @@ class _StatusOverlaysState extends State<StatusOverlays>
                       },
                       child: Container(
                         padding:
-                            const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 7),
                         decoration: BoxDecoration(
                           color: Sem.exp,
                           borderRadius: BorderRadius.circular(Rd.m),
@@ -162,14 +176,31 @@ class _StatusOverlaysState extends State<StatusOverlays>
                     ),
                     // «تم»: الشريط بيفضل ظاهر لحد ما يقفله بنفسه — مش بيختفي لوحده
                     // لأن المعلومة (فيه نسخة محفوظة في مكان آمن) مهمة.
+                    // (306) ولو الحفظ مقفول، البديل التاني «ابدأ فاضي» بسؤال.
                     if (corrupt) ...[
                       const SizedBox(width: Sp.x8),
                       GestureDetector(
-                        onTap: () => storeHealth.value = const StoreHealth(),
+                        onTap: blocked
+                            ? () async {
+                                final yes = await showIosAlert<bool>(
+                                  context,
+                                  content: Text(t('store_start_empty_q')),
+                                  actions: [
+                                    IosAlertAction(t('cancel'), false),
+                                    IosAlertAction(t('store_start_empty'), true,
+                                        destructive: true, bold: true),
+                                  ],
+                                );
+                                if (yes == true) {
+                                  await Store.startFresh(ref.read(appProvider));
+                                }
+                              }
+                            : () => storeHealth.value = const StoreHealth(),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 7),
-                          child: Text(t('store_dismiss'),
+                          child: Text(
+                              blocked ? t('store_start_empty') : t('store_dismiss'),
                               style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
@@ -195,7 +226,7 @@ class _StatusOverlaysState extends State<StatusOverlays>
       final a = AppScope.of(ctx);
       final t = a.tr.t;
       return Container(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x8, Sp.x8),
         decoration: BoxDecoration(
           color: const Color(0xF21C1C1E),
           borderRadius: BorderRadius.circular(Rd.xxl),
@@ -223,7 +254,7 @@ class _StatusOverlaysState extends State<StatusOverlays>
             GestureDetector(
               onTap: () => ref.read(appProvider.notifier).undoLast(),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 7),
                 decoration: BoxDecoration(
                   color: const Color(0x33FFFFFF),
                   borderRadius: BorderRadius.circular(18),

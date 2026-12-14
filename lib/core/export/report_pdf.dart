@@ -12,6 +12,7 @@ import '../models/cats.dart';
 import '../models/models.dart';
 import '../util/format.dart';
 import 'pdf_doc.dart';
+import '../theme/tokens.dart';
 
 /// الهامش وعرض المحتوى: top-level عشان الكلاسين يشوفوهم
 const double _m = 36;
@@ -28,11 +29,11 @@ const Color _exp = Color(0xFFEF4444);
 /// فمفيش أي مكتبة pdf ولا مشكلة في وصل الحروف العربي.
 class ReportPdf {
   // ---------- تقرير الشهر ----------
-  static Future<Uint8List> month(AppData d, Tr tr, {String? font, int off = 0}) async {
+  static Future<Uint8List> month(AppData d, Tr tr, {String? font, int off = 0, ReportRange? period}) async {
     final t = tr.t;
     final rtl = tr.isAr;
     final now = DateTime.now();
-    final range = reportRange('m', off, d.settings.startDay, now, tr.lang);
+    final range = period ?? reportRange('m', off, d.settings.startDay, now, tr.lang);
     final list = inRange(d.tx, range);
     final cur = d.settings.cur;
 
@@ -331,7 +332,7 @@ class _Sheet {
 
   Future<void> receiptCell(
       Rect box, String path, Tx x, String cur, String typeLabel) async {
-    final r = RRect.fromRectAndRadius(box, const Radius.circular(10));
+    final r = RRect.fromRectAndRadius(box, const Radius.circular(Rd.s));
     c.drawRRect(r, Paint()..color = const Color(0xFFF3F4F6));
     final img = await _decode(path);
     if (img != null) {

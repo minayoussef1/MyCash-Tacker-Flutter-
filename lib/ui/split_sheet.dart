@@ -9,6 +9,7 @@ import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'cat_picker.dart';
 import 'stack_menu.dart';
+import '../core/theme/tokens.dart';
 
 /// (268) تقسيم العملية على أكتر من بند: كل سطر بند ومبلغ، والمجموع هو مبلغ
 /// العملية. الشيت بيرجّع الأجزاء لصاحب الشاشة عن طريق onDone (شيتات التطبيق
@@ -143,7 +144,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                 onTap: () => Navigator.pop(context),
                 child: Text(t('cancel'),
                     style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: Fs.title,
                         fontWeight: FontWeight.w800,
                         color: _kRed)),
               ),
@@ -153,7 +154,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                 onTap: _done,
                 child: Text(t('split_done'),
                     style: TextStyle(
-                        fontSize: 17,
+                        fontSize: Fs.title,
                         fontWeight: FontWeight.w800,
                         color: a.acc[0])),
               ),
@@ -167,7 +168,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
           const SizedBox(height: 12),
           for (var i = 0; i < _amts.length; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: Sp.x10),
               child: Row(
                 children: [
                   GestureDetector(
@@ -188,10 +189,10 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                     ),
                     child: Container(
                       height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
                       decoration: BoxDecoration(
                         color: p.inp,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(Rd.m),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -200,14 +201,14 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                             Icon(CupertinoIcons.plus, size: 18, color: p.mut)
                           else
                             Text(catIcon(_cats[i]),
-                                style: const TextStyle(fontSize: 16)),
+                                style: const TextStyle(fontSize: Fs.bodyL)),
                           const SizedBox(width: 6),
                           Text(
                               _cats[i].isEmpty
                                   ? t('pick_cat')
                                   : catLabel(_cats[i]),
                               style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: Fs.bodyS,
                                   fontWeight: FontWeight.w700,
                                   color: _cats[i].isEmpty ? p.mut : p.text)),
                           const SizedBox(width: 2),
@@ -221,10 +222,10 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                   Expanded(
                     child: Container(
                       height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
                       decoration: BoxDecoration(
                         color: p.inp,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(Rd.m),
                       ),
                       child: Row(
                         children: [
@@ -235,7 +236,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                               textAlign: TextAlign.end,
                               onChanged: (_) => setState(() => _err = ''),
                               style: TextStyle(
-                                  fontSize: 15,
+                                  fontSize: Fs.body,
                                   fontWeight: FontWeight.w700,
                                   color: p.text),
                               decoration: InputDecoration(
@@ -270,7 +271,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
             behavior: HitTestBehavior.opaque,
             onTap: _addRow,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -287,36 +288,36 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
           ),
           const SizedBox(height: 6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
             decoration: BoxDecoration(
               color: p.inp,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Column(
               children: [
                 Row(
                   children: [
                     Text(t('split_total'),
-                        style: TextStyle(fontSize: 14, color: p.mut)),
+                        style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
                     const Spacer(),
                     Text('${fmtNum(sum)} $cur',
                         style: TextStyle(
-                            fontSize: 16,
+                            fontSize: Fs.bodyL,
                             fontWeight: FontWeight.w800,
                             color: p.text)),
                   ],
                 ),
                 if (widget.total > 0 && left.abs() > 0.009)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.only(top: Sp.x6),
                     child: Row(
                       children: [
                         Text(t('split_left'),
-                            style: TextStyle(fontSize: 13, color: p.mut)),
+                            style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                         const Spacer(),
                         Text('${fmtNum(left)} $cur',
                             style: TextStyle(
-                                fontSize: 14,
+                                fontSize: Fs.bodyS,
                                 fontWeight: FontWeight.w700,
                                 color: left > 0 ? p.mut : _kRed)),
                       ],
@@ -327,11 +328,11 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
           ),
           if (_err.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: Sp.x10),
               child: Text(t(_err),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: Fs.sub,
                       fontWeight: FontWeight.w700,
                       color: _kRed)),
             ),

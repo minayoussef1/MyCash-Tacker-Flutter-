@@ -7,8 +7,10 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import 'ios_list.dart';
+import 'field_dec.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 /// المصادر اللي التطبيق بيقرا منها. المستخدم هو اللي بيحددها.
 class SmsSendersScreen extends ConsumerWidget {
@@ -27,7 +29,7 @@ class SmsSendersScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               IosSubHeader(title: t('sms_src_title')),
               IosCard(
@@ -38,13 +40,13 @@ class SmsSendersScreen extends ConsumerWidget {
                 IosCard(
                   child: Text(t('sms_src_empty'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: p.mut)),
+                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                 )
               else
                 IosGroup(rows: [
                   for (final s in srcs)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -60,13 +62,19 @@ class SmsSendersScreen extends ConsumerWidget {
                               PressScale(
                                 onTap: () => n.delSmsSource(s.name),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(6),
+                                  // (311) P3-07: مساحة تمنع الأيقونة إنها تلزق في الطرف
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: Sp.x10, vertical: Sp.x6),
                                   child: Icon(CupertinoIcons.trash, size: 18, color: p.mut),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: Sp.x8),
+                          // (311) P3-07: كلمة تقول إن الشرائح دي نوع المصدر
+                          Text(t('sms_type_label'),
+                              style: TextStyle(fontSize: Fs.cap, color: p.mut)),
+                          const SizedBox(height: Sp.x4),
                           Seg<String>(
                             value: s.type,
                             onChanged: (v) => n.setSmsSourceType(s.name, v),
@@ -87,7 +95,7 @@ class SmsSendersScreen extends ConsumerWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: p.inp,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(Rd.xl),
                     border: Border.all(color: p.line),
                   ),
                   child: Text('➕ ${t('sms_src_add')}',
@@ -120,23 +128,10 @@ void addSmsSourceSheet(BuildContext context, WidgetRef ref) {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
           ),
           const SizedBox(height: 12),
-          TextField(
+          IosField(
             controller: ctl,
             style: TextStyle(color: p.text),
-            decoration: InputDecoration(
-              labelText: t('sms_src_name'),
-              labelStyle: TextStyle(color: p.mut),
-              filled: true,
-              fillColor: p.inp,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: p.line),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: p.line),
-              ),
-            ),
+            decoration: fieldDec(a, t('sms_src_name')),
           ),
           const SizedBox(height: 12),
           Text(t('sms_src_type'),
@@ -164,11 +159,11 @@ void addSmsSourceSheet(BuildContext context, WidgetRef ref) {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: a.acc[0],
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('save'),
                   style: const TextStyle(
-                      fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
+                      fontWeight: FontWeight.w800, fontSize: Fs.bodyL, color: Colors.white)),
             ),
           ),
         ],

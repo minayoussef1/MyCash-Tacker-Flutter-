@@ -16,27 +16,17 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
+import 'field_dec.dart';
+import 'ios_select.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 String smsStamp(DateTime d) {
   String two(int v) => v.toString().padLeft(2, '0');
   return d2a('${d.year}/${two(d.month)}/${two(d.day)} ${two(d.hour)}:${two(d.minute)}');
 }
 
-InputDecoration smsDec(AppScope a, String label) => InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: a.pal.mut),
-      filled: true,
-      fillColor: a.pal.inp,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-    );
+InputDecoration smsDec(AppScope a, String label) => fieldDec(a, label);
 
 Map<String, dynamic>? _asMap(dynamic v) =>
     v is Map ? Map<String, dynamic>.from(v) : null;
@@ -272,18 +262,18 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
           const SizedBox(height: 4),
           Center(
             child: Text('${fmtNum(b.amount)} + ${fmtNum(b.fee!)} ${t('sms_fee')}',
-                style: TextStyle(fontSize: 12, color: p.mut)),
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
           ),
         ],
         if (b.balance != null) ...[
           const SizedBox(height: 4),
           Center(
             child: Text('${t('sms_bal')} ${fmtNum(b.balance!)} ${d.settings.cur}',
-                style: TextStyle(fontSize: 12, color: p.mut)),
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
           ),
         ],
         const SizedBox(height: 14),
-        TextField(
+        IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textAlign: TextAlign.center,
@@ -304,38 +294,23 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
         if (_catErr) ...[
           const SizedBox(height: 6),
           Text(t('sms_pick_cat_first'),
-              style: TextStyle(fontSize: 12, color: Sem.exp)),
+              style: TextStyle(fontSize: Fs.small, color: Sem.exp)),
         ],
         const SizedBox(height: 14),
         if (d.wallets.isNotEmpty) ...[
           Text(t('sms_wallet'),
               style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: p.inp,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.line),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _w,
-                hint: Text(t('sms_pick_wallet'),
-                    style: TextStyle(color: p.mut, fontSize: 14)),
-                isDense: true,
-                isExpanded: true,
-                dropdownColor: p.panel,
-                style: TextStyle(color: p.text, fontSize: 15),
-                items: [
-                  for (final w in d.wallets)
-                    DropdownMenuItem(
-                        value: w.id,
-                        child: Text('${w.ico} ${walletLabel(w.name)}')),
-                ],
-                onChanged: (v) => setState(() => _w = v),
-              ),
-            ),
+          IosSelectField<String>(
+            decoration: smsDec(a, ''),
+            title: t('sms_wallet'),
+            placeholder: t('sms_pick_wallet'),
+            items: [
+              for (final w in d.wallets)
+                IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
+            ],
+            current: _w,
+            onChanged: (v) => setState(() => _w = v),
           ),
           if (b.account != null) ...[
             const SizedBox(height: 6),
@@ -352,7 +327,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text('${t('sms_remember')} ${b.account}',
-                        style: TextStyle(fontSize: 12, color: p.mut)),
+                        style: TextStyle(fontSize: Fs.small, color: p.mut)),
                   ),
                 ],
               ),
@@ -360,7 +335,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
           ],
           const SizedBox(height: 12),
         ],
-        TextField(
+        IosField(
           controller: _note,
           style: TextStyle(color: p.text),
           decoration: smsDec(a, t('sms_note')),
@@ -373,7 +348,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: _listening ? a.acc[0] : p.inp,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               border: Border.all(color: p.line),
             ),
             child: Row(
@@ -407,15 +382,17 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0],
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('sms_save'),
                 style: const TextStyle(
-                    fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
+                    fontWeight: FontWeight.w800, fontSize: Fs.bodyL, color: Colors.white)),
           ),
         ),
         const SizedBox(height: 4),
-        TextButton(
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
           onPressed: () {
             ref.read(appProvider.notifier).smsDismiss(b.id);
             Navigator.pop(context);
@@ -450,7 +427,7 @@ class SmsBillSheet extends ConsumerWidget {
         const SizedBox(height: 10),
         Center(
           child: Text('${b.title} · ${b.line}',
-              style: TextStyle(fontSize: 13, color: p.mut)),
+              style: TextStyle(fontSize: Fs.sub, color: p.mut)),
         ),
         Center(
           child: Text('${fmtNum(b.amount)} $cur',
@@ -458,7 +435,7 @@ class SmsBillSheet extends ConsumerWidget {
         ),
         Center(
           child: Text('${t('sms_bill_due')} ${smsStamp(b.due)}',
-              style: TextStyle(fontSize: 12, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, color: p.mut)),
         ),
         const SizedBox(height: 16),
         GestureDetector(
@@ -471,15 +448,17 @@ class SmsBillSheet extends ConsumerWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0],
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('sms_bill_add'),
                 style: const TextStyle(
-                    fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
+                    fontWeight: FontWeight.w800, fontSize: Fs.bodyL, color: Colors.white)),
           ),
         ),
         const SizedBox(height: 4),
-        TextButton(
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
           onPressed: () {
             ref.read(appProvider.notifier).smsDismiss(item.pid);
             Navigator.pop(context);

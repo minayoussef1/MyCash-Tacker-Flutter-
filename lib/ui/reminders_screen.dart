@@ -16,6 +16,7 @@ import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 void openReminders(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen()));
@@ -56,7 +57,7 @@ class BellButton extends ConsumerWidget {
               left: -3,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(color: Sem.exp, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: Sem.exp, borderRadius: BorderRadius.circular(Rd.s)),
                 child: Text(d2a(near),
                     style: const TextStyle(
                         color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
@@ -107,11 +108,11 @@ class _BellSheet extends ConsumerWidget {
               remRoute.value = (it.to, it.ref);
             },
             child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: Sp.x8),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x10),
               decoration: BoxDecoration(
                 color: p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: Border.all(color: p.line),
               ),
               child: Row(
@@ -121,13 +122,16 @@ class _BellSheet extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(it.title, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                        Text(it.body, style: TextStyle(fontSize: 12, color: p.mut)),
-                        Text(when(it.at), style: TextStyle(fontSize: 11, color: a.acc[0])),
+                        Text(it.body, style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                        Text(when(it.at), style: TextStyle(fontSize: Fs.cap, color: a.acc[0])),
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: Icon(CupertinoIcons.xmark, size: 18, color: p.mut),
+                  // (322) CupertinoButton بدل IconButton
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 44),
+                    child: Icon(CupertinoIcons.xmark, size: 18, color: p.mut),
                     onPressed: () {
                       final cur = d.rest['remDone'];
                       final m = cur is Map ? Map<String, dynamic>.from(cur) : <String, dynamic>{};
@@ -160,7 +164,7 @@ class RemindersScreen extends ConsumerWidget {
     final sm = Overlay.of(context, rootOverlay: true);
 
     Widget switchRow(String label, bool v, ValueChanged<bool> f) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: Sp.x4),
           child: Row(
             children: [
               Expanded(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: p.text))),
@@ -170,7 +174,7 @@ class RemindersScreen extends ConsumerWidget {
         );
 
     Widget btn(String l, VoidCallback f) => Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(top: Sp.x10),
           child: GestureDetector(
             onTap: f,
             child: Container(
@@ -178,12 +182,12 @@ class RemindersScreen extends ConsumerWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: Border.all(color: p.line),
               ),
               child: Text(l,
                   style: TextStyle(
-                      fontWeight: FontWeight.w800, fontSize: 16, color: p.text)),
+                      fontWeight: FontWeight.w800, fontSize: Fs.bodyL, color: p.text)),
             ),
           ),
         );
@@ -193,7 +197,8 @@ class RemindersScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, Sp.x30),
             children: [
               IosSubHeader(title: t('set_reminders')),
               IosCard(
@@ -233,7 +238,7 @@ class RemindersScreen extends ConsumerWidget {
                             }
                           },
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.symmetric(vertical: Sp.x8),
                             child: Row(
                               children: [
                                 Expanded(
@@ -242,7 +247,7 @@ class RemindersScreen extends ConsumerWidget {
                                 Text(r.time,
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        fontSize: 16,
+                                        fontSize: Fs.bodyL,
                                         color: a.acc[0])),
                               ],
                             ),
@@ -263,13 +268,19 @@ class RemindersScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(t('rem_hint'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
+              Text(t('rem_hint'), style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
               const SizedBox(height: 22),
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x6),
                 child: Text(t('dq_sec'),
                     style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+                        fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
+              ),
+              // (311) P3-10: الشرح قبل صف الإضافة، والفراغ اللي تحته اتقلل
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
+                child: Text(t('dq_sec_hint'),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
               ),
               IosGroup(rows: [
                 for (final q in dailyQuestions(d))
@@ -288,11 +299,7 @@ class RemindersScreen extends ConsumerWidget {
                   onTap: () => showAppSheet(context, const DailyQSheet()),
                 ),
               ]),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
-                child: Text(t('dq_sec_hint'),
-                    style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
-              ),
+
             ],
           ),
         ),
@@ -330,13 +337,13 @@ class _NotifHelp extends StatelessWidget {
         const SizedBox(height: 10),
         Text(t(key),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, height: 1.6, color: p.text)),
+            style: TextStyle(fontSize: Fs.bodyS, height: 1.6, color: p.text)),
         if (kind == NotifTest.error && Reminders.lastError.isNotEmpty) ...[
           const SizedBox(height: 8),
           SelectableText(Reminders.lastError,
               textAlign: TextAlign.center,
               textDirection: TextDirection.ltr,
-              style: TextStyle(fontSize: 11, color: p.mut)),
+              style: TextStyle(fontSize: Fs.cap, color: p.mut)),
         ],
         const SizedBox(height: 14),
         if (settings)
@@ -350,13 +357,13 @@ class _NotifHelp extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: a.acc[0],
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('rem_open_set'),
                   style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
-                      fontSize: 16)),
+                      fontSize: Fs.bodyL)),
             ),
           ),
       ],

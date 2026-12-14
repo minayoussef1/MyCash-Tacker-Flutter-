@@ -10,26 +10,27 @@ import '../core/theme/palette.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
 import '../core/theme/display_prefs.dart';
+import '../core/theme/tokens.dart';
 
 /// مجموعة صفوف على طريقة iOS Settings: كارت أبيض مستدير، وفاصل بيبدأ بعد الأيقونة.
 class IosGroup extends StatelessWidget {
   final List<Widget> rows;
   final double dividerIndent;
-  const IosGroup({super.key, required this.rows, this.dividerIndent = 56});
+  const IosGroup({super.key, required this.rows, this.dividerIndent = 54});
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final p = AppScope.of(context).pal;
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: Sp.x18),
       clipBehavior: Clip.antiAlias, // عشان غسالة الضغط (172) ما تعدّيش الزوايا المدوّرة
       decoration: BoxDecoration(
         // (210) الداكن: رمادي iOS الصلب (secondarySystemGroupedBackground) بدل أبيض 8%
         // (244) الفاتح: أبيض صريح + حد 1px — الخيار أ
-        color: dark ? const Color(0xFF1C1C1E) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: dark ? null : Border.all(color: kCardLine, width: 1),
+        // (319) نفس سطح الكارت المركزي: بياخد «لون الكارت» من الثيم لو متحدد
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(cardRadiusOf(p)), // (321)
       ),
       child: Column(
         children: [
@@ -40,10 +41,35 @@ class IosGroup extends StatelessWidget {
                   height: 1,
                   thickness: .5,
                   indent: dividerIndent,
-                  color: dark ? p.line : kSepLine),
+                  // (336) نفس فاصل الموك: rgba(60,60,67,0.13)
+                  // (336) فاصل الموك: rgba(60,60,67,.13) في الفاتح و
+                  // rgba(84,84,88,.45) في الغامق — مش خط أبيض شفاف.
+                  color: dark ? const Color(0x73545458) : const Color(0x213C3C43)),
             rows[i],
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// (299) عنوان مجموعة في قائمة iOS: سطر صغير رمادي فوق الكارت.
+/// مش IosSubHeader — ده عنوان شاشة كامل وفيه سهم رجوع.
+class IosGroupHeader extends StatelessWidget {
+  final String title;
+  const IosGroupHeader({super.key, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 17, end: 14, top: 20, bottom: 12),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w500, color: p.mut)),
       ),
     );
   }
@@ -80,20 +106,20 @@ class IosRow extends StatelessWidget {
     return PressHighlight(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 11),
         child: Row(
           children: [
             Container(
-              width: 30,
-              height: 30,
+              width: Sp.x28,
+              height: Sp.x28,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
-              child: Icon(icon, size: 18, color: Colors.white),
+              child: Icon(icon, size: 17, color: Colors.white),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(label,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                  style: TextStyle(fontSize: Fs.body, fontWeight: FontWeight.w500, color: p.text)),
             ),
             if (count != null && countFmt != null) ...[
               ConstrainedBox(
@@ -101,7 +127,7 @@ class IosRow extends StatelessWidget {
                 child: CountUp(
                     value: count!,
                     fmt: countFmt!,
-                    style: TextStyle(fontSize: 16, color: valueColor ?? p.mut)),
+                    style: TextStyle(fontSize: Fs.bodyS, color: valueColor ?? p.mut)),
               ),
               const SizedBox(width: 6),
             ] else if (value.isNotEmpty) ...[
@@ -110,12 +136,12 @@ class IosRow extends StatelessWidget {
                 child: Text(value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16, color: valueColor ?? p.mut)),
+                    style: TextStyle(fontSize: Fs.bodyS, color: valueColor ?? p.mut)),
               ),
               const SizedBox(width: 6),
             ],
             if (trailing != null) ...[const SizedBox(width: 6), trailing!],
-            if (onTap != null) chev(context, size: 18),
+            if (onTap != null) chev(context, size: Sp.x14),
           ],
         ),
       ),
@@ -137,7 +163,7 @@ class IosProfileRow extends StatelessWidget {
     return PressHighlight(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(Sp.x14),
         child: Row(
           children: [
             Container(
@@ -158,7 +184,7 @@ class IosProfileRow extends StatelessWidget {
                   Text(name,
                       style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: p.text)),
                   const SizedBox(height: 2),
-                  Text(sub, style: TextStyle(fontSize: 14, color: p.mut)),
+                  Text(sub, style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
                 ],
               ),
             ),
@@ -171,9 +197,25 @@ class IosProfileRow extends StatelessWidget {
 }
 
 /// لون سطح الكارت على طريقة iOS حسب الثيم: أبيض في الفاتح، وأبيض شفاف في الداكن
-Color iosSurfaceOf(Pal p) => p.text.computeLuminance() > 0.5
-    ? const Color(0xFF1C1C1E)
-    : Colors.white; // (244) الخيار أ: أبيض صريح
+Color iosSurfaceOf(Pal p) {
+  final dark = p.text.computeLuminance() > 0.5;
+  final base = dark ? const Color(0xFF1C1C1E) : Colors.white; // (244) الخيار أ
+  final t = p.card;
+  if (t == null) return base;
+  // (319) في الفاتح اللون زي ما هو. في الداكن صبغة ١٦٪ فوق سطح الكارت الغامق:
+  // لون فاتح صريح على أسود كان هيبقى كارت أبيض في نص شاشة سودة، والصبغة
+  // بتخلي اللون يبان من غير ما نكسر التباين.
+  return dark ? Color.alphaBlend(t.withValues(alpha: .16), base) : t;
+}
+
+/// (321) نصف قطر حافة الكارت: قيمة «الحواف» من التخصيص لو متحددة، وإلا
+/// الحافة القياسية Rd.l — يعني من غير ما المستخدم يلمس السلايدر الشكل ما
+/// بيتغيّرش.
+double cardRadiusOf(Pal p) => p.corner ?? Rd.l;
+
+/// (321) نفس الحواف للكروت الكبيرة (اللي حافتها الأصلية Rd.xl): بتفضل 16 في
+/// الافتراضي، وبتتحرك مع السلايدر بفرق +2 عشان تفضل أكبر من الكارت العادي.
+double cardRadiusLgOf(Pal p) => p.corner == null ? Rd.xl : (p.corner! + 2).clamp(0, 32);
 
 /// كارت iOS مستدير بدون زجاج (بديل GlassCard)
 class IosCard extends StatelessWidget {
@@ -187,11 +229,11 @@ class IosCard extends StatelessWidget {
     final p = AppScope.of(context).pal;
     final box = Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: padding ?? const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: Sp.x14),
+      padding: padding ?? const EdgeInsets.all(Sp.x14),
       decoration: BoxDecoration(
         color: iosSurfaceOf(p),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(cardRadiusOf(p)), // (321)
         // (244) نفس حد IosGroup — كل كارت في الفاتح له حد 1px
         border: p.text.computeLuminance() > 0.5
             ? null
@@ -256,6 +298,11 @@ class LargeTitlePage extends StatefulWidget {
   /// (255) نفس العنصر في نسخته الصغيرة جوه شريط الناف بار — بيظهر بالتدريج
   /// مع طي العنوان، فالحبة بتبان وهي بتطلع من تحت العنوان للشريط.
   final Widget? collapsedLeading;
+
+  /// (333) شريط العنوان الواحد: العنوان وتحته الفترة على اليمين، وعناصر
+  /// [trailing] على نفس السطر على الشمال ومتمركزة على العنوان — زي ماكيت
+  /// التقارير. الافتراضي false فالسجل وباقي الشاشات زي ما هي.
+  final bool trailingInTitle;
   final Widget body;
   const LargeTitlePage(
       {super.key,
@@ -264,6 +311,7 @@ class LargeTitlePage extends StatefulWidget {
       this.leading,
       this.underTitle,
       this.collapsedLeading,
+      this.trailingInTitle = false,
       required this.body});
 
   @override
@@ -289,7 +337,14 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
       onNotification: _onScroll,
       child: Column(
         children: [
-          SizedBox(
+          // (333) شريط الناف بار بياخد ارتفاعه بس لما العنوان يطوي — والشاشات
+          // اللي بتحط الكبسولات على سطر العنوان (trailingInTitle) بتوفر الـ44
+          // pt دي وهي مفتوحة، زي الماكيت.
+          ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: widget.trailingInTitle ? _f : 1,
+              child: SizedBox(
             height: 44,
             child: Stack(
               children: [
@@ -302,7 +357,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                     child: Center(
                       child: Text(widget.title,
                           style: TextStyle(
-                              fontSize: 17,
+                              fontSize: Fs.title,
                               fontWeight: FontWeight.w600,
                               color: p.text)),
                     ),
@@ -327,7 +382,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                       ),
                     ),
                   ),
-                if (widget.trailing.isNotEmpty)
+                if (widget.trailing.isNotEmpty && !widget.trailingInTitle)
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: Padding(
@@ -340,6 +395,8 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
               ],
             ),
           ),
+          ),
+          ),
           ClipRect(
             child: Align(
               alignment: Alignment.topCenter,
@@ -347,25 +404,52 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
               child: Opacity(
                 opacity: 1 - _f,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: Text(widget.title,
-                            style: TextStyle(
-                                fontSize: 34,
-                                fontWeight: FontWeight.w800,
-                                color: p.text)),
-                      ),
-                      if (widget.underTitle != null) ...[
-                        const SizedBox(height: 6),
-                        widget.underTitle!,
-                      ],
-                    ],
-                  ),
+                  padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x8),
+                  child: widget.trailingInTitle
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(widget.title,
+                                      style: TextStyle(
+                                          fontSize: 34,
+                                          fontWeight: FontWeight.w800,
+                                          color: p.text)),
+                                  if (widget.underTitle != null) ...[
+                                    const SizedBox(height: 6),
+                                    widget.underTitle!,
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (widget.trailing.isNotEmpty)
+                              Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: widget.trailing),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: double.infinity,
+                              child: Text(widget.title,
+                                  style: TextStyle(
+                                      fontSize: 34,
+                                      fontWeight: FontWeight.w800,
+                                      color: p.text)),
+                            ),
+                            if (widget.underTitle != null) ...[
+                              const SizedBox(height: 6),
+                              widget.underTitle!,
+                            ],
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -413,7 +497,7 @@ class _PressHighlightState extends State<PressHighlight> {
               widget.onTap!();
             },
       child: AnimatedContainer(
-        duration: noAnim ? Duration.zero : const Duration(milliseconds: 120),
+        duration: noAnim ? Duration.zero : const Duration(milliseconds: 140),
         color: _down ? p.text.withValues(alpha: .08) : Colors.transparent,
         child: widget.child,
       ),
@@ -653,7 +737,7 @@ Future<T?> showGlassActionSheet<T>(
           height: 57,
           child: Center(
             child: Text(label,
-                style: TextStyle(fontSize: 20, fontWeight: w, color: color)),
+                style: TextStyle(fontSize: Fs.titleL, fontWeight: w, color: color)),
           ),
         ),
       );
@@ -671,7 +755,7 @@ Future<T?> showGlassActionSheet<T>(
           child: Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              padding: const EdgeInsets.fromLTRB(Sp.x8, 0, Sp.x8, Sp.x8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -683,11 +767,11 @@ Future<T?> showGlassActionSheet<T>(
                       children: [
                         if (title != null)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 15, 18, 13),
+                            padding: const EdgeInsets.fromLTRB(Sp.x18, 15, Sp.x18, 13),
                             child: Text(title,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: Fs.sub,
                                     fontWeight: FontWeight.w600,
                                     color: p.mut)),
                           ),
@@ -749,7 +833,13 @@ Future<T?> showGlassActionSheet<T>(
 class GlassSheetSurface extends StatelessWidget {
   final Widget child;
   final double radius;
-  const GlassSheetSurface({super.key, this.radius = 28, required this.child});
+
+  /// (327) الخلفية المجمّعة: الشيت بيبقى #F2F2F7 (أو أسود في الداكن) والكروت
+  /// اللي جواه بيفضلوا أبيض، فالحواف المدوّرة بتبان. من غيرها السطح أبيض
+  /// زي الكارت بالظبط ومفيش أي حد فاصل بينهم.
+  final bool grouped;
+  const GlassSheetSurface(
+      {super.key, this.radius = 28, this.grouped = false, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -757,12 +847,15 @@ class GlassSheetSurface extends StatelessWidget {
     final dark = p.brightness == Brightness.dark;
     final radius = BorderRadius.vertical(top: Radius.circular(this.radius));
     final glass = kGlassSheets && glassUiOn(context);
+    // لون الخلفية المجمّعة زي iOS بالحرف: F2F2F7 في الفاتح وأسود في الداكن.
+    final groupedCol =
+        dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
     if (!glass) {
       // (184) سطح مصمت زي ما كان بالحرف: panel في الثيمات الزجاجية شبه شفاف
       // فكان التعتيم بيبان من تحته ويخلي الشيت رمادي.
       return Container(
         decoration: BoxDecoration(
-          color: p.panel.withValues(alpha: 1),
+          color: grouped ? groupedCol : p.panel.withValues(alpha: 1),
           borderRadius: radius,
         ),
         child: child,
@@ -771,9 +864,11 @@ class GlassSheetSurface extends StatelessWidget {
     final amt = blurScale;
     final sigma = 12 * amt;
     final a = amt <= 0 ? .94 : (dark ? .70 : .72);
-    final tint = dark
-        ? const Color(0xFF1C1C1E).withValues(alpha: a)
-        : const Color(0xFFFFFFFF).withValues(alpha: a);
+    final tint = grouped
+        ? groupedCol.withValues(alpha: a)
+        : (dark
+            ? const Color(0xFF1C1C1E).withValues(alpha: a)
+            : const Color(0xFFFFFFFF).withValues(alpha: a));
     final hi = dark ? const Color(0x26FFFFFF) : const Color(0xB3FFFFFF);
     final box = DecoratedBox(
       decoration: BoxDecoration(
@@ -846,10 +941,10 @@ Future<T?> showGlassAlert<T>(
                   children: [
                     if (title != null)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 19, 16, 0),
+                        padding: const EdgeInsets.fromLTRB(Sp.x16, 19, Sp.x16, 0),
                         child: DefaultTextStyle.merge(
                           style: TextStyle(
-                              fontSize: 17,
+                              fontSize: Fs.title,
                               fontWeight: FontWeight.w600,
                               color: p.text),
                           child: title,
@@ -865,7 +960,7 @@ Future<T?> showGlassAlert<T>(
                           padding: EdgeInsets.fromLTRB(
                               16, title != null ? 4 : 19, 16, 19),
                           child: DefaultTextStyle.merge(
-                            style: TextStyle(fontSize: 13, color: p.text),
+                            style: TextStyle(fontSize: Fs.sub, color: p.text),
                             child: content,
                           ),
                         ),
@@ -889,7 +984,7 @@ Future<T?> showGlassAlert<T>(
                               child: Text(act.label,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontSize: 17,
+                                    fontSize: Fs.title,
                                     fontWeight: act.bold
                                         ? FontWeight.w600
                                         : FontWeight.w400,
@@ -960,10 +1055,10 @@ class IosSwitch extends StatelessWidget {
               curve: Curves.easeOutCubic,
               width: 51,
               height: 31,
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(Sp.x2),
               decoration: BoxDecoration(
                 color: value ? const Color(0xFF34C759) : const Color(0x33787880),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(Rd.xl),
               ),
               child: AnimatedAlign(
                 duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
@@ -1135,16 +1230,17 @@ class IosSubHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: Sp.x14),
       child: Row(
         children: [
-          RoundBtn(onTap: () => Navigator.of(context).pop(), child: chev(context, color: p.text)),
+          const IosBackButton(),
           Expanded(
             child: Center(
               child: Text(title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                  // (323) ١٧ زي iOS بدل ٢٠ — الوزن واللون زي ما هما
+                  style: TextStyle(fontSize: Fs.navTitle, fontWeight: FontWeight.w800, color: p.text)),
             ),
           ),
           trailing ?? const SizedBox(width: 44),
@@ -1154,42 +1250,48 @@ class IosSubHeader extends StatelessWidget {
   }
 }
 
-/// زر رجوع iOS بسيط (سهم أزرق بدون دايرة) لـ LargeTitlePage.leading
+/// زر رجوع iOS: سهم لوحده بلون الأكسنت، بدون دايرة ولا خلفية.
+///
+/// (314) الشكل الوحيد للرجوع في التطبيق كله: 44×44 مساحة دوس على الأقل،
+/// والسهم 22 جوّه في النص. `onTap` بيتحط لما الرجوع مش `pop` (زي صفحة فرعية
+/// جوه نفس الشاشة).
 class IosBackButton extends StatelessWidget {
-  const IosBackButton({super.key});
+  final VoidCallback? onTap;
+  const IosBackButton({super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.of(context).pop(),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: BackChevron(color: a.acc[0]),
+      onTap: onTap ?? () => Navigator.of(context).pop(),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Center(child: BackChevron(color: a.acc[0])),
       ),
     );
   }
 }
 
-/// سهم الرجوع على طريقة iOS، بيتقلب تلقائياً في العربي
+/// سهم الرجوع على طريقة iOS، بيتقلب تلقائياً في العربي.
+///
+/// (320) القاعدة هنا هي نفس قاعدة `chevIconOf` في kit.dart، بس بالجليف الأثقل
+/// بتاع iOS: `CupertinoIcons.back` أصلاً `matchTextDirection` فبيتقلب لوحده مع
+/// اتجاه القراءة (شمال في الإنجليزي، يمين في العربي). اللفة اليدوية اللي كانت
+/// هنا كانت بتلغي التقلب التلقائي، فالسهم كان بيشاور شمال في الاتجاهين.
 class BackChevron extends StatelessWidget {
   final Color color;
   const BackChevron({super.key, required this.color});
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     // (290) سهم الرجوع كان بيتقرا «زرار» من غير اسم.
     final tr = context.dependOnInheritedWidgetOfExactType<AppScope>()?.tr;
     final lbl = tr?.t('a11y_back');
     return Semantics(
       button: true,
       label: (lbl == null || lbl == 'a11y_back') ? 'Back' : lbl,
-      child: Transform.flip(
-        flipX: rtl,
-        child: Icon(CupertinoIcons.back, color: color, size: 22),
-      ),
+      child: Icon(CupertinoIcons.back, color: color, size: 22),
     );
   }
 }
@@ -1213,7 +1315,7 @@ class IosSegment<T> extends StatelessWidget {
     final i = items.indexWhere((e) => e.$1 == value).clamp(0, n - 1);
     final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(Sp.x3),
       decoration: BoxDecoration(
         // (243) زي المعتمد ٢٧: مسار غامق أغمق من الكارت في الداكن بحد رفيع،
         // ومسار #E9E9EB في الفاتح — عشان يبان على الكارت الأبيض.
@@ -1263,8 +1365,14 @@ class IosSegment<T> extends StatelessWidget {
                           duration: dur,
                           curve: Curves.easeOutCubic,
                           textAlign: TextAlign.center,
+                          // (329) الستايل ده بيستبدل الموروث بالكامل، وكان
+                          // بيقفل عيلة الخط — فالشرائح كانت بتطلع بخط النظام
+                          // مش خط التطبيق (وفي الهارنس مربعات).
                           style: TextStyle(
-                            fontSize: 14,
+                            fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                            fontFamilyFallback:
+                                DefaultTextStyle.of(context).style.fontFamilyFallback,
+                            fontSize: Fs.bodyS,
                             fontWeight: it.$1 == value
                                 ? FontWeight.w700
                                 : FontWeight.w500,

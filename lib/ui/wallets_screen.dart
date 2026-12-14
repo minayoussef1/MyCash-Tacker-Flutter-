@@ -12,6 +12,8 @@ import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'cat_picker.dart';
+import 'field_dec.dart';
+import 'ios_select.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'flight.dart';
@@ -24,33 +26,23 @@ import 'ios_feedback.dart';
 void _toast(BuildContext c, String m) =>
     toast(c, m);
 
-InputDecoration _dec(AppScope a, String label) => InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: a.pal.mut),
-      filled: true,
-      fillColor: a.pal.inp,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Rd.l),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Rd.l),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-    );
+InputDecoration _dec(AppScope a, String label) => fieldDec(a, label);
 
-Widget _primaryBtn(AppScope a, String label, VoidCallback f) => GestureDetector(
+/// (302) الزرار بيقبل `null` عشان يتقفل لما العملية مستحيلة (محفظة واحدة).
+Widget _primaryBtn(AppScope a, String label, VoidCallback? f) => GestureDetector(
       onTap: f,
       child: Container(
         height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: a.acc[0],
+          color: f == null ? a.pal.inp : a.acc[0],
           borderRadius: BorderRadius.circular(Rd.l),
         ),
         child: Text(label,
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w800, fontSize: Fs.bodyL)),
+            style: TextStyle(
+                color: f == null ? a.pal.mut : Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: Fs.bodyL)),
       ),
     );
 
@@ -205,7 +197,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               Container(
                 width: Sp.x6,
                 height: Sp.x6,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
+                margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: i == on ? a.pal.text : a.pal.mut.withValues(alpha: .4),
@@ -248,18 +240,23 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, Sp.x30),
             children: [
               Row(
                 children: [
-                  IconButton(
+                  // (322) CupertinoButton بدل IconButton
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 44),
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: BackChevron(color: AppScope.of(context).acc[0]),
+                    child: BackChevron(color: AppScope.of(context).acc[0]),
                   ),
                   Expanded(
                     child: Text(t('wal_title'),
+                        // (323) ٣٤ زي iOS — الرصيد الكبير تحت لسه على huge
                         style: TextStyle(
-                            fontSize: Fs.huge,
+                            fontSize: Fs.largeTitle,
                             fontWeight: FontWeight.w800,
                             color: p.text)),
                   ),
@@ -279,7 +276,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     // (271) أرصدة العملات التانية بعملاتها — مش متجمّعة على الجنيه
                     if (foreign.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 2),
+                        padding: const EdgeInsets.only(top: Sp.x2),
                         child: Text(
                             foreign.entries
                                 .map((e) => '${fmtNum(e.value)} ${e.key}')
@@ -310,7 +307,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               if (d.wallets.isEmpty)
                 // (276) نفس مكوّن الحالة الفاضية الموحّد
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  padding: const EdgeInsets.symmetric(vertical: Sp.x18),
                   child: EmptyState(
                     a: a,
                     icon: CupertinoIcons.creditcard,
@@ -326,14 +323,26 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 ],
                 if (d.wallets.length > 1)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: Sp.x8),
                     child: Text(t('wal_stack_hint'),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: Fs.small, color: p.mut)),
                   ),
               ],
-              const SizedBox(height: Sp.x18),
-              _primaryBtn(a, t('wal_transfer'), _transfer),
+              // (302) التحويل محتاج محفظتين: صفر محافظ = الزرار مش موجود،
+              // محفظة واحدة = الزرار مقفول وتحته سطر بيقول إيه الناقص.
+              if (d.wallets.isNotEmpty) ...[
+                const SizedBox(height: Sp.x18),
+                _primaryBtn(a, t('wal_transfer'),
+                    d.wallets.length > 1 ? _transfer : null),
+                if (d.wallets.length == 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Sp.x8),
+                    child: Text(t('wal_transfer_need2'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                  ),
+              ],
               const SizedBox(height: Sp.x18),
               Text(t('wal_mine'),
                   style: TextStyle(
@@ -344,7 +353,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 child: Container(
                   height: 48,
                   alignment: Alignment.center,
-                  margin: const EdgeInsets.only(bottom: 10),
+                  margin: const EdgeInsets.only(bottom: Sp.x10),
                   decoration: BoxDecoration(
                     color: p.inp,
                     borderRadius: BorderRadius.circular(Rd.l),
@@ -366,12 +375,12 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     }
                   },
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
+                    margin: const EdgeInsets.only(bottom: Sp.x8),
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
                     decoration: BoxDecoration(
                       color: iosSurfaceOf(p),
-                      borderRadius: BorderRadius.circular(Rd.xl),
+                      borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
                       border: Border.all(color: p.line),
                     ),
                     child: Row(
@@ -395,8 +404,10 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                               Text(accLabel(w),
                                   style: TextStyle(
                                       fontWeight: FontWeight.w700, color: p.text)),
-                              Text(accKindName(accKind(w), t),
-                                  style: TextStyle(fontSize: Fs.cap, color: p.mut)),
+                              // (311) P3-13: النوع بيظهر بس لو مش «محفظة» الافتراضي
+                              if (accKind(w) != 'wallet')
+                                Text(accKindName(accKind(w), t),
+                                    style: TextStyle(fontSize: Fs.cap, color: p.mut)),
                             ],
                           ),
                         ),
@@ -444,22 +455,15 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
   }
 
   Widget _drop(AppScope a, String label, String v, ValueChanged<String> f) =>
-      InputDecorator(
+      IosSelectField<String>(
         decoration: _dec(a, label),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: v,
-            isDense: true,
-            isExpanded: true,
-            dropdownColor: a.pal.panel,
-            style: TextStyle(color: a.pal.text, fontSize: Fs.body),
-            items: [
-              for (final w in widget.wallets)
-                DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
-            ],
-            onChanged: (x) => f(x ?? v),
-          ),
-        ),
+        title: label,
+        items: [
+          for (final w in widget.wallets)
+            IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
+        ],
+        current: v,
+        onChanged: f,
       );
 
   void _save() {
@@ -506,7 +510,7 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
         const SizedBox(height: Sp.x10),
         _drop(a, t('to'), _to, (v) => setState(() => _to = v)),
         const SizedBox(height: Sp.x10),
-        TextField(
+        IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(
@@ -551,7 +555,7 @@ class _StripFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = accFace(w, idx);
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x8),
       alignment: Alignment.bottomCenter,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Rd.xxl),
@@ -712,7 +716,7 @@ class _FxSheetState extends ConsumerState<FxSheet> {
       ..sort();
     return GlassSheetSurface(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+        padding: const EdgeInsets.fromLTRB(Sp.x18, Sp.x10, Sp.x18, Sp.x24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -733,7 +737,7 @@ class _FxSheetState extends ConsumerState<FxSheet> {
             const SizedBox(height: Sp.x6),
             if (d.wallets.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: Sp.x12),
                 child: Text(t('fx_none'),
                     style: TextStyle(color: p.mut, fontSize: Fs.sub)),
               ),
@@ -763,13 +767,13 @@ class _FxSheetState extends ConsumerState<FxSheet> {
             const SizedBox(height: Sp.x16),
             if (used.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: Sp.x6),
                 child: Text(t('fx_none'),
                     style: TextStyle(color: p.mut, fontSize: Fs.sub)),
               ),
             for (final c in used) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: Sp.x6),
                 child: Row(children: [
                   Expanded(
                     child: Text(t('fx_rate')
@@ -779,7 +783,7 @@ class _FxSheetState extends ConsumerState<FxSheet> {
                   ),
                   SizedBox(
                     width: 110,
-                    child: TextField(
+                    child: IosField(
                       controller: _ctl(c),
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),

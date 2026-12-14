@@ -6,6 +6,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import 'ios_list.dart';
+import '../core/theme/tokens.dart';
 
 /// ستاك على طريقة إشعارات iOS: أول صف ظاهر ككارت، والباقي مزحوم وراه وبيبان
 /// منه شرايط رفيعة تحت، وآخر شريط بيقول كام واحد كمان.
@@ -124,13 +125,13 @@ class _StackGroupState extends State<StackGroup> {
                       ? Align(
                           alignment: Alignment.bottomCenter,
                           child: Padding(
-                            padding: EdgeInsets.only(bottom: low ? 4 : 6),
+                            padding: EdgeInsets.only(bottom: low ? Sp.x4 : Sp.x6),
                             child: Text(
                               widget.moreLabel!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: Fs.small,
                                 fontWeight: FontWeight.w600,
                                 color: p.mut,
                               ),
@@ -193,7 +194,7 @@ class _StackGroupState extends State<StackGroup> {
 
   /// كارت الصف الأمامي (نفس سطح IosGroup)
   Widget _card(Color surface, bool dark, bool low, Widget child, {required double bottomGap}) {
-    const r = BorderRadius.all(Radius.circular(14));
+    const r = BorderRadius.all(Radius.circular(Rd.l));
     return Padding(
       padding: EdgeInsets.only(bottom: bottomGap),
       child: DecoratedBox(

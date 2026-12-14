@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/display_prefs.dart';
+import '../core/theme/tokens.dart';
 
 /// زرار الحفظ (٢٤٩): بيصغر تحت الصباع بظل أضيق، وبعد الحفظ بيتحوّل دوايرة
 /// والعلامة بتترسم خط واحد. مع reduce motion بيظهر العلامة على طول.
@@ -127,7 +128,7 @@ class _SaveMorphButtonState extends State<SaveMorphButton>
                                 style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 16),
+                                    fontSize: Fs.bodyL),
                               ),
                             ),
                           ),

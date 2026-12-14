@@ -80,4 +80,13 @@ class Fs {
 
   /// عنوان الشاشة
   static const double huge = 30;
+
+  /// (323) عنوان شريط التنقل — iOS بيستخدم ١٧ (semibold).
+  /// توكن لوحده مش تعديل على titleL: titleL بيتستعمل كمان لأرقام وإيموجي
+  /// في الصفوف، ولو اتغيّر دول كانوا هيتحركوا معاه.
+  static const double navTitle = 17;
+
+  /// (323) العنوان الكبير (large title) — iOS بيستخدم ٣٤.
+  /// برضه لوحده: huge بيتستعمل في رقم الرصيد الكبير وفي إيموجي.
+  static const double largeTitle = 34;
 }

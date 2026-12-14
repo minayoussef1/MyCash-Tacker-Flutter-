@@ -117,6 +117,12 @@ String arPlural(num n, String one, String two, String few, String many) {
   return many;
 }
 
+/// (332) كلمة «عملية» بصيغة العدد الصح: 1 عملية، 2 عمليتان، 3-10 عمليات،
+/// 11+ عملية. الإنجليزي: operation / operations.
+String opsWord(bool isAr, num n) => isAr
+    ? arPlural(n, 'عملية', 'عمليتان', 'عمليات', 'عملية')
+    : (n.abs() == 1 ? 'operation' : 'operations');
+
 /// (286) كلمة معدودة: «٤ عمليات» / «١١ عملية». الرقم بره d2a.
 String arCount(num n, String one, String two, String few, String many) =>
     '${d2a(n)} ${arPlural(n, one, two, few, many)}';

@@ -1,3 +1,5 @@
+import 'field_dec.dart';
+import 'ios_select.dart';
 import 'ios_list.dart';
 import '../core/theme/tokens.dart';
 import 'wheel_pickers.dart';
@@ -24,21 +26,7 @@ import 'ios_feedback.dart';
 void _toast(BuildContext c, String m) =>
     toast(c, m);
 
-InputDecoration _dec(AppScope a, String label) => InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: a.pal.mut),
-      filled: true,
-      fillColor: a.pal.inp,
-      isDense: true,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Rd.l),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Rd.l),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-    );
+InputDecoration _dec(AppScope a, String label) => fieldDec(a, label, dense: true);
 
 Widget _btn(AppScope a, String label, VoidCallback f,
         {bool primary = true, Color? color, Color? fg}) =>
@@ -69,11 +57,11 @@ Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: Sp.x8),
+        padding: const EdgeInsets.all(Sp.x12),
         decoration: BoxDecoration(
           color: iosSurfaceOf(a.pal),
-          borderRadius: BorderRadius.circular(Rd.xl),
+          borderRadius: BorderRadius.circular(cardRadiusLgOf(a.pal)),
         ),
         child: child,
       ),
@@ -96,29 +84,23 @@ Future<bool> _confirm(BuildContext context, String q) async {
 String _dateStr(DateTime d) => isoOf(d.year, d.month, d.day);
 
 Widget _walletDrop(AppScope a, List<Wallet> ws, String? v, ValueChanged<String> f, String label) =>
-    InputDecorator(
+    IosSelectField<String>(
       decoration: _dec(a, label),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: v,
-          isDense: true,
-          isExpanded: true,
-          dropdownColor: a.pal.panel,
-          style: TextStyle(color: a.pal.text, fontSize: Fs.body),
-          items: [
-            for (final w in ws)
-              DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
-          ],
-          onChanged: (x) => f(x ?? v ?? ws.first.id),
-        ),
-      ),
+      title: label,
+      items: [
+        for (final w in ws) IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
+      ],
+      current: ws.any((w) => w.id == v) ? v : (ws.isEmpty ? null : ws.first.id),
+      onChanged: f,
     );
 
 // =====================================================================
 // كارت المصاريف الثابتة (أول شاشة الخطة)
 // =====================================================================
 class FixedCard extends ConsumerWidget {
-  const FixedCard({super.key});
+  // (311) P3-09: الشاشة اللي بتحط عنوان مجموعة مش محتاجة العنوان جوه الكارت كمان
+  final bool showTitle;
+  const FixedCard({super.key, this.showTitle = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -129,12 +111,13 @@ class FixedCard extends ConsumerWidget {
     final s = fixedSummary(d);
     final cur = d.settings.cur;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: Sp.x14),
       child: IosCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t('fixed_title'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+            if (showTitle)
+              Text(t('fixed_title'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
             const SizedBox(height: 8),
             if (s.items.isEmpty)
               // (276) الحالة الفاضية بنفس مكوّن التطبيق
@@ -159,7 +142,7 @@ class FixedCard extends ConsumerWidget {
               const SizedBox(height: 8),
               for (final x in s.items.take(6))
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(vertical: Sp.x3),
                   child: Row(
                     children: [
                       Text(x.icon),
@@ -168,7 +151,8 @@ class FixedCard extends ConsumerWidget {
                         child: Text(x.name,
                             style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                       ),
-                      Text(fmtNum(x.amt.round()),
+                      // (311) P3-01: العملة على كل بند زي الإجمالي
+                      Text('${fmtNum(x.amt.round())} $cur'.trim(),
                           style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
                     ],
                   ),
@@ -226,7 +210,7 @@ class SubsPage extends ConsumerWidget {
       children: [
         if (subs.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(Sp.x20),
             child: Text(t('sub_none'), style: TextStyle(color: p.mut)),
           )
         else ...[
@@ -284,7 +268,7 @@ class SubsPage extends ConsumerWidget {
                       _toast(context, w ?? t('paid_toast'));
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x8),
                       decoration: BoxDecoration(
                         color: p.inp,
                         borderRadius: BorderRadius.circular(Rd.m),
@@ -365,13 +349,13 @@ class _SubFormState extends ConsumerState<SubForm> {
       children: [
         _title(a, widget.sub == null ? t('sub_add') : t('sub_edit')),
         const SizedBox(height: 12),
-        TextField(
+        IosField(
           controller: _name,
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('sub_name')),
         ),
         const SizedBox(height: 10),
-        TextField(
+        IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
@@ -444,7 +428,7 @@ class SubsAlert extends ConsumerWidget {
         children: [
           for (final o in due.take(2))
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x4),
               child: Row(
                 children: [
                   Container(
@@ -516,7 +500,7 @@ Widget _wdChips(AppScope a, List<int> sel, void Function(int) onTap) => Wrap(
           GestureDetector(
             onTap: () => onTap(wd),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
               decoration: BoxDecoration(
                 color: sel.contains(wd)
                     ? a.acc[0].withValues(alpha: .16)
@@ -549,7 +533,7 @@ class RecPage extends ConsumerWidget {
       children: [
         if (recs.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(Sp.x20),
             child: Text(t('rec_none'), style: TextStyle(color: p.mut)),
           ),
         for (final r in recs)
@@ -667,7 +651,7 @@ class _RecAddState extends ConsumerState<_RecAdd> {
           items: [('m', t('rec_mode_month')), ('w', t('rec_mode_days'))],
         ),
         const SizedBox(height: 12),
-        TextField(
+        IosField(
           controller: _name,
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('note')),
@@ -676,7 +660,7 @@ class _RecAddState extends ConsumerState<_RecAdd> {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: IosField(
                 controller: _amt,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
@@ -686,7 +670,7 @@ class _RecAddState extends ConsumerState<_RecAdd> {
             if (!_week) ...[
               const SizedBox(width: 10),
               Expanded(
-                child: TextField(
+                child: IosField(
                   controller: _day,
                   keyboardType: TextInputType.number,
                   style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
@@ -788,7 +772,7 @@ class _RecEditState extends ConsumerState<_RecEdit> {
                 style: TextStyle(color: p.mut)),
           ),
           const SizedBox(height: 12),
-          TextField(
+          IosField(
             controller: _amt,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
@@ -827,14 +811,14 @@ class _RecEditState extends ConsumerState<_RecEdit> {
         const SizedBox(height: 4),
         Center(child: Text(t('rec_edit'), style: TextStyle(color: p.mut))),
         const SizedBox(height: 12),
-        TextField(
+        IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
           decoration: _dec(a, t('amount')),
         ),
         const SizedBox(height: 10),
-        TextField(
+        IosField(
           controller: _day,
           keyboardType: TextInputType.number,
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
@@ -876,7 +860,7 @@ class GamPage extends ConsumerWidget {
     final curYm = ymOf(now);
 
     Widget line(String l, String v, {Color? c}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: Sp.x3),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -890,7 +874,7 @@ class GamPage extends ConsumerWidget {
       children: [
         if (gams.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(Sp.x20),
             child: Text(t('gam_none'), style: TextStyle(color: p.mut)),
           ),
         StackGroup(
@@ -954,7 +938,7 @@ class GamPage extends ConsumerWidget {
                   line(t('gam_remaining'), '${fmtNum(left)} $cur'),
                   if (!started && ms.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(top: Sp.x4),
                       child: Text('${t('gam_starts_in')} ${monthLabel(ms.first, lang)}',
                           style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ),
@@ -1045,7 +1029,7 @@ class _GamFormState extends ConsumerState<_GamForm> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     Widget numField(TextEditingController c, String l) => Expanded(
-          child: TextField(
+          child: IosField(
             controller: c,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
@@ -1057,7 +1041,7 @@ class _GamFormState extends ConsumerState<_GamForm> {
       children: [
         _title(a, t('gam_add')),
         const SizedBox(height: 12),
-        TextField(controller: _name, style: TextStyle(color: p.text), decoration: _dec(a, t('gam_name'))),
+        IosField(controller: _name, style: TextStyle(color: p.text), decoration: _dec(a, t('gam_name'))),
         const SizedBox(height: 10),
         Row(children: [numField(_amt, t('gam_amt')), const SizedBox(width: 10), numField(_n, t('gam_months'))]),
         const SizedBox(height: 10),
@@ -1131,7 +1115,7 @@ class _GamGetState extends ConsumerState<_GamGet> {
         const SizedBox(height: 6),
         Center(child: Text(t('gam_get_hint'), style: TextStyle(color: p.mut, fontSize: Fs.sub))),
         const SizedBox(height: 12),
-        TextField(
+        IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18),

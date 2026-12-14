@@ -19,19 +19,18 @@ import '../core/state/app_state.dart';
 import '../core/storage/attach.dart';
 import '../core/storage/receipt_image.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'debts_screen.dart';
+import 'field_dec.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
-import '../core/i18n/names.dart';
 import 'ios_feedback.dart';
 import 'cat_picker.dart';
-import 'flight.dart';
-import 'save_morph.dart';
 import 'split_sheet.dart';
 import 'row_flash.dart';
+import 'kit.dart';
+import '../core/theme/palette.dart';
 
 /// (211) preType/preCat/preNote/preAmt/preW: تعبئة مسبقة من شيت الإضافة (كرر آخر عملية
 /// والأكتر استخدامًا). openTypes: يفتح اختيار النوع الآخر (تحويل/سلفة/دين) أول ما تتفتح.
@@ -66,12 +65,32 @@ Future<void> openAddScreen(BuildContext c,
           openTypes: openTypes,
           inSheet: true),
       startFull: true,
+      // (327) الشيت بخلفية مجمّعة: السطح F2F2F7 والكروت أبيض.
+      grouped: true,
       canClose: () => !(k.currentState?.dirty ?? false),
       onBlocked: () => k.currentState?.askLeave());
 }
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
+
+/// (325) قرار مينا: أي حاجة بتقرا أندرويد تتشال من شاشة الإضافة.
+/// 1) زرار «حفظ العملية» بالعرض الكامل اللي كان تحت اتشال خلاص، والحفظ رجع
+///    في الهيدر على اليمين في RTL زي ما هو مرسوم في تصميمه. لازم تفضل true:
+///    مفيش زرار تاني في الشاشة بيحفظ.
+const bool kHeaderSave = true;
+/// 2) شكل زرار الهيدر: false = نص أكسنت عادي (اللي iOS بيعمله فعلًا)،
+///    true = كبسولة مليانة زي الرسمة بالحرف. الرجوع للكبسولة سطر واحد.
+const bool kHeaderSavePill = false;
+/// 3) شرائح البنود: لما true بتحط البند، ولما false بتسيب الشكل بس من غير
+///    أي تصرف.
+const bool kChipsPickCategory = true;
+
+/// (328) ألوان شرائح البنود: systemGray6 في الفاتح بكلام #1C1C1E، وفي الداكن
+/// #2C2C2E بكلام أبيض — لازم يبانوا على سطح الكارت (أبيض / #1C1C1E).
+const Color chipLiteBg = Color(0xFFEFEFF4);
+const Color chipLiteFg = Color(0xFF1C1C1E);
+const Color chipDarkBg = Color(0xFF2C2C2E);
 
 /// شاشة الإضافة الكاملة: أنواع، شريط الأيام، فئة، محفظة، تقسيم، قوالب، تسجيل سريع.
 class AddScreen extends ConsumerStatefulWidget {
@@ -110,10 +129,15 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
   /// (258) أيقونة خانة التصنيف: بنقيس مكانها عشان أيقونة المنتقي تطير عليه،
   /// وبنخفيها لحد ما توصل (بدل ما تظهر مرتين في نفس اللحظة).
-  final GlobalKey _catIconKey = GlobalKey();
-  bool _catIconHidden = false;
   String? _w, _w2;
   DateTime _date = _day(DateTime.now());
+
+  /// (324) الصف المفتوح للكتابة دلوقتي: 'amt' | 'note' | 'payee' | 'tags' | 'qk'
+  String? _editRow;
+
+  /// (324) «خيارات إضافية»: الحقول اللي مش في تصميم مينا بتتفتح من هنا
+  /// عشان السلوك القديم يفضل موجود من غير ما الشاشة تطول.
+  bool _more = false;
   DateTime? _due;
   bool _split = false;
   final _amt = TextEditingController();
@@ -166,6 +190,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       if (widget.preTags != null) _tags.text = widget.preTags!;
     }
     if (widget.focusAmount) {
+      // (324) الخانة بقت صف بيتفتح للكتابة: التركيز التلقائي بيفتح الصف
+      _editRow = 'amt';
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _amtFn.requestFocus();
       });
@@ -246,38 +272,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   }
 
   // حقل iOS: سطح مستدير بدون حدود، ونص label فوقه خفيف
-  InputDecoration _dec(AppScope a, String label, {String? hint, String? suffix}) =>
-      InputDecoration(
-        labelText: label,
-        hintText: hint,
-        suffixText: suffix,
-        labelStyle: TextStyle(color: a.pal.mut, fontWeight: FontWeight.w600),
-        hintStyle: TextStyle(color: a.pal.mut, fontSize: Fs.sub),
-        filled: true,
-        fillColor: iosSurfaceOf(a.pal),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Rd.l),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Rd.l),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Rd.l),
-          borderSide: BorderSide(color: a.acc[0], width: 1.5),
-        ),
-      );
-
+  // (310) P2-15: نفس عيلة الأيقونات على حقول الملاحظة/التاجر/الوسوم زي صفوف
+  // الفئة والمحفظة، فالكارت كله على شبكة واحدة.
   // عنوان قسم بخط iOS الصغير الرمادي
-  Widget _secTitle(AppScope a, String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-        child: Text(text,
-            style: TextStyle(
-                fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut, letterSpacing: .2)),
-      );
-
   Future<String?> _askText(String title, String initial) async {
     final a = AppScope.of(context);
     final c = TextEditingController(text: initial);
@@ -286,12 +283,12 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       builder: (ctx) => CupertinoAlertDialog(
         title: Text(title, style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         content: Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(top: Sp.x10),
           child: CupertinoTextField(
             controller: c,
             autofocus: true,
             style: TextStyle(color: a.pal.text),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: 9),
             decoration: BoxDecoration(
               color: a.pal.inp,
               borderRadius: BorderRadius.circular(Rd.xs),
@@ -362,8 +359,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             _setType(ty);
           },
           child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: Sp.x8),
+            padding: const EdgeInsets.all(Sp.x14),
             decoration: BoxDecoration(
               color: p.inp,
               borderRadius: BorderRadius.circular(Rd.l),
@@ -707,7 +704,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   Widget _chips(AppScope a, List<String> items, void Function(String) onTap) {
     final p = a.pal;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: Sp.x2),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -716,7 +713,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             GestureDetector(
               onTap: () => onTap(v),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: 7),
                 decoration: BoxDecoration(
                   color: p.text.withValues(alpha: .07),
                   borderRadius: BorderRadius.circular(20),
@@ -734,51 +731,89 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   }
 
   // ---------- واجهة ----------
-  Widget _row(AppScope a, Widget leading, String label, Widget trailing,
-      {VoidCallback? onTap}) {
-    final p = a.pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            SizedBox(width: 30, child: Center(child: leading)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
-            ),
-            trailing,
-          ],
-        ),
+  /// (324) شرائح +50/+100/+200/+500: بتضيف على المبلغ اللي مكتوب.
+  void _addQuick(int add) {
+    final now = evalExpr(_amt.text) ?? parseAmount(_amt.text) ?? 0;
+    final v = now + add;
+    setState(() {
+      _amt.text = v == v.truncate() ? '${v.toInt()}' : '$v';
+      _amt.selection = TextSelection.collapsed(offset: _amt.text.length);
+    });
+  }
+
+  /// (324) الحفظ من الهيدر: نفس مسار _commit + نفس التوست والقفل.
+  Future<void> _saveNow() async {
+    final a = AppScope.of(context);
+    final ok = await _commit();
+    if (!ok || !mounted) return;
+    final warn = _lastWarn;
+    lastSavedTx.value = _lastId;
+    Navigator.of(context).pop();
+    toast(context, warn ?? a.tr.t('saved'));
+  }
+
+  /// (324) منتقي البند — نفس الشيت اللي كان جوّه الصف بالحرف.
+  void _pickCategory() {
+    showAppSheet(
+      context,
+      CatPickerSheet(
+        current: _cat,
+        income: _type == 'income',
+        onPick: (v) {
+          Navigator.pop(context);
+          setState(() => _cat = v);
+        },
       ),
     );
   }
 
-  Widget _drop(AppScope a, String label, List<Wallet> ws, String? v,
-          ValueChanged<String> f) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: InputDecorator(
-          decoration: _dec(a, label),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: v,
-              isDense: true,
-              isExpanded: true,
-              dropdownColor: a.pal.panel,
-              style: TextStyle(color: a.pal.text, fontSize: Fs.body),
-              items: [
-                for (final w in ws)
-                  DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
-              ],
-              onChanged: (x) => f(x ?? v ?? ws.first.id),
-            ),
-          ),
-        ),
-      );
+  /// (324) منتقي المحفظة — نفس الشيت، وللتحويل «من/إلى».
+  void _pickWallet(List<Wallet> ws, bool first) {
+    showAppSheet(
+      context,
+      WalletPickerSheet(
+        wallets: ws,
+        current: first ? _w : _w2,
+        onPick: (v) {
+          Navigator.pop(context);
+          setState(() {
+            if (first) {
+              _w = v;
+            } else {
+              _w2 = v;
+            }
+          });
+        },
+      ),
+    );
+  }
+
+  String _walletName(List<Wallet> ws, String? id) {
+    final hits = ws.where((w) => w.id == id);
+    if (hits.isEmpty) {
+      return ws.isEmpty ? '—' : '${ws.first.ico} ${walletLabel(ws.first.name)}';
+    }
+    return '${hits.first.ico} ${walletLabel(hits.first.name)}';
+  }
+
+  /// (324) شيت بنود التقسيم.
+  void _openSplit() {
+    showAppSheet(
+      context,
+      SplitSheet(
+        initial: _parts,
+        total: _amountNow(),
+        income: _type == 'income',
+        onDone: (v) => setState(() {
+          _parts = v;
+          if (v.isNotEmpty) {
+            final sum = v.fold<num>(0, (x, e) => x + e.amt);
+            _amt.text = sum == sum.truncate() ? '${sum.toInt()}' : '$sum';
+          }
+        }),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -814,21 +849,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     }
     final tagHistSorted = tagHist.keys.toList()
       ..sort((b, c) => (tagHist[c] ?? 0).compareTo(tagHist[b] ?? 0));
-    // (271) أكتر بند اتسجل لنفس التاجر: اقتراح بس، مش بيتطبق لوحده
-    final payeeNow = _payee.text.trim();
-    String? payeeCat;
-    if (payeeNow.isNotEmpty) {
-      final cnt = <String, int>{};
-      for (final x in d.tx) {
-        if (x.type != _type || x.payee != payeeNow || x.cat.isEmpty) continue;
-        cnt[x.cat] = (cnt[x.cat] ?? 0) + 1;
-      }
-      if (cnt.isNotEmpty) {
-        final keys = cnt.keys.toList()
-          ..sort((b, c) => cnt[c]!.compareTo(cnt[b]!));
-        if (keys.first != _cat) payeeCat = keys.first;
-      }
-    }
     final wCur = walletCurOf(d, _w);
     final wRate = wCur.isEmpty ? 1 : (ratesOf(d)[wCur] ?? 0);
     final curTags = _tags.text
@@ -838,623 +858,725 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         .toSet();
     final tagSugg =
         tagHistSorted.where((v) => !curTags.contains(v)).take(6).toList();
-    final catIconStr = cats.where((c) => c.$2 == _cat).isEmpty
-        ? '🏷️'
-        : cats.firstWhere((c) => c.$2 == _cat).$1;
 
     // (251) جوه الشيت: نفس المحتوى بالحرف في عمود عادي، والشيت بيسكروله.
-    final kids = <Widget>[
-              IosSubHeader(title: t('add_tx')),
+    // (324) الشكل الجديد: هيدر إلغاء/حفظ، خلفية مجمّعة، وتلات كروت بعنوان
+    // صغير فوق كل واحد. كل الحقول والسلوك زي ما هم — اللي اتغيّر هو الشكل.
+    final dark = p.text.computeLuminance() > .5;
+    // (327) الفاصل: بيبدأ بعد المحتوى اللي في الأول (أيقونة ٣٠ + مسافة ١٠ +
+    // حشو الصف ١٤ = ٥٤) على الجهة الأمامية، وبيمتد لآخر الكارت. Divider.indent
+    // بتحط الحشو على الشمال بشكل ثابت، وفي RTL ده كان بيعكس الفاصل — فبنرسمه
+    // بإيدينا بـ EdgeInsetsDirectional.
+    const double sepInset = Sp.x14 + 30 + Sp.x10;
+    // sepSymmetric: الفاصل متساوي على الجانبين — لكارت المبلغ بس، زي الرسمة.
+    Widget card(List<Widget> rows, {bool sepSymmetric = false}) => Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: iosSurfaceOf(p),
+            borderRadius: BorderRadius.circular(cardRadiusOf(p)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0)
+                  Padding(
+                    padding: sepSymmetric
+                        ? const EdgeInsets.symmetric(horizontal: Sp.x14)
+                        : const EdgeInsetsDirectional.only(start: sepInset),
+                    child: Container(
+                        height: .5, color: dark ? p.line : kSepLine),
+                  ),
+                rows[i],
+              ],
+            ],
+          ),
+        );
 
-              // قوالب
-              if (tpls.isNotEmpty && !isT)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+    Widget cap(String text) => Padding(
+          padding: const EdgeInsetsDirectional.only(start: 6, top: Sp.x16, bottom: 6),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(text, style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+          ),
+        );
+
+    // صف بأيقونة دايرة ملوّنة في الأول (يمين في RTL)، عنوان، قيمة، وسهم
+    Widget iconRow(IconData ic, Color col, String label, Widget value,
+            {VoidCallback? onTap, bool chev = true}) =>
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: col, shape: BoxShape.circle),
+                  child: Icon(ic, size: 17, color: Colors.white),
+                ),
+                const SizedBox(width: Sp.x10),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: p.text)),
+                const SizedBox(width: Sp.x8),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: value,
+                  ),
+                ),
+                if (chev) ...[
+                  const SizedBox(width: Sp.x6),
+                  Icon(chevIconOf(context, start: false), size: 15, color: p.mut),
+                ],
+              ],
+            ),
+          ),
+        );
+
+    Widget val(String txt,
+            {Color? c, FontWeight w = FontWeight.w500, double size = Fs.bodyL}) =>
+        Text(txt,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(fontSize: size, fontWeight: w, color: c ?? p.text));
+
+    Widget editField(TextEditingController c, String label,
+            {FocusNode? fn,
+            TextInputType? kb,
+            double size = Fs.bodyL,
+            TextAlign align = TextAlign.end,
+            ValueChanged<String>? onChanged,
+            VoidCallback? onDone}) =>
+        IosField(
+          controller: c,
+          focusNode: fn,
+          autofocus: true,
+          keyboardType: kb,
+          textAlign: align,
+          onChanged: onChanged,
+          onSubmitted: (_) {
+            setState(() => _editRow = null);
+            onDone?.call();
+          },
+          style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: p.text),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: label,
+            hintStyle: TextStyle(color: p.mut, fontWeight: FontWeight.w400),
+            border: InputBorder.none,
+          ),
+        );
+
+    // (325) «حفظ» الهيدر: نص أكسنت عادي، أو كبسولة مليانة لو kHeaderSavePill.
+    Widget headerSave() => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _saveNow,
+          child: kHeaderSavePill
+              ? Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x8),
+                  decoration: BoxDecoration(
+                    color: a.acc[0],
+                    borderRadius: BorderRadius.circular(Rd.m),
+                  ),
+                  child: Text(t('save'),
+                      style: const TextStyle(
+                          fontSize: Fs.bodyL,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white)),
+                )
+              : Text(t('save'),
+                  style: TextStyle(
+                      fontSize: Fs.title,
+                      fontWeight: FontWeight.w600,
+                      color: a.acc[0])),
+        );
+
+    Widget headerRow() {
+      final canSolve = isExpr(_amt.text);
+      // (325) الجانبين بنفس العرض (Expanded) عشان العنوان يفضل في نص الشاشة
+      // بالظبط مهما كان عرض «حفظ» أو «إلغاء»، زي رسمة مينا.
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x2, Sp.x14, Sp.x8),
+        child: Row(
+          children: [
+            // يمين في RTL: «حفظ» وبعده «=» جنبه.
+            // FittedBox عشان لو العنوان طويل في لغة تانية والمساحة ضاقت،
+            // الجانب يصغّر شوية بدل ما يعمل overflow.
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final x in tpls)
-                        GestureDetector(
-                          onTap: () => _applyTpl(x),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: p.inp,
-                              borderRadius: BorderRadius.circular(Rd.l),
-                              border: Border.all(color: p.line),
-                            ),
-                            child: Text('⭐ ${x.name}',
-                                style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
-                          ),
-                        ),
+                      if (kHeaderSave) headerSave(),
+                      // (324) زرار «=» للحساب من النص: رمادي/شفاف لما مفيش
+                      // حاجة تتحسب، ومش بيتشال عشان مكانه مايتحركش.
                       GestureDetector(
-                        onTap: _manageTpl,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: canSolve ? _solve : null,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(start: Sp.x8),
+                          child: Text('=',
+                              style: TextStyle(
+                                  fontSize: Fs.bodyL,
+                                  fontWeight: FontWeight.w800,
+                                  color: canSolve ? a.acc[0] : Colors.transparent)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Text(t('add_tx'),
+                style: TextStyle(
+                    fontSize: Fs.navTitle,
+                    fontWeight: FontWeight.w800,
+                    color: p.text)),
+            // شمال في RTL: «إلغاء» أحمر ملزوق في الحرف
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: askLeave,
+                    child: Text(t('cancel'),
+                        style: const TextStyle(
+                            fontSize: Fs.title, color: Color(0xFFFF3B30))),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final kids = <Widget>[
+      // ---------- الهيدر ----------
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _amt,
+        builder: (c, v, _) => headerRow(),
+      ),
+
+      // ---------- كارت المبلغ ----------
+      cap(t('amount')),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+        child: card([
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x10),
+            child: _editRow == 'amt'
+                ? Center(
+                    child: SizedBox(
+                      width: 190,
+                      child: editField(_amt, t('amount'),
+                          fn: _amtFn,
+                          kb: const TextInputType.numberWithOptions(decimal: true),
+                          size: 34,
+                          align: TextAlign.center),
+                    ),
+                  )
+                : GestureDetector(
+                    key: const ValueKey('add-amount-row'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: spl ? null : () => setState(() => _editRow = 'amt'),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(_amt.text.trim().isEmpty ? '0' : _amt.text,
+                            style: TextStyle(
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800,
+                                color: p.text)),
+                        const SizedBox(width: Sp.x8),
+                        Text(cur,
+                            style: TextStyle(
+                                fontSize: Fs.titleL,
+                                fontWeight: FontWeight.w700,
+                                color: p.text)),
+                        const SizedBox(width: Sp.x8),
+                        Container(
+                          width: 26,
+                          height: 26,
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: p.inp,
-                            borderRadius: BorderRadius.circular(Rd.l),
-                            border: Border.all(color: p.line),
+                            borderRadius: BorderRadius.circular(Rd.xs),
                           ),
-                          child: const Text('⚙️'),
+                          child: const Text('💵', style: TextStyle(fontSize: Fs.body)),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              // النوع
-              IosSegment<String>(
-                value: isMain ? _type : '',
-                onChanged: _setType,
-                items: [('expense', t('type_expense')), ('income', t('type_income'))],
-              ),
-              GestureDetector(
-                onTap: _typePicker,
-                child: Container(
-                  margin: const EdgeInsets.only(top: 10, bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: isMain ? p.inp : a.acc[0].withValues(alpha: .18),
-                    borderRadius: BorderRadius.circular(Rd.l),
-                    border: Border.all(color: isMain ? p.line : a.acc[0]),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(isMain ? t('other_type') : t('type_$_type'),
-                            style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
-                      ),
-                      Icon(Icons.chevron_left_rounded, color: p.mut),
-                    ],
-                  ),
-                ),
-              ),
-
-              // شريط الأيام
-              SizedBox(
-                height: 70,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: 30,
-                        itemBuilder: (ctx, i) {
-                          final day = _day(DateTime.now().subtract(Duration(days: i)));
-                          final sel = day == _date;
-                          final wd = wdNames(a.tr.lang, short: true)[day.weekday - 1];
-                          return GestureDetector(
-                            onTap: () => setState(() => _date = day),
-                            child: Container(
-                              width: 54,
-                              margin: const EdgeInsetsDirectional.only(end: 8),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(Rd.xl),
-                                gradient: sel ? LinearGradient(colors: a.acc) : null,
-                                color: sel ? null : p.inp,
-                                border: Border.all(color: sel ? Colors.transparent : p.line),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(wd,
-                                      style: TextStyle(
-                                          fontSize: Fs.cap,
-                                          fontWeight: FontWeight.w600,
-                                          color: sel ? Colors.white70 : p.mut)),
-                                  const SizedBox(height: 2),
-                                  Text(d2a(day.day),
-                                      style: TextStyle(
-                                          fontSize: Fs.titleL,
-                                          fontWeight: FontWeight.w800,
-                                          color: sel ? Colors.white : p.text)),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                      ],
                     ),
-                    GestureDetector(
-                      onTap: _pickDate,
+                  ),
+          ),
+          // شرائح الجمع السريع
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x10),
+            child: Row(
+              children: [
+                for (final add in const [50, 100, 200, 500])
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _addQuick(add),
                       child: Container(
-                        width: 48,
-                        height: 62,
-                        margin: const EdgeInsetsDirectional.only(start: 4),
+                        margin: const EdgeInsets.symmetric(horizontal: Sp.x4),
+                        height: 34,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: p.inp,
-                          borderRadius: BorderRadius.circular(Rd.xl),
-                          border: Border.all(color: p.line),
+                          borderRadius: BorderRadius.circular(Rd.pill),
                         ),
-                        child: Icon(Icons.calendar_month_rounded, color: a.acc[0]),
+                        child: Text('+$add',
+                            style: TextStyle(
+                                fontSize: Fs.bodyS,
+                                fontWeight: FontWeight.w600,
+                                color: p.mut)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ], sepSymmetric: true),
+      ),
+
+      // ---------- النوع ----------
+      // (327) زي رسمة مينا: الشريط جوّه كارت أبيض زي باقي الكروت، عشان
+      // الحواف المدوّرة تبان على الخلفية المجمّعة.
+      cap(t('add_type')),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+        child: card([
+          Padding(
+            padding: const EdgeInsets.all(Sp.x12),
+            child: Container(
+              padding: const EdgeInsets.all(Sp.x4),
+              decoration: BoxDecoration(
+                // (329) في الداكن المسار كان p.panel = #1C1C1E، نفس لون الكارت
+                // اللي بقى تحته، فكان بيدوب. #2C2C2E زي شريحة البنود بالظبط.
+                color: dark ? const Color(0xFF2C2C2E) : const Color(0xFFEDEDF2),
+                borderRadius: BorderRadius.circular(Rd.m),
+              ),
+              child: Row(
+                children: [
+                  for (final k in const ['expense', 'income', 'transfer'])
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _setType(k),
+                        child: Container(
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _type == k ? (dark ? p.inp : Colors.white) : null,
+                            borderRadius: BorderRadius.circular(Rd.xs),
+                          ),
+                          child: Text(t('type_$k'),
+                              style: TextStyle(
+                                  fontSize: Fs.bodyS,
+                                  fontWeight: FontWeight.w600,
+                                  color: _type == k
+                                      ? (_type == 'expense'
+                                          ? const Color(0xFFE5484D)
+                                          : p.text)
+                                      : p.mut)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ]),
+      ),
+
+      // ---------- الحساب ----------
+      cap(t('sec_account')),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+        child: card([
+          if (isT) ...[
+            iconRow(CupertinoIcons.arrow_right_arrow_left, const Color(0xFF8E8E93),
+                t('from'), val(_walletName(ws, _w)),
+                onTap: () => _pickWallet(ws, true)),
+            iconRow(CupertinoIcons.arrow_right_arrow_left, const Color(0xFF8E8E93),
+                t('to'), val(_walletName(ws, _w2)),
+                onTap: () => _pickWallet(ws, false)),
+          ] else ...[
+            iconRow(
+              CupertinoIcons.cart_fill,
+              const Color(0xFFFF9500),
+              t('category'),
+              val(_cat.isEmpty ? t('pick_cat') : catLabel(_cat)),
+              onTap: _pickCategory,
+            ),
+            if (ws.isNotEmpty && !spl)
+              iconRow(
+                CupertinoIcons.creditcard_fill,
+                const Color(0xFFA2845E),
+                t('wallet'),
+                val(wObj == null ? '' : walletLabel(wObj.name)),
+                onTap: () => _pickWallet(ws, true),
+              ),
+            if (_more && _type == 'income' && ws.length > 1)
+              iconRow(
+                CupertinoIcons.arrow_branch,
+                const Color(0xFF34C759),
+                t('split'),
+                IosSwitch(
+                    value: _split,
+                    onChanged: (v) => setState(() {
+                          _split = v;
+                          if (!v) _amt.clear();
+                        })),
+                chev: false,
+              ),
+            if (_more && isMain)
+              iconRow(
+                CupertinoIcons.square_split_1x2,
+                const Color(0xFF5E5CE6),
+                t('split_cats'),
+                val(
+                    _parts.isEmpty
+                        ? t('split_none')
+                        : t('split_n').replaceFirst('{n}', d2a(_parts.length)),
+                    c: _parts.isEmpty ? p.mut : a.acc[0]),
+                onTap: _openSplit,
+              ),
+          ],
+        ]),
+      ),
+
+      // ---------- التاريخ والملاحظة ----------
+      cap(t('sec_date_note')),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+        child: card([
+          iconRow(
+            CupertinoIcons.calendar,
+            const Color(0xFF0A84FF),
+            t('date'),
+            val(longDate(_date, d.settings.lang)),
+            onTap: _pickDate,
+          ),
+          iconRow(
+            CupertinoIcons.pencil,
+            const Color(0xFFAF52DE),
+            t(isDebt ? 'person' : 'note'),
+            _editRow == 'note'
+                ? editField(_note, t(isDebt ? 'person' : 'note'))
+                : val(_note.text.trim().isEmpty ? '—' : _note.text),
+            onTap: () => setState(() => _editRow = 'note'),
+            chev: false,
+          ),
+          if (_more && isMain)
+            iconRow(
+              CupertinoIcons.person,
+              const Color(0xFF8E8E93),
+              t('payee'),
+              _editRow == 'payee'
+                  ? editField(_payee, t('payee'))
+                  : val(_payee.text.trim().isEmpty ? '—' : _payee.text),
+              onTap: () => setState(() => _editRow = 'payee'),
+              chev: false,
+            ),
+          iconRow(
+            _more ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+            const Color(0xFF8E8E93),
+            t('add_more'),
+            const SizedBox.shrink(),
+            onTap: () => setState(() => _more = !_more),
+            chev: false,
+          ),
+          if (_more && isMain && payeeSugg.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x8),
+              child: _chips(a, payeeSugg.take(6).toList(), (v) {
+                setState(() {
+                  _payee.text = v;
+                  _payee.selection = TextSelection.collapsed(offset: v.length);
+                });
+              }),
+            ),
+          if (_more && isMain)
+            iconRow(
+              CupertinoIcons.tag,
+              const Color(0xFF34C759),
+              t('tags'),
+              _editRow == 'tags'
+                  ? editField(_tags, t('tags'))
+                  : val(_tags.text.trim().isEmpty ? '—' : _tags.text),
+              onTap: () => setState(() => _editRow = 'tags'),
+              chev: false,
+            ),
+          if (_more && isMain && tagSugg.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x8),
+              child: _chips(a, tagSugg, (v) {
+                setState(() {
+                  final txt = _tags.text.trim();
+                  _tags.text = txt.isEmpty ? v : '$txt، $v';
+                  _tags.selection =
+                      TextSelection.collapsed(offset: _tags.text.length);
+                });
+              }),
+            ),
+          // تسجيل سريع: نفس السلوك القديم
+          if (_more)
+          iconRow(
+            CupertinoIcons.bolt_fill,
+            const Color(0xFFFF9500),
+            t('quick'),
+            _editRow == 'qk'
+                ? editField(_qk, t('quick_hint'), onDone: _quickSave)
+                : val(_qk.text.trim().isEmpty ? t('quick_hint') : _qk.text),
+            onTap: () => setState(() => _editRow = 'qk'),
+            chev: false,
+          ),
+          if (_more && qkr != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x10),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  '${t('type_${qkr.type}')} • ${catLabel(qkr.cat)} • ${fmtNum(qkr.amt)} $cur',
+                  style: TextStyle(fontSize: Fs.small, color: a.acc[0]),
+                ),
+              ),
+            ),
+          if (_more && isDebt)
+            iconRow(
+              CupertinoIcons.calendar_badge_plus,
+              const Color(0xFF0A84FF),
+              t(_type == 'borrow' ? 'due_borrow' : 'due_loan'),
+              val(_due == null ? '—' : isoDay(_due!)),
+              onTap: _pickDue,
+            ),
+          if (_more && !isDebt && _type != 'transfer')
+            iconRow(
+              CupertinoIcons.camera_fill,
+              const Color(0xFF8E8E93),
+              t('att_camera'),
+              val(_imgBusy ? t('img_busy') : (_img == null ? '—' : t('att_done')),
+                  c: _img == null ? p.mut : a.acc[0]),
+              onTap: _imgBusy ? null : () => _pickImg(true),
+              chev: false,
+            ),
+          if (_more && !isDebt && _type != 'transfer')
+            iconRow(
+              CupertinoIcons.photo_on_rectangle,
+              const Color(0xFF8E8E93),
+              t('att_gallery'),
+              val(_img == null ? '—' : t('att_done'), c: a.acc[0]),
+              onTap: _imgBusy ? null : () => _pickImg(false),
+              chev: false,
+            ),
+          if (_more && !isDebt && _type != 'transfer')
+            iconRow(
+              _recOn ? CupertinoIcons.stop_circle_fill : CupertinoIcons.mic_fill,
+              const Color(0xFFE5484D),
+              t(_recOn ? 'att_stop' : 'att_voice'),
+              val(_voice == null ? '—' : t('att_done'), c: a.acc[0]),
+              onTap: _toggleRec,
+              chev: false,
+            ),
+          // (326) حفظ الفورم كقالب: كان شريحة تحت شرائح البنود، بقى صف هنا
+          // بقرار مينا. تصرف فوري مش بيفتح شاشة، فمن غير شيفرون.
+          if (_more && !isT)
+            iconRow(
+              CupertinoIcons.bookmark,
+              const Color(0xFF8E8E93),
+              t('tpl_save'),
+              const SizedBox.shrink(),
+              onTap: _saveTpl,
+              chev: false,
+            ),
+        ]),
+      ),
+
+      // (271) تنبيه عملة المحفظة
+      if (wCur.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.x18, Sp.x6, Sp.x18, 0),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              wRate > 0
+                  ? t('fx_hint')
+                      .replaceFirst('{c}', wCur)
+                      .replaceFirst('{r}', fmtNum(wRate))
+                      .replaceFirst('{base}', d.settings.cur)
+                  : t('fx_missing').replaceFirst('{c}', wCur),
+              style: TextStyle(
+                  fontSize: 12.5, color: wRate > 0 ? p.mut : const Color(0xFFFF9F0A)),
+            ),
+          ),
+        ),
+
+      // بنود التقسيم على المحافظ
+      if (spl)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 0),
+          child: card([
+            for (final w in ws)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x6),
+                child: Row(
+                  children: [
+                    Text(w.ico, style: const TextStyle(fontSize: Fs.titleL)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(walletLabel(w.name),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w600, color: p.text)),
+                    ),
+                    SizedBox(
+                      width: 110,
+                      child: IosField(
+                        controller: _sp.putIfAbsent(w.id, () => TextEditingController()),
+                        keyboardType:
+                            const TextInputType.numberWithOptions(decimal: true),
+                        onChanged: (_) => _sumSplit(ws),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: '0',
+                          hintStyle: TextStyle(color: p.mut),
+                          filled: true,
+                          fillColor: p.inp,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(Rd.m),
+                            borderSide: BorderSide(color: p.line),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(Rd.m),
+                            borderSide: BorderSide(color: p.line),
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 4, 12),
-                child: Text(longDate(_date, d.settings.lang),
-                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
-              ),
+          ]),
+        ),
 
-              // المبلغ
-              // (269) لو الخانة فيها عملية حسابية بيظهر جنبها زرار «=»
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _amt,
-                builder: (c, v, _) {
-                  final has = isExpr(v.text);
-                  // (293) معاينة الناتج تحت الخانة وهو بيكتب، قبل ما يدوس «=».
-                  final prev = has ? evalExpr(v.text) : null;
-                  final field = Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _amt,
-                          focusNode: _amtFn,
-                          readOnly: spl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+      // ---------- شرائح البنود (إيموجي) ----------
+      // (328) الشرائح جوّه كارت أبيض زي باقي الفورم: نفس الحواف ونفس هوامش
+      // الكروت، والسكرول بيتقص عند حرف الكارت (مش حرف الشاشة) عشان الشريحة
+      // اللي بره تبان مقطوعة عند الحافة فتعرف إن فيه سكرول.
+      const SizedBox(height: Sp.x14),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: iosSurfaceOf(p),
+            borderRadius: BorderRadius.circular(cardRadiusOf(p)),
+          ),
+          child: SizedBox(
+            height: 38 + Sp.x12 * 2,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Sp.x12, vertical: Sp.x12),
+              children: [
+                for (final c in cats)
+                  GestureDetector(
+                    onTap:
+                        kChipsPickCategory ? () => setState(() => _cat = c.$2) : null,
+                    child: Container(
+                      margin: c == cats.last
+                          ? null
+                          : const EdgeInsetsDirectional.only(end: Sp.x6),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        // (328) المختار: أكسنت مليان وكلام أبيض. غيره:
+                        // systemGray6 الفاتح (#EFEFF4) بكلام #1C1C1E، وفي
+                        // الداكن #2C2C2E بكلام أبيض — الاتنين بيقروا على سطح
+                        // الكارت (أبيض / #1C1C1E).
+                        color: _cat == c.$2 ? a.acc[0] : (dark ? chipDarkBg : chipLiteBg),
+                        borderRadius: BorderRadius.circular(Rd.pill),
+                      ),
+                      child: Text('${c.$1} ${catLabel(c.$2)}',
                           style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: p.text),
-                          decoration: _dec(a, t('amount'), suffix: cur),
-                        ),
-                      ),
-                      if (has) ...[
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: _solve,
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: a.acc[0],
-                              borderRadius: BorderRadius.circular(Rd.l),
-                            ),
-                            child: const Text('=',
-                                style: TextStyle(
-                                    fontSize: Fs.big,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white)),
-                          ),
-                        ),
-                      ],
-                    ],
-                  );
-                  if (prev == null) return field;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      field,
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
-                        child: Text('= ${exprText(prev)} $cur',
-                            style: TextStyle(
-                                fontSize: Fs.sub,
-                                fontWeight: FontWeight.w700,
-                                color: p.mut)),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              // (271) المحفظة بعملة غير الأساسية: بنوضّح السعر اللي بيتحسب بيه
-              if (wCur.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                  child: Text(
-                    wRate > 0
-                        ? t('fx_hint')
-                            .replaceFirst('{c}', wCur)
-                            .replaceFirst('{r}', fmtNum(wRate))
-                            .replaceFirst('{base}', d.settings.cur)
-                        : t('fx_missing').replaceFirst('{c}', wCur),
-                    style: TextStyle(
-                        fontSize: 12.5,
-                        color: wRate > 0 ? p.mut : const Color(0xFFFF9F0A)),
+                              fontSize: Fs.bodyS,
+                              fontWeight: FontWeight.w600,
+                              color: _cat == c.$2
+                                  ? Colors.white
+                                  : (dark ? Colors.white : chipLiteFg))),
+                    ),
                   ),
-                ),
-              const SizedBox(height: 12),
-
-              _secTitle(a, t('sec_details')),
-              if (isT) ...[
-                _drop(a, t('from'), ws, _w, (v) => setState(() => _w = v)),
-                _drop(a, t('to'), ws, _w2, (v) => setState(() => _w2 = v)),
-              ] else
-                IosCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  child: Column(
-                    children: [
-                      if (isMain)
-                        _row(
-                          a,
-                          Opacity(
-                            opacity: _catIconHidden ? 0 : 1,
-                            child: KeyedSubtree(
-                              key: _catIconKey,
-                              child: Text(catIconStr,
-                                  style: const TextStyle(fontSize: Fs.titleL)),
-                            ),
-                          ),
-                          t('category'),
-                          Text(_cat.isEmpty ? t('pick_cat') : catLabel(_cat),
-                              style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
-                          // (248) منتقي البند بقى قايمة iOS مجمّعة (cat_picker)
-                          onTap: () => showAppSheet(
-                            context,
-                            CatPickerSheet(
-                              current: _cat,
-                              income: _type == 'income',
-                              onPick: (v) {
-                                Navigator.pop(context);
-                                final from = lastPickRect;
-                                final col = lastPickColor;
-                                final ico = lastPickIcon;
-                                setState(() {
-                                  _cat = v;
-                                  _catIconHidden = !noAnim && from != null;
-                                });
-                                if (from == null || noAnim) return;
-                                // (258) الأيقونة بتطلع من الصف وتقفل في الخانة
-                                Future.delayed(
-                                    const Duration(milliseconds: 40), () {
-                                  if (!mounted) return;
-                                  final box = _catIconKey.currentContext
-                                      ?.findRenderObject() as RenderBox?;
-                                  if (box == null || !box.hasSize) {
-                                    setState(() => _catIconHidden = false);
-                                    return;
-                                  }
-                                  flyItem(
-                                    context,
-                                    from: from,
-                                    to: box.localToGlobal(Offset.zero) &
-                                        box.size,
-                                    arc: 34,
-                                    child: Container(
-                                      width: 34,
-                                      height: 34,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: (col ?? a.acc[0])
-                                            .withValues(alpha: .18),
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
-                                      child: Text(ico ?? '',
-                                          style: const TextStyle(fontSize: 18)),
-                                    ),
-                                    onLand: () {
-                                      if (mounted) {
-                                        setState(() => _catIconHidden = false);
-                                      }
-                                    },
-                                  );
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                      // (271) اقتراح البند المعتاد للتاجر: بيتعرض بس، وبيتطبق
-                      // لما يدوس عليه
-                      if (isMain && payeeCat != null)
-                        _row(
-                          a,
-                          Icon(Icons.auto_awesome, size: 18, color: a.acc[0]),
-                          t('cat_suggest'),
-                          Text(catLabel(payeeCat),
-                              style: TextStyle(
-                                  color: a.acc[0], fontWeight: FontWeight.w700)),
-                          onTap: () => setState(() => _cat = payeeCat!),
-                        ),
-                      if (ws.isNotEmpty && !spl)
-                        _row(
-                          a,
-                          Icon(Icons.account_balance_wallet_rounded, size: 20, color: p.mut),
-                          t('wallet'),
-                          Text(wObj == null ? '' : '${wObj.ico} ${walletLabel(wObj.name)}',
-                              style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
-                          // (248) منتقي المحفظة بقى نفس قايمة البنود بالظبط
-                          onTap: () => showAppSheet(
-                            context,
-                            WalletPickerSheet(
-                              wallets: ws,
-                              current: _w,
-                              onPick: (v) {
-                                Navigator.pop(context);
-                                setState(() => _w = v);
-                              },
-                            ),
-                          ),
-                        ),
-                      if (_type == 'income' && ws.length > 1)
-                        _row(
-                          a,
-                          Icon(Icons.call_split_rounded, size: 20, color: p.mut),
-                          t('split'),
-                          IosSwitch(value: _split, onChanged: (v) => setState(() {
-                              _split = v;
-                              if (!v) _amt.clear();
-                            }),
-                          ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: TextField(
-                          controller: _note,
-                          style: TextStyle(color: p.text),
-                          decoration: _dec(
-                            a,
-                            isDebt ? t('person') : t('note'),
-                            hint: isDebt ? t('person_ex') : null,
-                          ),
-                        ),
-                      ),
-                      // (268) التاجر والوسوم اختياريين، والتقسيم على بنود.
-                      // مش بنعرضهم في التحويل ولا في الديون.
-                      if (isMain) ...[
-                        if (payeeSugg.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 6),
-                            child: _chips(a, payeeSugg.take(6).toList(), (v) {
-                              setState(() {
-                                _payee.text = v;
-                                _payee.selection = TextSelection.collapsed(
-                                    offset: v.length);
-                              });
-                            }),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: TextField(
-                            controller: _payee,
-                            style: TextStyle(color: p.text),
-                            decoration:
-                                _dec(a, t('payee'), hint: t('payee_hint')),
-                          ),
-                        ),
-                        if (tagSugg.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 6),
-                            child: _chips(a, tagSugg, (v) {
-                              setState(() {
-                                final txt = _tags.text.trim();
-                                _tags.text = txt.isEmpty ? v : '$txt، $v';
-                                _tags.selection = TextSelection.collapsed(
-                                    offset: _tags.text.length);
-                              });
-                            }),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: TextField(
-                            controller: _tags,
-                            style: TextStyle(color: p.text),
-                            decoration:
-                                _dec(a, t('tags'), hint: t('tags_hint')),
-                          ),
-                        ),
-                        _row(
-                          a,
-                          Icon(Icons.call_split_rounded, size: 20, color: p.mut),
-                          t('split_cats'),
-                          Text(
-                              _parts.isEmpty
-                                  ? t('split_none')
-                                  : t('split_n')
-                                      .replaceFirst('{n}', d2a(_parts.length)),
-                              style: TextStyle(
-                                  color: _parts.isEmpty ? p.mut : a.acc[0],
-                                  fontWeight: FontWeight.w700)),
-                          onTap: () => showAppSheet(
-                            context,
-                            SplitSheet(
-                              initial: _parts,
-                              total: _amountNow(),
-                              income: _type == 'income',
-                              onDone: (v) => setState(() {
-                                _parts = v;
-                                if (v.isNotEmpty) {
-                                  final sum =
-                                      v.fold<num>(0, (x, e) => x + e.amt);
-                                  _amt.text = sum == sum.truncate()
-                                      ? '${sum.toInt()}'
-                                      : '$sum';
-                                }
-                              }),
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (!isDebt && _type != 'transfer')
-                        _row(
-                          a,
-                          Icon(Icons.photo_camera_rounded, size: 20, color: p.mut),
-                          t('att_camera'),
-                          Text(
-                              _imgBusy
-                                  ? t('img_busy')
-                                  : (_img == null ? '—' : t('att_done')),
-                              style: TextStyle(
-                                  color: _img == null ? p.mut : a.acc[0],
-                                  fontWeight: FontWeight.w700)),
-                          onTap: _imgBusy ? null : () => _pickImg(true),
-                        ),
-                      if (!isDebt && _type != 'transfer')
-                        _row(
-                          a,
-                          Icon(Icons.photo_library_rounded, size: 20, color: p.mut),
-                          t('att_gallery'),
-                          Text(_img == null ? '—' : t('att_done'),
-                              style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
-                          onTap: _imgBusy ? null : () => _pickImg(false),
-                        ),
-                      if (!isDebt && _type != 'transfer')
-                        _row(
-                          a,
-                          Icon(_recOn ? Icons.stop_circle_rounded : Icons.mic_rounded,
-                              size: 20, color: _recOn ? a.acc[0] : p.mut),
-                          _recOn ? t('att_stop') : t('att_voice'),
-                          Text(_voice == null ? '—' : t('att_done'),
-                              style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
-                          onTap: _toggleRec,
-                        ),
-                      if (isDebt)
-                        _row(
-                          a,
-                          Icon(Icons.event_rounded, size: 20, color: p.mut),
-                          _type == 'borrow' ? t('due_borrow') : t('due_loan'),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(_due == null ? '—' : isoDay(_due!),
-                                  style: TextStyle(color: a.acc[0], fontWeight: FontWeight.w700)),
-                              if (_due != null)
-                                GestureDetector(
-                                  onTap: () => setState(() => _due = null),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: Icon(Icons.close_rounded, size: 18, color: p.mut),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          onTap: _pickDue,
-                        ),
-                    ],
-                  ),
-                ),
-
-              if (spl) ...[
-                const SizedBox(height: 10),
-                IosCard(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  child: Column(
-                    children: [
-                      for (final w in ws)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: Row(
-                            children: [
-                              Text(w.ico, style: const TextStyle(fontSize: Fs.titleL)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(walletLabel(w.name),
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
-                              ),
-                              SizedBox(
-                                width: 110,
-                                child: TextField(
-                                  controller: _sp.putIfAbsent(w.id, () => TextEditingController()),
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  onChanged: (_) => _sumSplit(ws),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    hintText: '0',
-                                    hintStyle: TextStyle(color: p.mut),
-                                    filled: true,
-                                    fillColor: p.inp,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(Rd.m),
-                                      borderSide: BorderSide(color: p.line),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(Rd.m),
-                                      borderSide: BorderSide(color: p.line),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
               ],
+            ),
+          ),
+        ),
+      ),
 
-              const SizedBox(height: 16),
-              SaveMorphButton(
-                label: t('save'),
-                color: a.acc[0],
-                onCommit: _commit,
-                onDone: () {
-                  final warn = _lastWarn;
-                  lastSavedTx.value = _lastId;
-                  Navigator.of(context).pop();
-                  toast(context, warn ?? t('saved'));
-                },
-              ),
-              if (!isT)
+      // (326) قوالب محفوظة: تحت شرائح البنود. لو مفيش قوالب محفوظة البلوك
+      // مابيتعرضش خالص، فالشاشة بتخلص على شرائح البنود.
+      if (!isT && tpls.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x6),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final x in tpls)
                 GestureDetector(
-                  onTap: _saveTpl,
+                  onTap: () => _applyTpl(x),
                   child: Container(
-                    margin: const EdgeInsets.only(top: 10),
-                    height: 46,
-                    alignment: Alignment.center,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
                     decoration: BoxDecoration(
-                      color: p.inp,
+                      color: iosSurfaceOf(p),
                       borderRadius: BorderRadius.circular(Rd.l),
                       border: Border.all(color: p.line),
                     ),
-                    child: Text('⭐ ${t('tpl_save')}',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                    child: Text('⭐ ${x.name}',
+                        style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
                   ),
                 ),
-
-              // تسجيل سريع
-              const SizedBox(height: 18),
-              IosCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t('quick'),
-                        style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _qk,
-                            style: TextStyle(color: p.text),
-                            onSubmitted: (_) => _quickSave(),
-                            decoration: _dec(a, t('quick_hint')),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: _quickSave,
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: a.acc[0],
-                              borderRadius: BorderRadius.circular(Rd.l),
-                            ),
-                            child: const Icon(Icons.bolt_rounded, color: Colors.white),
-                          ),
-                        ),
-                      ],
+              if (tpls.isNotEmpty)
+                GestureDetector(
+                  onTap: _manageTpl,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
+                    decoration: BoxDecoration(
+                      color: iosSurfaceOf(p),
+                      borderRadius: BorderRadius.circular(Rd.l),
+                      border: Border.all(color: p.line),
                     ),
-                    if (qkr != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          '${t('type_${qkr.type}')} • ${catLabel(qkr.cat)} • ${fmtNum(qkr.amt)} $cur',
-                          style: TextStyle(fontSize: Fs.small, color: a.acc[0]),
-                        ),
-                      ),
-                  ],
+                    child: const Text('⚙️'),
+                  ),
                 ),
-              ),
-            ];
+            ],
+          ),
+        ),
+
+      // (325) زرار «حفظ العملية» بالعرض الكامل اتشال بقرار مينا — كان أكبر
+      // علامة أندرويد في الشاشة، والحفظ بقى في الهيدر. الشرائح والقوالب بقت
+      // آخر حاجة، فالسفلية هنا بس هي اللي بتفصلها عن حرف الشيت (22 تحت في
+      // الشيت نفسه).
+      const SizedBox(height: Sp.x24),
+    ];
     if (widget.inSheet) {
       return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: kids);
@@ -1465,7 +1587,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         body: SafeArea(
           child: ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, 40),
             children: kids,
           ),
         ),
@@ -1498,14 +1621,14 @@ class _TplManager extends ConsumerWidget {
         const SizedBox(height: 12),
         if (list.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(Sp.x16),
             child: Text(t('tpl_empty'),
                 textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
           ),
         for (var i = 0; i < list.length; i++)
           Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            margin: const EdgeInsets.only(bottom: Sp.x8),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x6),
             decoration: BoxDecoration(
               color: p.inp,
               borderRadius: BorderRadius.circular(Rd.l),
@@ -1517,8 +1640,10 @@ class _TplManager extends ConsumerWidget {
                   child: Text('⭐ ${list[i].name}',
                       style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
                 ),
-                IconButton(
-                  icon: Icon(Icons.edit_rounded, size: 20, color: p.mut),
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  child: Icon(CupertinoIcons.pencil, size: 20, color: p.mut),
                   onPressed: () async {
                     final nn = await onRename(t('tpl_rename'), list[i].name);
                     if (nn == null) return;
@@ -1527,8 +1652,10 @@ class _TplManager extends ConsumerWidget {
                     put(l);
                   },
                 ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFEF4444)),
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  child: const Icon(CupertinoIcons.trash, size: 20, color: Color(0xFFEF4444)),
                   onPressed: () => put([...list]..removeAt(i)),
                 ),
               ],

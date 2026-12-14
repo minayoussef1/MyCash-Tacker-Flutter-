@@ -37,11 +37,11 @@ class VoiceMemoryScreen extends ConsumerWidget {
       for (final w in d.wallets) {
         if (w.id == id) return '${w.ico} ${walletLabel(w.name)}';
       }
-      return '?';
+      return t('wallet_gone');
     }
 
     Widget wordRow(String word, String sub, VoidCallback onDel) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: Sp.x8),
           child: Row(
             children: [
               Expanded(
@@ -53,9 +53,12 @@ class VoiceMemoryScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              IconButton(
-                icon: Icon(CupertinoIcons.xmark, size: 20, color: p.mut),
+              // (322) CupertinoButton بدل IconButton
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
                 onPressed: onDel,
+                child: Icon(CupertinoIcons.xmark, size: 20, color: p.mut),
               ),
             ],
           ),
@@ -68,11 +71,11 @@ class VoiceMemoryScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
             children: [
               IosSubHeader(title: t('set_voice')),
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x12),
                 child: Text(t('vm_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
               ),
               IosCard(
@@ -95,7 +98,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
               if (empty)
                 // (276) الحالة الفاضية الموحّدة (المكوّن موجود ومستعمل في ٥ شاشات)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  padding: const EdgeInsets.symmetric(vertical: Sp.x24),
                   child: EmptyState(
                     a: a,
                     icon: CupertinoIcons.wand_stars,
@@ -104,11 +107,11 @@ class VoiceMemoryScreen extends ConsumerWidget {
                 ),
               if (vl.isNotEmpty) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
                   child: Text(t('vm_cats'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
                 ),
                 IosCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x4),
                   child: Column(
                     children: [
                       for (final e in vl.entries)
@@ -127,11 +130,11 @@ class VoiceMemoryScreen extends ConsumerWidget {
               ],
               if (vw.isNotEmpty) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
                   child: Text(t('vm_wallets'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
                 ),
                 IosCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x4),
                   child: Column(
                     children: [
                       for (final e in vw.entries)
@@ -144,9 +147,14 @@ class VoiceMemoryScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: Sp.x14),
               ],
+              // (310) P2-10: نفس شكل «امسح كل البيانات» في الضبط: صف أحمر
               if (!empty)
-                GestureDetector(
-                  onTap: () async {
+                IosGroup(rows: [
+                  IosRow(
+                    icon: CupertinoIcons.delete_left_fill,
+                    color: Sem.exp,
+                    label: t('vm_clear'),
+                    onTap: () async {
                     final ok = await showIosAlert<bool>(
                       context,
                       content: Text(t('vm_clear_q'), style: TextStyle(color: p.text)),
@@ -160,17 +168,8 @@ class VoiceMemoryScreen extends ConsumerWidget {
                       n.setRest('vlearnW', <String, dynamic>{});
                     }
                   },
-                  child: Container(
-                    height: 50,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(Rd.xl),
-                      border: Border.all(color: Sem.exp),
-                    ),
-                    child: Text('🗑 ${t('vm_clear')}',
-                        style: const TextStyle(color: Sem.exp, fontWeight: FontWeight.w800)),
                   ),
-                ),
+                ]),
             ],
           ),
         ),

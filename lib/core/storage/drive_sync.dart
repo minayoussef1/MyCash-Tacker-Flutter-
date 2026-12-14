@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
+import '../util/retry.dart';
+
 /// نسخة احتياطية مشفّرة على جوجل درايف (مجلد التطبيق المخفي appDataFolder).
 /// مفيش googleapis: بنكلّم Drive REST مباشرة عن طريق http.
 class DriveFile {
@@ -221,8 +223,12 @@ class DriveSync {
       'orderBy': 'modifiedTime desc',
       'pageSize': '20',
     });
-    final r = await http.get(uri, headers: h);
-    _check(r);
+    // (307) الشبكة بتفشل: بنعيد المحاولة على الأخطاء المؤقتة بس
+    final r = await withRetry(() async {
+      final x = await http.get(uri, headers: h);
+      _check(x);
+      return x;
+    });
     final j = jsonDecode(r.body);
     final out = <DriveFile>[];
     if (j is Map && j['files'] is List) {
@@ -249,12 +255,15 @@ class DriveSync {
           'Content-Type: application/json\r\n\r\n'
           '$content\r\n'
           '--$b--');
-      final r = await http.post(
-        Uri.parse('$_up/files?uploadType=multipart'),
-        headers: {...h, 'Content-Type': 'multipart/related; boundary=$b'},
-        body: body,
-      );
-      _check(r);
+      await withRetry(() async {
+        final r = await http.post(
+          Uri.parse('$_up/files?uploadType=multipart'),
+          headers: {...h, 'Content-Type': 'multipart/related; boundary=$b'},
+          body: body,
+        );
+        _check(r);
+        return r;
+      });
       try {
         final all = await list();
         for (var i = keep; i < all.length; i++) {
@@ -270,14 +279,20 @@ class DriveSync {
   /// بيمسح نسخة من درايف. الحماية (كلمة السر) بتتحقق في الشاشة قبل النداء ده.
   static Future<void> remove(String id) async {
     final h = await _headers();
-    final r = await http.delete(Uri.parse('$_api/files/$id'), headers: h);
-    if (r.statusCode != 204) _check(r);
+    await withRetry(() async {
+      final r = await http.delete(Uri.parse('$_api/files/$id'), headers: h);
+      if (r.statusCode != 204) _check(r);
+      return r;
+    });
   }
 
   static Future<String> download(String id) async {
     final h = await _headers();
-    final r = await http.get(Uri.parse('$_api/files/$id?alt=media'), headers: h);
-    _check(r);
+    final r = await withRetry(() async {
+      final x = await http.get(Uri.parse('$_api/files/$id?alt=media'), headers: h);
+      _check(x);
+      return x;
+    });
     return utf8.decode(r.bodyBytes);
   }
 }

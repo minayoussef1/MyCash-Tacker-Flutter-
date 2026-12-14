@@ -1,16 +1,11 @@
-import 'dart:async';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/logic/finance.dart';
 import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
 
 import '../core/notify/reminders.dart';
 import '../core/notify/widget_sync.dart';
-import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import 'debts_screen.dart';
 import 'add_screen.dart';
@@ -26,7 +21,7 @@ import 'tour_screen.dart';
 import 'voice_sheet.dart';
 import 'widgets.dart';
 
-/// الهيكل: 4 تابات + زرار + في النص (الدوك)
+/// Five persistent tabs and the raised Add button.
 class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
 
@@ -37,19 +32,13 @@ class Shell extends ConsumerStatefulWidget {
 class _ShellState extends ConsumerState<Shell> {
   int _i = 0;
 
-  /// السكرول بيطفي بلور الدوك: أغلى حاجة في الفريم هي snapshot الباكدروب،
-  /// وبتتكرر كل فريم وانت بتسحب الليست. ValueNotifier عشان الدوك هو اللي
-  /// يتبني من جديد، مش الشاشة كلها.
-  final ValueNotifier<bool> _scrolling = ValueNotifier<bool>(false);
-  Timer? _scrollStop;
-
   /// (285) مفتاح لكل تاب: الضغط على التاب المفتوح بيلفّه لفوق، ولازم يلاقي
   /// الليست بتاعة التاب النشط مش أول ليست في الشجرة.
   late final List<GlobalKey> _tabKeys = [
-    for (var i = 0; i < 4; i++) GlobalKey(),
+    for (var i = 0; i < 5; i++) GlobalKey(),
   ];
 
-  /// (285) التابات الأربعة بيتبنوا مرة واحدة وبيفضلوا في الشجرة. قبل كده كان
+  /// (285) التابات بيتبنوا مرة واحدة وبيفضلوا في الشجرة. قبل كده كان
   /// switch بيبني التاب النشط بس، فأي تبديل كان بيهد الشاشة ويبنيها من جديد:
   /// السكرول بيرجع لفوق، وفلتر اليوم والبحث في السجل بيضيعوا.
   late final List<Widget> _tabs = [
@@ -57,6 +46,7 @@ class _ShellState extends ConsumerState<Shell> {
     ReportsScreen(onGo: (i) => setState(() => _i = i)),
     const LogScreen(),
     const SettingsScreen(),
+    const DebtsScreen(embedded: true),
   ];
 
   /// ضغطة على التاب اللي مفتوح بالفعل = ارجع لفوق (iOS). بيدور على أول
@@ -69,12 +59,14 @@ class _ShellState extends ConsumerState<Shell> {
     void walk(Element e) {
       if (found != null) return;
       final w = e.widget;
-      if (w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical) {
+      if (w is Scrollable &&
+          axisDirectionToAxis(w.axisDirection) == Axis.vertical) {
         found = (e as StatefulElement).state as ScrollableState;
         return;
       }
       e.visitChildren(walk);
     }
+
     el.visitChildren(walk);
     final s = found;
     if (s == null || !s.mounted) return;
@@ -84,23 +76,9 @@ class _ShellState extends ConsumerState<Shell> {
       pos.jumpTo(0);
     } else {
       pos.animateTo(0,
-          duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic);
     }
-  }
-
-
-  bool _onScroll(ScrollNotification n) {
-    if (n is ScrollStartNotification ||
-        n is ScrollUpdateNotification ||
-        n is OverscrollNotification) {
-      if (!_scrolling.value) _scrolling.value = true;
-      _scrollStop?.cancel();
-      _scrollStop = Timer(const Duration(milliseconds: 140), () => _scrolling.value = false);
-    } else if (n is ScrollEndNotification) {
-      _scrollStop?.cancel();
-      _scrollStop = Timer(const Duration(milliseconds: 140), () => _scrolling.value = false);
-    }
-    return false;
   }
 
   @override
@@ -186,7 +164,6 @@ class _ShellState extends ConsumerState<Shell> {
 
   @override
   Widget build(BuildContext context) {
-
     // (206) رجوع أندرويد: من أي تاب غير الرئيسية يرجّع للرئيسية الأول،
     // ويخرج من التطبيق من الرئيسية بس. أي شاشة/شيت مفتوح فوق الشل بيتقفل
     // قبل كده لوحده (Navigator)، فده بيشتغل بس لما الشل هو اللي ظاهر.
@@ -196,13 +173,11 @@ class _ShellState extends ConsumerState<Shell> {
         if (!didPop && _i != 0) setState(() => _i = 0);
       },
       child: PageBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBody: true,
-        body: SafeArea(
-          bottom: false,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _onScroll,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          extendBody: true,
+          body: SafeArea(
+            bottom: false,
             child: IndexedStack(
               index: _i,
               children: [
@@ -211,20 +186,18 @@ class _ShellState extends ConsumerState<Shell> {
               ],
             ),
           ),
+          bottomNavigationBar: AppDock(
+            index: _i,
+            onTap: (i) {
+              if (i == _i) {
+                _retapScroll();
+              } else {
+                setState(() => _i = i);
+              }
+            },
+            onFab: () => showAddChooser(context),
+          ),
         ),
-        bottomNavigationBar: AppDock(
-          index: _i,
-          scrolling: _scrolling,
-          onTap: (i) {
-            if (i == _i) {
-              _retapScroll();
-            } else {
-              setState(() => _i = i);
-            }
-          },
-          onFab: () => showAddChooser(context),
-        ),
-      ),
       ),
     );
   }

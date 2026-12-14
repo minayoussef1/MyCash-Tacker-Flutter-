@@ -8,6 +8,8 @@ import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
+import 'kit.dart';
 
 /// آخر الأخطاء اللي حصلت على الجهاز ده. السجل محلي بالكامل: مفيش أي حاجة
 /// بتتبعت لوحدها، وفيه زرار مشاركة لو المستخدم عايز يبعته بنفسه.
@@ -57,7 +59,7 @@ class _CrashLogScreenState extends ConsumerState<CrashLogScreen> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               IosSubHeader(title: t('log_title')),
               IosCard(
@@ -79,9 +81,18 @@ class _CrashLogScreenState extends ConsumerState<CrashLogScreen> {
                 ),
               ]),
               if (items == null)
-                const Padding(
-                  padding: EdgeInsets.only(top: 20),
-                  child: Center(child: CupertinoActivityIndicator()),
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.x20),
+                  child: Column(
+                    children: [
+                      const Center(child: CupertinoActivityIndicator()),
+                      const SizedBox(height: Sp.x8),
+                      // (311) P3-05: السبينر لوحده مايقولش حاجة
+                      Text(t('log_loading'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                    ],
+                  ),
                 )
               else if (items.isEmpty)
                 IosCard(
@@ -93,7 +104,7 @@ class _CrashLogScreenState extends ConsumerState<CrashLogScreen> {
                       Text(t('log_empty'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: 13, color: p.mut, height: 1.6)),
+                              fontSize: Fs.sub, color: p.mut, height: 1.6)),
                     ],
                   ),
                 )
@@ -135,7 +146,8 @@ class _EntryCardState extends State<_EntryCard> {
               Icon(
                   _open
                       ? CupertinoIcons.chevron_down
-                      : CupertinoIcons.chevron_left,
+                      // (320) السهم قاعد على حرف البداية، فبيشاور عليه
+                      : chevIconOf(context, start: true),
                   size: 14,
                   color: p.mut),
               const SizedBox(width: 6),
@@ -143,14 +155,14 @@ class _EntryCardState extends State<_EntryCard> {
                 child: Text(
                     '${d2a(e.at.day)}/${d2a(e.at.month)} ${d2a(e.at.hour)}:${d2a(e.at.minute.toString().padLeft(2, '0'))}',
                     style: TextStyle(
-                        fontSize: 12,
+                        fontSize: Fs.small,
                         fontWeight: FontWeight.w700,
                         color: p.mut)),
               ),
               if (e.kind.isNotEmpty)
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: Sp.x2),
                   decoration: BoxDecoration(
                     color: p.inp,
                     borderRadius: BorderRadius.circular(7),
@@ -166,7 +178,7 @@ class _EntryCardState extends State<_EntryCard> {
           const SizedBox(height: 6),
           Text(e.head,
               style: TextStyle(
-                  fontSize: 13, height: 1.5, color: p.text)),
+                  fontSize: Fs.sub, height: 1.5, color: p.text)),
           if (e.device.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(e.device,
@@ -176,14 +188,14 @@ class _EntryCardState extends State<_EntryCard> {
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(Sp.x10),
               decoration: BoxDecoration(
                 color: p.inp,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(Rd.s),
               ),
               child: Text(e.stack,
                   style: TextStyle(
-                      fontSize: 11, height: 1.45, color: p.mut)),
+                      fontSize: Fs.cap, height: 1.45, color: p.mut)),
             ),
           ],
         ],

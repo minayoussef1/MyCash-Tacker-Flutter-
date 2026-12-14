@@ -3,6 +3,746 @@
 All notable changes to My Cash Tracker. One entry per phase; the build number in
 `pubspec.yaml` follows the phase number.
 
+## 340 - the dock tests that described 335 are updated, not deleted
+
+- test/dock_335_test.dart is back. 338 deleted it because the dock it guarded
+  (five slots, + inside the bar between two tabs, a label under the circle) was
+  removed on Mina's instruction. That was the wrong call: the file is the guard
+  for the dock's shape, and CI still had it, so the four assertions that encoded
+  the old shape failed against 339.
+- The file now guards the shape we actually ship: four tabs and no Debts tab,
+  the tabs in one unbroken row on one baseline, the Arabic order mirroring, the
+  + as its own 58 circle outside the bar in the margin and not one of the tabs,
+  no label of its own, tapping it opening the add chooser, and the selection
+  following the index it is given (checked through the semantics flag, not
+  through pixels).
+- test/dock_338_test.dart stays for now and covers the same dock from the lens
+  side (drop present or not, the no-shader fallback, the glass switch, drag
+  across the bar). The two files overlap; they get merged once Mina's CI tree
+  and this one are reconciled, which is the real open issue, not the tests.
+- No app code changed in this phase. The dock is exactly 339's.
+
+## 339 - the dock is 217's look with 234's water drop
+
+Mina's words: take the water drop and what it breaks from 234, and the dock
+itself and what it breaks from 217, and mix them. This is that mix.
+
+From 217, the look
+- Bar 68 tall, corner 30, 14 from each side, 8 off the bottom, no inner padding.
+- Four tabs with labels under the icons, and + as its own 58 circle outside the
+  bar in the margin (left in Arabic).
+- The selection is a capsule behind the icon and the label together, slot + 6
+  wide, capped at 92.
+
+From 234, the drop
+- _DropLens and its press spring, its drag across the bar, its velocity stretch
+  and its 1.2 icon scale come across unchanged.
+- Rest: refractionIndex 1.2, band 4, dispersion 0, magnification 1.0, tint 2.4%.
+- Pressed, with p = pressProgress: index from 14p, band 10p, dispersion .5p,
+  magnification 1 + .02p, lens colour transparent.
+- The magnification is deliberately not pushed past 234's: 223 was rejected on
+  his device for doubling and unreadable text at 1.18.
+
+The bar, which neither file had as a lens on top of this geometry
+- 217's lens widget, turned up so the page behind is enlarged and bent: index
+  1.35, band 26, magnification 1.12, tint down to 8%, blur 1.2, saturation 1.2.
+- With no shader on the device it falls back to 217's near-solid fill, not to a
+  broken bar.
+
+Changes I made to 234's file, all of them forced
+- Press scale 1.10, not 78/56 = 1.3929. At 393 wide the slot is 74.25 and the
+  capsule 80.25, so 1.3929 reaches 111.8 and runs into the next tab; 1.10 gives
+  88.3 and stays clear.
+- The + circle had no semantics label at all in 234, so a screen reader skipped
+  it. Wrapped in Semantics(button, label: t('add_tx')), as 290 did later.
+- The tab slots got the 290 wrapper (button, selected, label, excludeSemantics)
+  so a label is not read twice.
+- Three hand-written numbers replaced with tokens (Fs.cap, Sp.x12, Sp.x14),
+  which the 308 guard requires.
+- dockClearance(inset) added with this geometry (bar 68 + 10 + margin + 16),
+  because kit.dart reads it.
+
+Tests: the 8 dock tests from 338 still describe this dock and pass against it.
+Shipped suite 202/202, analyze 0 errors.
+
+What a still cannot prove: the harness has no shader, so every still shows the
+fallback fill and a flat capsule. The refraction and the magnification in both
+layers only show on the device.
+
+## 338 - the dock goes back to 331, drop lens and all
+
+- The dock is 331's own file again, restored whole: the glass bar that refracts
+  the page behind it (_RefBar), the drop lens that follows the finger and bends
+  the icons inside the bar (_DropLens over the tabs), and 331's spring motion and
+  drag-across-tabs. 333-336 had replaced the file entirely with a new 486-line
+  dock, so this is the old one coming back, not a rewrite of it.
+- 332 was the phase that killed the drop (_kDropLens = false) and also floated
+  the + 26pt above the bar and widened the tab gap from 10 to 12. All three are
+  back to 331.
+- The four tabs are home, reports, log, settings, and + is its own 58pt circle
+  at the end of the bar (left in Arabic). That is still five destinations; no
+  screen was dropped, Debts stays out of the dock as Mina asked in 335.
+- Seams to the current app, and nothing else: dockClearance(inset) now returns
+  331's numbers (bar 64 + 10 + margin 8/28 + 16) and kit.dockBottomPad reads it;
+  the Appearance «الزجاج السائل» switch now stores liquidGlass (the variable the
+  dock reads) and is on unless it is turned off.
+- test/dock_335_test.dart is gone: it described the five-slot dock that Mina
+  asked us to remove. Its intents moved to test/dock_338_test.dart (tab count,
+  no Debts, order and mirroring, where the + sits, taps, drag, and the
+  glass-off fallback). ledger_334_test no longer expects a centred +.
+- The still harness cannot render the shader, so a still shows the flat capsule
+  and the bar's shape, not the refraction. The effect is only provable on the
+  device.
+
+## 337 - the screenshot block becomes a switch, off by default
+
+- The fixed FLAG_SECURE from 269 is gone: screenshots and the recents thumbnail
+  work again by default.
+- The block is one switch now, in Settings under Lock & security:
+  «منع لقطات الشاشة» / "Block screenshots", off unless it is turned on. It
+  reaches Android over a `mycash/priv` channel, which sets or clears the flag
+  on the window. Missing key = off, and no Android side = off, not an error.
+- `native/priv/install.py` no longer writes a fixed `setFlags` in `onCreate`.
+  It registers the channel in `configureFlutterEngine`, and it strips the 269
+  block when it runs on a project that already has one, so re-running it on an
+  existing checkout really does unblock the phone. Running it twice changes
+  nothing.
+- iOS is untouched.
+- Turn the switch on before release; it also blanks the app in the recents list.
+
+## 336 - Home and Settings to the mocks, and the liquid-glass dock switch
+
+### 336b - the mock's numbers, ported verbatim
+
+### 336c - the mock's motion, and the sheet's soft blur
+
+### 336h - the mini stack gap, and the PDF keeps its Arabic font
+
+- The two mini cards sit 12 apart, not 10: the mock's grid-cols-2 gap-3 makes
+  each card (361 - 12) / 2 = 174.5 instead of 175.5.
+- The default app font is the platform font, with SF Arabic then IBM Plex Sans
+  Arabic then Cairo as the fallback stack; Cairo stays selectable in Appearance.
+- Exported PDFs keep an embedded Arabic font (resolvePdfFont): the PDF writer
+  falls back to Helvetica, which has no Arabic, so it must not follow the
+  platform font.
+
+### 336d - the flip stays in the deck
+
+- A flip no longer flies the outgoing card off the screen. The card that was in
+  front sinks to the deepest slot, the middle card comes to the front, and the back
+  card rises to the middle, all over the same 480ms curve, with the dim following
+  the mock's faster 0.38s ease. The dragged card springs from wherever the finger
+  left it into its new slot. Nothing leaves the deck, and the furthest a card
+  travels is 19pt instead of the width of the screen.
+- The drag follow, the rotation and the 32/28 flip thresholds are unchanged.
+- New test: dragging the hero on Home by 90pt flips 1/3 to 2/3 with every card
+  still inside the stack.
+
+
+- The stack's drag now follows the mock: while the finger is down the front card
+  tracks it at 0.45 across and 0.35 down with 0.04 degrees of rotation per pixel,
+  and on release it flips past 32pt across or 28pt down, otherwise it springs home
+  on the same 480ms overshoot curve (cubic-bezier .22 1.15 .36 1). The back cards'
+  dim fades over 380ms ease instead of snapping, and the dots animate their width
+  and height over 150ms on the platform's curve.
+- Every card in a stack sits in its own RepaintBoundary, so a flip repaints the
+  card, not the page.
+- Anything that opens over a page now dims it 42% black and blurs it 2px, on the
+  sheet and on the card menu alike, instead of the heavier frosted panel.
+- Presses scale: header buttons 0.95, the hero's eye 0.90, both over 120ms.
+- Pushed screens use the platform's own iOS push again (CupertinoPageTransitionsBuilder)
+  instead of the hand-rolled slide, which brings the interactive edge swipe and the
+  previous screen sliding underneath.
+- Home's hero-to-mini-stack gap is the mock's 24pt, and the mini stacks use the
+  mock's peek geometry (8/15 translate at 0.94/0.88) instead of the hero's.
+
+
+- Every value in the hero and the mini stacks is now the mock's own CSS number,
+  not an approximation: radius 24, hero 176 tall at 20 padding on a 155deg
+  three-stop gradient (#4B8BFF / #326DF6 / #2256E2) with only its 14/28/-10 shadow
+  and a 1px top highlight, label 12.5, chip 10 at 6x2 radius 6, value 30 with a
+  16 currency, a 28pt eye button, 12 subtitle, a 0.5 divider, a 36pt ring at 3pt
+  stroke, an 11.5 caption and a frosted pill with no shadow. Minis are 148 tall at
+  14 padding on 160deg gradients (teal for income, indigo for days), title 12.5,
+  a 24pt icon circle, 22/23 values with a 13 currency and a 10.5 caption.
+- The stack dots moved into the card's top row at the RTL end, so they no longer
+  push the layout, and the front card now fills its box (the old 12pt lift is a
+  parameter the older stack still uses).
+- The card body is one list of card definitions for the hero and one per mini
+  stack; adding a card is a single entry.
+- Home fixes: the fifth quick row no longer repeats «فواتير الشهر» (it is the plan
+  row now), the greeting lost its emoji, the income stack sits on the right where
+  the mock puts it, and the mini value no longer prints the currency twice.
+
+
+- Home is measured to the Smart Stack mock: 16pt page padding, hero radius 24 with
+  a 30pt value and a 16pt currency, a 36pt progress ring and a frosted wallet pill,
+  mini stacks 148 tall with radius 24, back cards at 0.95 / 0.90 with the mock's
+  brightness and no sideways peek, stack dots moved inside the card, and the quick
+  rows get their 28pt squircle icons, 14pt labels, 52pt divider inset and 50pt row.
+- The stack settle uses the mock's 480ms overshoot curve. Releasing a drag still
+  throws the card off; the mock discards the drag, which its own review called a
+  defect, so that part stays as it was.
+- Settings is measured to the iOS Settings mock: a live search field that filters
+  every row, the mock's 18pt group spacing with no section headers, and row metrics
+  applied app-wide: 28pt icon, 15pt label, 14pt value, 14pt chevron, 140ms press,
+  54pt divider inset, and no hairline border on the grouped card.
+- Settings and Appearance are one screen now, in the mock's order: theme as an
+  inline segmented control, language, the two size sliders, a centred reset row,
+  the stacked-vs-open cards, the digits cards and reduce motion. The second screen
+  that was also called «المظهر» is gone, and its content (home style previews,
+  widgets, blur, font, colours) sits below the mock's block on the same screen.
+- The dock gains a «الزجاج السائل» switch in Appearance. On: the bar turns glass and
+  the drop lens comes back, following the finger across the tabs and picking the tab
+  under it on release. Off, or on a device without shader-filter support: the opaque
+  dock from 335, unchanged, with no restart either way. The + stays a normal dock
+  item at icon size, the five tabs and labels stay, and glass and blur stay separate
+  switches.
+- The Home hero is the mock's three-card stack now: balance, spendable and the
+  savings goal, with the «1/3» counter chip, the vertical page bars in the card's
+  corner, one wallet pill and the spent-from-income ring line. Real values on all
+  three, and the value itself is its own tap target.
+- Home stack taps follow the mock: the card body cycles the stack, the number opens
+  that stat's editor (balance to wallets, spendable and savings to the plan, income
+  to salary, tithe to the tithe sheet, days left to the month-start stepper, loans to
+  debts). Daily available and total expense have no editor of their own, so their
+  numbers stay non-tappable.
+- The glass dock's motion is the 332 core, ported onto the five-slot bar: the same
+  position and press springs (mass 1, stiffness 1000, ratio 1, 0.5px / 40px/s
+  settle), the same velocity stretch, the same press scale 64/56, and the same
+  press-progress optics (14px displacement, 10 x press band, 0.5 x press dispersion,
+  specular and glow scaling with press) over the same 10% scrim.
+- Not done in this phase: the nav-bar backdrop blur on scroll (the mock's 34pt
+  threshold) needs the bar to overlay the scroll view, which changes the layout of
+  the approved Ledger and Reports, so it waits for a decision.
+
+## 335 - the dock, the date range, and Reports into the Ledger
+
+- The dock drops the Debts tab and the Ledger takes that slot, one Ledger tab only:
+  home, reports, +, log, settings. The Debts screen and its data are untouched and
+  still open from the Home loans row, the Home debts section and a loan
+  notification.
+- The Add button is a normal dock item now: a 23pt accent circle on the icons line
+  with the label «إضافة» under it in the same style as the other four labels. It
+  no longer floats above the bar, so the dock reserves no extra height and
+  `dockClearance` shrinks by the old lift.
+- Tapping a category row in Reports (the «أين تذهب أموالك؟» card and the full
+  category list) opens the Ledger filtered on that category and on the report's
+  exact period, custom range included. The Ledger shows it as two removable chips.
+  No new control was added to Reports.
+- Advanced Search gains a from/to date range: two fields under «التاريخ», each a
+  day wheel, with a «بالوقت» switch beside the label that adds a time wheel and
+  compares against the transaction's real timestamp. Untouched, a bound covers the
+  whole day from 00:00 to 23:59. The range shows as one removable chip, and the
+  preset periods, wallet/category/payee/tag/amount filters, voice search and the
+  drill-down all keep working.
+- Reports was aligned to the reattached reference: the donut draws the inner
+  mini-ring again (the same category split at a smaller radius), the net amount
+  shows two decimals, the three hero pills carry +, - and no sign as the mock
+  draws them, the category rows read the percent after the number (36%) with 7pt
+  bars, and the hero, section headers, category rows and advanced rows were pulled
+  in so all three advanced rows clear the dock.
+
+## 334 - Ledger and shared Add button
+
+- Ledger follows the original screenshot's density, with Advanced Search in the former bills slot and voice search when supported.
+- Header, filters and day groups scroll together. Date selection filters actual transactions, quick segments slide, and day groups expand.
+- Tap a transaction for details. Swipe to reveal Duplicate and Delete, or swipe the other way to edit. Delete still supports undo.
+- The Add button sits above the middle of the opaque dock, without a label. All five navigation tabs remain, including Debts.
+
+## 333 - Reports reference and five-tab dock
+
+- Reports follows the reference's compact header, 14pt card inset and tighter rows.
+  Category rows use solid 44pt tiles with white glyphs and rounded 10pt bars.
+- The four-way period control includes a custom date range. Pick both dates and apply to filter the report; dismissing the sheet leaves the previous period unchanged.
+- The small expenses chart aggregates all selected dates in up to seven bins instead of sampling and missing expenses. Zero bins do not draw dots.
+- The shared dock is opaque, with a thin edge, five working tabs and a raised Add button on the right. Debts keeps its standalone route and is also a tab. The old glass dock choices have been removed from onboarding and Appearance.
+
+## 332 - the dock and the operation count
+
+- The selected tab in the dock is the accent-tinted rounded rectangle the mock draws, spanning
+  the icon and the label together. The glass "drop" that was drawing a grey capsule behind the
+  icon only is off (`_kDropLens = false`), so the bar uses its existing `_Bubble`: accent fill at
+  14% in light and 26% in dark, radius `Rd.l`, sized to the tab slot. The trade-off: the
+  drag-a-finger-across-the-tabs gesture belongs to that drop and goes with it; tapping a tab is
+  unchanged.
+- The + button floats above the bar instead of sitting on the label row: the dock reserves 26 of
+  extra height (`_lift`), the bar starts at that offset and the + sits at the top of it, so no tab
+  label can run into it. `dockBottomPad` grew by the same 26 so lists still clear the dock.
+- "N عملية" is pluralised properly: 1 عملية, 2 عمليتان, 3-10 عمليات, 11+ عملية, and
+  operation/operations in English. `rep_ops` and `log_ops_month` now carry a `{w}` placeholder
+  filled by `opsWord()` instead of a hard-coded singular.
+
+## 331 - the reports fixes and the log's rows
+
+- The dock's tab labels now inherit the app text style instead of setting a style with no
+  font family, so they render in the app's own font like every other surface. On device they
+  stop falling back to the system family.
+- Reports, the hero ring is the month's expenses broken down by category, in the same colours
+  and the same order as the "المصروفات حسب البند" card below it: the top five categories and
+  one grey slice for the rest. The empty inner ring is gone; it carried no data.
+- Reports, the three chips under the hero card sit on one row, each taking a third of the
+  width and shrinking its text rather than wrapping to a second line.
+- Reports, the export pill reads "تصدير PDF" instead of "تصدير" (new `export_pdf` key).
+- Reports, the month navigator is two bare chevrons at the edges of the row instead of the
+  app's square buttons, as the mock draws it.
+- The log's rows now carry what the mock has and they did not: the time under the amount,
+  a chevron at the far end of the row, and the transaction's tags as small chips under the
+  subtitle.
+- The log's search field is above the month summary card, in the order the mock draws:
+  search, month summary, week card, quick filter row.
+- The month summary's "N عملية في ديسمبر 2026" fits one line at 393: the year is already in
+  the pill above, so the line names the month only when it is the current year.
+- One calendar control instead of two. The week card navigates days, the "ديسمبر 2026" pill
+  opens the month grid to jump to a month, and picking a day in the grid now scrolls the list
+  to that day instead of filtering it. Date filtering stays in the advanced filter, so the
+  day filter, its chip and the day summary strip are gone with it.
+- `feel_test`'s lazy-list test looked for the pending list with the default finder, which
+  skips slivers outside the viewport; the pending section now sits below the fold at the
+  test's 393x800 canvas, so the finder found nothing. The screen was right, the finder was
+  not: it now searches the whole tree and finds the builder with its 40 items.
+
+## 330 - the log's day cards
+
+- One card per day in the log. The tinted band at the top of the card carries the day label
+  on the right and the day's net on the left, the day's rows follow inside the same card
+  separated by separators inset from the icon side, and "عرض N كمان" is the last row of the
+  card and expands it. The restructure the previous pass described: `_dayHeader` no longer
+  draws its own shell, `_dayUnits` returns bare rows instead of wrapping them in `IosGroup`
+  or `StackGroup`, and a new `_DayCard` owns the card, the band and the footer.
+- The grey notch down the left edge of the rows is gone with the row shells. A row now paints
+  the card surface as its own background, so the swipe reveal underneath it shows nothing
+  while the row is closed and appears only as the row is dragged. Swipe right for delete and
+  swipe left for edit are the same gesture, the same settle and the same delete animation as
+  before; only what the reveal paints behind a closed row changed.
+- Day labels for every day, not just today and yesterday: "اليوم — الجمعة، 3 ديسمبر",
+  "أمس — الخميس، 2 ديسمبر", and for older days the weekday and the date in Arabic, with the
+  year only when it is not the current year. No ISO date appears on the screen. Two new keys
+  (`log_today` = اليوم, `log_yesterday` = أمس) so the "النهارده/امبارح" wording the other
+  screens use is untouched.
+- The compact week card from the mock, between the filter chips and the quick-filter row:
+  the month and year between two bare chevrons, and a strip of seven day pills: weekday above,
+  day number below, the selected day filled with the accent colour and a dot under the number
+  when that day has transactions. Tapping a day scrolls the list to that day's card; the list
+  stays lazy, so the scroll estimates the position from the built cards' average height and
+  then corrects with `ensureVisible`.
+- The "N عمليات · الصافي" line above the list is gone; the month summary card already carries
+  both numbers.
+- `n_more` reads "عرض {n} كمان" instead of "و{n} كمان", which read backwards in RTL.
+
+## 329 - reports and the log to Mina's mocks
+
+- Reports, main view: a hero card with the net left, the transaction count, a two-ring donut
+  and income / expenses / loans chips; "where your money goes" with the top three categories
+  as rows with a share bar and a see-all link; and "analysis & advanced stats" with three
+  rows that open the daily chart, the month comparison and the summary. The header carries
+  the range as a caption and an export pill plus a button that opens the analyses the mock
+  does not show (payee, tags, net worth), so nothing became unreachable.
+- The log: an always-visible full-width search field with the advanced filter beside it, a
+  month summary card, and the advanced filter moved into the header as its own button. Each
+  filter that is on shows as a chip with an × under the search field.
+- Voice search in the log: the mic in the field uses the same `speech_to_text` the add screen
+  already depends on, and fills the query as you speak, so the list filters live. It is only
+  shown when the recogniser initialises; no permission or no recogniser means no button.
+- The dock's selected tab is a light accent rounded rectangle instead of the white gradient
+  capsule, as the mocks draw it. The dock is shared, so this shows on every screen.
+- `IosSegment` now inherits the app's font family instead of dropping to the system default.
+- The type segment's track in dark mode is #2C2C2E so it reads against the card.
+
+## 328 - the category chips get a card
+
+- The category chip strip is now the last card of the add form: white surface, the same
+  radius helper and the same margins as the other four cards, with 12 of padding on all
+  four sides inside it.
+- The strip's scroll is clipped to that card's rounded rectangle, so a chip that runs off
+  the edge is cut at the card, not at the screen edge.
+- Chip fills changed to read against the card: unselected is systemGray6 (#EFEFF4) with a
+  #1C1C1E label in light, #2C2C2E with a white label in dark; selected is a solid accent
+  fill with a white label. The emoji still sits before the label and the order is
+  unchanged.
+- Nothing else on the screen changed: the other four cards, the sheet surface and the
+  separators are as they were in 327.
+
+## 327 - the grouped background on the add sheet
+
+- The add sheet now sits on the grouped background: `#F2F2F7` in light, black in dark,
+  while the cards stay white. Before this the sheet surface and the cards were both white,
+  so the rounded rectangles had no edge and the rows did not read as grouped iOS lists.
+  It is a per-sheet option (`grouped:` on `showAppSheet`), so no other sheet changes.
+- Row separators are drawn with `EdgeInsetsDirectional` instead of `Divider.indent`, which
+  is fixed to the physical left and therefore inset the wrong side in Arabic. A separator
+  now starts 54pt from the leading edge, after the row's icon and gap, and runs to the
+  trailing edge.
+- The type segment is a card like the other three, as drawn, so all four cards share the
+  one radius from `cardRadiusOf`.
+- The chips that sit on the sheet itself rather than inside a card (the category strip and
+  the saved templates) take the card surface, because their old fill was the same value as
+  the new background.
+
+## 326 - templates move into extra options
+
+- "Save as template" is no longer a chip under the category strip. It is a row inside the
+  "extra options" section of the add screen, in the same style as the rows around it, with
+  no chevron because it acts immediately rather than opening anything. It saves the same
+  template it always did.
+- The screen now ends on the category chip strip. Saved templates, when there are any,
+  still sit under the strip in their own row.
+- The template block is skipped entirely when there are no saved templates, instead of
+  leaving an empty padded row.
+
+## 325 - the save moves to the header
+
+- The full-width blue "Save transaction" button is gone from the add screen. It was the
+  loudest Android-shaped thing on the screen, and with it out the sheet ends on the
+  category chips and the template chip.
+- Save is back in the header, where Mina drew it: "Cancel" in red on the left, the title
+  centred, "Save" on the right. It is a plain accent text action rather than a filled
+  pill, which is what iOS does; `kHeaderSavePill` in `lib/ui/add_screen.dart` puts the
+  pill back in one line.
+- The header title is now centred on the screen itself rather than in whatever space the
+  two sides left over, so it no longer shifts when a side label changes width.
+- Bottom spacing under the chips was re-measured now that nothing sits below them.
+
+## 324 - the add screen to Mina's design
+
+- The add screen is rebuilt to the design Mina drew: a header with cancel, title and save,
+  an amount card with the currency chip and quick-add chips, a three-way type segment, an
+  account card with icon rows, a date and note card, an "extra options" row that opens
+  payee, tags, quick entry, split, camera, gallery, voice and due date, then the category
+  chips and the template chips.
+- Rows that open a picker carry a chevron; rows you type into do not. The amount row opens
+  for typing on tap.
+- The screen keeps every field and every behaviour it had before the redesign; nothing was
+  removed.
+
+## 323 - the iOS type scale
+
+- Two new font tokens: `Fs.navTitle` at 17 (the navigation bar title, semibold) and
+  `Fs.largeTitle` at 34. They are separate tokens, so the numbers and emoji that share
+  `titleL` and `huge` did not move.
+- The navigation bar title now reads `navTitle`.
+
+## 322 - Material controls out
+
+- Every Material button is gone from the screens that had one: TextButton, FilledButton,
+  OutlinedButton and IconButton are now CupertinoButton (or the app's own press widget),
+  with the same size, colour, hit box and disabled state.
+- The three sheets that still opened with `showModalBottomSheet` now use the app's own
+  sheet route: the filter sheet through `showAppSheet<T>` (which now returns a value, so
+  its seven-value result is preserved), and the add and PIN sheets through a new `bare`
+  variant that keeps their own container, handle and height.
+- The PIN keypad's InkWell is replaced with a quiet press tint that respects `noAnim` and
+  adds no haptics.
+
+## 321 - corner radius
+
+- A real "Corners" setting: the corner radius of every card drawn by the shared
+  card shells (`IosGroup` and `IosCard`) follows a slider from 0 to 28px. The
+  default is 14, the app's current radius, so nothing moves until it is used.
+- A slider row in the customisation hub, in the same group as the card colour,
+  showing the radius in pixels rather than a percentage.
+
+## 320 - arrows and the colour grid
+
+- One rule for every directional chevron in the app: the arrow points at the
+  edge it sits on. In Arabic the back arrow (top right) points right and a row
+  chevron (left edge) points left; in English it is the mirror image. The rule
+  lives in one helper, `chevIconOf` in `lib/ui/kit.dart`, and all eleven places
+  go through it.
+- The card colour grid is a full 4x4 now: sixteen tints instead of twelve, and
+  every tint sits far enough from its neighbours in Lab space that the pale ones
+  no longer read as the same square. Text contrast is unchanged (the darkest is
+  11.5:1 against dark text).
+
+## 319 - card colour
+
+- A real "Card colour" setting: the card surface of every card in the app takes
+  the chosen colour. In light mode the colour is used as is; in dark mode it is
+  blended at 16% over the dark surface so text contrast never breaks.
+- A new row in the customisation hub with a swatch of the current colour, and a
+  picker screen with twelve tints plus "Default".
+- Tapping a swatch applies it at once, like every other choice in the app.
+
+## 318 - a customisation hub
+
+- A new "Customisation" screen gathers everything that changes how the app
+  looks in one place: theme, colours, font, font size, interface size, blur and
+  blur strength, and the home widgets.
+- Every row drives a setting that already exists, through the same calls the
+  older screens use. No new setting, no new behaviour, and the rows that open
+  a screen keep their chevron.
+- Reached from a new "Customisation" row at the top of the Appearance screen.
+
+## 317 - iOS pickers instead of dropdowns
+
+- Every dropdown in the app (10 of them, 6 screens) is now an iOS-style picker:
+  the field looks like any other field and shows a small chevron, and tapping
+  it opens a sheet with the list, the current choice marked with an accent
+  checkmark.
+- One tap on a row picks it and closes the sheet, exactly like the dropdown
+  did. Swiping the sheet down or tapping outside changes nothing.
+
+## 316 - a clear button in text fields
+
+- A grey ✕ appears inside a field as soon as it holds text, and empties it in
+  one tap. It reports the empty value to the field's own `onChanged`, so
+  validation keeps working exactly as before.
+- The amount field keeps its currency suffix and has no ✕, so the two do not
+  crowd each other.
+- The tags field shows "Separate with commas" as a small line under the field
+  again (it had been lost when the label moved inside the field in 315).
+
+## 315 - iOS text fields
+
+The label inside a text field now stays inside it as a placeholder and disappears
+when you type, instead of shrinking and jumping up onto the field's edge (that
+floating label is the Android pattern). The cursor and the selection handle take
+the accent colour.
+
+One shared helper, `lib/ui/field_dec.dart`, now draws every boxed field, so the
+ten decorations that used a floating label look the same. Fields that only had a
+placeholder, and the borderless ones (search, inline amounts), are untouched.
+
+Nothing about typing changed: same controllers, same validation, same focus.
+
+## 314 - one back button everywhere
+
+Every inner screen now has the same iOS back arrow: the accent-coloured chevron
+on its own, with no white circle behind it. One change in the shared header
+covers the 24 screens that use it, plus the sub-page header inside reports.
+
+The arrow is still 22 points, but the tap area stays at least 44x44.
+
+## 313 - no full stop at the end of a sentence
+
+Every line of text in the app now ends without a full stop, in Arabic and in
+English, both in the strings file and in the text written inside screens. A
+full stop that separates two sentences stays where it is.
+
+Left alone because the dot is part of the meaning: decimals (2.5%), the three
+dots of a loading line, file paths and font names (assets/fonts,
+PingAR-Medium.ttf), and abbreviations such as the French and German short month
+names and the "co." that is stripped from merchant names.
+
+A guard test fails if a value in the strings file, or a piece of text inside a
+screen, ends with a full stop again.
+
+## 312 - the last two P3 notes
+
+The two P3 notes that needed a decision, plus the end of the P3 list:
+
+- Receipts: when there are no receipts yet, the empty state now has an "Add a
+  transaction" button that opens the same add screen the app opens from anywhere
+  else, so the screen is not a dead end (P3-04).
+- Appearance: the screen title now sits in the navigation bar like every other
+  screen (About, Accounts and family), with the one-line description under it,
+  instead of a large title below the bar (P3-12).
+
+## 311 - the P3 review notes
+
+Eleven of the fourteen P3 notes, all shape and wording (P3-14 was done in 310):
+
+- Fixed expenses: every line shows the currency, not just the total, and the card
+  gets the same group header as the rest of the plan screen (P3-01, P3-09).
+- The daily tip can wrap to two lines instead of being cut with an ellipsis
+  (P3-02).
+- Categories: the "applies to N transactions" line is hidden when the count is
+  zero, where it read "applies to 0 transactions" (P3-03).
+- The crash log shows "Getting the log ready..." under the spinner instead of a
+  bare circle, and the previous-backups card says "Loading your backups..."
+  instead of "..." (P3-05, P3-11).
+- Unread messages use the same long date as the log (P3-06).
+- Message sources: a "Source type" label above the segmented control, and room
+  around the delete icon (P3-07).
+- Voice memory: a deleted wallet reads "Wallet removed" instead of "?" (P3-08).
+- Reminders: the explanation sits above the "add a question" row, not below it
+  (P3-10).
+- Wallets: the kind only shows when it is not the default wallet (P3-13).
+
+## 310 - the P2 review notes
+
+Sixteen of the twenty P2 notes from the layout review, all shape and wording:
+
+- Page padding is 14 horizontally everywhere (wallets, debts, reminders, add,
+  legal, home were 16 or 12) with `dockBottomPad` at the bottom.
+- Categories: "أخرى" shows once instead of twice, and "built-in categories" is a
+  group header instead of a screen header that walked back when tapped.
+- Notification apps: the row toggle is the same switch as the two above it, and
+  the empty-state line is a whole sentence in Arabic like the English one.
+- Voice memory: "clear all memory" is a red row, the same shape as the settings
+  wipe, instead of a red outlined button.
+- Log: the day total sits on a tinted strip in small type, so it no longer reads
+  like a transaction amount.
+- About: the app icon is a flat accent colour (no gradient).
+- Consent: the checkbox sits right under the text and the button follows the
+  content instead of a full-screen gap.
+- Salary: a line explains what salary does when it is off, and save sits under
+  the content instead of at the bottom of the screen.
+- Accounts: the account card is four tighter rows with the same information, and
+  the family report names each number (income, expense).
+- Add: the note, payee and tags fields carry icons like the category and wallet
+  rows, so the details card is one grid.
+- Month report: "close" is a slim text button under the export button.
+- Bank messages: the intro is two lines instead of five, with the detail moved to
+  Help & support.
+- Bank banner: `EdgeInsetsDirectional` instead of left/right (RTL).
+
+## 309 - one icon family
+
+- Every Material icon is gone: 46 usages across 7 files now use `CupertinoIcons`
+  (`Icons.check_rounded` -> `CupertinoIcons.checkmark`, `Icons.mic_rounded` ->
+  `mic_fill`, and so on). `test/icons_guard_test.dart` fails if a Material icon
+  comes back.
+- Biometrics had no Cupertino glyph, so the fingerprint is drawn in
+  `app_icons.dart` (`FingerprintIcon`, a CustomPainter on a 24x24 grid at the
+  app's 1.8 stroke) and used on the lock screen and in the lock options row.
+- Six icons kept their meaning but changed shape, on purpose: the wallet is a
+  card, blur is a dot grid, cloud upload is an upload arrow, translate is letters,
+  backup is a looping arrow, auto-brightness is a sun.
+
+## 308 - finish: design tokens, a changelog in About, and the 31st
+
+- Design tokens are the single source for type sizes, corner radii and spacing.
+  1344 hand-written values that matched an existing token were replaced across 63
+  files (`fontSize: 14` -> `Fs.bodyS`, `BorderRadius.circular(14)` -> `Rd.l`,
+  `EdgeInsets.all(16)` -> `Sp.x16`). Same pixels: eight screens rendered before and
+  after are pixel-identical, and `test/tokens_guard_test.dart` fails if a
+  tokenisable literal comes back. Colours are not in this phase.
+- About lists the last ten phases under "What's new" (`lib/core/util/changelog.dart`).
+- A bill due on the 31st in a 30-day month is due on the 30th, and on the 28th
+  (29th in a leap year) in February, instead of rolling into the next month
+  (`billDueIso`).
+- R8, resource shrinking and the Play bundle were already configured in the build
+  workflow; nothing about signing changed.
+
+## 307 - feel: one empty state, lazy lists, one retry rule
+
+- One empty state for the whole app: `EmptyState`. Three screens had made their
+  own shape (a grey row in categories, a hand-built card in notification apps, a
+  bare line of text inside a card for bills and goals); they all use the shared
+  widget now. Reports also got a real empty state: a period with no transactions
+  shows one message instead of four rows of zeros (review note P2-18).
+- The pending SMS list builds lazily (`SliverList.builder` inside a
+  `CustomScrollView`), so a long inbox no longer builds every card up front.
+- `lib/core/util/retry.dart` is the single place that decides whether an error is
+  worth retrying (`isRetryable`) and retries it (`withRetry`). Drive list, upload,
+  download and delete use it instead of failing on the first hiccup or swallowing
+  the error.
+- The first frame was already covered (276/284); the remaining white flash before
+  Flutter starts is the Android launch theme, which lives in the generated
+  `android/` folder and is branded by the build workflow - not part of this phase.
+
+## 306 - data safety
+
+- A failed save now returns `false` from `Store.saveNow`, `flushPending`, `retryNow`
+  and `writeProfile` instead of being swallowed, and sets the same "couldn't save"
+  state the top banner shows. Saving a family profile and the profile list used to
+  fail in total silence (`writeProfile`, `Profiles.saveMeta`).
+- A damaged data file is moved aside to `.bad` (rename, then copy as a fallback).
+  If both fail, saving is blocked entirely so the first autosave cannot write an
+  empty file over the user's data: the app stays readable and the banner says so,
+  with two choices - restore a backup, or start empty (with a confirmation).
+- Reading a family profile no longer treats a damaged file as a missing profile.
+- Pending writes are also flushed on `detached`, not just paused/inactive/hidden.
+- One undo bar now covers category delete, goal delete, clearing the pending SMS
+  list, dismissing a message and deleting a message source. The undo restores the
+  whole previous state for these, including the budget and the transactions that
+  moved with a deleted category.
+- `Store.dirOverride` / `resetForTest` are test-only seams (`@visibleForTesting`),
+  not reachable from any screen or setting.
+
+## 305 - the month follows the real calendar
+
+- "Starts on 31" now means the 31st. Before, `periodOf` clamped the start day to
+  30, so picking 31 quietly started the month on the 30th even in a 31-day month.
+  Now a 31-day month starts on the 31st, a 30-day month on the 30th, and February
+  on the 28th (29th in a leap year). `lib/core/logic/finance.dart`
+- The bill-reminder day and `billDueIso` dropped their own `< 30 ? x : 30` cap for
+  the same rule (`reminders.dart`, `plan_logic.dart`), so the notification and the
+  due date agree with the period.
+- Periods stay contiguous: no gap and no day counted twice. `test/period_test.dart`
+  covers February 28, February 29 in a leap year, a 30-day month, a 31-day month,
+  36 consecutive periods, and every bill day 1-31 over two years.
+- Only people who picked 31 see a difference: their period start moves one day
+  later in 31-day months, and the 30th of those months (7 days a year) now falls
+  in the previous period. No stored data changes; totals for a year are the same.
+
+## 303 - settings in four groups, money moves into the account
+
+- Settings is four labelled groups now: recording, notifications & bank,
+  appearance & data, about. The name row sits on its own above them (iOS style)
+  and opens the account screen.
+- The money group (currency, start day, week start, tithe) and account & security
+  (lock, family accounts, salary) moved into the account screen, so a setting
+  lives in one place only. Currency, start day and tithe used to be in both
+  screens with two different row styles; now they are one group of `SettingsRow`.
+- Every destination is unchanged; the only visible behaviour change is the start
+  day stepper now allows 1-31 everywhere (the account screen copy stopped at 28).
+- The wallet kind "محفظة" is now "محفظة إلكترونية" (en: E-wallet). The kind is
+  stored as the key `wallet` in `extra['kind']`, never as the Arabic label, so
+  old wallets show the new name with no migration and no data touched.
+- `_WeekStartSheet` became public `WeekStartSheet` so the account screen reuses
+  the same sheet.
+
+## 302 - one word for a transaction, one for a wallet
+
+- P1-01: a transaction is called "عملية" everywhere now. "معاملة" and "حركة"
+  are gone from the labels that name the user's own records (log empty state,
+  delete dialog, backup summary and its three confirmations, import counts,
+  backup nudge, category delete, the Excel sheet name, the notification toggle).
+  "حركة فلوس" stays only where it describes what a notification looks like, not
+  the record itself. English already said "transaction" and now the notification
+  toggle does too.
+- P1-02: the money container is "محفظة" everywhere: the wallets screen title,
+  add/delete, the add-wallet sheet title and its button, the FX sheet, and the
+  transfer chooser. "حساب" stays only for a profile account (الحسابات والعائلة)
+  and for a wallet *kind* (حساب بنكي).
+- P1-04: the bank-SMS screen showed "مفيش رسائل في الانتظار" under "محافظ البنك"
+  when there were no wallets, and the same sentence again under "في الانتظار".
+  The wallets section now says it has no wallets yet.
+- P1-05: transfer needs two wallets. With none the button is gone; with one it
+  is greyed out with a line under it saying what is missing.
+- Two new strings: `sms_wallets_none`, `wal_transfer_need2`.
+
+## 301 - the last hand-written version number is gone
+
+- The help screen footer said "My Cash · 1.0" because the number was typed into
+  `help_screen.dart`. It now reads the same two constants as "about":
+  `الإصدار`-style footer `My Cash · 1.1.0 · 301`.
+- New `test/version_guard_test.dart`: it reads every file in `lib/ui` and fails
+  if any quoted text contains a version-shaped number (`1.0`, `1.1.0`, `v2`).
+  It found exactly one place (the help footer) and nothing else; `${...}` code
+  inside a string and percentages like `2.5%` are not counted.
+- The guard runs with the rest of the suite, so a hand-written version in a
+  screen cannot ship again.
+
+## 300 - the version in "about" comes from pubspec
+
+- The about screens said "Version 1.0 · phase 240" because both numbers were
+  typed into the code and the last manual update was phase 240. The line now
+  reads `الإصدار 1.1.0 · 300`, and both numbers live in one place:
+  `lib/core/util/build_info.dart`.
+- A "Stamp build info" step in the build workflow rewrites those two constants
+  from `version:` in pubspec.yaml on every run, so the app cannot show a stale
+  number again. The workflow file is uploaded separately (build-apk-300.yml).
+- `test/build_info_test.dart` fails if the constants and pubspec.yaml disagree,
+  so a manual build is caught too.
+- Rule from now on: the version shown in "about" is part of every phase; the
+  workflow sets it, and the test guards it.
+
+## 299 - settings in six groups
+
+- The settings screen is six labelled groups instead of nine unlabelled cards:
+  account & security, money, recording, notifications & bank, appearance & data,
+  about. Each group is 3-5 rows; nothing new was added to a row.
+- The profile card is no longer a card of its own: the name is the first row of
+  account & security and opens the same profile screen.
+- Monthly report, help and the tour are reachable from the first screen;
+  recent errors moved from the middle of the list to the bottom of "about".
+- New `IosGroupHeader` (plain grey group title) in `lib/ui/ios_list.dart`;
+  it is not `IosSubHeader`, which draws a back chevron.
+- Every row keeps its old destination.
+
 ## 298 - one line for the reason, and it names the right thing
 
 - The speech sheet said two things at once: "no voice on this device" and "the

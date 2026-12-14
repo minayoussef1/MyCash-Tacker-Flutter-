@@ -13,7 +13,8 @@ class Period {
 }
 
 Period periodOf(int startDay, DateTime now, [int offset = 0]) {
-  final sd = startDay.clamp(1, 30).toInt();
+  // (305) 31 = آخر يوم في الشهر فعلاً: الشهور اللي 31 يوم تبدأ 31، والباقي بيتقصّر لطوله.
+  final sd = startDay.clamp(1, 31).toInt();
   DateTime monthStart(int y, int m) {
     final dim = DateTime(y, m + 1, 0).day;
     return DateTime(y, m, sd < dim ? sd : dim);

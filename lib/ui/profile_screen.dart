@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/accounts_data.dart';
+import '../core/logic/commit_logic.dart';
+import '../core/security/app_lock.dart';
+import '../core/storage/profiles.dart';
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
 import '../core/models/models.dart';
@@ -10,9 +13,12 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
-import 'kit.dart';
+import 'profiles_screen.dart';
+import 'salary_screen.dart';
+import 'settings_screen.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 /// الملف الشخصي: هيرو + إحصائيات + بياناتك + تحليل شخصي محسوب من العمليات الحقيقية
 class ProfileSettingsScreen extends ConsumerWidget {
@@ -30,6 +36,17 @@ class ProfileSettingsScreen extends ConsumerWidget {
     final n = ref.read(appProvider.notifier);
     final s = d.settings;
     final name = s.name.isEmpty ? t('friend') : s.name;
+
+    // (303) الاسم الحالي للحساب + آخر مرتب مسجّل (نفس حساب الضبط)
+    final ps = ref.watch(profilesProvider);
+    final profName = ps.current.name.isEmpty ? t('prof_me') : ps.current.name;
+    final salaryRecs =
+        CommitData.from(d.rest).recs.where((r) => r.id == 'salary').toList();
+    final salaryLabel = salaryRecs.isEmpty
+        ? ''
+        : (salaryRecs.first.extra['freq'] == 'w' || salaryRecs.first.extra['freq'] == 'b')
+            ? wdNames(a.tr.lang, short: true)[salaryRecs.first.day.clamp(1, 7).toInt() - 1]
+            : d2a(salaryRecs.first.day);
 
     // شهور الاستخدام من أول عملية
     final months = _monthsUsed(d);
@@ -53,7 +70,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               _subHeader(context, a, t('set_profile')),
 
@@ -74,7 +91,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                       child: Text(
                         name.trim().isEmpty ? '؟' : name.trim()[0],
                         style: TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.w700, color: a.acc[0]),
+                            fontSize: Fs.big, fontWeight: FontWeight.w700, color: a.acc[0]),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -84,7 +101,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                         children: [
                           Text(name,
                               style: TextStyle(
-                                  fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
+                                  fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text)),
                           const SizedBox(height: 3),
                           Text(heroLine,
                               style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
@@ -111,25 +128,32 @@ class ProfileSettingsScreen extends ConsumerWidget {
                 ),
               ),
 
-              // 3) بياناتك: نفس الصفوف والسلوك (شيت فيه نفس الحقل/الستيبر)
-              _sec(context, _s(context, 'بياناتك', 'Your data')),
+              // 3) (303) المال: جاية من الضبط — العملة ويبدأ يوم وأول يوم أسبوع والعشور.
+              IosGroupHeader(title: t('set_g_money')),
               IosGroup(rows: [
-                _PRow(
+                SettingsRow(
                   icon: CupertinoIcons.creditcard_fill,
                   color: const Color(0xFF8E8E93),
                   label: t('set_cur'),
                   value: s.cur,
                   onTap: () => showAppSheet(context, const CurrencySheet(), compact: true),
                 ),
-                _PRow(
+                SettingsRow(
                   icon: CupertinoIcons.calendar_today,
                   color: const Color(0xFF007AFF),
                   label: t('set_startday'),
                   value: d2a(s.startDay),
-                  onTap: () => editStepper(context, t('set_startday'), s.startDay,
-                      n.setStartDay, 1, 28, 1),
+                  onTap: () => editStepperSheet(context, t('set_startday'), s.startDay,
+                      n.setStartDay, 1, 31, 1),
                 ),
-                _PRow(
+                SettingsRow(
+                  icon: CupertinoIcons.calendar,
+                  color: const Color(0xFF5AC8FA),
+                  label: t('set_weekstart'),
+                  value: wdNames(a.tr.lang, short: true)[s.weekStart.clamp(1, 7) - 1],
+                  onTap: () => showAppSheet(context, const WeekStartSheet(), compact: true),
+                ),
+                SettingsRow(
                   icon: CupertinoIcons.percent,
                   color: const Color(0xFF34C759),
                   label: titheKindOf(d.rest, s.tithe) == 'zakat'
@@ -153,6 +177,35 @@ class ProfileSettingsScreen extends ConsumerWidget {
                 ),
               ]),
 
+              // (303) الحساب والأمان: القفل والحسابات والمرتب — انتقلوا هنا من الضبط.
+              IosGroupHeader(title: t('set_g_account')),
+              IosGroup(rows: [
+                SettingsRow(
+                  icon: CupertinoIcons.lock_fill,
+                  color: const Color(0xFF8E8E93),
+                  label: t('lock_row'),
+                  value: lockMode(d) == 'pin'
+                      ? t('lock_pin')
+                      : (lockMode(d) == 'bio' ? t('lock_bio') : t('lock_none')),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const LockSettingsScreen())),
+                ),
+                SettingsRow(
+                  icon: CupertinoIcons.person_2_fill,
+                  color: const Color(0xFF007AFF),
+                  label: t('set_family'),
+                  value: profName,
+                  onTap: () => openProfiles(context),
+                ),
+                SettingsRow(
+                  icon: CupertinoIcons.creditcard_fill,
+                  color: const Color(0xFF34C759),
+                  label: t('set_salary'),
+                  value: salaryLabel,
+                  onTap: () => openSalary(context),
+                ),
+              ]),
+
               // 4) التحليل الشخصي: أقوى 3 ملاحظات من الداتا، أو كارت هادي لو البيانات قليلة
               _sec(context, _s(context, 'تحليل شخصي', 'Personal insights')),
               if (insights.isEmpty)
@@ -170,8 +223,8 @@ class ProfileSettingsScreen extends ConsumerWidget {
                         _s(context, 'التحليل محتاج بيانات أكتر', 'Not enough data yet'),
                     lineOverride: _s(
                         context,
-                        'سجّل عملياتك يوم بيوم — بعد أول شهرين هتلاقي هنا ملاحظات عن عاداتك.',
-                        'Log your transactions daily — after your first two months you will see insights about your habits here.'),
+                        'سجّل عملياتك يوم بيوم — بعد أول شهرين هتلاقي هنا ملاحظات عن عاداتك',
+                        'Log your transactions daily — after your first two months you will see insights about your habits here'),
                   ),
                 )
               else
@@ -187,10 +240,10 @@ class ProfileSettingsScreen extends ConsumerWidget {
       IosSubHeader(title: title);
 
   Widget _sec(BuildContext c, String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+        padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x18, Sp.x4, Sp.x8),
         child: Text(title,
             style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
+                fontSize: Fs.sub, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
       );
 
   Widget _vline(p) => Container(width: 1, height: 40, color: p.line);
@@ -206,7 +259,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
           ),
           const SizedBox(height: 4),
-          Text(label, style: TextStyle(fontSize: 12, color: p.mut)),
+          Text(label, style: TextStyle(fontSize: Fs.small, color: p.mut)),
         ],
       ),
     );
@@ -222,7 +275,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
           width: 44,
           height: 44,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: i.color, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: i.color, borderRadius: BorderRadius.circular(Rd.m)),
           child: Icon(i.icon, size: 22, color: Colors.white),
         ),
         const SizedBox(width: 12),
@@ -232,7 +285,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
             children: [
               Text(titleOverride ?? i.title,
                   style:
-                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+                      TextStyle(fontSize: Fs.bodyL, fontWeight: FontWeight.w700, color: p.text)),
               const SizedBox(height: 3),
               Text(lineOverride ?? i.line,
                   maxLines: 2,
@@ -313,53 +366,6 @@ void editStepperSheet(BuildContext context, String title, int value,
 }
 
 /// صف مضغوط بنفس ستايل الإعدادات (148)
-class _PRow extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String label;
-  final String value;
-  final VoidCallback? onTap;
-  const _PRow({
-    required this.icon,
-    required this.color,
-    required this.label,
-    this.value = '',
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppScope.of(context).pal;
-    return PressHighlight(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: Row(
-          children: [
-            Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-              child: Icon(icon, size: 15, color: Colors.white),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: p.text)),
-            ),
-            if (value.isNotEmpty) ...[
-              Text(value, style: TextStyle(fontSize: 13.5, color: p.mut)),
-              const SizedBox(width: 4),
-            ],
-            if (onTap != null) chev(context, size: 16),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// ملاحظة تحليل واحدة
 class _Insight {
   final IconData icon;
@@ -619,11 +625,11 @@ class _FieldState extends State<_Field> {
         filled: true,
         fillColor: p.inp,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rd.l),
           borderSide: BorderSide(color: p.line),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rd.l),
           borderSide: BorderSide(color: p.line),
         ),
       ),
@@ -695,7 +701,7 @@ class TitheSheetState extends State<TitheSheet> {
         ),
         const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.all(2),
+          padding: const EdgeInsets.all(Sp.x2),
           decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(9)),
           child: Row(
             children: [
@@ -733,14 +739,14 @@ class TitheSheetState extends State<TitheSheet> {
         const SizedBox(height: 2),
         Center(
           child: Text(t('tithe_of_income').replaceFirst('{k}', _k == 'custom' ? t('tithe_custom_label') : kindLabel),
-              style: TextStyle(fontSize: 13, color: p.mut)),
+              style: TextStyle(fontSize: Fs.sub, color: p.mut)),
         ),
         if (_k == 'custom') ...[
           const SizedBox(height: 12),
           Center(
             child: Container(
               width: 156,
-              decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(Rd.s)),
               child: Row(
                 children: [
                   half(CupertinoIcons.minus, -0.5, _v > 0),
@@ -753,7 +759,7 @@ class TitheSheetState extends State<TitheSheet> {
           const SizedBox(height: 6),
           Center(
             child: Text(t('tithe_step').replaceFirst('{s}', fmtPctNum(0.5)),
-                style: TextStyle(fontSize: 12, color: p.mut)),
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
           ),
         ],
         const SizedBox(height: 16),
@@ -763,10 +769,10 @@ class TitheSheetState extends State<TitheSheet> {
           child: Container(
             height: 48,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(Rd.l)),
             child: Text(t('ok'),
                 style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+                    fontSize: Fs.title, fontWeight: FontWeight.w700, color: Colors.white)),
           ),
         ),
       ],
@@ -840,7 +846,7 @@ class _StepperSheetState extends State<_StepperSheet> {
         Center(
           child: Container(
             width: 156,
-            decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(Rd.s)),
             child: Row(
               children: [
                 half(CupertinoIcons.minus, -widget.step, _v > widget.min),
@@ -857,10 +863,10 @@ class _StepperSheetState extends State<_StepperSheet> {
           child: Container(
             height: 48,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(Rd.l)),
             child: Text(t('ok'),
                 style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+                    fontSize: Fs.title, fontWeight: FontWeight.w700, color: Colors.white)),
           ),
         ),
       ],
@@ -931,11 +937,11 @@ class CurrencySheetState extends ConsumerState<CurrencySheet> {
                       const SizedBox(width: 10),
                       Text(ar ? c.nameAr : c.nameEn,
                           style: TextStyle(
-                              fontSize: 17,
+                              fontSize: Fs.title,
                               fontWeight: FontWeight.w600,
                               color: p.text)),
                       const SizedBox(width: 8),
-                      Text(c.sym, style: TextStyle(fontSize: 14, color: p.mut)),
+                      Text(c.sym, style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
                     ],
                   ),
                 ),

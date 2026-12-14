@@ -20,6 +20,15 @@ import 'widgets.dart';
 void openCats(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const CatsScreen()));
 
+/// (310) التصنيفات الجاهزة من غير تكرار الاسم (المصروف والدخل فيهم «أخرى»)
+final List<(String, String)> _builtinOnce = () {
+  final seen = <String>{};
+  return [
+    for (final c in [...kExpenseCats, ...kIncomeCats])
+      if (seen.add(c.$2)) c
+  ];
+}();
+
 class CatsScreen extends ConsumerWidget {
   const CatsScreen({super.key});
 
@@ -35,7 +44,7 @@ class CatsScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               IosSubHeader(title: t('cat_manage')),
               IosCard(
@@ -50,11 +59,12 @@ class CatsScreen extends ConsumerWidget {
                   onTap: () => _edit(context, null),
                 ),
               ]),
+              // (307) حالة فاضية واحدة للتطبيق كله: EmptyState
               if (mine.isEmpty)
-                IosCard(
-                  child: Text(t('cat_none_yet'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.x30),
+                  child: EmptyState(
+                      a: a, icon: CupertinoIcons.tag, title: t('cat_none_yet')),
                 )
               else
                 IosGroup(rows: [
@@ -67,13 +77,15 @@ class CatsScreen extends ConsumerWidget {
                       onTap: () => _edit(context, c),
                     ),
                 ]),
-              IosSubHeader(title: t('cat_builtin')),
+              // (310) P2-05: عنوان مجموعة مش عنوان شاشة (كان بيسحب سهم رجوع)
+              IosGroupHeader(title: t('cat_builtin')),
               IosCard(
                 child: Wrap(
                   spacing: Sp.x8,
                   runSpacing: Sp.x8,
                   children: [
-                    for (final c in [...kExpenseCats, ...kIncomeCats])
+                    // (310) P2-04: «أخرى» موجودة في المصروف والدخل — بتتعرض مرة واحدة
+                    for (final c in _builtinOnce)
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: Sp.x10, vertical: Sp.x6),
@@ -110,8 +122,10 @@ class CatsScreen extends ConsumerWidget {
 
   Widget _usage(BuildContext _ctx, AppData d, Pal p, String Function(String) t) {
     final n = d.tx.length;
+    // (311) P3-03: «بتتطبق على 0 حركة» مش جملة — السطر بيختفي وهو فاضي
+    if (n == 0) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.only(top: Sp.x18),
       child: Text(
         t('cat_usage').replaceAll(
             '{n}',

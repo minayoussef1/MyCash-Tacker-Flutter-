@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/models/models.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/tokens.dart';
 
 /// خلفية الصفحة (متدرجة + بقع لونية في الثيم الزجاجي، ألوان سادة في الباقي).
 class PageBackground extends StatelessWidget {
@@ -75,7 +76,7 @@ class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(Sp.x16),
     this.radius = 20,
     this.color,
   });
@@ -123,7 +124,7 @@ class Seg<T> extends StatelessWidget {
           GestureDetector(
             onTap: () => onChanged(it.$1),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
               decoration: BoxDecoration(
                 color: it.$1 == value
                     ? a.acc[0]

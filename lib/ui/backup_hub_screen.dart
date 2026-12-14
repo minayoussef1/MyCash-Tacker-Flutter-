@@ -12,6 +12,7 @@ import 'drive_backup_screen.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 /// هب النسخ الاحتياطي: حالة النسخة + مكان النسخ + النسخ السابقة + النسخ التلقائي
 class BackupHubScreen extends ConsumerStatefulWidget {
@@ -80,10 +81,10 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
       };
 
   Widget _sec(BuildContext c, String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+        padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x18, Sp.x4, Sp.x8),
         child: Text(title,
             style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
+                fontSize: Fs.sub, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
       );
 
   /// صف بتايل أيقونة + عنوان + سطر وصفي + سهم أو سويتش
@@ -100,7 +101,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
     return PressScale(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x2, vertical: Sp.x8),
         child: Row(
           children: [
             Container(
@@ -108,7 +109,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
               height: 44,
               alignment: Alignment.center,
               decoration:
-                  BoxDecoration(color: tileColor, borderRadius: BorderRadius.circular(12)),
+                  BoxDecoration(color: tileColor, borderRadius: BorderRadius.circular(Rd.m)),
               child: Icon(icon, size: 22, color: iconColor),
             ),
             const SizedBox(width: 12),
@@ -118,7 +119,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                 children: [
                   Text(title,
                       style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
+                          fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: p.text)),
                   const SizedBox(height: 2),
                   Text(sub, style: TextStyle(fontSize: 12.5, height: 1.35, color: p.mut)),
                 ],
@@ -149,7 +150,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               IosSubHeader(title: _s('النسخ الاحتياطي', 'Backup')),
 
@@ -185,7 +186,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                                         ? _s('نسختك محفوظة', 'Your backup is safe')
                                         : _s('مفيش نسخة محفوظة لسه', 'No backup yet')),
                                 style: TextStyle(
-                                    fontSize: 17, fontWeight: FontWeight.w700, color: p.text),
+                                    fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text),
                               ),
                               const SizedBox(height: 3),
                               Text(
@@ -212,7 +213,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                         height: 52,
                         decoration: BoxDecoration(
                           color: _blue,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(Rd.xl),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -222,7 +223,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                             Text(
                               _s('اعمل نسخة دلوقتي', 'Back up now'),
                               style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                                  fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: Colors.white),
                             ),
                           ],
                         ),
@@ -268,14 +269,15 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
               IosCard(
                 child: _loading
                     ? Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text('...', style: TextStyle(fontSize: 13, color: p.mut)),
+                        padding: const EdgeInsets.symmetric(vertical: Sp.x12),
+                        child: Text(_s('بنجيب النسخ…', 'Loading your backups…'),
+                            style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                       )
                     : _files.isEmpty
                         ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(vertical: Sp.x12),
                             child: Text(_s('مفيش نسخ سابقة', 'No previous backups'),
-                                style: TextStyle(fontSize: 13, color: p.mut)),
+                                style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                           )
                         : Column(
                             children: [

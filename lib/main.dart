@@ -21,6 +21,7 @@ import 'core/storage/store.dart';
 import 'core/models/cats.dart';
 import 'core/models/models.dart';
 import 'core/security/app_lock.dart';
+import 'core/security/screen_secure.dart';
 import 'core/theme/app_scope.dart';
 import 'core/theme/fonts.dart';
 import 'core/theme/palette.dart';
@@ -31,6 +32,7 @@ import 'ui/sms_watcher.dart';
 import 'ui/backup_watcher.dart';
 import 'ui/stack_menu.dart';
 import 'ui/status_bar.dart';
+import 'core/theme/tokens.dart';
 
 /// سحب لتحت والكيبورد مفتوحة يقفلها (175) — بستايل iOS. Listener على الأحداث
 /// الخام فمش بيدخل سباق الإيماءات: سحب رأسي لتحت واضح (أكتر من الأفقي) وهي
@@ -182,7 +184,7 @@ class _BootError extends StatelessWidget {
       child: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -195,24 +197,24 @@ class _BootError extends StatelessWidget {
                         fontSize: 19, fontWeight: FontWeight.w800, color: fg)),
                 const SizedBox(height: 8),
                 Text(
-                    'حصلت مشكلة وإحنا بنحمّل بياناتك. بياناتك زي ما هي ومحدش لمسها.',
+                    'حصلت مشكلة وإحنا بنحمّل بياناتك. بياناتك زي ما هي ومحدش لمسها',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.6, color: mut)),
+                    style: TextStyle(fontSize: Fs.bodyS, height: 1.6, color: mut)),
                 const SizedBox(height: 18),
                 GestureDetector(
                   onTap: onRetry,
                   child: Container(
                     height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.x28),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: card,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(Rd.l),
                       border: Border.all(color: mut.withValues(alpha: .35)),
                     ),
                     child: Text('جرّب تاني',
                         style: TextStyle(
-                            fontSize: 15,
+                            fontSize: Fs.body,
                             fontWeight: FontWeight.w700,
                             color: fg)),
                   ),
@@ -323,7 +325,13 @@ class MyCashApp extends ConsumerWidget {
     // يقفله من الإعدادات بيقفل. الأداء المنخفض بيتحسب في dock.dart لوحده.
     liquidGlass =
         ref.watch(appProvider.select((d) => d.rest['liquidGlass'])) != false;
+    glassDock =
+        ref.watch(appProvider.select((d) => d.rest['glassDock'])) == true;
     noBlur = ref.watch(appProvider.select((d) => d.rest['noBlur'])) == true;
+    // (337) منع لقطات الشاشة: مفتاح واحد في الإعدادات، مقفول افتراضيًا،
+    // والجانب الأندرويدي بياخد القيمة على قناة mycash/priv.
+    ScreenSecure.apply(
+        ref.watch(appProvider.select((d) => d.rest['screenSecure'])) == true);
     // (184) قوة التمويه من سلايدر الإعدادات — 0 = مفيش بلور خالص
     // (229) ومفتاح «التمويه» (noBlur) بيسيب القيمة المحفوظة زي ما هي ويكتب
     // صفر في القيمة الفعّالة: كل حاجة بتقرا blurScale (شريط، قوايم، شيتات،
@@ -360,13 +368,13 @@ class MyCashApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: mode,
-      theme: ThemeData(brightness: Brightness.light, useMaterial3: true, fontFamily: family, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, pageTransitionsTheme: const PageTransitionsTheme(builders: {
-          TargetPlatform.android: IosRightTransitionsBuilder(),
-          TargetPlatform.iOS: IosRightTransitionsBuilder(),
+      theme: ThemeData(brightness: Brightness.light, useMaterial3: true, fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),),
-      darkTheme: ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: family, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, pageTransitionsTheme: const PageTransitionsTheme(builders: {
-          TargetPlatform.android: IosRightTransitionsBuilder(),
-          TargetPlatform.iOS: IosRightTransitionsBuilder(),
+      darkTheme: ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),),
       builder: (context, child) {
         final b = Theme.of(context).brightness;
@@ -374,6 +382,17 @@ class MyCashApp extends ConsumerWidget {
         // مفيش مستويات أداء خلاص: تلقائي دايماً = زجاج
         if (key == 'auto') key = b == Brightness.dark ? 'glass' : 'glasslight';
         var pal = Pal.resolve(key, b);
+        // (319) لون الكارت: بيتحفظ في rest كـ#RRGGBB. مفيش قيمة = الافتراضي.
+        final cardHex = '${ref.watch(appProvider.select((d) => d.rest['cardTint'])) ?? ''}'.trim();
+        if (cardHex.length == 7 || cardHex.length == 9) {
+          pal = pal.withCard(hexColor(cardHex));
+        }
+        // (321) الحواف: رقم بالبكسل في rest. من غيره = الحافة القياسية.
+        final cornerRaw =
+            double.tryParse('${ref.watch(appProvider.select((d) => d.rest['cardCorner'])) ?? ''}');
+        if (cornerRaw != null) {
+          pal = pal.withCorner(cornerRaw.clamp(0, 28).toDouble());
+        }
         displayLang = tr.lang;
         applyUserCats(ref.watch(appProvider.select((d) => d.rest['cats'])));
         // تكبير الخط: textScaler على الشجرة كلها. تكبير الواجهة: تصغير المقاس المنطقي

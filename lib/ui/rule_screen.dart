@@ -12,6 +12,7 @@ import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 const _defWants = ['تسوق', 'ترفيه', 'أخرى'];
 
@@ -189,7 +190,7 @@ class _RulePageState extends ConsumerState<RulePage> {
               ? const Color(0xFFEF4444)
               : (ratio >= .8 ? const Color(0xFFF59E0B) : const Color(0xFF22C55E)));
       return Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: Sp.x14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -198,10 +199,10 @@ class _RulePageState extends ConsumerState<RulePage> {
                 Expanded(
                   child: Text(label,
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
+                          fontSize: Fs.bodyS, fontWeight: FontWeight.w700, color: p.text)),
                 ),
                 Text('${fmtNum(spent.round())} / ${fmtNum(tg.round())} $cur'.trim(),
-                    style: TextStyle(fontSize: 12, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
               ],
             ),
             const SizedBox(height: 6),
@@ -227,7 +228,7 @@ class _RulePageState extends ConsumerState<RulePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.mut)),
+                  style: TextStyle(fontSize: Fs.cap, fontWeight: FontWeight.w700, color: p.mut)),
               const SizedBox(height: 4),
               TextField(
                 controller: c,
@@ -239,13 +240,13 @@ class _RulePageState extends ConsumerState<RulePage> {
                   isDense: true,
                   filled: true,
                   fillColor: p.inp,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(vertical: Sp.x10),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(Rd.m),
                     borderSide: BorderSide(color: p.line),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(Rd.m),
                     borderSide: BorderSide(color: p.line),
                   ),
                 ),
@@ -257,7 +258,7 @@ class _RulePageState extends ConsumerState<RulePage> {
     Widget chip(String label, bool on, VoidCallback f) => GestureDetector(
           onTap: f,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
             decoration: BoxDecoration(
               color: on ? a.acc[0].withValues(alpha: .16) : p.inp,
               borderRadius: BorderRadius.circular(13),
@@ -265,7 +266,7 @@ class _RulePageState extends ConsumerState<RulePage> {
             ),
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: Fs.sub,
                     fontWeight: FontWeight.w700,
                     color: on ? a.acc[0] : p.text)),
           ),
@@ -275,10 +276,10 @@ class _RulePageState extends ConsumerState<RulePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x6),
           decoration: BoxDecoration(
             color: iosSurfaceOf(p),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
             border: Border.all(color: p.line),
           ),
           child: Row(
@@ -289,9 +290,9 @@ class _RulePageState extends ConsumerState<RulePage> {
                   children: [
                     Text('🎯 ${t('rule_title')}',
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w800, color: p.text)),
+                            fontSize: Fs.body, fontWeight: FontWeight.w800, color: p.text)),
                     Text(t('rule_sub'),
-                        style: TextStyle(fontSize: 11, color: p.mut)),
+                        style: TextStyle(fontSize: Fs.cap, color: p.mut)),
                   ],
                 ),
               ),
@@ -308,25 +309,25 @@ class _RulePageState extends ConsumerState<RulePage> {
         const SizedBox(height: 12),
         if (!_on)
           Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(Sp.x18),
             child: Text(t('rule_off'),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: p.mut, fontSize: 14)),
+                style: TextStyle(color: p.mut, fontSize: Fs.bodyS)),
           )
         else ...[
           if (base > 0) ...[
             Text('${t('rule_base')}: ${fmtNum(base.round())} $cur'.trim(),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+                style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
             const SizedBox(height: 10),
             barBlock('🏠 ${t('rule_needs')}', needsSp, _n.toDouble(), false),
             barBlock('🎉 ${t('rule_wants')}', wantsSp, _w.toDouble(), false),
             barBlock('💰 ${t('rule_save')}', sv, _s.toDouble(), true),
           ] else
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x14),
               child: Text(t('rule_no_income'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: p.mut, fontSize: 13)),
+                  style: TextStyle(color: p.mut, fontSize: Fs.sub)),
             ),
           Row(
             children: [
@@ -339,16 +340,16 @@ class _RulePageState extends ConsumerState<RulePage> {
           ),
           if (total != 100)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: Sp.x8),
               child: Text('${t('rule_sum_err')} ($total)',
                   style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: Fs.small,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFFF59E0B))),
             ),
           const SizedBox(height: 14),
           Text(t('rule_pick_wants'),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -375,11 +376,11 @@ class _RulePageState extends ConsumerState<RulePage> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: a.acc[0],
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text('🎯 ${t('rule_apply')}',
                   style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                      color: Colors.white, fontWeight: FontWeight.w800, fontSize: Fs.bodyL)),
             ),
           ),
         ],

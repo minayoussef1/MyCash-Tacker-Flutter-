@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/export/report_docx.dart';
 import '../core/export/report_pdf.dart';
 import '../core/i18n/strings.dart';
+import '../core/logic/report_logic.dart';
 import '../core/models/models.dart';
 import '../core/storage/backup.dart';
 import '../core/theme/app_scope.dart';
@@ -13,32 +14,36 @@ import '../core/util/format.dart';
 import 'flight.dart';
 import 'ios_feedback.dart';
 import 'stack_menu.dart';
+import '../core/theme/tokens.dart';
 
 /// اختيار صيغة التصدير: Word أو PDF أو Excel — وتلاتتهم بس.
 /// [off] عدد الشهور للخلف (٠ = الشهر الحالي)، بيستخدمه تقرير آخر الشهر.
 /// [from] مستطيل زرار «تصدير» — كارت الملف بيطلع منه وينزل في الصيغة المختارة (٢٥٨).
 Future<void> openExportSheet(BuildContext c,
-    {required AppData d, required Tr tr, int off = 0, Rect? from}) async {
+    {required AppData d, required Tr tr, int off = 0, Rect? from, ReportRange? range}) async {
   final a = AppScope.of(c);
   final t = a.tr.t;
   final day = isoDay(DateTime.now());
+
+  final data = range == null ? d : d.copyWith(tx: inRange(d.tx, range));
 
   Future<void> run(String kind) async {
     if (kind == 'word') {
       await showShareSheet(c,
           name: 'mycash-report-$day.docx',
           kind: t('share_docx_kind'),
-          build: () async => ReportDocx.month(d, tr, off: off));
+          build: () async => ReportDocx.month(data, tr, off: off, period: range));
     } else if (kind == 'excel') {
       await showShareSheet(c,
           name: 'mycash-$day.xlsx',
           kind: t('share_xls_kind'),
-          build: () async => Backup.exportXlsx(d, tr));
+          build: () async => Backup.exportXlsx(data, tr));
     } else {
       await showShareSheet(c,
           name: 'mycash-report-$day.pdf',
           build: () =>
-              ReportPdf.month(d, tr, font: resolveFont(d.rest['font']), off: off));
+              ReportPdf.month(data, tr,
+                  font: resolvePdfFont(d.rest['font']), off: off, period: range));
     }
   }
 
@@ -85,7 +90,7 @@ class _ExportSheetState extends State<_ExportSheet> {
         height: _h,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(Rd.m),
           boxShadow: [
             BoxShadow(
                 color: Colors.black.withValues(alpha: .16),
@@ -98,7 +103,7 @@ class _ExportSheetState extends State<_ExportSheet> {
           children: [
             Container(
               height: _h * .27,
-              margin: const EdgeInsets.all(10),
+              margin: const EdgeInsets.all(Sp.x10),
               decoration: BoxDecoration(
                 color: AppScope.of(context).acc[0],
                 borderRadius: BorderRadius.circular(7),
@@ -107,7 +112,7 @@ class _ExportSheetState extends State<_ExportSheet> {
             for (var i = 0; i < 3; i++)
               Container(
                 height: 5,
-                margin: EdgeInsets.fromLTRB(10, 0, 10.0 + 14.0 * i, 6),
+                margin: EdgeInsets.fromLTRB(Sp.x10, 0, Sp.x10 + Sp.x14 * i, Sp.x6),
                 decoration: BoxDecoration(
                   color: const Color(0xFFD2D2D8),
                   borderRadius: BorderRadius.circular(3),
@@ -155,16 +160,16 @@ class _ExportSheetState extends State<_ExportSheet> {
       final key = _keys.putIfAbsent(kind, () => GlobalKey());
       final on = _chosen == kind;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: Sp.x8),
         child: GestureDetector(
           onTap: _chosen == null ? () => _pick(kind) : null,
           child: AnimatedContainer(
             key: key,
             duration: Duration(milliseconds: noAnim ? 0 : 180),
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+            padding: const EdgeInsets.symmetric(vertical: Sp.x12, horizontal: Sp.x14),
             decoration: BoxDecoration(
               color: on ? a.acc[0].withValues(alpha: .10) : p.inp,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               border: Border.all(
                   color: on ? a.acc[0] : p.line, width: on ? 1.4 : 1),
             ),
@@ -180,7 +185,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                           style: TextStyle(
                               fontWeight: FontWeight.w700, color: p.text)),
                       Text(note,
-                          style: TextStyle(fontSize: 12, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ],
                   ),
                 ),

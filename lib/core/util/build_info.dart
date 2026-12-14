@@ -2,5 +2,13 @@
 ///
 /// بتتعرض في «معلومات التطبيق» وفي كارت «تشخيص البيئة» في الإعدادات، عشان
 /// نعرف بالظبط إيه المثبّت على الموبايل بدل ما نخمّن من شكل الشاشة.
-/// بتتحدّث يدويًا مع كل زيب — سطر واحد، مش رقم مبني على git.
-const String kBuildPhase = 'phase 240';
+///
+/// (300) مصدر واحد: السطرين اللي تحت بيتكتبوا أوتوماتيك من `version:` في
+/// pubspec.yaml عن طريق خطوة «Stamp build info» في workflow البناء، فمش
+/// بيتغلطوا مع الدفعات. ولو حد بنى محليًا من غير الـworkflow،
+/// `test/build_info_test.dart` بيمسك أي فرق بينهم قبل ما يتحوّل لزيب.
+const String kAppVersion = '1.1.0';
+const int kBuildNumber = 340;
+
+/// نفس الرقم بشكل نصّي، لسطر التشخيص.
+const String kBuildPhase = '$kAppVersion+$kBuildNumber';

@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,9 +8,9 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/build_info.dart';
 import '../core/util/env_diag.dart';
-import 'dock.dart' show dockDragEnabled, dockLensDiag;
 import 'ios_list.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 /// كارت تشخيص البيئة: بيقرا بس، ومفيش تسجيل دخول.
 class EnvDiagCard extends StatefulWidget {
@@ -28,10 +29,6 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
   String _graphics(String perf) {
     final filterOk = ImageFilter.isShaderFilterSupported;
     final gate = liquidGlass && glassShaderOk && filterOk;
-    final last = lastDragAt;
-    final ago = last == null
-        ? 'never'
-        : '${DateTime.now().difference(last).inSeconds}s ago';
     return 'phase: $kBuildPhase\n'
         'perf: $perf\n'
         'glass switch: ${liquidGlass ? 'on' : 'off'}\n'
@@ -41,11 +38,7 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
         'blur: ${blurScale > 0 ? 'on' : 'off'} (noBlur=$noBlur, '
         'saved=${blurSaved.toStringAsFixed(2)}, '
         'effective=${blurScale.toStringAsFixed(2)})\n'
-        'lens params: ${dockLensDiag()}\n'
-        'drag: enabled=${dockDragEnabled ? 'yes' : 'no'} · '
-        'starts=$dragStartCount · updates=$dragUpdateCount · '
-        'ends=$dragEndCount · last=$ago · '
-        'state=${dragActive ? 'active' : 'idle'}';
+        'dock: opaque, tap navigation';
   }
 
   Future<void> _run() async {
@@ -89,23 +82,27 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
             children: [
               Text(
                   ar
-                      ? 'بيعرض اسم الحزمة وبصمة توقيع الـ APK المثبّت فعلاً، ومعاه حالة الزجاج والشادر والتمويه وعدّاد السحب. من غير تسجيل دخول.'
-                      : 'Shows the package name and the signing fingerprint of the installed APK, plus the glass, shader, blur and drag state. No sign-in.',
-                  style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
+                      ? 'بيعرض اسم الحزمة وبصمة توقيع الـ APK المثبّت فعلاً، ومعاه حالة الزجاج والشادر والتمويه وعدّاد السحب. من غير تسجيل دخول'
+                      : 'Shows the package name and the signing fingerprint of the installed APK, plus the glass, shader, blur and drag state. No sign-in',
+                  style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
               const SizedBox(height: 8),
               Text(
                   ar
-                      ? 'اسحب القطرة بين التابات كام مرة الأول، وبعدين اضغط الزرار — سطر «drag» بيورّي هل السحب وصل فعلًا.'
-                      : 'Drag the drop between tabs a few times first, then tap the button — the drag line shows whether the drags actually arrived.',
-                  style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
+                      ? 'اسحب القطرة بين التابات كام مرة الأول، وبعدين اضغط الزرار — سطر «drag» بيورّي هل السحب وصل فعلًا'
+                      : 'Drag the drop between tabs a few times first, then tap the button — the drag line shows whether the drags actually arrived',
+                  style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
               const SizedBox(height: 10),
-              TextButton(
+              CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
                 onPressed: _busy ? null : _run,
                 child: Text(ar ? 'اعرض المعلومات' : 'Show info'),
               ),
               if (_out.isNotEmpty) ...[
                 SelectableText(_out, style: TextStyle(fontSize: 11.5, color: p.text, height: 1.5)),
-                TextButton(
+                CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: _out));
                     if (context.mounted) {

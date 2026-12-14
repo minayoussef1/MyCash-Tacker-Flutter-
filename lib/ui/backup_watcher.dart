@@ -9,6 +9,7 @@ import '../core/util/format.dart';
 import 'drive_backup_screen.dart';
 import 'stack_menu.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 /// بيتأكد إن النسخة التلقائية على درايف اتعملت لو مستحقة:
 /// أول ما التطبيق يفتح، وكل ما يرجع من الخلفية. من غير أي خدمة في الخلفية.
@@ -89,7 +90,7 @@ class _BackupWatcherState extends ConsumerState<BackupWatcher>
       final yes = await showIosAlert<bool>(
         context,
         title: Text(ar ? 'فيه نسخ احتياطية على درايف' : 'Backups found on Drive',
-            style: TextStyle(color: pal0.text, fontSize: 17)),
+            style: TextStyle(color: pal0.text, fontSize: Fs.title)),
         content: Text(
             ar
                 ? 'لقينا ${d2a(files.length)} نسخة مشفّرة على جوجل درايف، أحدثها ${d2a(day)}. الجهاز ده فاضي - تحب تسترجعها دلوقتي؟'

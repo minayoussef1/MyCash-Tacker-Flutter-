@@ -200,7 +200,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
   }
 
   Widget _btn(AppScope a, String label, VoidCallback? f, {bool primary = false}) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.only(bottom: Sp.x10),
         child: GestureDetector(
           onTap: _busy ? null : f,
           child: Opacity(
@@ -263,7 +263,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                 Text(sub, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 if (b.guess)
                   Padding(
-                    padding: const EdgeInsets.only(top: 3),
+                    padding: const EdgeInsets.only(top: Sp.x3),
                     child: Text(t('sms_look'),
                         style: const TextStyle(
                             fontSize: 11.5,
@@ -335,7 +335,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     final note = src == null ? null : SmsInbox.noteOf(d, w.id);
     final diff = note == null ? null : note['diff'];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -394,9 +394,11 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
-            children: [
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+                sliver: SliverList.list(children: [
               IosSubHeader(title: t('sms_title')),
               IosCard(
                 child: Column(
@@ -432,7 +434,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               ]),
               IosGroup(rows: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
                   child: Row(
                     children: [
                       Container(
@@ -471,25 +473,27 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                 ),
               ]),
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+                padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x4, Sp.x4, Sp.x2),
                 child: Text(t('sms_wallets'),
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
                 child: Text(t('sms_wallets_sub'),
                     style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
               ),
               if (d.wallets.isEmpty)
+                // (302) رسالة عن المحافظ مش عن الرسائل: قبل كده كان نفس نص
+                // «مفيش رسائل في الانتظار» بيتكرر تحت القسمين.
                 IosCard(
-                  child: Text(t('sms_none'),
+                  child: Text(t('sms_wallets_none'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                 )
               else
                 IosGroup(rows: [for (final w in d.wallets) _walletTile(a, d, w)]),
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
                 child: Text('${t('sms_pending')} · ${d2a(pend.length)}',
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
               ),
@@ -503,13 +507,28 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     sub: t('sms_none_sub'),
                   ),
                 )
-              else
-                for (final it in pend)
-                  it.kind == 'bill' ? _billCard(a, it, cur) : _card(a, it.tx!, cur),
+                ]),
+              ),
+              // (307) الرسائل المعلّقة بقت builder: بتتبني بس اللي على الشاشة
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+                sliver: SliverList.builder(
+                  itemCount: pend.length,
+                  itemBuilder: (c, i) {
+                    final it = pend[i];
+                    return it.kind == 'bill'
+                        ? _billCard(a, it, cur)
+                        : _card(a, it.tx!, cur);
+                  },
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x30),
+                sliver: SliverList.list(children: [
               const SizedBox(height: Sp.x6),
               if (!_bridge && _native)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
                   child: Text(t('sms_perm_sub'),
                       style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
                 ),
@@ -520,6 +539,8 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                 _btn(a, t('sms_clear'), () {
                   ref.read(appProvider.notifier).smsClear();
                 }),
+                ]),
+              ),
             ],
           ),
         ),

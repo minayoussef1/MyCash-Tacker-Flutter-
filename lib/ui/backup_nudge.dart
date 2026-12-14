@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +7,7 @@ import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'backup_screen.dart';
 import 'ios_list.dart';
+import '../core/theme/tokens.dart';
 
 /// كارت على الرئيسية: "لسه ماخدتش نسخة" — بيظهر مرة واحدة بس لما الدفتر يكبر
 /// (أكتر من 50 حركة) ومفيش أي نسخة اتعملت، وبيتقفل بـ"مش دلوقتي" للأبد.
@@ -33,7 +35,7 @@ class BackupNudge extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.backup_outlined, size: 18, color: a.acc[0]),
+              Icon(CupertinoIcons.arrow_clockwise, size: 18, color: a.acc[0]),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(t('bak_nudge_t'),
@@ -44,7 +46,7 @@ class BackupNudge extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(t('bak_nudge_s').replaceFirst('{n}', d2a(d.tx.length)),
-              style: TextStyle(fontSize: 12, color: p.mut, height: 1.6)),
+              style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -56,7 +58,7 @@ class BackupNudge extends ConsumerWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: a.acc[0],
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Rd.m),
                     ),
                     child: Text(t('bak_nudge_b'),
                         style: const TextStyle(
@@ -70,11 +72,11 @@ class BackupNudge extends ConsumerWidget {
                 onTap: () => n.setRest('bakNudgeDone', true),
                 child: Container(
                   height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: p.inp,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(Rd.m),
                     border: Border.all(color: p.line),
                   ),
                   child: Text(t('bak_nudge_later'),

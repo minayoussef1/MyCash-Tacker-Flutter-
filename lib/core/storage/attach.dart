@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../theme/app_scope.dart';
+import '../theme/tokens.dart';
 
 /// مسار جديد داخل مجلد التطبيق للمرفقات (إيصالات / ملاحظات صوتية).
 Future<String> newAttachPath(String sub, String ext) async {
@@ -44,11 +45,11 @@ class AttachIcons extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (img != null)
         _btn(
-            Icons.receipt_long_rounded,
+            CupertinoIcons.doc_text,
             lbl('a11y_receipt', 'Open the receipt photo'),
             () => showDialog(context: context, builder: (_) => ImgView(path: img))),
       if (voice != null)
-        _btn(Icons.play_circle_rounded, lbl('a11y_voice', 'Play the voice note'),
+        _btn(CupertinoIcons.play_circle_fill, lbl('a11y_voice', 'Play the voice note'),
             () async {
           await _player.stop();
           await _player.play(DeviceFileSource(voice));
@@ -62,7 +63,7 @@ class AttachIcons extends StatelessWidget {
         child: GestureDetector(
           onTap: f,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
             child: Icon(i, size: 18, color: color),
           ),
         ),
@@ -108,7 +109,7 @@ class _ImgViewState extends State<ImgView> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      insetPadding: const EdgeInsets.all(6),
+      insetPadding: const EdgeInsets.all(Sp.x6),
       backgroundColor: Colors.black,
       child: GestureDetector(
         onDoubleTapDown: (d) => _tapAt = d.localPosition,

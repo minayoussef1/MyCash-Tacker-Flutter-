@@ -63,7 +63,8 @@ void main() {
     String read(String p) => File(p).readAsStringSync();
 
     test('the six places carry a Semantics or a semantic label', () {
-      expect(read('lib/ui/dock.dart'), contains("label: t('add_tx')"));
+      // (335) الاسم الموصول بقى جوه _PlusSlot بصيغة a.tr.t
+      expect(read('lib/ui/dock.dart'), contains("t('add_tx')"));
       expect(read('lib/ui/dock.dart'), contains('excludeSemantics: true'));
       expect(read('lib/ui/ios_list.dart'), contains('toggled: value'));
       expect(read('lib/ui/kit.dart'), contains('toggled: value'));
@@ -85,7 +86,8 @@ void main() {
         'a11y_voice',
         'tx_row_hint',
       ]) {
-        expect("'$k':".allMatches(s).length, 2, reason: '$k must exist in ar and en');
+        expect("'$k':".allMatches(s).length, 2,
+            reason: '$k must exist in ar and en');
       }
     });
   });
@@ -102,7 +104,17 @@ void main() {
     test('the five biggest screens use Fs and Rd where a token is exact', () {
       for (final f in files) {
         final s = File(f).readAsStringSync();
-        for (final n in ['11', '12', '13', '14', '15', '16', '17', '20', '24']) {
+        for (final n in [
+          '11',
+          '12',
+          '13',
+          '14',
+          '15',
+          '16',
+          '17',
+          '20',
+          '24'
+        ]) {
           expect(s.contains('fontSize: $n,'), isFalse,
               reason: '$f still has a raw fontSize: $n');
           expect(s.contains('fontSize: $n)'), isFalse,

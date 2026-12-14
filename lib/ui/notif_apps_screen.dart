@@ -14,6 +14,7 @@ import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 /// اختيار التطبيقات اللي إشعاراتها بتتحوّل لاقتراحات.
 /// القائمة بتبني نفسها من الإشعارات اللي وصلت فعلًا، فمفيش أي صلاحية زيادة
@@ -37,7 +38,7 @@ class NotifAppsScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               IosSubHeader(title: t('notif_apps_title')),
               IosCard(
@@ -58,7 +59,7 @@ class NotifAppsScreen extends ConsumerWidget {
                           const SizedBox(height: 3),
                           Text(t('notif_on_s'),
                               style: TextStyle(
-                                  fontSize: 12, color: p.mut, height: 1.6)),
+                                  fontSize: Fs.small, color: p.mut, height: 1.6)),
                         ],
                       ),
                     ),
@@ -83,23 +84,15 @@ class NotifAppsScreen extends ConsumerWidget {
                   },
                 ),
               ]),
+              // (307) نفس الحالة الفاضية الموحّدة
               if (apps.isEmpty)
-                IosCard(
-                  child: Column(
-                    children: [
-                      Icon(CupertinoIcons.bell, size: 26, color: p.mut),
-                      const SizedBox(height: 8),
-                      Text(t('notif_apps_empty'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: p.mut, height: 1.6)),
-                      const SizedBox(height: 6),
-                      Text(t('notif_apps_hint'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: p.text)),
-                    ],
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.x20),
+                  child: EmptyState(
+                    a: a,
+                    icon: CupertinoIcons.bell,
+                    title: t('notif_apps_empty'),
+                    sub: t('notif_apps_hint'),
                   ),
                 )
               else ...[
@@ -169,23 +162,23 @@ class _NotifDisclosure extends StatelessWidget {
     final t = a.tr.t;
     final p = a.pal;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+      padding: const EdgeInsets.fromLTRB(Sp.x18, Sp.x6, Sp.x18, Sp.x18),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(t('notif_disc_t'),
               style: TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
           const SizedBox(height: 10),
           for (final k in const ['notif_disc_1', 'notif_disc_2', 'notif_disc_3'])
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: Sp.x8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 8, right: 8),
+                    padding: const EdgeInsets.only(top: Sp.x6, left: Sp.x8, right: Sp.x8),
                     child: Container(
                       width: 5,
                       height: 5,
@@ -309,11 +302,11 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
                         fontWeight: FontWeight.w700, color: p.text, height: 1.4)),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x3),
                 decoration: BoxDecoration(
                   color: (on ? const Color(0xFF34C759) : const Color(0xFFF2B01E))
                       .withValues(alpha: .16),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Rd.xs),
                 ),
                 child: Text(on ? t('notif_state_on') : t('notif_state_off'),
                     style: TextStyle(
@@ -338,7 +331,7 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: a.acc[0],
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(Rd.m),
                 ),
                 child: Text(t('notif_need_b'),
                     style: const TextStyle(
@@ -398,7 +391,7 @@ class _Row extends StatelessWidget {
     return PressScale(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
         child: Row(
           children: [
             lead,
@@ -409,8 +402,8 @@ class _Row extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
             ),
-            Icon(on ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-                size: 22, color: on ? a.acc[0] : p.line),
+            // (310) P2-09: نفس نوع المفتاح اللي فوق في الشاشة
+            IosSwitch(value: on, haptic: false, onChanged: (_) => onTap()),
           ],
         ),
       ),

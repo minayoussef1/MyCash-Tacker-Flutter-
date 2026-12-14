@@ -12,6 +12,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/css_color.dart';
 import '../core/theme/palette.dart';
+import '../core/theme/tokens.dart';
 
 const kStkSwatches = [
   '#3b82f6', '#6366f1', '#10b981', '#06b6d4', '#f43f5e', '#f59e0b',
@@ -55,11 +56,13 @@ final ValueNotifier<int> sheetDepth = ValueNotifier<int>(0);
 /// (284) canClose/onBlocked: شيت فيه بيانات لسه ما اتحفظتش. لما canClose ترجع
 /// false، السحبة لتحت ولمسة الحاجز وزرار الرجوع كلهم بيمروا من هنا، فمفيش
 /// طريق يقفل الشيت بالسكوت ويضيّع اللي اتكتب.
-Future<void> showAppSheet(BuildContext context, Widget child,
+Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     {bool compact = false,
     bool startFull = false,
     bool Function()? canClose,
-    VoidCallback? onBlocked}) {
+    VoidCallback? onBlocked,
+    bool bare = false,
+    bool grouped = false}) {
   sheetDepth.value++;
   final amt = blurScale;
   final blurOk = AppScope.of(context).perf != Perf.low && amt > 0;
@@ -81,17 +84,18 @@ Future<void> showAppSheet(BuildContext context, Widget child,
     }
   }
 
-  late final PageRouteBuilder<void> route;
-  route = PageRouteBuilder<void>(
+  late final PageRouteBuilder<T?> route;
+  route = PageRouteBuilder<T?>(
     opaque: false,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     // التعتيم هنا في الحاجز: الراوت بيرسم الحاجز تحت محتواه دايمًا، فمستحيل
     // يغطي الشيت مهما حصل. بلور شغال = تعتيم خفيف (~0.10 زي iOS)، بلور مقفول
     // = تعتيم أوضح (0.30) عشان الشيت يفضل مميز.
-    barrierColor: blurOk
-        ? Colors.black.withValues(alpha: .10)
-        : Colors.black.withValues(alpha: .30),
+    // (336) الموك: الصفحة ورا الشيت بتعتّم 42% وتتبلور 2px، وتظهر في
+    // 0.28s ease. التعتيم في الحاجز والبلور جوه المحتوى، والاتنين ثابتين
+    // طول ما الشيت مفتوح (مفيش إعادة حساب كل فريم).
+    barrierColor: Colors.black.withValues(alpha: .42),
     transitionDuration: dur,
     reverseTransitionDuration: dur,
     pageBuilder: (ctx, _, __) => PopScope(
@@ -115,8 +119,16 @@ Future<void> showAppSheet(BuildContext context, Widget child,
               data: icons,
               child: Material(
                 type: MaterialType.transparency,
-                child: _HalfSheet(
-                    compact: compact, startFull: startFull, child: child),
+                // (322) bare: نفس الراوت بلا _HalfSheet — للشيتات اللي عندها
+                // كونتينر وارتفاع بتاعها (شيت الإضافة وشيت الـPIN)، فبتغيّر
+                // الراوت بس ومفيش أي حاجة في شكلها بتتغيّر.
+                child: bare
+                    ? child
+                    : _HalfSheet(
+                        compact: compact,
+                        startFull: startFull,
+                        grouped: grouped,
+                        child: child),
               ),
             ),
           ),
@@ -129,7 +141,8 @@ Future<void> showAppSheet(BuildContext context, Widget child,
         curve: Curves.easeOutBack, // تخطّي بسيط فوق موضع الشيت ويرجع — زنبرك iOS
         reverseCurve: Curves.easeInCubic,
       ).value;
-      final sigma = blurOk ? 8 * amt * t.clamp(0.0, 1.0) : 0.0;
+      // (336) الموك: 2px بلور على الصفحة ورا الشيت، ثابت طول ما هو مفتوح.
+      final sigma = blurOk ? 2 * amt * t.clamp(0.0, 1.0) : 0.0;
       return Stack(
         children: [
           if (blurOk)
@@ -153,7 +166,7 @@ Future<void> showAppSheet(BuildContext context, Widget child,
       );
     },
   );
-  final pushed = Navigator.of(context).push(route);
+  final pushed = Navigator.of(context).push<T?>(route);
   // التصغير يرجع مع بداية نزول الشيت مش بعد ما الراوت يتشال: حركة واحدة.
   route.animation!.addStatusListener((st) {
     if (st == AnimationStatus.reverse) markClosed();
@@ -168,11 +181,17 @@ class _HalfSheet extends StatefulWidget {
   final Widget child;
   final bool compact;
 
+  /// (327) خلفية مجمّعة للشيت (شيت الإضافة): الكروت أبيض والسطح رمادي فاتح.
+  final bool grouped;
+
   /// (251) يفتح على ٩٢٪ على طول بدل ٥٥٪: للفورم الطويلة (شيت الإضافة) اللي
   /// محتاجة الشاشة كلها من أول لحظة، وبرضه بتنزل بالنص الأول وبعدين بتقفل.
   final bool startFull;
   const _HalfSheet(
-      {required this.child, this.compact = false, this.startFull = false});
+      {required this.child,
+      this.compact = false,
+      this.startFull = false,
+      this.grouped = false});
 
   @override
   State<_HalfSheet> createState() => _HalfSheetState();
@@ -247,6 +266,7 @@ class _HalfSheetState extends State<_HalfSheet>
         constraints: BoxConstraints(maxHeight: h * _full),
         // (226) سطح الشيت الزجاجي (أو المصمت القديم لو الزجاج مقفول).
         child: GlassSheetSurface(
+          grouped: widget.grouped,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -256,7 +276,7 @@ class _HalfSheetState extends State<_HalfSheet>
                   if ((d.primaryVelocity ?? 0) > 250) Navigator.of(context).maybePop();
                 },
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 14),
+                  padding: const EdgeInsets.fromLTRB(0, Sp.x8, 0, Sp.x14),
                   child: Center(
                     child: Container(
                       width: 36,
@@ -271,7 +291,7 @@ class _HalfSheetState extends State<_HalfSheet>
               ),
               Flexible(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 22),
+                  padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22),
                   child: SingleChildScrollView(child: widget.child),
                 ),
               ),
@@ -285,6 +305,7 @@ class _HalfSheetState extends State<_HalfSheet>
       // (226) سطح الشيت الزجاجي: بلور + صبغة أتقل من القوايم عشان الفورم
       // يفضل مقروء. الزجاج مقفول = نفس السطح المصمت القديم بالحرف.
       child: GlassSheetSurface(
+        grouped: widget.grouped,
         child: Column(
           children: [
             // شريط السحب: المقبض والمنطقة حواليه (opaque عشان كل الشريط يستجيب)
@@ -293,7 +314,7 @@ class _HalfSheetState extends State<_HalfSheet>
               onVerticalDragUpdate: (d) => _onDragUpdate(d, h),
               onVerticalDragEnd: _onDragEnd,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 0, 14),
+                padding: const EdgeInsets.fromLTRB(0, Sp.x8, 0, Sp.x14),
                 child: Center(
                   child: Container(
                     width: 36,
@@ -308,7 +329,7 @@ class _HalfSheetState extends State<_HalfSheet>
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 22),
+                padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22),
                 child: SingleChildScrollView(child: widget.child),
               ),
             ),
@@ -404,8 +425,8 @@ Future<void> showMenuDialog(
   if (cur.isNotEmpty) groups.add(cur);
   return showDialog<void>(
     context: context,
-    barrierColor:
-        glass ? Colors.black.withValues(alpha: .30) : Colors.black54,
+    // (336) نفس إحساس الشيت: تعتيم 42% على الصفحة وراه.
+    barrierColor: Colors.black.withValues(alpha: .42),
     builder: (ctx) {
       final p = AppScope.of(ctx).pal;
       // (221) لوح القايمة زجاج لما «الزجاج السائل» شغال.
@@ -417,7 +438,7 @@ Future<void> showMenuDialog(
             },
             child: Padding(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
               child: Row(
                 children: [
                   Expanded(
@@ -451,14 +472,14 @@ Future<void> showMenuDialog(
                       children: [
                         if (i == 0 && header != null && header.isNotEmpty) ...[
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 9),
+                            padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x12, Sp.x16, 9),
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
                               child: Text(header,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      fontSize: 13,
+                                      fontSize: Fs.sub,
                                       fontWeight: FontWeight.w600,
                                       color: p.mut)),
                             ),
@@ -599,7 +620,7 @@ class _PickList extends StatelessWidget {
         const SizedBox(height: 12),
         if (items.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(Sp.x16),
             child: Text(empty,
                 textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
           ),
@@ -610,11 +631,11 @@ class _PickList extends StatelessWidget {
               onPick(it.$1);
             },
             child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              margin: const EdgeInsets.only(bottom: Sp.x8),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x14, horizontal: Sp.x16),
               decoration: BoxDecoration(
                 color: p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: Border.all(color: p.line),
               ),
               child: Text('$prefix${it.$2}',
@@ -648,11 +669,11 @@ class _HeroPartsSheet extends ConsumerWidget {
           GestureDetector(
             onTap: () => ref.read(appProvider.notifier).heroToggle(k),
             child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              margin: const EdgeInsets.only(bottom: Sp.x8),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x14, horizontal: Sp.x16),
               decoration: BoxDecoration(
                 color: p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: Border.all(color: p.line),
               ),
               child: Row(
@@ -757,16 +778,16 @@ class _ColorPickSheetState extends State<ColorPickSheet> {
                 style: TextStyle(color: p.text),
                 decoration: InputDecoration(
                   hintText: t('custom_color'),
-                  hintStyle: TextStyle(color: p.mut, fontSize: 13),
+                  hintStyle: TextStyle(color: p.mut, fontSize: Fs.sub),
                   filled: true,
                   fillColor: p.inp,
                   isDense: true,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Rd.l),
                     borderSide: BorderSide(color: p.line),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Rd.l),
                     borderSide: BorderSide(color: p.line),
                   ),
                 ),
@@ -781,10 +802,10 @@ class _ColorPickSheetState extends State<ColorPickSheet> {
               },
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(colors: a.acc),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Rd.l),
                 ),
                 child: Text(t('apply'),
                     style: const TextStyle(
@@ -804,7 +825,7 @@ class _ColorPickSheetState extends State<ColorPickSheet> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: p.inp,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               border: Border.all(color: p.line),
             ),
             child: Text(t('default'),

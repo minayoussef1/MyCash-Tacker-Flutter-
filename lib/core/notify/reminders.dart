@@ -143,7 +143,8 @@ List<RemItem> remItems(AppData d, Tr tr, DateTime now) {
 
   if (plan.bills.isNotEmpty) {
     for (final k in [0, 1]) {
-      final sd = d.settings.startDay < 30 ? d.settings.startDay : 30;
+      // (305) من غير قصّ على 30: الشهر بيقصّر لطوله في السطر اللي بعده.
+      final sd = d.settings.startDay.clamp(1, 31).toInt();
       final dim = DateTime(now.year, now.month + k + 1, 0).day;
       final ds = _iso(DateTime(now.year, now.month + k, 1).year,
           DateTime(now.year, now.month + k, 1).month, sd < dim ? sd : dim);

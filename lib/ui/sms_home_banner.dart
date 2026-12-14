@@ -12,6 +12,7 @@ import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'sms_screen.dart';
 import 'sms_sheets.dart';
+import '../core/theme/tokens.dart';
 
 /// كارت على الرئيسية: "وصلت رسالة من البنك، صرفت المبلغ ده؟" مع نعم / تجاهل.
 class SmsHomeBanner extends ConsumerWidget {
@@ -88,30 +89,31 @@ class SmsHomeBanner extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Padding(
-            padding: const EdgeInsets.only(left: 44, right: 4),
+            // (310) P2-19: start/end بدل left/right عشان RTL
+            padding: const EdgeInsetsDirectional.only(start: 44, end: Sp.x4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(sub, style: TextStyle(fontSize: 12, color: p.mut)),
+                Text(sub, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 if (who.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(who,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600, color: p.text)),
+                          fontSize: Fs.small, fontWeight: FontWeight.w600, color: p.text)),
                 ],
                 if (dup) ...[
                   const SizedBox(height: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x3),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF2B01E).withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(Rd.xs),
                     ),
                     child: Text(t('cap_dup'),
                         style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: Fs.cap,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFFB07A00))),
                   ),
@@ -179,7 +181,7 @@ class SmsHomeBanner extends ConsumerWidget {
           if (items.length > 1) ...[
             const SizedBox(height: 8),
             Text(t('sms_home_more').replaceFirst('{n}', d2a(items.length - 1)),
-                style: TextStyle(fontSize: 12, color: p.mut)),
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
           ],
         ],
       ),

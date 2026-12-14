@@ -72,8 +72,15 @@ String _iso(DateTime d) =>
 
 /// تاريخ استحقاق الفاتورة داخل الشهر المالي
 String billDueIso(Bill b, Period p, int startDay) {
-  final sd = startDay < 30 ? startDay : 30;
-  return _iso(DateTime(p.s.year, p.s.month + (b.day < sd ? 1 : 0), b.day));
+  // (305) نفس منطق periodOf: 31 معناها آخر يوم في الشهر، مش 30.
+  final sd = startDay.clamp(1, 31).toInt();
+  final y = p.s.year;
+  final m = p.s.month + (b.day < sd ? 1 : 0);
+  // (308) فاتورة يومها 31 في شهر 30 يوم: موعدها آخر يوم في الشهر (30)،
+  // مش 1 الشهر اللي بعده زي ما كان DateTime بيعمل.
+  final dim = DateTime(y, m + 1, 0).day;
+  final day = b.day.clamp(1, dim);
+  return _iso(DateTime(y, m, day));
 }
 
 bool billPaid(Bill b, List<Tx> month) => month.any((x) => x.bill == b.id);

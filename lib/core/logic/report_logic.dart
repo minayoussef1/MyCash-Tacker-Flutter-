@@ -34,6 +34,14 @@ ReportRange reportRange(String mode, int off, int startDay, DateTime now, String
   return ReportRange(b.s, b.e, b.si, b.ei, label);
 }
 
+ReportRange customReportRange(DateTime start, DateTime end, String lang) {
+  final s = DateTime(start.year, start.month, start.day);
+  final e = DateTime(end.year, end.month, end.day);
+  if (e.isBefore(s)) throw ArgumentError('Report end is before its start');
+  String label(DateTime d) => '${d.day} ${monthYearIn(d.month, d.year, lang)}';
+  return ReportRange(s, e, _iso(s), _iso(e), '${label(s)} – ${label(e)}');
+}
+
 List<Tx> inRange(List<Tx> tx, ReportRange r) => [
       for (final t in tx)
         if (t.date.compareTo(r.si) >= 0 && t.date.compareTo(r.ei) <= 0) t
@@ -140,6 +148,16 @@ List<Bar> expenseBars(String mode, ReportRange r, List<Tx> l) {
     }
     return b;
   }
+  if (mode == 'c') {
+    final days = _dn(r.ei) - base + 1;
+    final span = math.max(1, (days / 31).ceil());
+    final out = [for (var i = 0; i < days; i += span) Bar('${i + 1}', 0)];
+    for (final t in ex) {
+      final day = _dn(t.date) - base;
+      if (day >= 0 && day < days) out[day ~/ span].v += t.base;
+    }
+    return out;
+  }
   final n = _dn(r.ei) - base + 1;
   final b = [for (var i = 0; i < n; i++) Bar('${i + 1}', 0)];
   for (final t in ex) {
@@ -147,6 +165,20 @@ List<Bar> expenseBars(String mode, ReportRange r, List<Tx> l) {
     if (k >= 0 && k < n) b[k].v += t.base;
   }
   return b;
+}
+
+/// Seven contiguous bins: aggregate, never sample, so no expense day is lost.
+List<double> expensePreview(ReportRange range, List<Tx> tx) {
+  final first = _dn(range.si);
+  final days = _dn(range.ei) - first + 1;
+  final count = math.min(7, days);
+  final out = List<double>.filled(count, 0);
+  for (final t in tx) {
+    if (t.type != 'expense') continue;
+    final day = _dn(t.date) - first;
+    if (day >= 0 && day < days) out[day * count ~/ days] += t.base;
+  }
+  return out;
 }
 
 num niceTop(num v) {

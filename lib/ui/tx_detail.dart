@@ -9,6 +9,7 @@ import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'tx_actions.dart';
+import '../core/theme/tokens.dart';
 
 /// صفحة تفاصيل العملية (٢٤٩): نفس الكارت اللي في القايمة بيكبر لصفحة كاملة،
 /// مش شاشة جديدة بتزحف من اليمين.
@@ -100,17 +101,17 @@ class TxDetailPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, 0),
               child: Row(
                 children: [
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => Navigator.of(context).maybePop(),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.symmetric(vertical: Sp.x6),
                       child: Text(t('tx_back'),
                           style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: Fs.bodyL,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF007AFF))),
                     ),
@@ -118,7 +119,7 @@ class TxDetailPage extends ConsumerWidget {
                   const Spacer(),
                   Text(t('tx_detail'),
                       style: TextStyle(
-                          fontSize: 16,
+                          fontSize: Fs.bodyL,
                           fontWeight: FontWeight.w700,
                           color: p.text)),
                   const Spacer(),
@@ -127,7 +128,7 @@ class TxDetailPage extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              padding: const EdgeInsets.fromLTRB(Sp.x20, Sp.x18, Sp.x20, 0),
               child: Row(
                 children: [
                   Container(
@@ -136,7 +137,7 @@ class TxDetailPage extends ConsumerWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: col.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(Rd.xl),
                     ),
                     child: Text(catIcon(x.cat), style: const TextStyle(fontSize: 26)),
                   ),
@@ -149,21 +150,21 @@ class TxDetailPage extends ConsumerWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 20,
+                                fontSize: Fs.titleL,
                                 fontWeight: FontWeight.w800,
                                 color: p.text)),
                         const SizedBox(height: 3),
                         Text('${t('type_${x.type}')} · ${_day(ref, t, x.date)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: p.mut)),
+                            style: TextStyle(fontSize: Fs.small, color: p.mut)),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text('${sign > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
                       style: TextStyle(
-                          fontSize: 24,
+                          fontSize: Fs.big,
                           fontWeight: FontWeight.w800,
                           color: sign > 0 ? incText(p) : expText(p))),
                 ],
@@ -171,16 +172,16 @@ class TxDetailPage extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
               child: Container(
                 decoration: BoxDecoration(
-                    color: card, borderRadius: BorderRadius.circular(14)),
+                    color: card, borderRadius: BorderRadius.circular(Rd.l)),
                 child: Column(
                   children: [
                     for (var i = 0; i < rows.length; i++)
                       Container(
                         height: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
                         decoration: BoxDecoration(
                           border: i == 0
                               ? null
@@ -207,10 +208,10 @@ class TxDetailPage extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
               child: Container(
                 decoration: BoxDecoration(
-                    color: card, borderRadius: BorderRadius.circular(14)),
+                    color: card, borderRadius: BorderRadius.circular(Rd.l)),
                 child: Column(
                   children: [
                     _act(
@@ -247,10 +248,10 @@ class TxDetailPage extends ConsumerWidget {
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600, color: col)),
+                    fontSize: Fs.body, fontWeight: FontWeight.w600, color: col)),
           ),
         ),
       ),

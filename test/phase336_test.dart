@@ -1,0 +1,173 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mycash/core/i18n/strings.dart';
+import 'package:mycash/core/models/models.dart';
+import 'package:mycash/core/state/app_state.dart';
+import 'package:mycash/core/theme/app_scope.dart';
+import 'package:mycash/core/theme/display_prefs.dart';
+import 'package:mycash/core/theme/palette.dart';
+import 'package:mycash/core/util/format.dart';
+import 'package:mycash/ui/appearance_screens.dart';
+import 'package:mycash/ui/settings_screen.dart';
+import 'package:mycash/ui/home_screen.dart';
+import 'package:mycash/ui/stack_carousel.dart';
+import 'package:mycash/ui/ios_list.dart';
+
+// (336) الخطوط جوه الريبو ومُقروءة نسبيًا من جذر المشروع، عشان نفس الملف
+// يشتغل هنا وعلى GitHub Actions (اللي مفيهوش /tmp/fonts).
+const _fontDir = 'test/fonts';
+
+Future<void> _loadFamily(String family, List<String> files) async {
+  final loader = FontLoader(family);
+  for (final f in files) {
+    final bytes = File(f).readAsBytesSync();
+    loader.addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
+  }
+  await loader.load();
+}
+
+AppData _data({Map<String, dynamic> rest = const {}}) => AppData(
+      settings: const Settings(cur: 'ج.م', lang: 'ar', done: true, startDay: 1),
+      tx: const [
+        Tx(id: 'a1', type: 'expense', cat: 'أكل', amt: 88, note: 'بقالة', date: '2026-12-03', t: 1215, w: 'w1'),
+        Tx(id: 'c1', type: 'income', cat: 'مرتب', amt: 8500, note: 'مرتب', date: '2026-12-01', t: 900, w: 'w2'),
+      ],
+      wallets: const [Wallet(id: 'w1', name: 'كاش', open: 1000), Wallet(id: 'w2', name: 'بنك', open: 5000)],
+      rest: {'tourDone': true, ...rest},
+    );
+
+Widget _app(AppData d, Widget home) => ProviderScope(
+      overrides: [appProvider.overrideWith((ref) => AppNotifier(d))],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(useMaterial3: true, fontFamily: 'PingAR'),
+        builder: (c, w) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AppScope(
+            pal: Pal.light,
+            tr: const Tr('ar'),
+            perf: Perf.high,
+            acc: accentPair(d.settings),
+            child: DefaultTextStyle(
+              style: const TextStyle(
+                  fontFamily: 'PingAR',
+                  fontSize: 14,
+                  color: Color(0xFF000000),
+                  decoration: TextDecoration.none),
+              child: w!,
+            ),
+          ),
+        ),
+        home: home,
+      ),
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await _loadFamily('PingAR', [
+      '$_fontDir/Cairo-400.ttf',
+      '$_fontDir/Cairo-600.ttf',
+      '$_fontDir/Cairo-700.ttf',
+    ]);
+    await _loadFamily('packages/cupertino_icons/CupertinoIcons', [
+      '$_fontDir/CupertinoIcons.ttf',
+    ]);
+    await _loadFamily('NotoEmoji', ['$_fontDir/NotoEmoji.ttf']);
+    digitStyle = 'western';
+    noAnim = false;
+    glassDock = false;
+    glassShaderOk = false;
+  });
+
+  testWidgets('336 settings search filters the rows live', (t) async {
+    await t.pumpWidget(_app(_data(), const SettingsScreen()));
+    await t.pump(const Duration(milliseconds: 300));
+    final before = find.byType(IosRow).evaluate().length;
+    expect(before, greaterThan(3));
+    await t.enterText(find.byType(TextField).first, 'اللغة');
+    await t.pump(const Duration(milliseconds: 300));
+    final after = find.byType(IosRow).evaluate().length;
+    expect(after, lessThan(before));
+  });
+
+  testWidgets('336 appearance has one screen with the glass switch', (t) async {
+    await t.pumpWidget(_app(_data(), const AppearanceScreen()));
+    await t.pump(const Duration(milliseconds: 300));
+    // فوق: النمط سجمنت واللغة على نفس الشاشة
+    expect(find.byType(IosSegment<String>), findsOneWidget);
+    expect(find.text('اللغة'), findsOneWidget);
+    // وتحت: مفتاح الزجاج السائل
+    await t.scrollUntilVisible(find.byKey(const ValueKey('glass-dock-switch')), 220,
+        maxScrolls: 14);
+    await t.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('glass-dock-switch')), findsOneWidget);
+    await t.pump(const Duration(seconds: 1)); // سوّي أي تايمر معلّق
+  });
+
+  testWidgets('336 the deck body tap cycles and the value keeps its own target', (t) async {
+    await t.pumpWidget(_app(_data(), HomeScreen(onGo: (_) {})));
+    await t.pump(const Duration(milliseconds: 1200));
+
+    // جسم الكارت مربوط بالتقليب
+    final body = t.widget<GestureDetector>(find.byKey(const ValueKey('deck-body-0')).first);
+    expect(body.onTap, isNotNull);
+
+    // الرقم ليه هدف دوسة لوحده: الإحصاءات اللي ليها محرّر بتفتحه
+    final days = t.widget<GestureDetector>(find.byKey(const ValueKey('deck-value-d')).first);
+    expect(days.onTap, isNotNull, reason: 'الأيام المتبقية محرّرها بداية الشهر');
+    final daily = t.widget<GestureDetector>(find.byKey(const ValueKey('deck-value-y')).first);
+    expect(daily.onTap, isNull, reason: 'المتاح يوميًا محسوب من غيره، مفيش محرّر');
+  });
+
+  testWidgets('336 StackCarousel.cycle advances the front card', (t) async {
+    var page = -1;
+    final key = GlobalKey<StackCarouselState>();
+    await t.pumpWidget(_app(
+      _data(),
+      Center(
+        child: SizedBox(
+          height: 148,
+          width: 320,
+          child: StackCarousel(
+            key: key,
+            initial: 0,
+            fraction: 1,
+            peekX: 0,
+            count: 3,
+            onPage: (v) => page = v,
+            itemBuilder: (c, i) => Center(child: Text('card $i')),
+          ),
+        ),
+      ),
+    ));
+    await t.pump(const Duration(milliseconds: 100));
+    key.currentState!.cycle();
+    await t.pumpAndSettle(const Duration(milliseconds: 20));
+    expect(page, 1, reason: 'التقليب لازم يقدّم الكارت القدام');
+  });
+
+  testWidgets('336 dragging the hero on Home flips the stack in place', (t) async {
+    t.view.physicalSize = const Size(1179, 2556);
+    t.view.devicePixelRatio = 3.0;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(_data(), HomeScreen(onGo: (_) {})));
+    await t.pump(const Duration(milliseconds: 1200));
+    expect(find.text('1/3'), findsOneWidget);
+    final g = await t.startGesture(const Offset(60, 210));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(15, 0));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 700));
+    expect(find.text('2/3'), findsOneWidget, reason: 'drag 90px must flip');
+  });
+}

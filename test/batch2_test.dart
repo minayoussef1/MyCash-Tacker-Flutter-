@@ -62,7 +62,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
 
-    // اكتب مبلغ
+    // (324) المبلغ بقى صف بيتفتح للكتابة: دوس عليه الأول
+    await tester.tap(find.byKey(const ValueKey('add-amount-row')));
+    await tester.pump(const Duration(milliseconds: 200));
     final amount = find.byType(TextField).first;
     await tester.enterText(amount, '250');
     await tester.pump(const Duration(milliseconds: 200));

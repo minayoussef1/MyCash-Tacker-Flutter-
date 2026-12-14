@@ -73,6 +73,15 @@ class Pal {
   final double shadowBlur, shadowDy;
   final LinearGradient? sheen;
 
+  /// (319) «لون الكارت»: لون اختياري لسطح الكروت. null = الافتراضي (أبيض في
+  /// الفاتح، #1C1C1E في الداكن). الحالات الثابتة (light/dark/glass) بتفضل زي
+  /// ما هي، والنسخة بلون الكارت بتتعمل بـwithCard.
+  final Color? card;
+
+  /// (321) «الحواف»: نصف قطر حافة الكارت بالبكسل. null = الحافة القياسية
+  /// (Rd.l = 14) — يعني الافتراضي هو شكل التطبيق الحالي بالحرف.
+  final double? corner;
+
   const Pal({
     required this.brightness,
     required this.glassy,
@@ -93,7 +102,59 @@ class Pal {
     required this.shadowBlur,
     required this.shadowDy,
     this.sheen,
+    this.card,
+    this.corner,
   });
+
+  /// نسخة بنفس كل الألوان بلون كارت محدد (أو null للافتراضي).
+  Pal withCard(Color? c) => Pal(
+        brightness: brightness,
+        glassy: glassy,
+        text: text,
+        mut: mut,
+        glass: glass,
+        line: line,
+        panel: panel,
+        nav: nav,
+        inp: inp,
+        page: page,
+        pageGrad: pageGrad,
+        orb1: orb1,
+        orb1t: orb1t,
+        orb2: orb2,
+        orb2t: orb2t,
+        shadowColor: shadowColor,
+        shadowBlur: shadowBlur,
+        shadowDy: shadowDy,
+        sheen: sheen,
+        card: c,
+        corner: corner,
+      );
+
+  /// (321) نسخة بنفس كل حاجة بحواف مختلفة (أو null للحافة القياسية).
+  Pal withCorner(double? r) => Pal(
+        brightness: brightness,
+        glassy: glassy,
+        text: text,
+        mut: mut,
+        glass: glass,
+        line: line,
+        panel: panel,
+        nav: nav,
+        inp: inp,
+        page: page,
+        pageGrad: pageGrad,
+        orb1: orb1,
+        orb1t: orb1t,
+        orb2: orb2,
+        orb2t: orb2t,
+        shadowColor: shadowColor,
+        shadowBlur: shadowBlur,
+        shadowDy: shadowDy,
+        sheen: sheen,
+        card: card,
+        corner: r,
+      );
 
   static const glass_ = Pal(
     brightness: Brightness.dark,

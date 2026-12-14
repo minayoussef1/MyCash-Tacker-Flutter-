@@ -12,11 +12,13 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'field_dec.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
 import 'stack_group.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 void openDebts(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const DebtsScreen()));
@@ -66,11 +68,11 @@ class _OpenRow extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: const EdgeInsets.only(bottom: Sp.x8),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x10),
         decoration: BoxDecoration(
           color: iosSurfaceOf(p),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
         ),
         child: Row(
           children: [
@@ -80,9 +82,9 @@ class _OpenRow extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: col.withValues(alpha: .22),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Rd.m),
               ),
-              child: Text(debt ? '💳' : '🤝', style: const TextStyle(fontSize: 20)),
+              child: Text(debt ? '💳' : '🤝', style: const TextStyle(fontSize: Fs.titleL)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -94,13 +96,13 @@ class _OpenRow extends StatelessWidget {
                   if (sub.isNotEmpty)
                     Text(sub.toString(),
                         style: TextStyle(
-                            fontSize: 12, color: late ? Sem.exp : p.mut)),
+                            fontSize: Fs.small, color: late ? Sem.exp : p.mut)),
                   if (it.paid > 0)
                     Text(
                       t(debt ? 'repaid_debt' : 'repaid_loan')
                           .replaceFirst('{a}', fmtNum(it.paid))
                           .replaceFirst('{b}', fmtNum(l.amt)),
-                      style: TextStyle(fontSize: 12, color: p.mut),
+                      style: TextStyle(fontSize: Fs.small, color: p.mut),
                     ),
                 ],
               ),
@@ -182,11 +184,11 @@ class _PersonRow extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: const EdgeInsets.only(bottom: Sp.x8),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x10),
         decoration: BoxDecoration(
           color: iosSurfaceOf(p),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
         ),
         child: Row(
           children: [
@@ -196,7 +198,7 @@ class _PersonRow extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: col.withValues(alpha: .22),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Rd.m),
               ),
               child: Text(name.substring(0, 1).toUpperCase(),
                   style: TextStyle(
@@ -213,7 +215,7 @@ class _PersonRow extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                   Text(sub.toString(),
                       style: TextStyle(
-                          fontSize: 12, color: late ? Sem.exp : p.mut)),
+                          fontSize: Fs.small, color: late ? Sem.exp : p.mut)),
                 ],
               ),
             ),
@@ -250,11 +252,11 @@ class _GroupSwitch extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: sel ? iosSurfaceOf(p) : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Rd.xs),
             ),
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 14,
+                    fontSize: Fs.bodyS,
                     fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
                     color: p.text)),
           ),
@@ -263,10 +265,10 @@ class _GroupSwitch extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(Sp.x2),
       decoration: BoxDecoration(
         color: p.inp,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Rd.s),
       ),
       child: Row(children: [seg(t('grp_person'), true), seg(t('grp_all'), false)]),
     );
@@ -305,7 +307,7 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
     final total = '${fmtNum(sumRem(items).round())} $cur'.trim();
 
     Widget btn(String label, VoidCallback f, {bool primary = false}) => Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: Sp.x8),
           child: GestureDetector(
             onTap: f,
             child: Container(
@@ -313,13 +315,13 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16,
+                      fontSize: Fs.bodyL,
                       color: primary ? Colors.white : p.text)),
             ),
           ),
@@ -338,7 +340,7 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
               t('grp_total')
                   .replaceFirst('{r}', total)
                   .replaceFirst('{c}', _countLabel(t, items.length)),
-              style: TextStyle(fontSize: 13, color: p.mut)),
+              style: TextStyle(fontSize: Fs.sub, color: p.mut)),
         ),
         const SizedBox(height: 12),
         for (final it in items)
@@ -363,7 +365,7 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
                   .replaceFirst('{r}', total)
                   .replaceFirst('{n}', shown),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: p.mut)),
+              style: TextStyle(fontSize: Fs.sub, color: p.mut)),
           btn(t('confirm'), () {
             final sm = Overlay.of(context, rootOverlay: true);
             ref.read(appProvider.notifier).addRepayMany(
@@ -398,7 +400,7 @@ class DebtCards extends ConsumerWidget {
     Widget row(String title, List<OpenItem> l, Color c) {
       final sum = l.fold<num>(0, (acc, x) => acc + x.rem);
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: Sp.x10),
         child: Row(
           children: [
             Container(
@@ -409,10 +411,10 @@ class DebtCards extends ConsumerWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(title,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+                  style: TextStyle(fontSize: Fs.bodyL, fontWeight: FontWeight.w700, color: p.text)),
             ),
             Text('${l.length} · ${fmtNum(sum.round())} $cur',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.mut)),
+                style: TextStyle(fontSize: Fs.body, fontWeight: FontWeight.w700, color: p.mut)),
           ],
         ),
       );
@@ -421,7 +423,7 @@ class DebtCards extends ConsumerWidget {
     return IosCard(
       onTap: () => Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const DebtsScreen())),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x4),
       child: Row(
         children: [
           Expanded(
@@ -443,7 +445,8 @@ class DebtCards extends ConsumerWidget {
 
 /// شاشة الديون والسلف: ملخص + قايمتين
 class DebtsScreen extends ConsumerWidget {
-  const DebtsScreen({super.key});
+  final bool embedded;
+  const DebtsScreen({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -459,7 +462,7 @@ class DebtsScreen extends ConsumerWidget {
 
     Widget total(String label, num v, Color c) => Expanded(
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(Sp.x14),
             decoration: BoxDecoration(
               color: iosSurfaceOf(p),
               borderRadius: BorderRadius.circular(18),
@@ -467,13 +470,13 @@ class DebtsScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(fontSize: 12, color: p.mut)),
+                Text(label, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text('${fmtNum(v.round())} $cur'.trim(),
                       style: TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w800, color: c)),
+                          fontSize: Fs.titleL, fontWeight: FontWeight.w800, color: c)),
                 ),
               ],
             ),
@@ -486,10 +489,10 @@ class DebtsScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 8),
+                padding: const EdgeInsets.only(top: Sp.x16, bottom: Sp.x8),
                 child: Text(title,
                     style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+                        fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
               ),
               if (grouped) ...[
                 for (final g in _groupPeople(l))
@@ -520,14 +523,12 @@ class DebtsScreen extends ConsumerWidget {
             ],
           );
 
-    return PageBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+    final list = ListView(
+            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+            padding: EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14,
+              embedded ? dockBottomPad(context) : Sp.x30),
             children: [
-              IosSubHeader(title: t('debts_title')),
+              if (!embedded) IosSubHeader(title: t('debts_title')),
               Row(
                 children: [
                   total(t('total_loans'), sumRem(loans), const Color(0xFF8B5CF6)),
@@ -543,9 +544,9 @@ class DebtsScreen extends ConsumerWidget {
                       ref.read(appProvider.notifier).setDebtGroup(v),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4, right: 4),
+                  padding: const EdgeInsets.only(top: Sp.x6, left: Sp.x4, right: Sp.x4),
                   child: Text(t(grouped ? 'grp_hint_on' : 'grp_hint_off'),
-                      style: TextStyle(fontSize: 12, color: p.mut)),
+                      style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 ),
               ],
               if (loans.isEmpty && debts.isEmpty)
@@ -559,8 +560,12 @@ class DebtsScreen extends ConsumerWidget {
               section(t('owed_to_me'), loans, 'loan'),
               section(t('i_owe'), debts, 'borrow'),
             ],
-          ),
-        ),
+          );
+    if (embedded) return LargeTitlePage(title: t('debts_title'), body: list);
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(child: list),
       ),
     );
   }
@@ -590,7 +595,7 @@ class _PickOpen extends ConsumerWidget {
         const SizedBox(height: 12),
         if (items.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(Sp.x16),
             child: Text(t(type == 'loan' ? 'no_open_loan' : 'no_open_debt'),
                 textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
           ),
@@ -687,7 +692,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
     final k = debt ? 'debt' : 'loan';
 
     Widget btn(String label, VoidCallback f, {bool primary = false}) => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: Sp.x8),
           child: GestureDetector(
             onTap: f,
             child: Container(
@@ -695,13 +700,13 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16,
+                      fontSize: Fs.bodyL,
                       color: primary ? Colors.white : p.text)),
             ),
           ),
@@ -738,7 +743,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
                 .replaceFirst('{r}', '${fmtNum(rem)} $cur'.trim())
                 .replaceFirst('{a}', fmtNum(l.amt))
                 .replaceFirst('{d}', l.date),
-            style: TextStyle(fontSize: 12, color: p.mut),
+            style: TextStyle(fontSize: Fs.small, color: p.mut),
           ),
         ),
         const SizedBox(height: 14),
@@ -746,25 +751,12 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
         if (!_part)
           btn(t('repay_part_$k'), () => setState(() => _part = true))
         else ...[
-          TextField(
+          IosField(
             controller: _amt,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18),
-            decoration: InputDecoration(
-              labelText: t('part_amt_$k'),
-              labelStyle: TextStyle(color: p.mut),
-              filled: true,
-              fillColor: p.inp,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: p.line),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: p.line),
-              ),
-            ),
+            decoration: fieldDec(a, t('part_amt_$k')),
           ),
           const SizedBox(height: 8),
           btn(t('confirm'), () => _do(parseAmount(_amt.text) ?? 0, rem)),

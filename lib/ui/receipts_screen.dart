@@ -14,9 +14,11 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'add_screen.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 /// الإيصالات: كل العمليات اللي عليها صورة، مجموعة بالشهر، في شبكة مصغّرات.
 /// الضغط بيفتح الصورة، والضغط المطوّل بيمسحها.
@@ -60,21 +62,22 @@ class ReceiptsScreen extends ConsumerWidget {
           child: CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x16, 0),
                 sliver: SliverList.list(children: [
               Row(
                 children: [
                   PressScale(
                     onTap: () => Navigator.of(context).pop(),
                     child: Padding(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(Sp.x8),
                       child: BackChevron(color: a.acc[0]),
                     ),
                   ),
                   Expanded(
                     child: Text(t('receipts'),
+                        // (323) ٣٤ زي iOS
                         style: TextStyle(
-                            fontSize: 30, fontWeight: FontWeight.w800, color: p.text)),
+                            fontSize: Fs.largeTitle, fontWeight: FontWeight.w800, color: p.text)),
                   ),
                   if (items.isNotEmpty)
                     GestureDetector(
@@ -83,11 +86,11 @@ class ReceiptsScreen extends ConsumerWidget {
                           build: () => ReportPdf.receipts(d, a.tr,
                               font: resolveFont(d.rest['font']))),
                       child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        margin: const EdgeInsets.symmetric(horizontal: Sp.x8),
+                        padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: 7),
                         decoration: BoxDecoration(
                           color: a.acc[0].withValues(alpha: .14),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(Rd.l),
                         ),
                         child: Text('PDF',
                             style: TextStyle(
@@ -99,15 +102,20 @@ class ReceiptsScreen extends ConsumerWidget {
                   if (items.isNotEmpty)
                     Text(d2a(items.length),
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700, color: p.mut)),
+                            fontSize: Fs.body, fontWeight: FontWeight.w700, color: p.mut)),
                 ],
               ),
               const SizedBox(height: 6),
               if (items.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 60),
+                  // (312) P3-04: نفس زرار «إضافة عملية» اللي في التطبيق كله
                   child: EmptyState(
-                      a: a, icon: CupertinoIcons.doc_text, title: t('rc_empty')),
+                      a: a,
+                      icon: CupertinoIcons.doc_text,
+                      title: t('rc_empty'),
+                      btnLabel: t('add_tx'),
+                      onBtn: () => openAddScreen(context)),
                 ),
                 ]),
               ),
@@ -115,11 +123,11 @@ class ReceiptsScreen extends ConsumerWidget {
               // اللي تحت الشاشة مش بتتبني أصلًا بدل ما المية صورة تتفتح كلها.
               for (final k in keys) ...[
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
                   sliver: SliverList.list(children: [_monthHead(a, k, groups[k]!, cur)]),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
                   sliver: _grid(context, ref, a, groups[k]!, cur),
                 ),
               ],
@@ -141,20 +149,20 @@ class ReceiptsScreen extends ConsumerWidget {
       if (v != null) out += v;
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x14, Sp.x4, Sp.x8),
       child: Row(
         children: [
           Expanded(
             child: Text(_month(a, ym),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.mut)),
+                style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w700, color: p.mut)),
           ),
           Text('${d2a(list.length)} ${t('rc_photo')}',
-              style: TextStyle(fontSize: 12, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, color: p.mut)),
           if (out > 0) ...[
             const SizedBox(width: 8),
             Text('${fmtNum(out)} $cur',
                 style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w700, color: Sem.exp)),
+                    fontSize: Fs.small, fontWeight: FontWeight.w700, color: Sem.exp)),
           ],
         ],
       ),
@@ -183,7 +191,7 @@ class ReceiptsScreen extends ConsumerWidget {
           onTap: () => _view(context, ref, a, x, cur),
           onLongPress: () => _del(context, ref, a, x),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(Rd.l),
             child: Container(
               color: iosSurfaceOf(p),
               child: Image.file(
@@ -210,22 +218,22 @@ class ReceiptsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: p.panel,
-        insetPadding: const EdgeInsets.all(18),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        insetPadding: const EdgeInsets.all(Sp.x18),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rd.xxl)),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(Sp.x12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(Rd.xl),
                 child: InteractiveViewer(
                   maxScale: 4,
                   child: Image.file(
                     File(path),
                     fit: BoxFit.contain,
                     errorBuilder: (c, e, s) => Padding(
-                      padding: const EdgeInsets.all(30),
+                      padding: const EdgeInsets.all(Sp.x30),
                       child: Icon(CupertinoIcons.photo, color: p.mut, size: 40),
                     ),
                   ),
@@ -243,13 +251,13 @@ class ReceiptsScreen extends ConsumerWidget {
                         Text(
                           x.cat.isNotEmpty ? catLabel(x.cat) : t('type_${x.type}'),
                           style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w700, color: p.text),
+                              fontSize: Fs.body, fontWeight: FontWeight.w700, color: p.text),
                         ),
                         Text(
                           '${x.date}${x.note.isNotEmpty ? ' · ${x.note}' : ''}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: p.mut),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut),
                         ),
                       ],
                     ),
@@ -258,7 +266,7 @@ class ReceiptsScreen extends ConsumerWidget {
                   Text(
                     '${signOf(x.type) > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: Fs.body,
                         fontWeight: FontWeight.w700,
                         color: signOf(x.type) > 0 ? incText(p) : expText(p)),
                   ),
@@ -282,7 +290,7 @@ class ReceiptsScreen extends ConsumerWidget {
                         ),
                         child: Text(t('rc_del'),
                             style: const TextStyle(
-                                fontSize: 14,
+                                fontSize: Fs.bodyS,
                                 fontWeight: FontWeight.w700,
                                 color: Sem.exp)),
                       ),
@@ -301,7 +309,7 @@ class ReceiptsScreen extends ConsumerWidget {
                         ),
                         child: Text(t('close'),
                             style: TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w700, color: p.mut)),
+                                fontSize: Fs.bodyS, fontWeight: FontWeight.w700, color: p.mut)),
                       ),
                     ),
                   ),

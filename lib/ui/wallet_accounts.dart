@@ -12,6 +12,9 @@ import 'tick_num.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
+import 'field_dec.dart';
+import 'ios_select.dart';
 
 /// أنواع الحسابات (نفس ترتيب النسخة القديمة: محفظة / بنك / كاش / فيزا)
 const kAccKinds = <(String, String, String)>[
@@ -157,9 +160,9 @@ class AccountFace extends StatelessWidget {
         accKindName(k, t) + ((k == 'wallet' || bankN.isEmpty) ? '' : ' · $bankN');
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(Sp.x16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(Rd.xxl),
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
@@ -181,7 +184,7 @@ class AccountFace extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(w.ico, style: const TextStyle(fontSize: 24)),
+              Text(w.ico, style: const TextStyle(fontSize: Fs.big)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -192,13 +195,13 @@ class AccountFace extends StatelessWidget {
                         style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
-                            fontSize: 16)),
+                            fontSize: Fs.bodyL)),
                     if (expanded)
                       Text(kindLine,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: Colors.white.withValues(alpha: .8),
-                              fontSize: 11,
+                              fontSize: Fs.cap,
                               fontWeight: FontWeight.w600)),
                   ],
                 ),
@@ -208,12 +211,12 @@ class AccountFace extends StatelessWidget {
                     style: TextStyle(
                         color: Colors.white.withValues(alpha: .9),
                         fontWeight: FontWeight.w800,
-                        fontSize: 12,
+                        fontSize: Fs.small,
                         fontStyle: FontStyle.italic))
               else if (expanded)
                 Text('✏️',
                     style: TextStyle(
-                        fontSize: 13, color: Colors.white.withValues(alpha: .9))),
+                        fontSize: Fs.sub, color: Colors.white.withValues(alpha: .9))),
             ],
           ),
           FittedBox(
@@ -231,7 +234,7 @@ class AccountFace extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   color: Colors.white.withValues(alpha: .8),
-                  fontSize: 12,
+                  fontSize: Fs.small,
                   fontWeight: FontWeight.w600)),
         ],
       ),
@@ -298,30 +301,16 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     super.dispose();
   }
 
-  InputDecoration _dec(AppScope a, String label, {String? hint}) => InputDecoration(
-        labelText: label,
-        hintText: hint,
-        labelStyle: TextStyle(color: a.pal.mut),
-        filled: true,
-        fillColor: a.pal.inp,
-        isDense: true,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: a.pal.line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: a.pal.line),
-        ),
-      );
+  InputDecoration _dec(AppScope a, String label, {String? hint}) =>
+      fieldDec(a, label, hint: hint, dense: true);
 
   Widget _chip(AppScope a, String label, bool on, VoidCallback f) => GestureDetector(
         onTap: f,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
           decoration: BoxDecoration(
             color: on ? a.acc[0].withValues(alpha: .16) : a.pal.inp,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(Rd.l),
             border: Border.all(color: on ? a.acc[0] : a.pal.line),
           ),
           child: Text(label,
@@ -348,9 +337,9 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      padding: const EdgeInsets.fromLTRB(Sp.x12, Sp.x12, Sp.x12, Sp.x12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rd.l),
         border: Border.all(color: Sem.exp),
       ),
       child: Column(
@@ -359,7 +348,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           Text(
             t('wal_del_has').replaceFirst('{n}', d2a(n)),
             style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
+                fontSize: Fs.bodyS, fontWeight: FontWeight.w700, color: p.text),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -485,7 +474,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     // تبان تحته، وكانت بتتقص.
     if (_delStep == 1 && edit != null) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+        padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x6, Sp.x4, Sp.x6),
         child: _delPanel(a, t, p, edit),
       );
     }
@@ -501,7 +490,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         Center(
           child: Text(t('acc_kind_hint'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, color: p.mut)),
         ),
         const SizedBox(height: 12),
         Wrap(
@@ -515,41 +504,32 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           ],
         ),
         const SizedBox(height: 12),
-        InputDecorator(
+        IosSelectField<String>(
           decoration: _dec(a, t('acc_country')),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: _c.code,
-              isDense: true,
-              isExpanded: true,
-              dropdownColor: p.panel,
-              style: TextStyle(color: p.text, fontSize: 15),
-              items: [
-                for (final c in kAccCountries)
-                  DropdownMenuItem(
-                      value: c.code,
-                      child: Text('${c.flag} ${c.name(a.tr.isAr)} · ${c.cur}')),
-              ],
-              onChanged: (v) {
-                final c = accCountry(v);
-                setState(() {
-                  _c = c;
-                  if (!c.brands.any((b) => b.id == _brand)) {
-                    _brand = c.brands.isEmpty ? '' : c.brands.first.id;
-                  }
-                  if (!c.wallets.any((x) => x.id == _sub)) {
-                    _sub = c.wallets.isEmpty ? 'other' : c.wallets.first.id;
-                  }
-                  if (!c.banks.any((b) => b.id == _bank)) _bank = '';
-                });
-              },
-            ),
-          ),
+          title: t('acc_country'),
+          items: [
+            for (final c in kAccCountries)
+              IosSelectItem(c.code, '${c.flag} ${c.name(a.tr.isAr)} · ${c.cur}'),
+          ],
+          current: _c.code,
+          onChanged: (v) {
+            final c = accCountry(v);
+            setState(() {
+              _c = c;
+              if (!c.brands.any((b) => b.id == _brand)) {
+                _brand = c.brands.isEmpty ? '' : c.brands.first.id;
+              }
+              if (!c.wallets.any((x) => x.id == _sub)) {
+                _sub = c.wallets.isEmpty ? 'other' : c.wallets.first.id;
+              }
+              if (!c.banks.any((b) => b.id == _bank)) _bank = '';
+            });
+          },
         ),
         const SizedBox(height: 14),
         if (_kind == 'wallet') ...[
           Text(t('acc_provider'),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -564,7 +544,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           ),
           if (_sub == 'other') ...[
             const SizedBox(height: 10),
-            TextField(
+            IosField(
               controller: _name,
               style: TextStyle(color: p.text),
               decoration: _dec(a, t('acc_name')),
@@ -573,7 +553,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         ],
         if (card) ...[
           Text(t('acc_brand'),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.mut)),
+              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -585,26 +565,18 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             ],
           ),
           const SizedBox(height: 10),
-          InputDecorator(
+          IosSelectField<String>(
             decoration: _dec(a, t('acc_bank')),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _bank,
-                isDense: true,
-                isExpanded: true,
-                dropdownColor: p.panel,
-                style: TextStyle(color: p.text, fontSize: 15),
-                items: [
-                  DropdownMenuItem(value: '', child: Text(t('acc_bank_none'))),
-                  for (final b in _c.banks)
-                    DropdownMenuItem(value: b.id, child: Text(b.name(a.tr.isAr))),
-                ],
-                onChanged: (v) => setState(() => _bank = v ?? ''),
-              ),
-            ),
+            title: t('acc_bank'),
+            items: [
+              IosSelectItem('', t('acc_bank_none')),
+              for (final b in _c.banks) IosSelectItem(b.id, b.name(a.tr.isAr)),
+            ],
+            current: _bank,
+            onChanged: (v) => setState(() => _bank = v),
           ),
           const SizedBox(height: 10),
-          TextField(
+          IosField(
             controller: _last4,
             keyboardType: TextInputType.number,
             maxLength: 4,
@@ -612,13 +584,13 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             decoration: _dec(a, t('acc_last4'), hint: '••••'),
           ),
         ],
-        TextField(
+        IosField(
           controller: _label,
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('acc_label')),
         ),
         const SizedBox(height: 10),
-        TextField(
+        IosField(
           controller: _balC,
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18),
@@ -632,11 +604,11 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0],
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(edit == null ? t('acc_add') : t('save'),
                 style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                    color: Colors.white, fontWeight: FontWeight.w800, fontSize: Fs.bodyL)),
           ),
         ),
         if (edit != null && ref.watch(appProvider).wallets.length > 1) ...[
@@ -677,7 +649,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
                 height: 46,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Rd.l),
                   border: Border.all(color: Sem.exp),
                 ),
                 child: Text('🗑 ${t('wal_delete')}',

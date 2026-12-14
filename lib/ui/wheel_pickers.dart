@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_scope.dart';
 import 'stack_menu.dart';
+import '../core/theme/tokens.dart';
 
 /// بيكرز عجلات iOS (مرحلة 167): بديل showDatePicker/showTimePicker بتاع
 /// أندرويد في كل مكان. نفس أشكال المخرجات بالظبط: التاريخ DateTime? والوقت
@@ -80,9 +81,9 @@ class _WheelBody extends StatelessWidget {
               },
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x6),
                 child: Text(t('cancel'),
-                    style: TextStyle(color: p.mut, fontSize: 16)),
+                    style: TextStyle(color: p.mut, fontSize: Fs.bodyL)),
               ),
             ),
             const Spacer(),
@@ -94,11 +95,11 @@ class _WheelBody extends StatelessWidget {
               },
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x6),
                 child: Text(t('ok'),
                     style: TextStyle(
                         color: a.acc[0],
-                        fontSize: 16,
+                        fontSize: Fs.bodyL,
                         fontWeight: FontWeight.w700)),
               ),
             ),

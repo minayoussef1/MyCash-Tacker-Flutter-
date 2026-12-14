@@ -9,10 +9,13 @@ import 'package:local_auth/local_auth.dart';
 
 import '../models/models.dart';
 import '../state/app_state.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_scope.dart';
 import '../theme/display_prefs.dart';
 import '../../ui/ios_feedback.dart';
 import '../../ui/ios_list.dart';
+import '../theme/tokens.dart';
+import '../../ui/stack_menu.dart';
 
 /// وضع القفل للحساب الحالي: none | pin | bio
 String lockMode(AppData d) => '${d.rest['lockMode'] ?? 'none'}';
@@ -68,7 +71,7 @@ Future<String?> askPin(BuildContext context, String title, {int length = 4}) {
     context: context,
     builder: (c) => Dialog(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Sp.x16),
         child: PinPad(title: title, length: length, onComplete: (v) => Navigator.pop(c, v)),
       ),
     ),
@@ -121,14 +124,14 @@ class _PinPadState extends State<PinPad> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(widget.title,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+            style: TextStyle(fontSize: Fs.titleL, fontWeight: FontWeight.w800, color: p.text)),
         const SizedBox(height: 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (var i = 0; i < widget.length; i++)
               Container(
-                margin: const EdgeInsets.symmetric(horizontal: 8),
+                margin: const EdgeInsets.symmetric(horizontal: Sp.x8),
                 width: 16,
                 height: 16,
                 decoration: BoxDecoration(
@@ -162,21 +165,9 @@ class PinKeys extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppScope.of(context).pal;
-    Widget kb(String k, {IconData? icon}) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(40),
-            onTap: () => onKey(k),
-            child: SizedBox(
-              height: 62,
-              child: Center(
-                child: icon != null
-                    ? Icon(icon, color: p.text)
-                    : Text(k, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: p.text)),
-              ),
-            ),
-          ),
-        );
+    // (322) مفيش InkWell: لمحة لون هادية بدل موجة المادة، من غير هاپتك،
+    // وبتتحرك صفر لما noAnim شغال.
+    Widget kb(String k, {IconData? icon}) => _PinKey(k: k, icon: icon, onKey: onKey);
     Widget line(List<Widget> c) => Row(children: c);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -184,7 +175,7 @@ class PinKeys extends StatelessWidget {
         line([kb('1'), kb('2'), kb('3')]),
         line([kb('4'), kb('5'), kb('6')]),
         line([kb('7'), kb('8'), kb('9')]),
-        line([const Expanded(child: SizedBox(height: 62)), kb('0'), kb('<', icon: Icons.backspace_outlined)]),
+        line([const Expanded(child: SizedBox(height: 62)), kb('0'), kb('<', icon: CupertinoIcons.delete_left_fill)]),
       ],
     );
   }
@@ -312,11 +303,11 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(Sp.x24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_rounded, size: 48, color: a.acc[0]),
+                Icon(CupertinoIcons.lock_fill, size: 48, color: a.acc[0]),
                 const SizedBox(height: 12),
                 if (!bio)
                   PinPad(
@@ -327,12 +318,25 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
                   ),
                 if (bio) ...[
                   Text(t('lock_title'),
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                      style: TextStyle(fontSize: Fs.titleL, fontWeight: FontWeight.w800, color: p.text)),
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
+                  // (322) CupertinoButton بإطار بدل زرار المادة المحدد
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
                     onPressed: _tryBio,
-                    icon: const Icon(Icons.fingerprint),
-                    label: Text(t('lock_bio_btn')),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(Rd.m),
+                        border: Border.all(color: p.line),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const FingerprintIcon(size: 18),
+                        const SizedBox(width: 8),
+                        Text(t('lock_bio_btn')),
+                      ]),
+                    ),
                   ),
                   SizedBox(
                     height: 30,
@@ -341,7 +345,9 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
                     ),
                   ),
                 ],
-                TextButton(
+                CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
                   onPressed: () => _forgot(context, t),
                   child: Text(t('lock_forgot')),
                 ),
@@ -360,13 +366,12 @@ void lockMsg(BuildContext c, String m) =>
 /// إعداد PIN جديد: شيت كامل (أيقونة قفل + إدخال + تأكيد، و4 أو 6 أرقام).
 /// بيرجع true لو اتحفظ.
 Future<bool> setNewPin(BuildContext c, AppNotifier n, String Function(String) t) async {
-  final r = await showModalBottomSheet<String>(
-    context: c,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    sheetAnimationStyle: noAnim ? AnimationStyle.noAnimation : null,
-    builder: (_) => const PinSetupSheet(),
+  // (322) راوت التطبيق (bare): الشيت عنده سطحه وارتفاعه، فالتغيير راوت بس.
+  // SafeArea هنا هي اللي كانت useSafeArea: true.
+  final r = await showAppSheet<String>(
+    c,
+    const SafeArea(top: true, bottom: true, child: PinSetupSheet()),
+    bare: true,
   );
   if (r == null) return false;
   savePin(n, r);
@@ -454,12 +459,12 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
           onTap: () => _pickLen(n),
           child: Container(
             height: 50,
-            margin: const EdgeInsets.only(bottom: 8),
+            margin: const EdgeInsets.only(bottom: Sp.x8),
             decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(25)),
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                Text(label, style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
                 if (_len == n)
                   PositionedDirectional(
                     end: 16,
@@ -483,7 +488,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x16, Sp.x16, 0),
                       child: Align(
                         alignment: AlignmentDirectional.topEnd,
                         child: GestureDetector(
@@ -502,15 +507,15 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                     Icon(CupertinoIcons.lock, size: 56, color: acc),
                     const SizedBox(height: 28),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x28),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(t(confirm ? 'lock_confirm_title' : 'lock_set_title'),
-                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+                              style: TextStyle(fontSize: Fs.titleL, fontWeight: FontWeight.w800, color: p.text)),
                           const SizedBox(height: 8),
                           Text(t(confirm ? 'lock_confirm_body' : 'lock_set_body'),
-                              style: TextStyle(fontSize: 16, height: 1.45, color: p.mut)),
+                              style: TextStyle(fontSize: Fs.bodyL, height: 1.45, color: p.mut)),
                           const SizedBox(height: 28),
                           Row(
                             children: [
@@ -542,9 +547,9 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                               behavior: HitTestBehavior.opaque,
                               onTap: () => setState(() => _menu = true),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                padding: const EdgeInsets.symmetric(vertical: Sp.x8),
                                 child: Text(t('lock_options'),
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: acc)),
+                                    style: TextStyle(fontSize: Fs.bodyL, fontWeight: FontWeight.w500, color: acc)),
                               ),
                             ),
                         ],
@@ -552,7 +557,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                     ),
                     const Spacer(),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      padding: const EdgeInsets.fromLTRB(Sp.x24, 0, Sp.x24, Sp.x16),
                       child: PinKeys(onKey: _key),
                     ),
                   ],
@@ -578,7 +583,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                       radius: 26,
                       solid: p.page,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                        padding: const EdgeInsets.fromLTRB(Sp.x12, Sp.x12, Sp.x12, Sp.x4),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [pill(4, t('lock_len4')), pill(6, t('lock_len6'))],
@@ -647,3 +652,47 @@ Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
   await setNewPin(context, n, t);
 }
 
+/// (322) مفتاح واحد في لوحة الـPIN: نفس المقاس بالحرف (62 عالي، حافة 40)،
+/// بلمحة لون ٦٪ وقت الضغط بدل موجة InkWell، ومن غير أي هاپتك.
+class _PinKey extends StatefulWidget {
+  final String k;
+  final IconData? icon;
+  final ValueChanged<String> onKey;
+  const _PinKey({required this.k, this.icon, required this.onKey});
+
+  @override
+  State<_PinKey> createState() => _PinKeyState();
+}
+
+class _PinKeyState extends State<_PinKey> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        onTap: () => widget.onKey(widget.k),
+        child: AnimatedContainer(
+          duration: noAnim ? Duration.zero : const Duration(milliseconds: 110),
+          height: 62,
+          decoration: BoxDecoration(
+            color: _down ? p.text.withValues(alpha: .06) : Colors.transparent,
+            borderRadius: BorderRadius.circular(40),
+          ),
+          child: Center(
+            child: widget.icon != null
+                ? Icon(widget.icon, color: p.text)
+                : Text(widget.k,
+                    style: TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.w700, color: p.text)),
+          ),
+        ),
+      ),
+    );
+  }
+}

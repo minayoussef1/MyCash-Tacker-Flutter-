@@ -140,8 +140,12 @@ class AppNotifier extends StateNotifier<AppData> {
     setSmsSources([...list, s]);
   }
 
-  void delSmsSource(String name) => setSmsSources(
-      SmsInbox.sources(state).where((e) => e.name != name).toList());
+  void delSmsSource(String name) {
+    // (306) حذف مصدر رسائل بقى قابل للتراجع.
+    final before = state;
+    setSmsSources(SmsInbox.sources(state).where((e) => e.name != name).toList());
+    undoEntry.value = UndoEntry(UndoKind.restore, before, 0, 'undo_sms_src');
+  }
 
   void setSmsSourceType(String name, String type) => setSmsSources([
         for (final e in SmsInbox.sources(state))
@@ -187,8 +191,12 @@ class AppNotifier extends StateNotifier<AppData> {
 
   /// تجاهل: بيتشال من الانتظار وبيتفتكر عشان ما يرجعش تاني.
   void smsDismiss(String pid) {
+    // (306) التجاهل بيمسح الرسالة من الانتظار ويسجّلها كـ«متشافت»، فبقى قابل
+    // للتراجع — التراجع بيرجّع الرسالة وقايمة اللي اتشاف.
+    final before = state;
     smsDrop(pid);
     _smsSeenPush([pid], SmsInbox.seen(state));
+    undoEntry.value = UndoEntry(UndoKind.restore, before, 0, 'undo_sms_dismiss');
   }
 
   /// تأكيد فاتورة: بقت فاتورة حقيقية في قائمة الفواتير.
@@ -201,7 +209,12 @@ class AppNotifier extends StateNotifier<AppData> {
     return true;
   }
 
-  void smsClear() => setRest('smsPending', const []);
+  void smsClear() {
+    // (306) مسح كل الرسائل المعلّقة بقى قابل للتراجع.
+    final before = state;
+    setRest('smsPending', const []);
+    undoEntry.value = UndoEntry(UndoKind.restore, before, 0, 'undo_sms_clear');
+  }
 
   /// فاتورة جاية من رسالة: بتتضاف مرة واحدة لكل خط، ولو الرسالة اتكررت
   /// بيتحدّث المبلغ والميعاد بدل ما تتحط فاتورة تانية.
@@ -380,6 +393,8 @@ class AppNotifier extends StateNotifier<AppData> {
 
   /// حذف فئة. الحركات اللي عليها بتتنقل لفئة تانية، أو تفضل من غير تصنيف.
   void deleteCat(String name, {String moveTo = ''}) {
+    // (306) حذف تصنيف بيعيد كتابة كل حركة عليه ويمسح ميزانيته: بقى قابل للتراجع.
+    final before = state;
     final out = [for (final x in cats) if (x.name != name) x];
     final tx = [
       for (final t in state.tx)
@@ -404,6 +419,7 @@ class AppNotifier extends StateNotifier<AppData> {
     }
     rest['cats'] = [for (final c in out) c.toJson()];
     _set(state.copyWith(tx: tx, rest: rest));
+    undoEntry.value = UndoEntry(UndoKind.restore, before, 0, 'undo_cat');
   }
 
   // ---- الخطة: ميزانيات، فواتير، أهداف ----
@@ -450,6 +466,8 @@ class AppNotifier extends StateNotifier<AppData> {
 
   /// مسح هدف: اللي اتدخّر بيرجع لرصيدك (عملية سحب)
   void delGoal(Goal g, num saved) {
+    // (306) مسح الهدف بيرجّع اللي اتدخّر كعملية سحب: بقى قابل للتراجع.
+    final before = state;
     final now = DateTime.now();
     final goals = [for (final m in _maps('goals')) if ('${m['id']}' != g.id) m];
     final tx = saved > 0
@@ -467,6 +485,7 @@ class AppNotifier extends StateNotifier<AppData> {
           ]
         : state.tx;
     _set(state.copyWith(tx: tx, rest: {...state.rest, 'goals': goals}));
+    undoEntry.value = UndoEntry(UndoKind.restore, before, 0, 'undo_goal');
   }
 
   void goalMove(Goal g, num amt, bool deposit) {

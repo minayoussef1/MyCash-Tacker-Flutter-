@@ -21,6 +21,7 @@ import 'stack_menu.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 void openBackup(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const BackupHubScreen()));
@@ -58,7 +59,7 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
         ],
         Expanded(
           child: Text(t('bk_restore_title'),
-              style: TextStyle(color: a.pal.text, fontSize: 17)),
+              style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         ),
       ],
     ),
@@ -74,7 +75,7 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
               .replaceFirst('{c}', d2a({for (final x in incoming.tx) x.cat}.length))
               .replaceFirst('{w}', d2a(incoming.wallets.length)),
           style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w700, color: a.pal.text),
+              fontSize: Fs.sub, fontWeight: FontWeight.w700, color: a.pal.text),
         ),
         if (older) ...[
           const SizedBox(height: 4),
@@ -85,13 +86,13 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
           const SizedBox(height: 10),
           Text(t('bk_preview_head'),
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w800, color: a.pal.text)),
+                  fontSize: Fs.sub, fontWeight: FontWeight.w800, color: a.pal.text)),
           const SizedBox(height: 4),
           for (final l in lines)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: Sp.x2),
               child: Text('• $l',
-                  style: TextStyle(fontSize: 13, height: 1.5, color: a.pal.mut)),
+                  style: TextStyle(fontSize: Fs.sub, height: 1.5, color: a.pal.mut)),
             ),
         ],
       ],
@@ -114,7 +115,7 @@ Widget _screenHeader(BuildContext context, AppScope a, String title) =>
     IosSubHeader(title: title);
 
 Widget _bigBtn(AppScope a, String label, VoidCallback f, {bool primary = false}) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: Sp.x10),
       child: GestureDetector(
         onTap: f,
         child: Container(
@@ -122,25 +123,25 @@ Widget _bigBtn(AppScope a, String label, VoidCallback f, {bool primary = false})
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: primary ? a.acc[0] : a.pal.inp,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(Rd.l),
             border: primary ? null : Border.all(color: a.pal.line),
           ),
           child: Text(label,
               style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 16,
+                  fontSize: Fs.bodyL,
                   color: primary ? Colors.white : a.pal.text)),
         ),
       ),
     );
 
 Widget _group(AppScope a, String title, List<Widget> kids) => Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: Sp.x16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+            padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x6),
             child: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: a.pal.mut)),
           ),
           IosCard(
@@ -275,7 +276,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               _screenHeader(context, a, ar ? 'نسخ واسترجاع من الجهاز' : 'Back up or restore from device'),
               _iosHdr(a, t('bk_section_data')),
@@ -287,17 +288,17 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       t('bk_summary')
                           .replaceFirst('{t}', d2a(d.tx.length))
                           .replaceFirst('{w}', d2a(d.wallets.length)),
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.text),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       last == null ? t('bk_never') : t('bk_last').replaceFirst('{d}', last),
-                      style: TextStyle(fontSize: 13, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: Fs.sub, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
                     ),
                     if (stale && d.tx.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(t('bk_stale'), style: TextStyle(fontSize: 12, color: p.mut)),
+                        padding: const EdgeInsets.only(top: Sp.x4),
+                        child: Text(t('bk_stale'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
                       ),
                   ],
                 ),
@@ -379,12 +380,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 }
 
 Widget _iosHdr(AppScope a, String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-      child: Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.pal.mut)),
+      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x4, Sp.x16, Sp.x6),
+      child: Text(title, style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
     );
 
 Widget _iosFoot(AppScope a, String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x16),
       child: Text(text, style: TextStyle(fontSize: 12.5, height: 1.6, color: a.pal.mut)),
     );
 
@@ -399,7 +400,7 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
       child: Row(
         children: [
           Container(
@@ -414,7 +415,7 @@ class _SwitchRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                Text(title, style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
                 Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut)),
               ],
             ),
@@ -443,7 +444,7 @@ class TransferScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               _screenHeader(context, a, t('set_transfer')),
               _group(a, t('bk_section_data'), [
@@ -464,7 +465,7 @@ class TransferScreen extends ConsumerWidget {
                     name: 'mycash-${isoDay(DateTime.now())}.xlsx',
                     kind: t('share_xls_kind'),
                     build: () async => Backup.exportXlsx(d, a.tr))),
-                Text(t('bk_howto'), style: TextStyle(fontSize: 12, color: p.mut, height: 1.7)),
+                Text(t('bk_howto'), style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
               ]),
             ],
           ),
@@ -498,7 +499,7 @@ class _PasteSheetState extends State<_PasteSheet> {
     final p = a.pal;
     final sm = Overlay.of(context, rootOverlay: true);
     Widget btn(String l, VoidCallback f, {bool primary = false}) => Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: Sp.x8),
           child: GestureDetector(
             onTap: f,
             child: Container(
@@ -506,13 +507,13 @@ class _PasteSheetState extends State<_PasteSheet> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(l,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16,
+                      fontSize: Fs.bodyL,
                       color: primary ? Colors.white : p.text)),
             ),
           ),
@@ -529,18 +530,18 @@ class _PasteSheetState extends State<_PasteSheet> {
           controller: _c,
           maxLines: 6,
           minLines: 4,
-          style: TextStyle(color: p.text, fontSize: 12),
+          style: TextStyle(color: p.text, fontSize: Fs.small),
           decoration: InputDecoration(
             hintText: t('bk_paste_hint'),
-            hintStyle: TextStyle(color: p.mut, fontSize: 13),
+            hintStyle: TextStyle(color: p.mut, fontSize: Fs.sub),
             filled: true,
             fillColor: p.inp,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               borderSide: BorderSide(color: p.line),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               borderSide: BorderSide(color: p.line),
             ),
           ),

@@ -194,7 +194,7 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
       container: true,
       child: Container(
       constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x10),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: radius,
@@ -232,7 +232,7 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
                 widget.onRetry!();
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: 7),
                 decoration: BoxDecoration(
                   color: dark ? const Color(0x22FFFFFF) : const Color(0x11000000),
                   borderRadius: BorderRadius.circular(Rd.l),
@@ -330,7 +330,7 @@ class EmptyState extends StatelessWidget {
     final p = a.pal;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(Sp.x28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -453,7 +453,7 @@ class _SettleCircleState extends State<_SettleCircle>
 /// primary=false: نفس المقاسات بخلفية الحقول وحواف رفيعة.
 Widget primaryBtn(AppScope a, String label, VoidCallback? f, {bool primary = true}) =>
     Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: Sp.x8),
       child: GestureDetector(
         onTap: f,
         child: Container(
@@ -561,7 +561,7 @@ Widget _shareAction(AppScope a, IconData icon, String label, Future<void> Functi
       child: GestureDetector(
         onTap: () => f(),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: const EdgeInsets.symmetric(vertical: Sp.x14),
           decoration: BoxDecoration(
             color: a.pal.inp,
             borderRadius: BorderRadius.circular(Rd.xl),

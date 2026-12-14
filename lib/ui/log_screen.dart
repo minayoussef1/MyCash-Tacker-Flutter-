@@ -6,24 +6,49 @@ import '../core/logic/finance.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import 'dart:math' as math;
+import '../core/logic/report_logic.dart';
 
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
+import '../core/state/log_focus.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/app_icons.dart';
 import '../core/theme/palette.dart';
 import '../core/util/memo.dart';
 import '../core/util/format.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
+import 'ios_select.dart';
 import 'kit.dart';
-import 'stack_group.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
-import 'plan_screen.dart';
 import '../core/i18n/names.dart';
 import '../core/theme/display_prefs.dart';
 import 'tx_actions.dart';
+import 'wheel_pickers.dart';
+import '../core/theme/tokens.dart';
+
+Color _logExpenseInk(Pal p) => p.brightness == Brightness.dark
+    ? const Color(0xFFF08E8D)
+    : const Color(0xFF953F42);
+
+List<BoxShadow>? _logSurfaceShadow(Pal p) => p.brightness == Brightness.light
+    ? const [
+        BoxShadow(
+            color: Color(0x140E1830), blurRadius: 10, offset: Offset(0, 3))
+      ]
+    : null;
+
+// Small layered glyph rather than relying on a particular OS emoji font.
+const _logBurgerArt =
+    r'<path fill="#E8AC59" d="M2 9a10 7 0 0 1 20 0v1H2zM3 17h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+    r'<path fill="#59954E" d="M2 11h20v2l-4 1-3-1-4 1-4-1-5 1z"/>'
+    r'<rect fill="#713D24" x="2" y="14" width="20" height="4" rx="2"/>'
+    r'<path fill="#F9CE71" d="M5 13h13l-5 3z"/>'
+    r'<path fill="#FFF2C9" d="M6 6h2v1H6zm5-2h2v1h-2zm5 2h2v1h-2z"/>';
 
 /// (252) نص الصف مع تظليل كلمة البحث لو فيه بحث شغال
 Widget _hlText(String s, String q, TextStyle st, Color hl, {int? maxLines}) {
@@ -67,17 +92,18 @@ class _LogView {
 final _logView = Memo<_LogView>();
 
 class LogScreen extends ConsumerStatefulWidget {
-  const LogScreen({super.key});
+  final DateTime Function()? clock;
+  const LogScreen({super.key, this.clock});
 
   @override
   ConsumerState<LogScreen> createState() => _LogScreenState();
 }
 
 class _LogScreenState extends ConsumerState<LogScreen> {
+  DateTime get _now => widget.clock?.call() ?? DateTime.now();
+
   String _q = '';
 
-  /// (252) البحث بقى زرار صغير في الهيدر بيفرد الحقل — و«إلغاء» بيقفله.
-  bool _searchOn = false;
   final TextEditingController _qc = TextEditingController();
   final FocusNode _qfn = FocusNode();
 
@@ -85,21 +111,79 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// والتجميع مع كل ضغطة.
   Timer? _qT;
 
-  void _openSearch() {
-    setState(() => _searchOn = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _qfn.requestFocus();
-    });
+  // ---------- (329) البحث بالصوت ----------
+  // نفس المكتبة اللي شاشة الإضافة بتستخدمها (speech_to_text) — مفيش باكدج
+  // جديد. المايك مش بيظهر خالص لو المتعرف مش متاح أو الإذن مرفوض.
+  final SpeechToText _stt = SpeechToText();
+  bool _micOk = false;
+  bool _listening = false;
+
+  Future<void> _probeMic() async {
+    try {
+      final ok = await _stt.initialize(
+          onError: (_) {},
+          onStatus: (st) {
+            if (!mounted) return;
+            if (st == 'done' || st == 'notListening') {
+              setState(() => _listening = false);
+            }
+          });
+      if (mounted && ok) setState(() => _micOk = true);
+    } catch (_) {
+      // مفيش متعرف على الجهاز: المايك مايتعرضش
+    }
   }
 
-  void _closeSearch() {
-    _qT?.cancel();
-    _qfn.unfocus();
-    _qc.clear();
-    setState(() {
-      _searchOn = false;
-      _q = '';
-    });
+  Future<void> _voice() async {
+    if (_listening) {
+      await _stt.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    if (!_micOk) return;
+    final a = AppScope.of(context);
+    setState(() => _listening = true);
+    _qfn.requestFocus();
+    await _stt.listen(
+      localeId: a.tr.isAr ? 'ar_EG' : 'en_US',
+      listenOptions: SpeechListenOptions(partialResults: true),
+      onResult: (r) {
+        final words = r.recognizedWords.trim();
+        if (!mounted) return;
+        _qT?.cancel();
+        _qc.text = words;
+        _qc.selection = TextSelection.collapsed(offset: words.length);
+        setState(() => _q = words);
+        if (r.finalResult) setState(() => _listening = false);
+      },
+    );
+  }
+
+  void _focusSearch() {
+    _qfn.requestFocus();
+  }
+
+  /// (335) تطبيق فلتر جاي من التقارير: البند + الفترة، وبنشيل أي فلتر
+  /// تاني كان شغال عشان النتيجة تبقى هي اللي التقرير بيقولها بالظبط.
+  void _applyFocus(LogFocus f) {
+    _cat = f.cat;
+    _rangeFrom = f.from;
+    _rangeTo = f.to;
+    _rangeLabel = f.label;
+    _period = 'all';
+    _monthOnly = null;
+    _dayOnly = null;
+    _weekSel = '';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // (329) بنسأل مرة واحدة: لو المتعرف مش موجود المايك مايتعرضش
+    WidgetsBinding.instance.addPostFrameCallback((_) => _probeMic());
+    // (335) لو السجل اتبني بعد ما التقارير طلبت فلتر، نطبقه من الأول
+    final f = ref.read(logFocusProvider);
+    if (f != null) _applyFocus(f);
   }
 
   @override
@@ -107,9 +191,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     _qT?.cancel();
     _qc.dispose();
     _qfn.dispose();
-    _calCtl.dispose();
+    _sc.dispose();
+    _stt.cancel();
     super.dispose();
   }
+
   String _f = 'all';
 
   // الفلتر المتقدم
@@ -122,12 +208,23 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   String _min = '';
   String _max = '';
 
-  // (255) فلتر اليوم + حبة الشهر (شريط الأسبوع اتشال)
-  String _day = '';
-  int _mk = 0; // فرق الشهور المعروض في الشبكة عن الشهر الحالي
-  bool _calOpen = false;
-  final PageController _calCtl = PageController(initialPage: _kCalPage0);
+  // (335) فترة جاية من التقارير: ضغطة على بند في التقارير بتفتح السجل
+  // مفلتر على البند والفترة اللي التقرير واقف عليها (بما فيها المخصص).
+  String _rangeFrom = '';
+  String _rangeTo = '';
+  String _rangeLabel = '';
 
+  // (255) فلتر اليوم + حبة الشهر (شريط الأسبوع اتشال)
+  String? _monthOnly;
+
+  // (330) كارت الأسبوع المدمج: اليوم المختار (فاضي = النهارده)، ومفتاح لكل
+  // كارت يوم عشان اختيار يوم يسكرول لعنوانه، وسكرولر القايمة نفسه.
+  String _weekSel = '';
+  String? _dayOnly;
+  int _weekDirection = 1;
+  bool _scrollShade = false;
+  final ScrollController _sc = ScrollController();
+  final Map<String, GlobalKey> _dayKeys = {};
 
   int _filters() {
     var n = 0;
@@ -138,6 +235,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (_period != 'all') n++;
     if (_min.isNotEmpty) n++;
     if (_max.isNotEmpty) n++;
+    if (_rangeFrom.isNotEmpty || _rangeTo.isNotEmpty) n++;
     return n;
   }
 
@@ -163,15 +261,19 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   bool _match(Tx x, DateTime now) {
+    if (_monthOnly != null && !x.date.startsWith('$_monthOnly-')) return false;
+    if (_dayOnly != null && _dayOnly != x.date) return false;
+    final circle = x.extra['gam'] != null;
+    if (_f == 'circle' && !circle) return false;
     if (_f == 'expense' && x.type != 'expense') return false;
     if (_f == 'income' && x.type != 'income') return false;
-    if (_f == 'other' && (x.type == 'expense' || x.type == 'income')) return false;
+    if (_f == 'other' && (circle || x.type == 'expense' || x.type == 'income'))
+      return false;
     if (_w.isNotEmpty && x.w != _w && x.w2 != _w) return false;
     if (_cat.isNotEmpty && x.cat != _cat) return false;
     // (269) التاجر والوسم بقوا جزء من الفلتر
     if (_payee.isNotEmpty && x.payee != _payee) return false;
     if (_tag.isNotEmpty && !x.tags.contains(_tag)) return false;
-    if (_day.isNotEmpty && x.date != _day) return false;
     final b = _bounds(now);
     if (b.$1.isNotEmpty && x.date.compareTo(b.$1) < 0) return false;
     if (b.$2.isNotEmpty && x.date.compareTo(b.$2) > 0) return false;
@@ -179,6 +281,24 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (mn != null && x.amt < mn) return false;
     final mx = double.tryParse(_max);
     if (mx != null && x.amt > mx) return false;
+    // (335) حدود الفترة: يوم كامل افتراضيًا، أو بالوقت لو المستخدم فعّله
+    // (التاريخ بيبقى فيه جزء «Tساعة:دقيقة» ساعتها).
+    if (_rangeFrom.isNotEmpty) {
+      if (_rangeFrom.contains('T') && x.t > 0) {
+        final at = DateTime.fromMillisecondsSinceEpoch(x.t);
+        if (at.isBefore(DateTime.parse(_rangeFrom))) return false;
+      } else if (x.date.compareTo(_rangeFrom) < 0) {
+        return false;
+      }
+    }
+    if (_rangeTo.isNotEmpty) {
+      if (_rangeTo.contains('T') && x.t > 0) {
+        final at = DateTime.fromMillisecondsSinceEpoch(x.t);
+        if (at.isAfter(DateTime.parse(_rangeTo))) return false;
+      } else if (x.date.compareTo(_rangeTo) > 0) {
+        return false;
+      }
+    }
     if (_q.isEmpty) return true;
     final q = _q.toLowerCase();
     // (269) البحث بقى بيلاقي التاجر والوسوم كمان
@@ -190,33 +310,55 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   Future<void> _openFilter(AppData d) async {
-    final cats = <String>{for (final x in d.tx) if (x.cat.isNotEmpty) x.cat}.toList()..sort();
+    final cats = <String>{
+      for (final x in d.tx)
+        if (x.cat.isNotEmpty) x.cat
+    }.toList()
+      ..sort();
     // (269) التجار والوسوم اللي اتكتبت فعلًا، عشان الفلتر ما يعرضش حاجة فاضية
-    final payees = <String>{for (final x in d.tx) if (x.payee.isNotEmpty) x.payee}.toList()
+    final payees = <String>{
+      for (final x in d.tx)
+        if (x.payee.isNotEmpty) x.payee
+    }.toList()
       ..sort();
     final tags = <String>{for (final x in d.tx) ...x.tags}.toList()..sort();
-    sheetDepth.value++;
-    final r = await showModalBottomSheet<(String, String, String, String, String, String, String)>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          // (226) شيت الفلتر كان لسه Container مصمت — بقى نفس سطح الشيت الزجاجي.
-          child: GlassSheetSurface(
-            child: _FilterSheet(
-              wallets: d.wallets,
-              cats: cats,
-              payees: payees,
-              tags: tags,
-              init: (_w, _cat, _period, _min, _max, _payee, _tag),
-            ),
+    // (322) راوت التطبيق بدل showModalBottomSheet: نفس حركة الشيت وبلوره،
+    // والنتيجة بترجع زي ما هي (tuple من ٧) عشان الفلتر ما يتغيّرش.
+    final r = await showAppSheet<
+        (
+          String,
+          String,
+          String,
+          String,
+          String,
+          String,
+          String,
+          String,
+          String
+        )>(
+      context,
+      // (226) شيت الفلتر كان لسه Container مصمت — بقى نفس سطح الشيت الزجاجي.
+      GlassSheetSurface(
+        child: _FilterSheet(
+          wallets: d.wallets,
+          cats: cats,
+          payees: payees,
+          tags: tags,
+          init: (
+            _w,
+            _cat,
+            _period,
+            _min,
+            _max,
+            _payee,
+            _tag,
+            _rangeFrom,
+            _rangeTo
           ),
-        );
-      },
-    ).whenComplete(() => sheetDepth.value--);
-    if (r == null) return;
+        ),
+      ),
+    );
+    if (!mounted || r == null) return;
     setState(() {
       _w = r.$1;
       _cat = r.$2;
@@ -225,6 +367,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _max = r.$5;
       _payee = r.$6;
       _tag = r.$7;
+      _rangeFrom = r.$8;
+      _rangeTo = r.$9;
+      _rangeLabel = '';
     });
   }
 
@@ -232,6 +377,16 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   Future<void> _refresh() async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (mounted) setState(() {});
+  }
+
+  /// (335) نص الحد: يوم، أو يوم ووقت لو الفلتر بالوقت.
+  String _whenText(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    final date = longDateIn(d, ref.read(appProvider).settings.lang);
+    if (!iso.contains('T')) return date;
+    return '$date '
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
 
   void _clearFilters() {
@@ -243,9 +398,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _period = 'all';
       _min = '';
       _max = '';
+      _rangeFrom = '';
+      _rangeTo = '';
+      _rangeLabel = '';
     });
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -254,13 +411,34 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     final cur = d.settings.cur;
-    final now = DateTime.now();
+    final now = _now;
+
+    // (335) التقارير بتحط طلب هنا وبتودّي على التبويب؛ السجل بيطبقه مرة
+    // واحدة لكل طلب ويفضل فلتر عادي يقدر المستخدم يشيله من الشيب.
+    ref.listen(logFocusProvider, (prev, next) {
+      if (next == null || identical(prev, next)) return;
+      setState(() => _applyFocus(next));
+    });
 
     // (289) الفلترة والفرز والتجميع بيتحسبوا مرة واحدة لكل (هوية الحركات +
     // كل فلتر + اليوم). البحث بقى بعد 200ms، فمش بيتحسب مع كل حرف.
-    final view = _logView.of(
-        (d.tx, _q, _w, _cat, _payee, _tag, _period, _min, _max, isoDay(now)),
-        () {
+    final view = _logView.of((
+      d.tx,
+      _q,
+      _f,
+      _dayOnly,
+      _monthOnly,
+      _w,
+      _cat,
+      _payee,
+      _tag,
+      _period,
+      _min,
+      _max,
+      _rangeFrom,
+      _rangeTo,
+      isoDay(now)
+    ), () {
       final list = d.tx.where((x) => _match(x, now)).toList()
         ..sort((x, y) {
           final c = y.date.compareTo(x.date);
@@ -282,225 +460,408 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final net = view.net;
 
     // الأيام اللي فيها عمليات (للنقط في شريط الأسبوع)
-    final has = <String>{for (final x in d.tx) x.date};
 
-    final today = isoDay(now);
-    final yest = isoDay(now.subtract(const Duration(days: 1)));
-    String dayLabel(String iso) =>
-        iso == today ? t('today') : (iso == yest ? t('yesterday') : d2a(iso));
-
-    final total = netOf(list);
     final nf = _filters();
     // (276) مفاتيح الأيام بالترتيب — القايمة الكسولة بتتبني من دي
     final dayKeys = days.keys.toList();
 
-    return LargeTitlePage(
-      title: t('nav_log'),
-      underTitle: _monthPill(a, now),
-      collapsedLeading: _monthPill(a, now, compact: true),
-      trailing: [
-        GestureDetector(
-          onTap: () => openPlan(context),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Row(
-              children: [
-                Text('🧾', style: const TextStyle(fontSize: 16)),
-                const SizedBox(width: 4),
-                Text(t('log_plan'),
-                    style: TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w600, color: a.acc[0])),
-              ],
-            ),
+    return ColoredBox(
+      color:
+          p.brightness == Brightness.light ? const Color(0xFFF2F2F7) : p.page,
+      child: Stack(children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _onListScroll,
+          child: CustomScrollView(
+            controller: _sc,
+            physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics()),
+            slivers: [
+              CupertinoSliverRefreshControl(onRefresh: _refresh),
+              SliverToBoxAdapter(
+                  child: Column(children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.fromLTRB(Sp.x16, Sp.x4, Sp.x16, Sp.x8),
+                  child: Row(children: [
+                    Expanded(
+                        child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t('nav_log'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: Fs.big,
+                                height: 1,
+                                color: p.text,
+                                fontWeight: FontWeight.w800)),
+                        const SizedBox(height: Sp.x8),
+                        SizedBox(
+                            height: 16,
+                            child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: _monthPill(a, now))),
+                      ],
+                    )),
+                    GestureDetector(
+                      onTap: _focusSearch,
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.panel,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.line),
+                          boxShadow: [
+                            BoxShadow(
+                                color: p.shadowColor,
+                                blurRadius: 8,
+                                offset: const Offset(0, 2))
+                          ],
+                        ),
+                        child: Icon(CupertinoIcons.search,
+                            size: 18,
+                            color: p.text,
+                            semanticLabel: t('search')),
+                      ),
+                    ),
+                    const SizedBox(width: Sp.x6),
+                    Semantics(
+                      button: true,
+                      label: t('log_advanced_search'),
+                      child: GestureDetector(
+                        key: const ValueKey('log-advanced-search'),
+                        onTap: () => _openFilter(d),
+                        child: Container(
+                          width: 136,
+                          height: 37,
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: Sp.x10),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFF267BE9),
+                              borderRadius: BorderRadius.circular(Rd.pill),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: a.acc[0].withValues(alpha: .22),
+                                    blurRadius: 7,
+                                    offset: const Offset(0, 2))
+                              ]),
+                          child: Center(
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(CupertinoIcons.slider_horizontal_3,
+                                            size: 17, color: Colors.white),
+                                        const SizedBox(width: Sp.x6),
+                                        Text(t('log_advanced_search'),
+                                            style: const TextStyle(
+                                                fontSize: Fs.small,
+                                                height: 1,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white)),
+                                        if (nf > 0) ...[
+                                          const SizedBox(width: Sp.x4),
+                                          Text(d2a(nf),
+                                              style: const TextStyle(
+                                                  fontSize: Fs.cap,
+                                                  height: 1,
+                                                  color: Colors.white))
+                                        ],
+                                      ]))),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x4, Sp.x16, 0),
+                  child: Column(
+                    children: [
+                      // (329) خانة البحث بقت ظاهرة دايمًا بعرض الشاشة: مايك
+                      // (بحث بالصوت) في الأول، وأيقونة الفلتر في الآخر.
+                      Container(
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: iosSurfaceOf(p),
+                          borderRadius: BorderRadius.circular(Rd.pill),
+                          border:
+                              Border.all(color: p.line.withValues(alpha: .65)),
+                          boxShadow: _logSurfaceShadow(p),
+                        ),
+                        child: Row(
+                          children: [
+                            if (_micOk)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _voice,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: Sp.x12, vertical: Sp.x8),
+                                  child: Icon(
+                                      _listening
+                                          ? CupertinoIcons.mic_fill
+                                          : CupertinoIcons.mic,
+                                      size: 19,
+                                      color: _listening ? a.acc[0] : p.mut,
+                                      semanticLabel: t('search')),
+                                ),
+                              )
+                            else
+                              const SizedBox(width: Sp.x12),
+                            Expanded(
+                              child: TextField(
+                                controller: _qc,
+                                focusNode: _qfn,
+                                textInputAction: TextInputAction.search,
+                                onChanged: (v) {
+                                  setState(() {});
+                                  _qT?.cancel();
+                                  _qT = Timer(const Duration(milliseconds: 200),
+                                      () {
+                                    if (mounted) setState(() => _q = v.trim());
+                                  });
+                                },
+                                style: TextStyle(
+                                    color: p.text,
+                                    fontSize: Fs.bodyS,
+                                    height: 1),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  hintMaxLines: 1,
+                                  hintText: t('log_search_hint'),
+                                  hintStyle: TextStyle(
+                                      color: p.mut,
+                                      fontSize: Fs.bodyS,
+                                      height: 1),
+                                  border: InputBorder.none,
+                                ),
+                              ),
+                            ),
+                            if (_qc.text.isNotEmpty)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  _qT?.cancel();
+                                  _qc.clear();
+                                  setState(() => _q = '');
+                                },
+                                child: Padding(
+                                    padding: const EdgeInsets.all(Sp.x6),
+                                    child: Icon(
+                                        CupertinoIcons.clear_circled_solid,
+                                        size: 16,
+                                        color: p.mut,
+                                        semanticLabel: t('clear'))),
+                              ),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _openFilter(ref.read(appProvider)),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: Sp.x12, vertical: Sp.x8),
+                                child: Icon(CupertinoIcons.slider_horizontal_3,
+                                    size: 19,
+                                    color: nf > 0 ? a.acc[0] : p.mut,
+                                    semanticLabel: t('log_filter')),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_activeChips(a, d).isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _activeChips(a, d),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                // (331) ترتيب الماكيت: البحث فوق، وبعده كارت الشهر، وبعده
+                // كارت الأسبوع، وبعده صف الفلتر السريع.
+                _monthSummary(a, d, now),
+                Padding(
+                  padding:
+                      const EdgeInsets.fromLTRB(Sp.x16, Sp.x12, Sp.x16, Sp.x12),
+                  child: Column(
+                    children: [
+                      _weekCard(a, now),
+                      const SizedBox(height: Sp.x12),
+                      _quickFilter(a),
+                    ],
+                  ),
+                ),
+              ])),
+              if (list.isEmpty)
+                SliverToBoxAdapter(
+                    child: Padding(
+                  padding: EdgeInsets.only(bottom: dockBottomPad(context)),
+                  child: EmptyState(
+                      a: a,
+                      icon: d.tx.isEmpty
+                          ? CupertinoIcons.tray
+                          : CupertinoIcons.search,
+                      title: d.tx.isEmpty ? t('empty_log') : t('no_match'),
+                      settle: d.tx.isEmpty),
+                ))
+              else
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                      Sp.x16, 0, Sp.x16, dockBottomPad(context)),
+                  // (276) قايمة كسولة: كل يوم بيتبني لما يظهر على الشاشة،
+                  // مش كل أيام الشهر مرة واحدة قبل أول فريم.
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (c, i) {
+                        final k = dayKeys[i];
+                        // (330) كارت واحد لكل يوم: الباند والصفوف
+                        // و«عرض N كمان» في نفس الكارت.
+                        final units = _dayUnits(a, k, days[k]!, cur);
+                        final card = _DayCard(
+                          key: _dayKeys.putIfAbsent(k, () => GlobalKey()),
+                          label: _dayLabel(a, k, now),
+                          net: net[k] ?? 0,
+                          cur: cur,
+                          units: units,
+                          previewCount: k == isoDay(now) ? 2 : 1,
+                          moreLabel: units.length > (k == isoDay(now) ? 2 : 1)
+                              ? _moreRowsLabel(
+                                  a, units.length - (k == isoDay(now) ? 2 : 1))
+                              : null,
+                        );
+                        // (251) تدرّج الدخول لأول كام كارت بس — الباقي
+                        // من غير أنيميشن عشان ما نعملش controller لكل يوم.
+                        return i < 2
+                            ? FadeSlideIn(index: i, child: card)
+                            : card;
+                      },
+                      childCount: dayKeys.length,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-      ],
-      body: Column(
-        children: [
-          _calPanel(a, has, now),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _calOpen ? () => _closeCal(now) : null,
-              child: Column(
-                children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 10),
-                    // (252) البحث: زرار صغير في الهيدر، والضغط عليه بيفرد الحقل على
-                    // عرض الهيدر في ٢٥٠ مللي و«إلغاء» بيظهر جنبه.
-                    AnimatedSwitcher(
-                      duration: Duration(milliseconds: noAnim ? 0 : 250),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, anim) => FadeTransition(
-                        opacity: anim,
-                        child: SizeTransition(
-                            sizeFactor: anim, axisAlignment: -1, child: child),
-                      ),
-                      child: _searchOn
-                          ? Row(
-                              key: const ValueKey('search-open'),
-                              children: [
-                                Expanded(
-                                  child: Container(
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      color: p.text.withValues(alpha: .07),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: TextField(
-                                      controller: _qc,
-                                      focusNode: _qfn,
-                                      onChanged: (v) {
-                                        _qT?.cancel();
-                                        _qT = Timer(const Duration(milliseconds: 200), () {
-                                          if (mounted) setState(() => _q = v.trim());
-                                        });
-                                      },
-                                      style: TextStyle(color: p.text, fontSize: 16),
-                                      decoration: InputDecoration(
-                                        hintText: t('search'),
-                                        hintStyle:
-                                            TextStyle(color: p.mut, fontSize: 16),
-                                        prefixIcon: Icon(CupertinoIcons.search,
-                                            color: p.mut, size: 18),
-                                        border: InputBorder.none,
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(vertical: 10),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: _closeSearch,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 4, vertical: 9),
-                                    child: Text(t('cancel'),
-                                        style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                            color: a.acc[0])),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Align(
-                              key: const ValueKey('search-closed'),
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _openSearch,
-                                child: Container(
-                                  width: 44,
-                                  height: 38,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: p.text.withValues(alpha: .07),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child:
-                                      Icon(CupertinoIcons.search, color: p.mut, size: 19),
-                                ),
-                              ),
-                            ),
-                    ),
-                    const SizedBox(height: 10),
-                    Seg2<String>(
-                      value: _f,
-                      onChanged: (v) => setState(() => _f = v),
-                      items: [
-                        ('all', t('all')),
-                        ('expense', t('type_expense')),
-                        ('income', t('type_income')),
-                        ('other', t('others')),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (_day.isNotEmpty) _daySum(a, d),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
-                child: Row(
-                  children: [
-                    Text(
-                        a.tr.isAr
-                            ? arCount(list.length, 'عملية', 'عمليتين',
-                                'عمليات', 'عملية')
-                            : '${d2a(list.length)} ${list.length == 1 ? 'entry' : 'entries'}',
-                        style: TextStyle(fontSize: 13, color: p.mut)),
-                    const SizedBox(width: 10),
-                    Text('${t('net')}: ${fmtNum(total)} $cur',
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: total >= 0 ? incText(p) : expText(p))),
-                    const Spacer(),
-                    _filterChip(a, nf),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: list.isEmpty
-                    ? EmptyState(
-                        a: a,
-                        icon: d.tx.isEmpty ? CupertinoIcons.tray : CupertinoIcons.search,
-                        title: d.tx.isEmpty ? t('empty_log') : t('no_match'),
-                        settle: d.tx.isEmpty)
-                    : NotificationListener<ScrollNotification>(
-                        onNotification: _onListScroll,
-                        child: CustomScrollView(
-                        physics:
-                            const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                        slivers: [
-                          CupertinoSliverRefreshControl(onRefresh: _refresh),
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(14, 0, 14, dockBottomPad(context)),
-                            // (276) قايمة كسولة: كل يوم بيتبني لما يظهر على الشاشة،
-                            // مش كل أيام الشهر مرة واحدة قبل أول فريم.
-                            sliver: SliverList(
-                              delegate: SliverChildBuilderDelegate(
-                                (c, i) {
-                                  final k = dayKeys[i];
-                                  final block = <Widget>[
-                                    _dayHeader(a, dayLabel(k), net[k] ?? 0, cur),
-                                    ..._dayUnits(a, k, days[k]!, cur),
-                                  ];
-                                  // (251) تدرّج الدخول للأول بس (زي الأول) — الباقي
-                                  // من غير أنيميشن عشان ما نعملش controller لكل يوم.
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      for (var j = 0; j < block.length; j++)
-                                        (i * 4 + j < 8)
-                                            ? FadeSlideIn(
-                                                index: i * 4 + j, child: block[j])
-                                            : block[j],
-                                    ],
-                                  );
-                                },
-                                childCount: dayKeys.length,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      ),
-              ),
-                ],
-              ),
-            ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 18,
+          child: IgnorePointer(
+              child: AnimatedOpacity(
+            duration:
+                noAnim ? Duration.zero : const Duration(milliseconds: 250),
+            opacity: _scrollShade ? 1 : 0,
+            child: ClipRect(
+                child: BackdropFilter(
+              filter: ImageFilter.blur(
+                  sigmaX: blurScale > 0 ? 12 : 0,
+                  sigmaY: blurScale > 0 ? 12 : 0),
+              child: ColoredBox(color: p.page.withValues(alpha: .83)),
+            )),
+          )),
+        ),
+      ]),
+    );
+  }
+
+  String _moreRowsLabel(AppScope a, int count) {
+    final n = d2a(count);
+    if (!a.tr.isAr) return 'Show $n more (+$n)';
+    final words = switch (count) {
+      1 => 'عملية إضافية',
+      2 => 'عمليتين إضافيتين',
+      >= 3 && <= 10 => '$n عمليات إضافية',
+      _ => '$n عملية إضافية',
+    };
+    return 'عرض $words (‎+$n‎)';
+  }
+
+  Widget _quickFilter(AppScope a) {
+    final p = a.pal;
+    final entries = [
+      ('all', a.tr.t('all'), null),
+      ('expense', a.tr.t('log_expenses'), const Color(0xFFE95C55)),
+      ('income', a.tr.t('type_income'), const Color(0xFF39BB7D)),
+      ('circle', a.tr.t('log_circles'), a.acc[0]),
+      ('other', a.tr.t('others'), null),
+    ];
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.all(Sp.x2),
+      decoration: BoxDecoration(
+          color: p.brightness == Brightness.light
+              ? const Color(0xFFE8E8ED)
+              : p.inp,
+          borderRadius: BorderRadius.circular(Rd.pill)),
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth / entries.length;
+        return Stack(children: [
+          AnimatedPositionedDirectional(
+            duration:
+                noAnim ? Duration.zero : const Duration(milliseconds: 360),
+            curve: const Cubic(.32, .72, 0, 1),
+            top: 0,
+            bottom: 0,
+            width: w,
+            start: w * entries.indexWhere((entry) => entry.$1 == _f),
+            child: DecoratedBox(
+                decoration: BoxDecoration(
+                    color: p.panel,
+                    borderRadius: BorderRadius.circular(Rd.pill),
+                    boxShadow: _logSurfaceShadow(p))),
           ),
-        ],
-      ),
+          Row(children: [
+            for (final (id, label, dot) in entries)
+              Expanded(
+                  child: Semantics(
+                button: true,
+                selected: _f == id,
+                child: GestureDetector(
+                  key: ValueKey('ledger-filter-$id'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _f = id),
+                  child: Container(
+                    alignment: Alignment.center,
+                    child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (dot != null) ...[
+                            SizedBox.square(
+                                dimension: 9,
+                                child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                        shape: BoxShape.circle, color: dot))),
+                            const SizedBox(width: Sp.x4),
+                          ] else if (id == 'other') ...[
+                            Icon(CupertinoIcons.gear_alt_fill,
+                                size: 12, color: p.mut),
+                            const SizedBox(width: Sp.x4),
+                          ],
+                          Text(label,
+                              style: TextStyle(
+                                  color: p.text,
+                                  fontSize: Fs.small,
+                                  height: 1,
+                                  fontWeight: _f == id
+                                      ? FontWeight.w700
+                                      : FontWeight.w500)),
+                        ])),
+                  ),
+                ),
+              )),
+          ]),
+        ]);
+      }),
     );
   }
 
@@ -528,326 +889,530 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     st.playDelete();
   }
 
+  DateTime _weekAnchorDay(DateTime now) => _weekSel.isEmpty
+      ? DateTime(now.year, now.month, now.day)
+      : DateTime.parse(_weekSel);
 
-  // ================= (255) حبة الشهر + شبكة الشهر =================
-  // شريط الأسبوع اتشال. مكانه حبة «ديسمبر ٢٠٢٦» تحت العنوان الكبير في نفس بلوك
-  // الهيدر، وبتطلع مع العنوان وهي بتطوي لحد الناف بار. الضغط عليها بينزّل شبكة
-  // الشهر ٣٠٠ مللي، واختيار يوم بيقفلها ٢٥٠ مللي والسجل بيفلتر على اليوم ده.
-  // الضغط بره الشبكة أو على الحبة تاني بيقفلها من غير ما يغيّر اليوم. سحب أفقي
-  // جوه الشبكة بينقل بين الشهور. noAnim: تظهر وتختفي من غير أي حركة ارتفاع.
-
-  static const int _kCalPage0 = 100; // نص عدد صفحات الشبكة = الشهر الحالي
-
-  int _mkOf(DateTime d, DateTime now) =>
-      (d.year - now.year) * 12 + (d.month - now.month);
-
-  DateTime _monthAt(int mk, DateTime now) =>
-      DateTime(now.year, now.month + mk, 1);
-
-  void _toggleCal(DateTime now) => setState(() => _calOpen = !_calOpen);
-
-  /// قفل الشبكة من غير تغيير اليوم: الحبة بترجع لشهر اليوم المختار (أو الشهر
-  /// الحالي لو مفيش يوم مختار) عشان الحبة تعبّر عن اللي القايمة بتعرضه.
-  void _closeCal(DateTime now) {
-    if (!_calOpen) return;
-    final target = _day.isEmpty ? 0 : _mkOf(DateTime.parse(_day), now);
+  void _shiftWeek(int weeks) {
+    final now = _now;
+    final d = _weekAnchorDay(now).add(Duration(days: 7 * weeks));
     setState(() {
-      _calOpen = false;
-      _mk = target;
-    });
-    final i = _kCalPage0 + target;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _calCtl.hasClients && (_calCtl.page ?? 0).round() != i) {
-        _calCtl.jumpToPage(i);
-      }
+      _weekSel = isoDay(d);
+      _weekDirection = weeks;
+      _dayOnly = null;
     });
   }
 
-  void _pickDay(String k) {
+  void _selectDay(String iso) {
     setState(() {
-      _day = k;
-      _calOpen = false;
+      _weekSel = iso;
+      _dayOnly = _dayOnly == iso ? null : iso;
     });
+  }
+
+  Widget _weekCard(AppScope a, DateTime now) {
+    final p = a.pal;
+    final lang = a.tr.lang;
+    final rtl = a.tr.isAr;
+    final ws = ref.watch(appProvider).settings.weekStart;
+    final anchor = _weekAnchorDay(now);
+    final start =
+        anchor.subtract(Duration(days: (anchor.weekday - ws + 7) % 7));
+    final days = [for (var i = 0; i < 7; i++) start.add(Duration(days: i))];
+    final sel = isoDay(anchor);
+
+    Widget chev(bool earlier, VoidCallback tap) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: tap,
+          child: Padding(
+            padding: const EdgeInsets.all(Sp.x6),
+            child: Icon(
+              earlier
+                  ? (rtl
+                      ? CupertinoIcons.chevron_forward
+                      : CupertinoIcons.chevron_back)
+                  : (rtl
+                      ? CupertinoIcons.chevron_back
+                      : CupertinoIcons.chevron_forward),
+              size: 17,
+              color: p.mut,
+            ),
+          ),
+        );
+
+    Widget pill(DateTime d) {
+      final iso = isoDay(d);
+      final on = iso == sel;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          key: ValueKey('ledger-day-$iso'),
+          onTap: () => _selectDay(iso),
+          child: Container(
+            height: on ? 48 : 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? const Color(0xFF267BE9) : p.inp,
+              boxShadow: on && p.brightness == Brightness.light
+                  ? const [
+                      BoxShadow(
+                          color: Color(0x55267BE9),
+                          blurRadius: 8,
+                          offset: Offset(0, 3)),
+                    ]
+                  : null,
+              borderRadius: BorderRadius.circular(Rd.s),
+            ),
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(wdNames(lang, short: true)[d.weekday - 1],
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                                fontSize: Fs.cap,
+                                height: 1,
+                                fontWeight: FontWeight.w600,
+                                color: on ? Colors.white : p.mut))),
+                    const SizedBox(height: Sp.x2),
+                    Text(d2a(d.day),
+                        style: TextStyle(
+                            fontSize: Fs.body,
+                            height: 1,
+                            fontWeight: FontWeight.w700,
+                            color: on ? Colors.white : p.text)),
+                    const SizedBox(height: Sp.x3),
+                    Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: on ? Colors.white : Colors.transparent,
+                      ),
+                    ),
+                  ],
+                )),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding:
+          const EdgeInsetsDirectional.fromSTEB(Sp.x12, Sp.x6, Sp.x12, Sp.x8),
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(Rd.xl),
+        boxShadow: _logSurfaceShadow(p),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              chev(true, () => _shiftWeek(-1)),
+              Expanded(
+                child: Center(
+                  child: Text(monthYearIn(anchor.month, anchor.year, lang),
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: Fs.body,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                          color: p.text)),
+                ),
+              ),
+              chev(false, () => _shiftWeek(1)),
+            ],
+          ),
+          const SizedBox(height: Sp.x2),
+          AnimatedSwitcher(
+            duration:
+                noAnim ? Duration.zero : const Duration(milliseconds: 200),
+            transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                    position: Tween(
+                            begin: Offset(_weekDirection * .035, 0),
+                            end: Offset.zero)
+                        .animate(anim),
+                    child: child)),
+            child: Row(key: ValueKey(isoDay(start)), children: [
+              for (var i = 0; i < days.length; i++) ...[
+                if (i > 0) const SizedBox(width: Sp.x14),
+                pill(days[i]),
+              ],
+            ]),
+          ),
+          if (_dayOnly != null)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _dayOnly = null),
+              child: Padding(
+                  padding: const EdgeInsets.only(top: Sp.x8),
+                  child: Text(a.tr.t('log_show_all_days'),
+                      style: TextStyle(
+                          color: a.acc[0],
+                          fontSize: Fs.cap,
+                          height: 1,
+                          fontWeight: FontWeight.w700))),
+            ),
+        ],
+      ),
+    );
   }
 
   /// سكرول القايمة وهي مفتوحة بيقفل الشبكة (بس السحب العمودي بتاع القايمة نفسه).
   bool _onListScroll(ScrollNotification n) {
-    if (_calOpen &&
-        n.metrics.axis == Axis.vertical &&
-        n is ScrollStartNotification &&
-        n.dragDetails != null) {
-      _closeCal(DateTime.now());
-    }
+    if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
+    final shaded = n.metrics.pixels > 18;
+    if (shaded != _scrollShade) setState(() => _scrollShade = shaded);
     return false;
   }
 
-  Widget _monthPill(AppScope a, DateTime now, {bool compact = false}) {
-    final p = a.pal;
-    final m = _monthAt(_mk, now);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _toggleCal(now),
-      child: Container(
-        height: compact ? 26 : 32,
-        padding: EdgeInsetsDirectional.only(
-            start: compact ? 10 : 13, end: compact ? 7 : 9),
-        decoration: BoxDecoration(
-          color: p.text.withValues(alpha: .07),
-          borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(monthYearIn(m.month, m.year, a.tr.lang),
-                style: TextStyle(
-                    fontSize: compact ? 12.5 : 14,
-                    fontWeight: FontWeight.w600,
-                    color: p.text)),
-            SizedBox(width: compact ? 3 : 5),
-            AnimatedRotation(
-              turns: _calOpen ? .5 : 0,
-              duration: Duration(milliseconds: noAnim ? 0 : 200),
-              curve: Curves.easeOut,
-              child: Icon(CupertinoIcons.chevron_down,
-                  size: compact ? 12 : 13, color: p.mut),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _calPanel(AppScope a, Set<String> has, DateTime now) {
-    final p = a.pal;
-    final wd = wdNames(a.tr.lang, short: true);
-    // (286) ترتيب الأسبوع من إعداد «أول يوم الأسبوع». الافتراضي السبت في
-    // العربي (تقويم آبل في مصر) والاثنين في الإنجليزي. wdNames بتبدأ بالاثنين.
-    final ws = ref.watch(appProvider).settings.weekStart;
-    final order = [for (var i = 0; i < 7; i++) (ws - 1 + i) % 7];
-    return ClipRect(
-      child: AnimatedAlign(
-        alignment: Alignment.topCenter,
-        heightFactor: _calOpen ? 1 : 0,
-        duration: Duration(milliseconds: noAnim ? 0 : (_calOpen ? 300 : 250)),
-        curve: Curves.easeOutCubic,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-          child: Column(
+  /// (329) شرائح الفلاتر الشغالة: كل واحدة ليها × بتطفّي الفلتر بتاعها.
+  List<Widget> _activeChips(AppScope a, AppData d) {
+    final t = a.tr.t;
+    Widget chip(String label, VoidCallback clear, {Key? key}) => Container(
+          key: key,
+          padding: const EdgeInsetsDirectional.only(
+              start: Sp.x10, end: Sp.x6, top: 5, bottom: 5),
+          decoration: BoxDecoration(
+            color: a.acc[0].withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(Rd.pill),
+          ),
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  for (final i in order)
-                    Expanded(
-                      child: Center(
-                        child: Text(wd[i],
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: p.mut)),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
-                height: 208,
-                child: PageView.builder(
-                  controller: _calCtl,
-                  itemCount: _kCalPage0 * 2 + 1,
-                  onPageChanged: (i) => setState(() => _mk = i - _kCalPage0),
-                  itemBuilder: (_, i) => _monthPage(a, i - _kCalPage0, has, now),
-                ),
+              // (335) الفترة ممكن تبقى طويلة (تاريخين + وقت)، فبتقصّر
+              // بدل ما تكسر الشيب.
+              Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: Fs.cap,
+                          fontWeight: FontWeight.w700,
+                          color: a.acc[0]))),
+              const SizedBox(width: Sp.x4),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: clear,
+                child: Icon(CupertinoIcons.xmark_circle_fill,
+                    size: 15, color: a.acc[0], semanticLabel: t('clear')),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
+        );
+    String wName(String id) {
+      for (final w in d.wallets) {
+        if (w.id == id) return walletLabel(w.name);
+      }
+      return id;
+    }
 
-  Widget _monthPage(AppScope a, int mk, Set<String> has, DateTime now) {
-    final m = _monthAt(mk, now);
-    final first = DateTime(m.year, m.month, 1);
-    final ws = ref.watch(appProvider).settings.weekStart;
-    final lead = (first.weekday - ws + 7) % 7;
-    final dim = DateTime(m.year, m.month + 1, 0).day;
-    final cells = <DateTime?>[];
-    for (int i = 0; i < lead; i++) {
-      cells.add(null);
-    }
-    for (int i = 1; i <= dim; i++) {
-      cells.add(DateTime(m.year, m.month, i));
-    }
-    while (cells.length % 7 != 0) {
-      cells.add(null);
-    }
-    final rows = cells.length ~/ 7;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (int r = 0; r < rows; r++)
-          SizedBox(
-            height: 34,
-            child: Row(
-              children: [
-                for (int c = 0; c < 7; c++)
-                  Expanded(
-                    child: cells[r * 7 + c] == null
-                        ? const SizedBox()
-                        : _calCell(a, cells[r * 7 + c]!, has, now),
-                  ),
-              ],
+    return [
+      if (_w.isNotEmpty)
+        chip('${t('wallet')}: ${wName(_w)}', () => setState(() => _w = '')),
+      if (_cat.isNotEmpty)
+        chip('${t('category')}: ${catLabel(_cat)}',
+            () => setState(() => _cat = ''),
+            key: const ValueKey('log-chip-cat')),
+      // (335) الفترة الجاية من التقارير بتظهر كفلتر شغال ويتشال بضغطة
+      if (_rangeFrom.isNotEmpty || _rangeTo.isNotEmpty)
+        chip(
+            _rangeLabel.isNotEmpty
+                ? _rangeLabel
+                : '${_rangeFrom.isEmpty ? t('log_any_day') : _whenText(_rangeFrom)}'
+                    ' – ${_rangeTo.isEmpty ? t('log_any_day') : _whenText(_rangeTo)}',
+            key: const ValueKey('log-chip-range'),
+            () => setState(() {
+                  _rangeFrom = '';
+                  _rangeTo = '';
+                  _rangeLabel = '';
+                })),
+      if (_payee.isNotEmpty)
+        chip('${t('payee')}: $_payee', () => setState(() => _payee = '')),
+      if (_tag.isNotEmpty)
+        chip('${t('tags')}: $_tag', () => setState(() => _tag = '')),
+      if (_min.isNotEmpty || _max.isNotEmpty)
+        chip(
+            '${t('log_min')}: ${_min.isEmpty ? '—' : _min} · ${t('log_max')}: ${_max.isEmpty ? '—' : _max}',
+            () => setState(() {
+                  _min = '';
+                  _max = '';
+                })),
+      // 'all' هو الافتراضي، فمش بيتعرض كفلتر شغال
+      if (_period.isNotEmpty && _period != 'all')
+        chip(t('log_period'), () => setState(() => _period = 'all')),
+      if ([_w, _cat, _payee, _tag, _min, _max, _rangeFrom]
+                  .where((x) => x.isNotEmpty)
+                  .length +
+              (_period != 'all' ? 1 : 0) >
+          1)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            _clearFilters();
+            setState(() {});
+          },
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: 5),
+            decoration: BoxDecoration(
+              color: a.pal.text.withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(Rd.pill),
             ),
-          ),
-      ],
-    );
-  }
-
-  Widget _calCell(AppScope a, DateTime day, Set<String> has, DateTime now) {
-    final p = a.pal;
-    final k = isoDay(day);
-    final on = _day == k;
-    final isToday = k == isoDay(now);
-    final dot = has.contains(k);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _pickDay(k),
-      child: Center(
-        child: SizedBox(
-          width: 34,
-          height: 34,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (on || isToday)
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: on ? a.acc[0] : Colors.transparent,
-                    border: on ? null : Border.all(color: a.acc[0], width: 1.2),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(d2a(day.day),
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                        color: on ? Colors.white : p.text)),
-              ),
-              if (dot)
-                Positioned(
-                  bottom: 3,
-                  child: Container(
-                    width: 4,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: on ? Colors.white : p.mut.withValues(alpha: .55),
-                    ),
-                  ),
-                ),
-            ],
+            child: Text(t('clear'),
+                style: TextStyle(
+                    fontSize: Fs.cap,
+                    fontWeight: FontWeight.w700,
+                    color: a.pal.text)),
           ),
         ),
-      ),
-    );
+    ];
   }
 
-  /// ملخص اليوم المختار: مصروف ودخل وزرار الرجوع لكل العمليات
-  Widget _daySum(AppScope a, AppData d) {
+  /// (329) كارت ملخص الشهر: صافي الشهر + عدد العمليات + حلقة + وسوم
+  /// المصروفات/الدخل. الأرقام من بيانات الشهر نفسه.
+  Widget _monthSummary(AppScope a, AppData d, DateTime now) {
     final p = a.pal;
-    final t = a.tr.t;
-    num out = 0;
-    num inn = 0;
-    for (final x in d.tx) {
-      if (x.date != _day) continue;
-      final v = baseOrNull(x);
-      if (v == null) continue;
-      if (x.type == 'expense') out += v;
-      if (x.type == 'income') inn += v;
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
-      child: Row(
-        children: [
-          Text('${t('log_day_out')} ',
-              style: TextStyle(fontSize: 12, color: p.mut)),
-          Text(fmtNum(out),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: expText(p))),
-          const SizedBox(width: 10),
-          Text('${t('log_day_in')} ', style: TextStyle(fontSize: 12, color: p.mut)),
-          Text(fmtNum(inn),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: incText(p))),
-          const Spacer(),
-          GestureDetector(
-            onTap: () => setState(() {
-              _day = '';
-              _mk = 0;
-            }),
-            child: Text(t('log_day_all'),
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: a.acc[0])),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _filterChip(AppScope a, int n) {
-    final p = a.pal;
-    final t = a.tr.t;
-    final on = n > 0;
-    return GestureDetector(
-      onTap: () => _openFilter(ref.read(appProvider)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: on ? a.acc[0].withValues(alpha: .16) : p.text.withValues(alpha: .07),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
+    final dark = p.text.computeLuminance() > .5;
+    final s = d.settings;
+    final m = _displayMonth(now);
+    final r = _monthOnly == null
+        ? reportRange('m', 0, s.startDay, now, s.lang)
+        : customReportRange(DateTime(m.year, m.month),
+            DateTime(m.year, m.month + 1, 0), s.lang);
+    final L = inRange(d.tx, r);
+    final sm = sumsOf(L);
+    final cur = s.cur;
+    final expense = sm.expense.toDouble();
+    final income = sm.income.toDouble();
+    Widget legend(Color c, Color ink, String label, num v, String sign) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('🎛', style: const TextStyle(fontSize: 12)),
-            const SizedBox(width: 5),
-            Text('${t('log_filter')}${on ? ' (${d2a(n)})' : ''}',
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: on ? a.acc[0] : p.mut)),
-            if (on) ...[
-              const SizedBox(width: 6),
-              GestureDetector(
-                onTap: _clearFilters,
-                child: Icon(CupertinoIcons.xmark_circle_fill, size: 14, color: a.acc[0]),
-              ),
-            ],
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+              const SizedBox(width: Sp.x4),
+              Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: Fs.cap, height: 1, color: p.text))),
+            ]),
+            Padding(
+                padding:
+                    const EdgeInsetsDirectional.only(start: Sp.x10, top: Sp.x3),
+                child: Text('$sign${fmtNum(v.round())} $cur',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: Fs.small,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                        color: ink))),
           ],
-        ),
+        );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(Sp.x16, Sp.x16, Sp.x16, 0),
+      constraints: const BoxConstraints(minHeight: 83),
+      padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x12, Sp.x14, Sp.x12),
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(Rd.xl),
+        boxShadow: _logSurfaceShadow(p),
       ),
-    );
-  }
-
-  /// عنوان اليوم على طريقة iOS: اسم اليوم على الشمال، وصافيه على اليمين
-  Widget _dayHeader(AppScope a, String label, num n, String cur) {
-    final p = a.pal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
       child: Row(
         children: [
           Expanded(
-            child: Text(label,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(a.tr.t('log_net_month'),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1,
+                        fontWeight: FontWeight.w600,
+                        color: p.mut)),
+                const SizedBox(height: Sp.x6),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                      child: Text('${fmtNum(sm.bal.round())} $cur',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: Fs.titleL,
+                              height: 1,
+                              fontWeight: FontWeight.w800,
+                              color: sm.bal < 0
+                                  ? _logExpenseInk(p)
+                                  : incText(p)))),
+                  const SizedBox(width: Sp.x6),
+                  Icon(
+                      sm.bal < 0
+                          ? CupertinoIcons.arrow_up_right
+                          : CupertinoIcons.arrow_down_right,
+                      size: 17,
+                      color: sm.bal < 0 ? _logExpenseInk(p) : incText(p)),
+                ]),
+                const SizedBox(height: Sp.x6),
+                // (331) سنة الشهر في الحبة فوق خلاص، فالسطر بيعرض الشهر بس
+                // عشان يفضل سطر واحد عند 393.
+                Text(
+                    a.tr
+                        .t('log_ops_month')
+                        .replaceFirst('{n}', d2a(L.length))
+                        .replaceFirst('{w}', opsWord(a.tr.isAr, L.length))
+                        .replaceFirst(
+                            '{m}',
+                            r.s.year == now.year
+                                ? monthNames(a.tr.lang)[r.s.month - 1]
+                                : r.label),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, height: 1, color: p.mut)),
+              ],
+            ),
           ),
-          Text(fmtNum(n),
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: n >= 0 ? incText(p) : expText(p))),
+          Container(
+            width: .5,
+            height: 54,
+            margin: const EdgeInsets.symmetric(horizontal: Sp.x10),
+            color: dark ? p.line : kSepLine,
+          ),
+          Expanded(
+              child: Row(
+            children: [
+              Expanded(
+                  child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  legend(const Color(0xFFFF3B30), _logExpenseInk(p),
+                      a.tr.t('log_expenses'), sm.expense, '-'),
+                  const SizedBox(height: Sp.x6),
+                  legend(const Color(0xFF34C759), incText(p),
+                      a.tr.t('type_income'), sm.income, '+'),
+                ],
+              )),
+              const SizedBox(width: Sp.x4),
+              SizedBox(
+                width: 55,
+                height: 55,
+                child: CustomPaint(painter: _LogRing(expense, income)),
+              ),
+            ],
+          )),
         ],
       ),
     );
+  }
+
+  DateTime _displayMonth(DateTime now) =>
+      _monthOnly == null ? now : DateTime.parse('$_monthOnly-01');
+
+  Future<void> _pickMonth(DateTime now) async {
+    final tx = ref.read(appProvider).tx;
+    final months = <String>{
+      isoDay(now).substring(0, 7),
+      for (final x in tx)
+        if (x.date.length >= 10 && DateTime.tryParse(x.date) != null)
+          x.date.substring(0, 7),
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final picked = await showAppSheet<String>(
+        context,
+        Column(
+          children: [
+            Text(t('log_choose_month'),
+                style: TextStyle(
+                    color: a.pal.text,
+                    fontSize: Fs.title,
+                    fontWeight: FontWeight.w800)),
+            const SizedBox(height: Sp.x8),
+            ListTile(
+                title: Text(t('log_p_all')),
+                selected: _monthOnly == null,
+                onTap: () => Navigator.pop(context, 'all')),
+            for (final month in months)
+              ListTile(
+                title: Text(monthYearIn(int.parse(month.substring(5)),
+                    month.substring(0, 4), a.tr.lang)),
+                selected: _monthOnly == month,
+                onTap: () => Navigator.pop(context, month),
+              ),
+          ],
+        ));
+    if (!mounted || picked == null) return;
+    setState(() {
+      _monthOnly = picked == 'all' ? null : picked;
+      _dayOnly = null;
+      _weekSel = _monthOnly == null ? '' : '$_monthOnly-01';
+    });
+  }
+
+  Widget _monthPill(AppScope a, DateTime now) {
+    final m = _displayMonth(now);
+    return GestureDetector(
+      key: const ValueKey('ledger-month-picker'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _pickMonth(now),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(
+            child: Text(monthYearIn(m.month, m.year, a.tr.lang),
+                style: TextStyle(
+                    fontSize: Fs.small,
+                    height: 1,
+                    fontWeight: FontWeight.w600,
+                    color: a.pal.mut),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis)),
+        const SizedBox(width: Sp.x4),
+        Icon(CupertinoIcons.chevron_down, size: 9, color: a.pal.mut),
+      ]),
+    );
+  }
+
+  /// (331) وقت العملية «8:15 م» — t مخزّن بالملي ثانية.
+  String _timeOf(AppScope a, Tx x) {
+    final d = DateTime.fromMillisecondsSinceEpoch(x.t);
+    final h24 = d.hour;
+    final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
+    final mm = d.minute.toString().padLeft(2, '0');
+    final sfx = a.tr.isAr ? (h24 < 12 ? 'ص' : 'م') : (h24 < 12 ? 'AM' : 'PM');
+    return '${d2a(h12)}:${d2a(mm)} $sfx';
+  }
+
+  /// (330) عنوان اليوم زي الموك: «اليوم — الجمعة، ٣ ديسمبر»، «أمس — الخميس،
+  /// ٢ ديسمبر»، وبعد كده «الخميس، ١٠ ديسمبر». مفيش تاريخ ISO على الشاشة.
+  String _dayLabel(AppScope a, String iso, DateTime now) {
+    final d = DateTime.parse(iso);
+    final lang = a.tr.lang;
+    final wd = wdNames(lang)[d.weekday - 1];
+    final mo = monthNames(lang)[d.month - 1];
+    final date = d.year == now.year
+        ? '${d2a(d.day)} $mo'
+        : '${d2a(d.day)} $mo ${d2a(d.year)}';
+    final full = '$wd${a.tr.isAr ? '، ' : ', '}$date';
+    if (iso == isoDay(now)) return '${a.tr.t('log_today')} — $full';
+    if (iso == isoDay(now.subtract(const Duration(days: 1)))) {
+      return '${a.tr.t('log_yesterday')} — $full';
+    }
+    return a.tr.isAr ? '${d2a(d.day)} $mo ${d2a(d.year)}' : full;
   }
 
   /// صف معاملة: أيقونة مربعة ملونة + اسم + ملاحظة + مبلغ.
@@ -884,20 +1449,17 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         icon: catIcon(f.cat),
         color: typeColor(f.type),
         title: f.note.trim(),
-        sub: '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${a.tr.isAr ? arCount(g.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') : t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
+        sub:
+            '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${a.tr.isAr ? arCount(g.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') : t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
         badge: 'x${d2a(g.length)}',
         amount: '${sign > 0 ? '+' : '-'}${fmtNum(sum)} $cur',
         amountColor: sign > 0 ? incText(p) : expText(p),
         children: [for (final x in g) _row(a, x, cur)],
       ));
     }
-    if (units.length < 2) return [IosGroup(rows: units)];
-    return [
-      StackGroup(
-        rows: units,
-        moreLabel: t('n_more').replaceFirst('{n}', d2a(units.length - 1)),
-      ),
-    ];
+    // (330) الصفوف بترجع من غير أي صدفة: كارت اليوم هو اللي بيملك الكارت
+    // والفواصل وصف «عرض N كمان».
+    return units;
   }
 
   /// (283) السطر التاني في صف السجل: الملاحظة أو النوع، ومعاها القيمة
@@ -906,15 +1468,42 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final base = x.note.isNotEmpty ? x.note : a.tr.t('type_${x.type}');
     final b = baseLabel(x, cur);
     if (b != null) return '$base · $b';
-    if (x.cur.isNotEmpty && x.amtBase == null) return '$base · ${a.tr.t('no_rate')}';
-    return base;
+    if (x.cur.isNotEmpty && x.amtBase == null)
+      return '$base · ${a.tr.t('no_rate')}';
+    final wallets = ref.read(appProvider).wallets;
+    String nameOf(String? id) {
+      for (final wallet in wallets) {
+        if (wallet.id == id) return walletLabel(wallet.name, a.tr.lang);
+      }
+      return '';
+    }
+
+    final from = nameOf(x.w);
+    final to = nameOf(x.w2);
+    if (x.type == 'transfer' && from.isNotEmpty && to.isNotEmpty) {
+      return '$from ${a.tr.isAr ? '←' : '→'} $to';
+    }
+    return from.isEmpty ? base : '$base · $from';
+  }
+
+  String _logAmount(num amount) {
+    final value = fmtNum(amount.abs());
+    return amount == amount.truncate() ? '$value.${d2a(0)}${d2a(0)}' : value;
   }
 
   Widget _row(AppScope a, Tx x, String cur) {
     final p = a.pal;
     final sign = signOf(x.type);
-    final col = typeColor(x.type);
-    final title = x.cat.isNotEmpty ? catLabel(x.cat) : a.tr.t('type_${x.type}');
+    final col = switch (x.cat) {
+      'أكل' => const Color(0xFFF2A33D),
+      'مواصلات' => const Color(0xFF398AD6),
+      _ => x.type == 'transfer' ? const Color(0xFF26AEB7) : typeColor(x.type),
+    };
+    final title = x.type == 'transfer'
+        ? (x.note.trim().isEmpty ? a.tr.t('type_transfer') : x.note.trim())
+        : x.cat.isNotEmpty
+            ? catLabel(x.cat)
+            : a.tr.t('type_${x.type}');
     // (186) المحتوى بيتبنى من نفس الدالة للصف وللبريفيو: البريفيو بيتبنى
     // طازة وقت الفتح، فالأرقام بتتبع اختيار شكل الأرقام الحالي دايمًا.
     // خلفية معتمة بنفس لون القروب: البريفيو بياخد الصف لوحده من غير القروب.
@@ -922,46 +1511,119 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     // p.panel المصمت كان هيقفل العدسة ويخلي نص الكارت ورق ونصه زجاج.
     // (233) قائمة صف المعاملة قايمة ضغط مطوّل، فباقية زجاج مع kGlassMenus.
     final glassOn = kGlassMenus && glassUiOn(context);
+    // (330) خلفية الصف = سطح الكارت بالظبط، عشان الكشف تحت الصف يختفي
+    // لما الصف مقفول ويبان بس وهو مسحوب.
     Widget content({bool bg = true}) => Container(
-        color: bg ? p.panel : Colors.transparent,
-        child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: col.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(catIcon(x.cat), style: const TextStyle(fontSize: 18)),
+          color: bg ? iosSurfaceOf(p) : Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: Sp.x14, vertical: Sp.x10),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: col.withValues(alpha: .18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: switch ((x.type, x.cat)) {
+                    ('transfer', _) => Icon(
+                        CupertinoIcons.arrow_right_arrow_left,
+                        size: 18,
+                        color: col),
+                    (_, 'مواصلات') =>
+                      Icon(CupertinoIcons.bus, size: 19, color: col),
+                    (_, 'أكل') =>
+                      const AppIcon.raw(_logBurgerArt, size: 21, filled: true),
+                    _ => Text(catIcon(x.cat),
+                        style: const TextStyle(fontSize: Fs.title, height: 1)),
+                  },
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _hlText(
+                          title,
+                          _q,
+                          TextStyle(
+                              fontSize: Fs.body,
+                              height: 1,
+                              fontWeight: FontWeight.w800,
+                              color: p.text),
+                          a.acc[0],
+                          maxLines: 1),
+                      const SizedBox(height: Sp.x4),
+                      _hlText(
+                          _subOf(a, x, cur),
+                          _q,
+                          TextStyle(
+                              fontSize: Fs.small, height: 1, color: p.mut),
+                          a.acc[0],
+                          maxLines: 1),
+                      // (331) وسوم العملية زي الموك
+                      if (x.tags.isNotEmpty) ...[
+                        const SizedBox(height: Sp.x4),
+                        Wrap(
+                          spacing: Sp.x4,
+                          runSpacing: Sp.x4,
+                          children: [
+                            for (final g in x.tags.take(3))
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: Sp.x6, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: p.inp,
+                                  borderRadius: BorderRadius.circular(Rd.xs),
+                                ),
+                                child: Text(g,
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        height: 1,
+                                        color: p.mut)),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Sp.x8),
+                // (331) المبلغ وفوقه الوقت، وبعده سهم الصف على أقصى الشمال
+                ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 113),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${sign > 0 ? '+' : '-'}${_logAmount(x.amt)} ${x.cur.isEmpty ? cur : x.cur}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: Fs.body,
+                              height: 1,
+                              fontWeight: FontWeight.w800,
+                              color: sign > 0 ? incText(p) : _logExpenseInk(p)),
+                        ),
+                        if (x.t > 0) ...[
+                          const SizedBox(height: Sp.x2),
+                          Text(_timeOf(a, x),
+                              style: TextStyle(
+                                  fontSize: Fs.cap, height: 1, color: p.mut)),
+                        ],
+                      ],
+                    )),
+                const SizedBox(width: Sp.x4),
+                Icon(chevIconOf(context, start: false),
+                    size: 15, color: p.mut.withValues(alpha: .45)),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _hlText(title, _q, TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text), a.acc[0]),
-                  _hlText(_subOf(a, x, cur), _q,
-                      TextStyle(fontSize: 13, color: p.mut), a.acc[0],
-                      maxLines: 1),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '${sign > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: sign > 0 ? incText(p) : expText(p)),
-            ),
-          ],
-        ),
-        ),
-      );
+          ),
+        );
     // (186) قائمة سياق مخصصة بدل CupertinoContextMenu: كارت واحد متصل
     // (بريفيو + أفعال من غير فاصل ولا فراغ)، جنب الصف نفسه.
     final child = Builder(
@@ -969,15 +1631,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         behavior: HitTestBehavior.opaque,
         onLongPress: () {
           final rb = rowCtx.findRenderObject();
-          final rect = rb is RenderBox
-              ? rb.localToGlobal(Offset.zero) & rb.size
-              : null;
+          final rect =
+              rb is RenderBox ? rb.localToGlobal(Offset.zero) & rb.size : null;
           _txMenu(a, x, cur, content(bg: !glassOn), rect, glassOn);
         },
         child: content(),
       ),
     );
-    if (noAnim) return child; // وقف الحركة (164): من غير سحب، القايمة كفاية
     // (184) سحب-للكشف بدل Dismissible: السحب بيكشّف الزرار بس وبيستقر مفتوح
     // عليه — مفيش تنفيذ تلقائي مهما السحب طوّل، التنفيذ بضغطة الزرار نفسه.
     return _SwipeReveal(
@@ -989,6 +1649,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         color: Sem.exp,
         onTap: () => _deleteTx(x),
       ),
+      duplicateAction: _SwipeAction(
+          icon: CupertinoIcons.plus_square_on_square,
+          label: a.tr.t('duplicate'),
+          color: const Color(0xFFA85D15),
+          onTap: () => duplicateTx(ref, x)),
       // تعديل: يتكشّف يمين الصف بالسحب للشمال
       rightAction: _SwipeAction(
         icon: CupertinoIcons.pencil,
@@ -1005,8 +1670,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// والكارت بيرث خط التطبيق صراحة (DefaultTextStyle من شاشة السجل) فمفيش
   /// أي ستايل ناقص (التحديد الأصفر اللي كان بيطلع في بريفيو النظام).
   Future<void> _txMenu(
-      AppScope a, Tx x, String cur, Widget preview, Rect? rect,
-      bool glassOn) {
+      AppScope a, Tx x, String cur, Widget preview, Rect? rect, bool glassOn) {
     final t = a.tr.t;
     final p = a.pal;
     // خط التطبيق من سياق الشاشة (فيه العائلة الصح)، مع التأكيد إن مفيش decoration.
@@ -1019,8 +1683,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel:
-          MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: blurOk
           ? Colors.black.withValues(alpha: .10)
           : Colors.black.withValues(alpha: .30),
@@ -1050,18 +1713,21 @@ class _LogScreenState extends ConsumerState<LogScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 preview,
-                Divider(height: 1, thickness: 1, color: glassDivider(p, glassOn)),
+                Divider(
+                    height: 1, thickness: 1, color: glassDivider(p, glassOn)),
                 _mi(p, t('edit'), CupertinoIcons.pencil, () {
                   Navigator.pop(ctx);
                   showTxEdit(context, x, cur: cur);
                 }),
-                Divider(height: 1, thickness: 1, color: glassDivider(p, glassOn)),
+                Divider(
+                    height: 1, thickness: 1, color: glassDivider(p, glassOn)),
                 _mi(p, t('duplicate'), CupertinoIcons.plus_square_on_square,
                     () {
                   Navigator.pop(ctx);
                   duplicateTx(ref, x);
                 }),
-                Divider(height: 1, thickness: 1, color: glassDivider(p, glassOn)),
+                Divider(
+                    height: 1, thickness: 1, color: glassDivider(p, glassOn)),
                 _mi(p, t('delete'), CupertinoIcons.trash, () {
                   Navigator.pop(ctx);
                   _swipeDelete(x);
@@ -1074,8 +1740,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           return Center(child: SizedBox(width: 340, child: card));
         }
         return Stack(children: [
-          Positioned(
-              left: rect.left, top: top, width: rect.width, child: card),
+          Positioned(left: rect.left, top: top, width: rect.width, child: card),
         ]);
       },
       transitionBuilder: (ctx, anim, _, page) {
@@ -1111,13 +1776,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: 13),
           child: Row(
             children: [
               Expanded(
                 child: Text(label,
                     style: TextStyle(
-                        fontSize: 16,
+                        fontSize: Fs.bodyL,
                         fontWeight: FontWeight.w500,
                         color: red ? Sem.exp : p.text)),
               ),
@@ -1126,7 +1791,6 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           ),
         ),
       );
-
 }
 
 /// ورقة الفلتر المتقدم: محفظة، بند، فترة، وأقل/أكبر مبلغ.
@@ -1135,7 +1799,17 @@ class _FilterSheet extends StatefulWidget {
   final List<String> cats;
   final List<String> payees;
   final List<String> tags;
-  final (String, String, String, String, String, String, String) init;
+  final (
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    String
+  ) init;
 
   const _FilterSheet({
     required this.wallets,
@@ -1155,8 +1829,18 @@ class _FilterSheetState extends State<_FilterSheet> {
   late String _period = widget.init.$3;
   late String _payee = widget.init.$6;
   late String _tag = widget.init.$7;
-  late final TextEditingController _minC = TextEditingController(text: widget.init.$4);
-  late final TextEditingController _maxC = TextEditingController(text: widget.init.$5);
+  // (335) الفترة: من/إلى. «T» في النص معناها إن الفلتر بالوقت مش يوم كامل.
+  late String _from = widget.init.$8;
+  late String _to = widget.init.$9;
+
+  /// (335) مفتاح «بالوقت» حالته مستقلة عن النص، عشان يقدر يتفعّل قبل ما
+  /// المستخدم يختار أي تاريخ.
+  late bool _withTime =
+      widget.init.$8.contains('T') || widget.init.$9.contains('T');
+  late final TextEditingController _minC =
+      TextEditingController(text: widget.init.$4);
+  late final TextEditingController _maxC =
+      TextEditingController(text: widget.init.$5);
 
   @override
   void dispose() {
@@ -1166,7 +1850,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   Widget _lab(AppScope a, String s) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        padding: const EdgeInsets.only(top: Sp.x12, bottom: Sp.x4),
         child: Text(s,
             style: TextStyle(
                 fontSize: 12.5, fontWeight: FontWeight.w600, color: a.pal.mut)),
@@ -1177,22 +1861,101 @@ class _FilterSheetState extends State<_FilterSheet> {
     return Expanded(
       child: Container(
         height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
         decoration: BoxDecoration(
           color: p.text.withValues(alpha: .07),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Rd.s),
         ),
         child: TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(color: p.text, fontSize: 15),
+          style: TextStyle(color: p.text, fontSize: Fs.body),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: p.mut, fontSize: 14),
+            hintStyle: TextStyle(color: p.mut, fontSize: Fs.bodyS),
             border: InputBorder.none,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 11),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// (335) اختيار حد من الفترة: عجلة يوم، ولو «بالوقت» شغال بنسأل على الوقت
+  /// كمان. بيرجع نص ISO (يوم، أو يوم+وقت) أو null لو المستخدم قفل.
+  Future<String?> _pickWhen({required bool start}) async {
+    final cur = start ? _from : _to;
+    final base = DateTime.tryParse(cur) ?? DateTime.now();
+    final day = await pickDateWheel(context, initial: base);
+    if (!mounted || day == null) return null;
+    var out = '${day.year.toString().padLeft(4, '0')}-'
+        '${day.month.toString().padLeft(2, '0')}-'
+        '${day.day.toString().padLeft(2, '0')}';
+    if (_withTime) {
+      final tm = await pickTimeWheel(context,
+          initial: TimeOfDay(
+              hour: cur.contains('T') ? base.hour : (start ? 0 : 23),
+              minute: cur.contains('T') ? base.minute : (start ? 0 : 59)));
+      if (!mounted || tm == null) return null;
+      out = '$out'
+          'T${tm.hour.toString().padLeft(2, '0')}:'
+          '${tm.minute.toString().padLeft(2, '0')}';
+    }
+    return out;
+  }
+
+  Widget _whenField(AppScope a, {required bool start}) {
+    final t = a.tr.t;
+    final p = a.pal;
+    final v = start ? _from : _to;
+    final text = v.isEmpty
+        ? t('log_any_day')
+        : (v.contains('T') ? '${v.substring(0, 10)} ${v.substring(11)}' : v);
+    return Expanded(
+      child: GestureDetector(
+        key: ValueKey(start ? 'log-range-from' : 'log-range-to'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () async {
+          final picked = await _pickWhen(start: start);
+          if (!mounted || picked == null) return;
+          setState(() {
+            if (start) {
+              _from = picked;
+            } else {
+              _to = picked;
+            }
+          });
+        },
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
+          decoration: BoxDecoration(
+            color: p.text.withValues(alpha: .07),
+            borderRadius: BorderRadius.circular(Rd.s),
+          ),
+          child: Row(children: [
+            Expanded(
+                child: Text('${t(start ? 'from' : 'to')}: $text',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: v.isEmpty ? p.mut : p.text,
+                        fontSize: Fs.bodyS))),
+            if (v.isNotEmpty)
+              GestureDetector(
+                key: ValueKey(start ? 'log-range-from-x' : 'log-range-to-x'),
+                onTap: () => setState(() {
+                  if (start) {
+                    _from = '';
+                  } else {
+                    _to = '';
+                  }
+                }),
+                child: Icon(CupertinoIcons.xmark_circle_fill,
+                    size: 15, color: p.mut),
+              ),
+          ]),
         ),
       ),
     );
@@ -1204,7 +1967,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     final t = a.tr.t;
     final p = a.pal;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+      padding: const EdgeInsets.fromLTRB(Sp.x18, Sp.x10, Sp.x18, Sp.x24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1220,65 +1983,66 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
           const SizedBox(height: 14),
           Text(t('log_filter'),
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(
+                  fontSize: Fs.titleL,
+                  fontWeight: FontWeight.w800,
+                  color: p.text)),
           _lab(a, t('wallet')),
-          DropdownButton<String>(
-            value: widget.wallets.any((w) => w.id == _w) ? _w : '',
-            isExpanded: true,
-            dropdownColor: p.panel,
-            underline: const SizedBox.shrink(),
-            style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+          IosSelectField<String>(
+            title: t('wallet'),
+            style: TextStyle(
+                color: p.text, fontSize: Fs.body, fontWeight: FontWeight.w600),
             items: [
-              DropdownMenuItem(value: '', child: Text(t('all'))),
+              IosSelectItem('', t('all')),
               for (final w in widget.wallets)
-                DropdownMenuItem(value: w.id, child: Text('${w.ico} ${walletLabel(w.name)}')),
+                IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
             ],
-            onChanged: (v) => setState(() => _w = v ?? ''),
+            current: widget.wallets.any((w) => w.id == _w) ? _w : '',
+            onChanged: (v) => setState(() => _w = v),
           ),
           _lab(a, t('category')),
-          DropdownButton<String>(
-            value: widget.cats.contains(_cat) ? _cat : '',
-            isExpanded: true,
-            dropdownColor: p.panel,
-            underline: const SizedBox.shrink(),
-            style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+          IosSelectField<String>(
+            title: t('category'),
+            style: TextStyle(
+                color: p.text, fontSize: Fs.body, fontWeight: FontWeight.w600),
             items: [
-              DropdownMenuItem(value: '', child: Text(t('all'))),
+              IosSelectItem('', t('all')),
               for (final c in widget.cats)
-                DropdownMenuItem(value: c, child: Text('${catIcon(c)} ${catLabel(c)}')),
+                IosSelectItem(c, '${catIcon(c)} ${catLabel(c)}'),
             ],
-            onChanged: (v) => setState(() => _cat = v ?? ''),
+            current: widget.cats.contains(_cat) ? _cat : '',
+            onChanged: (v) => setState(() => _cat = v),
           ),
           if (widget.payees.isNotEmpty) ...[
             _lab(a, t('payee')),
-            DropdownButton<String>(
-              value: widget.payees.contains(_payee) ? _payee : '',
-              isExpanded: true,
-              dropdownColor: p.panel,
-              underline: const SizedBox.shrink(),
-              style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+            IosSelectField<String>(
+              title: t('payee'),
+              style: TextStyle(
+                  color: p.text,
+                  fontSize: Fs.body,
+                  fontWeight: FontWeight.w600),
               items: [
-                DropdownMenuItem(value: '', child: Text(t('all'))),
-                for (final v in widget.payees)
-                  DropdownMenuItem(value: v, child: Text(v)),
+                IosSelectItem('', t('all')),
+                for (final v in widget.payees) IosSelectItem(v, v),
               ],
-              onChanged: (v) => setState(() => _payee = v ?? ''),
+              current: widget.payees.contains(_payee) ? _payee : '',
+              onChanged: (v) => setState(() => _payee = v),
             ),
           ],
           if (widget.tags.isNotEmpty) ...[
             _lab(a, t('tags')),
-            DropdownButton<String>(
-              value: widget.tags.contains(_tag) ? _tag : '',
-              isExpanded: true,
-              dropdownColor: p.panel,
-              underline: const SizedBox.shrink(),
-              style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
+            IosSelectField<String>(
+              title: t('tags'),
+              style: TextStyle(
+                  color: p.text,
+                  fontSize: Fs.body,
+                  fontWeight: FontWeight.w600),
               items: [
-                DropdownMenuItem(value: '', child: Text(t('all'))),
-                for (final v in widget.tags)
-                  DropdownMenuItem(value: v, child: Text(v)),
+                IosSelectItem('', t('all')),
+                for (final v in widget.tags) IosSelectItem(v, v),
               ],
-              onChanged: (v) => setState(() => _tag = v ?? ''),
+              current: widget.tags.contains(_tag) ? _tag : '',
+              onChanged: (v) => setState(() => _tag = v),
             ),
           ],
           _lab(a, t('log_period')),
@@ -1292,6 +2056,58 @@ class _FilterSheetState extends State<_FilterSheet> {
               ('week', t('log_p_week')),
             ],
           ),
+          // (335) الفترة من/إلى، مع مفتاح صغير للوقت جانبها
+          Padding(
+            padding: const EdgeInsets.only(top: Sp.x12, bottom: Sp.x4),
+            child: Row(children: [
+              Text(t('log_date'),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.mut)),
+              const Spacer(),
+              GestureDetector(
+                key: const ValueKey('log-range-timed'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() {
+                  _withTime = !_withTime;
+                  if (!_withTime) {
+                    _from = _from.isEmpty ? '' : _from.substring(0, 10);
+                    _to = _to.isEmpty ? '' : _to.substring(0, 10);
+                  }
+                }),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Sp.x10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _withTime
+                        ? a.acc[0].withValues(alpha: .16)
+                        : p.text.withValues(alpha: .07),
+                    borderRadius: BorderRadius.circular(Rd.pill),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(
+                        _withTime
+                            ? CupertinoIcons.checkmark_alt
+                            : CupertinoIcons.clock,
+                        size: 12,
+                        color: _withTime ? a.acc[0] : p.mut),
+                    const SizedBox(width: Sp.x4),
+                    Text(t('log_with_time'),
+                        style: TextStyle(
+                            fontSize: Fs.cap,
+                            fontWeight: FontWeight.w700,
+                            color: _withTime ? a.acc[0] : p.mut)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+          Row(children: [
+            _whenField(a, start: true),
+            const SizedBox(width: 10),
+            _whenField(a, start: false),
+          ]),
           _lab(a, t('log_min')),
           Row(
             children: [
@@ -1306,35 +2122,53 @@ class _FilterSheetState extends State<_FilterSheet> {
               Expanded(
                 child: GestureDetector(
                   onTap: () => Navigator.pop(
-                      context, ('', '', 'all', '', '', '', '')),
+                      context, ('', '', 'all', '', '', '', '', '', '')),
                   child: Container(
                     height: 46,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: p.text.withValues(alpha: .07),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(Rd.l),
                     ),
                     child: Text(t('clear'),
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700, color: p.mut)),
+                            fontSize: Fs.body,
+                            fontWeight: FontWeight.w700,
+                            color: p.mut)),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(
-                  onTap: () => Navigator.pop(context, (_w, _cat, _period,
-                      _minC.text.trim(), _maxC.text.trim(), _payee, _tag)),
+                  onTap: () => Navigator.pop(context, (
+                    _w,
+                    _cat,
+                    _period,
+                    _minC.text.trim(),
+                    _maxC.text.trim(),
+                    _payee,
+                    _tag,
+                    // لو «بالوقت» شغال لازم الحدين يبقوا بنفس الشكل
+                    _withTime && _from.isNotEmpty && !_from.contains('T')
+                        ? '${_from}T00:00'
+                        : _from,
+                    _withTime && _to.isNotEmpty && !_to.contains('T')
+                        ? '${_to}T23:59'
+                        : _to
+                  )),
                   child: Container(
                     height: 46,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: a.acc[0],
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(Rd.l),
                     ),
                     child: Text(t('log_apply'),
                         style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
+                            fontSize: Fs.body,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
                   ),
                 ),
               ),
@@ -1363,9 +2197,146 @@ class _SwipeAction {
 /// زرار الأكشن بس، ومابينفّذش أي حاجة لوحده مهما السحب طوّل. لو عدّيت نص عرض
 /// الزرار (أو عملت قذفة سريعة) الصف بيستقر مفتوح عليه؛ أقل من كده بيرجع.
 /// التنفيذ بضغطة على الزرار نفسه، وضغطة على الصف وهو مفتوح بترجعه مكانه.
+/// (330) كارت اليوم: باند ملوّن فوقه عنوان اليوم على اليمين وصافي اليوم على
+/// الشمال، وتحته صفوف اليوم في نفس الكارت بفواصل مزاحة، وآخر صف «عرض N كمان»
+/// بيفتح باقي اليوم. قبل كده كان كل صف كارت لوحده والستاك بيبان وراه.
+class _DayCard extends StatefulWidget {
+  final String label;
+  final String cur;
+  final num net;
+  final List<Widget> units;
+  final String? moreLabel;
+  final int previewCount;
+  const _DayCard({
+    super.key,
+    required this.label,
+    required this.cur,
+    required this.net,
+    required this.units,
+    this.moreLabel,
+    required this.previewCount,
+  });
+
+  @override
+  State<_DayCard> createState() => _DayCardState();
+}
+
+class _DayCardState extends State<_DayCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final dark = p.text.computeLuminance() > .5;
+    final many = widget.units.length > widget.previewCount;
+    final shown =
+        _open ? widget.units : widget.units.take(widget.previewCount).toList();
+
+    final rows = <Widget>[];
+    for (var i = 0; i < shown.length; i++) {
+      if (i > 0) {
+        // فاصل مزاح من جهة الأيقونة زي قوايم iOS
+        rows.add(Container(
+          height: .5,
+          margin: const EdgeInsetsDirectional.only(start: Sp.x14, end: 34),
+          color: dark ? p.line : kSepLine,
+        ));
+      }
+      rows.add(shown[i]);
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: Sp.x12),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(Rd.xl),
+        boxShadow: _logSurfaceShadow(p),
+      ),
+      child: AnimatedSize(
+          alignment: Alignment.topCenter,
+          duration: noAnim ? Duration.zero : const Duration(milliseconds: 340),
+          curve: const Cubic(.32, .72, 0, 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // باند اليوم
+              Container(
+                color: dark ? p.inp : const Color(0xFFF6F6F8),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                    Sp.x14, Sp.x8, Sp.x14, Sp.x8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: Fs.small,
+                              height: 1,
+                              fontWeight: FontWeight.w600,
+                              color: p.text)),
+                    ),
+                    const SizedBox(width: Sp.x8),
+                    Text('${fmtNum(widget.net)} ${widget.cur}',
+                        style: TextStyle(
+                            fontSize: Fs.small,
+                            height: 1,
+                            fontWeight: FontWeight.w700,
+                            color: widget.net >= 0
+                                ? incText(p)
+                                : _logExpenseInk(p))),
+                  ],
+                ),
+              ),
+              Container(height: .5, color: p.line),
+              ...rows,
+              if (many) ...[
+                Container(height: .5, color: dark ? p.line : kSepLine),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _open = !_open),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Sp.x14, vertical: Sp.x8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        Icon(
+                            _open
+                                ? CupertinoIcons.chevron_up
+                                : CupertinoIcons.chevron_down,
+                            size: 13,
+                            color: p.mut),
+                        if (!_open) ...[
+                          const SizedBox(width: Sp.x6),
+                          Flexible(
+                            child: Text(widget.moreLabel ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: Fs.small,
+                                    height: 1,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.mut)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          )),
+    );
+  }
+}
+
 class _SwipeReveal extends StatefulWidget {
   final Widget child;
   final _SwipeAction leftAction; // حذف — يتكشّف بالسحب لليمين
+  final _SwipeAction duplicateAction;
   final _SwipeAction rightAction; // تعديل — يتكشّف بالسحب للشمال
   final double actionWidth;
   const _SwipeReveal({
@@ -1373,6 +2344,7 @@ class _SwipeReveal extends StatefulWidget {
     required this.child,
     required this.leftAction,
     required this.rightAction,
+    required this.duplicateAction,
     this.actionWidth = 104,
   });
 
@@ -1386,17 +2358,17 @@ class _SwipeReveal extends StatefulWidget {
 /// خالص واللي تحته بيطلع مكانه. مفيش سؤال تأكيد — فيه «إعادة» ٤ ثواني مكانه.
 class _SwipeRevealState extends State<_SwipeReveal>
     with TickerProviderStateMixin {
-  static const double _binW = 72; // عرض الكشف على ناحية الحذف
+  static const double _binW = 104; // عرض الكشف على ناحية الحذف
   static const double _binD = 48; // قطر دايرة السلة
   double _dx = 0; // إزاحة المحتوى بالبكسل: موجب = كشف السلة
   bool _deleting = false;
   bool _gone = false;
   late final AnimationController _ac = AnimationController(
       vsync: this,
-      duration: noAnim ? Duration.zero : const Duration(milliseconds: 180));
+      duration: noAnim ? Duration.zero : const Duration(milliseconds: 320));
   // 350 مللي: الغطا يفتح ← الصف يدخل ← الغطا يقفل
-  late final AnimationController _dc =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  late final AnimationController _dc = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 420));
 
   @override
   void dispose() {
@@ -1408,13 +2380,20 @@ class _SwipeRevealState extends State<_SwipeReveal>
   double get _wL => _binW;
   double get _wR => widget.actionWidth;
 
+  VoidCallback? _settleListener;
+
   void _settle(double target) {
     _ac.stop();
+    final old = _settleListener;
+    if (old != null) _ac.removeListener(old);
     final anim = Tween<double>(begin: _dx, end: target)
-        .animate(CurvedAnimation(parent: _ac, curve: Curves.easeOut));
-    anim.addListener(() {
-      if (mounted) setState(() => _dx = anim.value);
-    });
+        .chain(CurveTween(curve: const Cubic(.32, .72, 0, 1)));
+    void move() {
+      if (mounted) setState(() => _dx = anim.evaluate(_ac));
+    }
+
+    _settleListener = move;
+    _ac.addListener(move);
     _ac.forward(from: 0);
   }
 
@@ -1475,10 +2454,11 @@ class _SwipeRevealState extends State<_SwipeReveal>
           behavior: HitTestBehavior.opaque,
           onTap: () => _fire(a),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+                horizontal: Sp.x14, vertical: Sp.x10),
             decoration: BoxDecoration(
               color: a.color,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Rd.m),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1499,9 +2479,7 @@ class _SwipeRevealState extends State<_SwipeReveal>
   /// دايرة السلة — بتكبر شوية وقت البلع وبتتوهّج مع فتح الغطا.
   Widget _binLayer() {
     final t = _deleting ? _dc.value : 0.0;
-    final lid = t < .34
-        ? (t / .34)
-        : (t > .86 ? (1 - (t - .86) / .14) : 1.0);
+    final lid = t < .34 ? (t / .34) : (t > .86 ? (1 - (t - .86) / .14) : 1.0);
     final pop = _deleting
         ? (t < .45 ? 1 + .14 * (t / .45) : 1 + .14 * (1 - (t - .45) / .55))
         : 1.0;
@@ -1539,6 +2517,21 @@ class _SwipeRevealState extends State<_SwipeReveal>
     );
   }
 
+  Widget _actionSlot(_SwipeAction action) => Expanded(
+          child: ColoredBox(
+        color: action.color,
+        child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(action.icon, color: Colors.white, size: 16),
+          const SizedBox(height: Sp.x3),
+          Text(action.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  color: Colors.white, fontSize: Fs.cap, height: 1)),
+        ])),
+      ));
+
   /// طبقة الأكشن مقصوصة على المساحة اللي الصف سابها بس — مفيش لون تحت الصف.
   Widget _revealLayer(double dx) {
     final left = dx >= 0;
@@ -1550,7 +2543,15 @@ class _SwipeRevealState extends State<_SwipeReveal>
         child: Align(
           alignment: left ? Alignment.centerLeft : Alignment.centerRight,
           child: SizedBox(
-              width: w, child: left ? _binLayer() : _btn(widget.rightAction)),
+              width: w,
+              child: left
+                  ? (_deleting
+                      ? _binLayer()
+                      : Row(children: [
+                          _actionSlot(widget.leftAction),
+                          _actionSlot(widget.duplicateAction),
+                        ]))
+                  : _btn(widget.rightAction)),
         ),
       ),
     );
@@ -1582,7 +2583,8 @@ class _SwipeRevealState extends State<_SwipeReveal>
         void tapAt(Offset pos) {
           if (_deleting || _dx == 0) return;
           if (_dx > 0 && pos.dx <= _wL) {
-            _fire(widget.leftAction);
+            _fire(
+                pos.dx < _wL / 2 ? widget.leftAction : widget.duplicateAction);
           } else if (_dx < 0 && pos.dx >= box.maxWidth - _wR) {
             _fire(widget.rightAction);
           } else {
@@ -1598,8 +2600,10 @@ class _SwipeRevealState extends State<_SwipeReveal>
               behavior: HitTestBehavior.opaque,
               onHorizontalDragUpdate: _onUpdate,
               onHorizontalDragEnd: _onEnd,
+              onHorizontalDragCancel: () => _settle(0),
               onTapUp: _dx != 0 ? (d) => tapAt(d.localPosition) : null,
-              child: _rowLayer(),
+              child: IgnorePointer(
+                  ignoring: _dx.abs() > 1 || _deleting, child: _rowLayer()),
             ),
             if (_deleting) _revealLayer(_binW),
           ],
@@ -1640,8 +2644,7 @@ class _RevealClip extends CustomClipper<Rect> {
       : Rect.fromLTWH(size.width - strip, 0, strip, size.height);
 
   @override
-  bool shouldReclip(_RevealClip old) =>
-      old.strip != strip || old.left != left;
+  bool shouldReclip(_RevealClip old) => old.strip != strip || old.left != left;
 }
 
 /// سلة مرسومة (مش أيقونة) عشان الغطا يفتح فعلًا وقت الحذف.
@@ -1664,8 +2667,7 @@ class _BinGlyph extends StatelessWidget {
               width: 6,
               height: 2,
               decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(1)),
+                  color: Colors.white, borderRadius: BorderRadius.circular(1)),
             ),
           ),
           // الغطا — بيلف حول طرفه الشمال
@@ -1739,8 +2741,10 @@ class _TxGroupRowState extends State<_TxGroupRow> {
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _open = !_open),
       child: Container(
-        color: p.panel,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        // (330) نفس سطح كارت اليوم اللي الصف جواه
+        color: iosSurfaceOf(p),
+        padding:
+            const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
         child: Row(
           children: [
             Container(
@@ -1764,34 +2768,43 @@ class _TxGroupRowState extends State<_TxGroupRow> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
+                              fontSize: Fs.bodyL,
+                              fontWeight: FontWeight.w600,
+                              color: p.text)),
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 1),
                       decoration: BoxDecoration(
                         color: a.acc[0].withValues(alpha: .14),
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: Text(widget.badge,
                           style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w800, color: a.acc[0])),
+                              fontSize: Fs.small,
+                              fontWeight: FontWeight.w800,
+                              color: a.acc[0])),
                     ),
                   ]),
                   Text(widget.sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: p.mut)),
+                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             Text(widget.amount,
                 style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w600, color: widget.amountColor)),
+                    fontSize: Fs.bodyL,
+                    fontWeight: FontWeight.w600,
+                    color: widget.amountColor)),
             const SizedBox(width: 6),
-            Icon(_open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-                size: 14, color: p.mut),
+            Icon(
+                _open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+                size: 14,
+                color: p.mut),
           ],
         ),
       ),
@@ -1808,9 +2821,43 @@ class _TxGroupRowState extends State<_TxGroupRow> {
         AnimatedSize(
           duration: noAnim ? Duration.zero : const Duration(milliseconds: 200),
           alignment: Alignment.topCenter,
-          child: _open ? Column(children: kids) : const SizedBox(width: double.infinity),
+          child: _open
+              ? Column(children: kids)
+              : const SizedBox(width: double.infinity),
         ),
       ],
     );
   }
+}
+
+/// (329) حلقة صغيرة لأرقام الشهر في السجل.
+class _LogRing extends CustomPainter {
+  final double expense, income;
+  const _LogRing(this.expense, this.income);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = expense + income;
+    void ring(double inset, double value, Color color) {
+      final rect = (Offset.zero & size).deflate(inset);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0x338E8E93);
+      canvas.drawOval(rect, paint);
+      if (total > 0 && value > 0) {
+        paint.color = color;
+        canvas.drawArc(
+            rect, -math.pi / 2, math.pi * 2 * (value / total), false, paint);
+      }
+    }
+
+    ring(4, expense, const Color(0xFFEA5354));
+    ring(10, income, const Color(0xFF39BC78));
+  }
+
+  @override
+  bool shouldRepaint(covariant _LogRing old) =>
+      old.expense != expense || old.income != income;
 }

@@ -1,25 +1,23 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/cupertino.dart' show CupertinoButton, CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 import '../core/data/accounts_data.dart';
 import '../core/i18n/strings.dart';
 import '../core/legal/legal.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/display_prefs.dart';
 import 'consent_screen.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
+import '../core/theme/tokens.dart';
+import 'kit.dart';
 
 /// بوابة أول تشغيل:
-/// اللغة والبلد ← الموافقة على الخصوصية والشروط ← الشكل ← شكل الدوك (زجاج
-/// سائل أو عادي، 214) ← عرض متحرك سريع للتطبيق، وبعدها التطبيق بيفتح.
+/// اللغة والبلد ← الموافقة على الخصوصية والشروط ← الشكل ← عرض متحرك سريع للتطبيق.
 /// المستخدم القديم اللي إصدار الوثائق عنده قديم بيشوف خطوة الموافقة بس.
 class OnboardingGate extends ConsumerStatefulWidget {
   final Widget child;
@@ -87,7 +85,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   /// وقت آخر نقرة انتقال، عشان النقرتين السريعتين ورا بعض مايقفزوش خطوتين.
   int _lastTap = 0;
 
-  static const _steps = 5;
+  static const _steps = 4;
 
   String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
 
@@ -142,7 +140,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text));
 
     Widget sub(String s) => Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: Sp.x8),
           child: Text(s,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14.5, height: 1.55, color: p.mut)),
@@ -167,15 +165,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          badge(Icons.translate_rounded, const Color(0xFF007AFF)),
+          badge(CupertinoIcons.textformat_abc, const Color(0xFF007AFF)),
           const SizedBox(height: 14),
           title(_s('اللغة والبلد', 'Language and country')),
-          sub(_s('تقدر تغيّرهم في أي وقت من الإعدادات.', 'You can change both later in settings.')),
+          sub(_s('تقدر تغيّرهم في أي وقت من الإعدادات', 'You can change both later in settings')),
           const SizedBox(height: 18),
           IosGroup(rows: [
             for (final l in Tr.langs)
               _OptRow(
-                icon: Icons.translate_rounded,
+                icon: CupertinoIcons.textformat_abc,
                 color: const Color(0xFF007AFF),
                 label: l.$2,
                 on: lang == l.$1,
@@ -185,7 +183,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 12),
           IosGroup(rows: [
             _OptRow(
-              icon: Icons.public_rounded,
+              icon: CupertinoIcons.globe,
               color: const Color(0xFF34C759),
               label: '${country.flag}  ${country.name(a.tr.isAr)} · ${country.cur}',
               on: false,
@@ -208,28 +206,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          badge(Icons.palette_rounded, const Color(0xFF5856D6)),
+          badge(CupertinoIcons.paintbrush_fill, const Color(0xFF5856D6)),
           const SizedBox(height: 14),
           title(_s('شكل التطبيق', 'App appearance')),
-          sub(_s('الشكل التلقائي بيتبع إعداد جهازك.', "Automatic follows your device setting.")),
+          sub(_s('الشكل التلقائي بيتبع إعداد جهازك', "Automatic follows your device setting")),
           const SizedBox(height: 18),
           IosGroup(rows: [
             _OptRow(
-              icon: Icons.light_mode_rounded,
+              icon: CupertinoIcons.sun_max_fill,
               color: const Color(0xFFFF9500),
               label: _s('فاتح', 'Light'),
               on: th == 'glasslight',
               onTap: () => ref.read(appProvider.notifier).setMode('light'),
             ),
             _OptRow(
-              icon: Icons.dark_mode_rounded,
+              icon: CupertinoIcons.moon_fill,
               color: const Color(0xFF5856D6),
               label: _s('داكن', 'Dark'),
               on: th == 'glass' || th == 'dark',
               onTap: () => ref.read(appProvider.notifier).setMode('dark'),
             ),
             _OptRow(
-              icon: Icons.brightness_auto_rounded,
+              icon: CupertinoIcons.sun_max_fill,
               color: const Color(0xFF8E8E93),
               label: _s('تلقائي', 'Automatic'),
               on: th == 'auto',
@@ -240,57 +238,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
     }
 
-    // ---------- 4) شكل الدوك (214) ----------
-    // نفس مفتاح الإعدادات بالظبط: rest['liquidGlass'] — الاختيار هنا بيغيّر
-    // الشكل فورًا (main.dart بيقرا المفتاح)، ومفيش مفتاح تاني للاختيار ده.
-    Widget glassStep() {
-      final glassOn = d.rest['liquidGlass'] != false;
-      final darkNow = p.brightness == Brightness.dark;
-      Widget opt({
-        required bool glass,
-        required bool on,
-        required String name,
-        required String hint,
-        required VoidCallback tap,
-      }) =>
-          _GlassChoice(
-            glass: glass,
-            on: on,
-            dark: darkNow,
-            title: name,
-            sub: hint,
-            onTap: tap,
-          );
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          badge(Icons.auto_awesome_rounded, const Color(0xFF5856D6)),
-          const SizedBox(height: 14),
-          title(_s('شكل الدوك', 'Dock style')),
-          sub(_s('اختار شكل شريط التنقل، وتقدر تغيّره في أي وقت من الإعدادات.',
-              'Pick the look of the navigation bar. You can change it later in settings.')),
-          const SizedBox(height: 18),
-          opt(
-            glass: true,
-            on: glassOn,
-            name: _s('زجاج سائل', 'Liquid glass'),
-            hint: _s('اللي ورا الشريط بيبان متموّه ومقوّس زي الآيفون',
-                'What is behind the bar shows through, blurred and bent'),
-            tap: () => ref.read(appProvider.notifier).setRest('liquidGlass', true),
-          ),
-          const SizedBox(height: 10),
-          opt(
-            glass: false,
-            on: !glassOn,
-            name: _s('عادي', 'Normal'),
-            hint: _s('لون ثابت، وأخف على البطارية', 'Solid colour, lighter on the battery'),
-            tap: () => ref.read(appProvider.notifier).setRest('liquidGlass', false),
-          ),
-        ],
-      );
-    }
-
-    // ---------- 5) عرض متحرك ----------
+    // ---------- 4) عرض متحرك ----------
     Widget reelStep() => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -299,29 +247,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             _FeatureReel(
               items: [
                 (
-                  Icons.account_balance_wallet_rounded,
+                  CupertinoIcons.creditcard_fill,
                   acc,
                   _s('سجّل مصروفك في ثانية', 'Log an expense in a second'),
-                  _s('اكتب المبلغ وخلاص، والباقي التطبيق بيحسبه.', 'Type the amount; the app does the rest.'),
+                  _s('اكتب المبلغ وخلاص، والباقي التطبيق بيحسبه', 'Type the amount; the app does the rest'),
                 ),
                 (
-                  Icons.mic_rounded,
+                  CupertinoIcons.mic_fill,
                   const Color(0xFF34C759),
                   _s('أو اتكلم وهيتسجل', 'Or just say it'),
-                  _s('الإدخال بالصوت بيحوّل كلامك لعملية.', 'Voice entry turns what you say into an entry.'),
+                  _s('الإدخال بالصوت بيحوّل كلامك لعملية', 'Voice entry turns what you say into an entry'),
                 ),
                 (
-                  Icons.sms_rounded,
+                  CupertinoIcons.chat_bubble_fill,
                   const Color(0xFF007AFF),
                   _s('رسائل البنك بتقترح عليك', 'Bank messages suggest entries'),
-                  _s('الاقتراحات بتظهرلك، ومفيش حاجة بتتسجل من غير موافقتك.',
-                      'Suggestions appear for you; nothing is saved without your OK.'),
+                  _s('الاقتراحات بتظهرلك، ومفيش حاجة بتتسجل من غير موافقتك',
+                      'Suggestions appear for you; nothing is saved without your OK'),
                 ),
                 (
-                  Icons.cloud_upload_rounded,
+                  CupertinoIcons.arrow_up_doc,
                   const Color(0xFF5856D6),
                   _s('نسخة مشفّرة على درايف', 'Encrypted backup on Drive'),
-                  _s('بكلمة سرك انت، وتقدر ترجّعها في أي وقت.', 'With your own password, restorable any time.'),
+                  _s('بكلمة سرك انت، وتقدر ترجّعها في أي وقت', 'With your own password, restorable any time'),
                 ),
               ],
             ),
@@ -332,7 +280,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       0 => langStep(),
       1 => consentStep(),
       2 => themeStep(),
-      3 => glassStep(),
       _ => reelStep(),
     };
 
@@ -366,7 +313,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         onTap: _tapAdvance,
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            padding: const EdgeInsets.fromLTRB(Sp.x20, Sp.x8, Sp.x20, Sp.x20),
             child: Column(
             children: [
               SizedBox(
@@ -375,7 +322,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: [
                     if (_step > 0)
                       _RoundIcon(
-                        icon: CupertinoIcons.chevron_back,
+                        // (320) زرار الرجوع: بيشاور على حرفه (يمين في العربي)
+                        icon: chevIconOf(context, start: true),
                         onTap: _back,
                       ),
                     const Spacer(),
@@ -390,7 +338,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       curve: Curves.easeOutCubic,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      margin: const EdgeInsets.symmetric(horizontal: Sp.x4),
                       width: i == _step ? 22 : 8,
                       height: 8,
                       decoration: BoxDecoration(
@@ -404,19 +352,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 52,
-                child: FilledButton(
+                // (322) CupertinoButton بدل FilledButton: نفس المقاس واللون
+                // بالحرف — الكبسولة والقيمة نفسها، بس بدون خلفية المادة.
+                child: CupertinoButton(
+                  padding: EdgeInsets.zero,
                   onPressed: canNext ? _next : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: acc,
-                    disabledBackgroundColor: p.mut.withValues(alpha: .35),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                  ),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: canNext ? acc : p.mut.withValues(alpha: .35),
+                      borderRadius: BorderRadius.circular(26),
+                    ),
                     child: Text(btn,
-                        style:
-                            const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                        style: TextStyle(
+                            fontSize: Fs.title,
+                            fontWeight: FontWeight.w700,
+                            color: canNext ? Colors.white : p.text.withValues(alpha: .38))),
                   ),
                 ),
-              ],
+              ),
+            ],
             ),
           ),
         ),
@@ -435,7 +390,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           Center(
             child: Text(_s('البلد', 'Country'),
                 style: TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w800, color: AppScope.of(context).pal.text)),
+                    fontSize: Fs.title, fontWeight: FontWeight.w800, color: AppScope.of(context).pal.text)),
           ),
           const SizedBox(height: 12),
           ConstrainedBox(
@@ -450,13 +405,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         Navigator.pop(context);
                       },
                       child: Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        margin: const EdgeInsets.only(bottom: Sp.x6),
+                        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 13),
                         decoration: BoxDecoration(
                           color: c.code == cur
                               ? AppScope.of(context).acc[0].withValues(alpha: .14)
                               : AppScope.of(context).pal.inp,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(Rd.l),
                           border: Border.all(
                               color: c.code == cur
                                   ? AppScope.of(context).acc[0]
@@ -564,7 +519,7 @@ class _FeatureReelState extends State<_FeatureReel> {
                 const SizedBox(height: 8),
                 Text(it.$4,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.55, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.bodyS, height: 1.55, color: p.mut)),
               ],
             ),
           ),
@@ -576,7 +531,7 @@ class _FeatureReelState extends State<_FeatureReel> {
             for (var k = 0; k < widget.items.length; k++)
               AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
+                margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
                 width: k == _i ? 18 : 7,
                 height: 7,
                 decoration: BoxDecoration(
@@ -655,7 +610,7 @@ class _OptRowState extends State<_OptRow> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
         color: _down ? p.line.withValues(alpha: .35) : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
         child: Row(
           children: [
             Container(
@@ -671,161 +626,13 @@ class _OptRowState extends State<_OptRow> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(widget.label,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.text)),
+                  style: TextStyle(fontSize: Fs.bodyL, fontWeight: FontWeight.w500, color: p.text)),
             ),
             AnimatedScale(
               scale: widget.on ? 1 : 0,
               duration: const Duration(milliseconds: 220),
               curve: Curves.elasticOut,
-              child: Icon(Icons.check_rounded, color: a.acc[0], size: 22),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// (214) كارت اختيار شكل الدوك في الأونبوردينج: معاينة صغيرة للشريط فوق
-/// (زجاج حقيقي أو لون ثابت) + الاسم + سطر توضيحي + دايرة اختيار.
-/// المعاينة الزجاجية بتستخدم نفس العدسة بتاعة الدوك، ولو الشادر مش مدعوم على
-/// الجهاز بتترسم بلون ثابت زي الدوك بالظبط (مش بنوعد بحاجة مش هتحصل).
-class _GlassChoice extends StatelessWidget {
-  final bool glass;
-  final bool on;
-  final bool dark;
-  final String title, sub;
-  final VoidCallback onTap;
-  const _GlassChoice({
-    required this.glass,
-    required this.on,
-    required this.dark,
-    required this.title,
-    required this.sub,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final p = a.pal;
-    final acc = a.acc[0];
-    final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
-    final edge = dark ? const Color(0xFF3A3A3C) : const Color(0xFFE3E3E8);
-    // (233) معاينة الشريط في الأونبوردينج بتتبع مفتاح الدوك، عشان لو
-    // اتقفل يبان الشكل اللي هيتثبت فعلًا.
-    final canLens = kGlassDock && glass && ImageFilter.isShaderFilterSupported;
-    const rows = [Color(0xFF4F7CFF), Color(0xFF34C759), Color(0xFFFF9F0A)];
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: on ? acc : edge, width: on ? 2 : 1),
-        ),
-        child: Column(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 62,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ColoredBox(color: dark ? Colors.black : const Color(0xFFF2F2F7)),
-                    ),
-                    // 3 صفوف ملوّنة زي قايمة العمليات
-                    for (var i = 0; i < 3; i++)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 2.0 + i * 18,
-                        height: 15,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: rows[i],
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                      ),
-                    // شريط الدوك نفسه
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 26,
-                      child: canLens
-                          // (229) بلور المعاينة بيتقفل مع مفتاح التمويه زي
-                          // أي لينس في التطبيق (مش const بقى عشان ده).
-                          ? LiquidGlassLens(
-                              style: LiquidGlassStyle(
-                                shape: LiquidGlassShape.roundedRectangle(cornerRadius: 13),
-                                refractionIndex: 1.07,
-                                refractionWidth: 12,
-                                blur: blurScale > 0 ? 4 : 0,
-                                saturation: 1.08,
-                              ),
-                            )
-                          : DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: dark ? const Color(0xFF1C1C1E) : Colors.white,
-                                borderRadius: BorderRadius.circular(13),
-                                border: Border.all(color: edge),
-                              ),
-                            ),
-                    ),
-                    // 4 نقط مكان أيقونات التابات
-                    for (var i = 0; i < 4; i++)
-                      Positioned(
-                        right: 16.0 + i * 22,
-                        bottom: 8.5,
-                        child: Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: p.text.withValues(alpha: .7), width: 1.3),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
-                      const SizedBox(height: 2),
-                      Text(sub, style: TextStyle(fontSize: 12, height: 1.35, color: p.mut)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: on ? acc : Colors.transparent,
-                    border: on ? null : Border.all(color: p.mut.withValues(alpha: .5), width: 1.6),
-                  ),
-                  child: on
-                      ? const Icon(CupertinoIcons.checkmark_alt, size: 14, color: Colors.white)
-                      : null,
-                ),
-              ],
+              child: Icon(CupertinoIcons.checkmark, color: a.acc[0], size: 22),
             ),
           ],
         ),

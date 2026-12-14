@@ -8,6 +8,7 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import 'flight.dart';
+import '../core/theme/tokens.dart';
 
 /// (248) ألوان البنود — نفس ألوان التقارير بالحرف.
 const _catColors = <String, int>{
@@ -102,10 +103,10 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
         );
 
     Widget group(List<PickerItem> items) => Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
+          margin: const EdgeInsets.symmetric(horizontal: Sp.x16),
           decoration: BoxDecoration(
             color: p.panel,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(Rd.l),
             border: Border.all(color: p.line),
           ),
           clipBehavior: Clip.antiAlias,
@@ -131,16 +132,16 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
         Center(
           child: Text(widget.title,
               style: TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
           child: Container(
             height: 36,
             decoration: BoxDecoration(
               color: p.inp,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(Rd.s),
             ),
             child: Row(
               children: [
@@ -151,14 +152,14 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                   child: TextField(
                     controller: _q,
                     onChanged: (v) => setState(() => _query = v),
-                    style: TextStyle(fontSize: 15, color: p.text),
+                    style: TextStyle(fontSize: Fs.body, color: p.text),
                     cursorColor: a.acc[0],
                     textAlignVertical: TextAlignVertical.center,
                     decoration: InputDecoration(
                       isDense: true,
                       border: InputBorder.none,
                       hintText: widget.searchHint,
-                      hintStyle: TextStyle(fontSize: 15, color: p.mut),
+                      hintStyle: TextStyle(fontSize: Fs.body, color: p.mut),
                       contentPadding: const EdgeInsets.symmetric(vertical: 9),
                     ),
                   ),
@@ -170,7 +171,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                       setState(() => _query = '');
                     },
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x10),
                       child: Icon(CupertinoIcons.clear_circled_solid,
                           size: 16, color: p.mut),
                     ),
@@ -187,16 +188,16 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
         ListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.only(bottom: Sp.x24),
           children: q.isNotEmpty
               ? [
                   head(widget.resultsHeader),
                   if (hits.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x24, Sp.x16, 0),
                       child: Text(widget.emptyText,
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                     )
                   else
                     group(hits),
@@ -213,7 +214,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                         onTap: widget.onManage,
                         child: Text(widget.manageLabel ?? '',
                             style: TextStyle(
-                                fontSize: 13,
+                                fontSize: Fs.sub,
                                 fontWeight: FontWeight.w700,
                                 color: a.acc[0])),
                       ),
@@ -266,7 +267,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 16,
+                      fontSize: Fs.bodyL,
                       fontWeight: FontWeight.w500,
                       color: p.text)),
             ),

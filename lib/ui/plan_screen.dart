@@ -14,6 +14,7 @@ import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'commit_pages.dart';
+import 'field_dec.dart';
 import 'ios_list.dart';
 import 'rule_screen.dart';
 import 'stack_menu.dart';
@@ -21,6 +22,8 @@ import 'wallets_screen.dart';
 import 'widgets.dart';
 import '../core/storage/receipt_image.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
+import 'kit.dart';
 
 void openPlan(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const PlanScreen()));
@@ -28,22 +31,8 @@ void openPlan(BuildContext c) => Navigator.of(c)
 void _toast(BuildContext c, String m) =>
     toast(c, m);
 
-InputDecoration _dec(AppScope a, String label, {String? hint}) => InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: TextStyle(color: a.pal.mut),
-      filled: true,
-      fillColor: a.pal.inp,
-      isDense: true,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: a.pal.line),
-      ),
-    );
+InputDecoration _dec(AppScope a, String label, {String? hint}) =>
+    fieldDec(a, label, hint: hint, dense: true);
 
 Widget _btn(AppScope a, String label, VoidCallback f, {bool primary = true, Color? border}) =>
     GestureDetector(
@@ -53,13 +42,13 @@ Widget _btn(AppScope a, String label, VoidCallback f, {bool primary = true, Colo
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: primary ? a.acc[0] : a.pal.inp,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rd.l),
           border: primary ? null : Border.all(color: border ?? a.pal.line),
         ),
         child: Text(label,
             style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 16,
+                fontSize: Fs.bodyL,
                 color: primary ? Colors.white : (border ?? a.pal.text))),
       ),
     );
@@ -190,12 +179,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       IosRow(icon: ic, color: _iosTile(ic), label: label, value: value, onTap: f);
 
   Widget _group(AppScope a, String title, List<Widget> rows) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: Sp.x14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+              padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x6),
               child: Text(title,
                   style: TextStyle(fontWeight: FontWeight.w700, color: a.pal.mut)),
             ),
@@ -219,7 +208,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
           ),
           const SizedBox(height: 14),
-          TextField(
+          IosField(
             controller: n,
             autofocus: true,
             style: TextStyle(color: a.pal.text),
@@ -229,7 +218,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           Row(
             children: [
               Expanded(
-                child: TextField(
+                child: IosField(
                   controller: m,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(color: a.pal.text),
@@ -238,7 +227,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: TextField(
+                child: IosField(
                   controller: dd,
                   keyboardType: TextInputType.number,
                   style: TextStyle(color: a.pal.text),
@@ -299,14 +288,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
           ),
           const SizedBox(height: 14),
-          TextField(
+          IosField(
             controller: n,
             autofocus: true,
             style: TextStyle(color: a.pal.text),
             decoration: _dec(a, t('goal_name')),
           ),
           const SizedBox(height: 10),
-          TextField(
+          IosField(
             controller: m,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: a.pal.text),
@@ -369,18 +358,20 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       title = t('plan_bills');
       body = Column(
         children: [
+          // (307) حالة فاضية موحّدة بدل سطر نص جوه كارت
           if (plan.bills.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(t('no_bills'), style: TextStyle(color: p.mut)),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x24),
+              child: EmptyState(
+                  a: a, icon: CupertinoIcons.doc_text, title: t('no_bills')),
             ),
           for (final b in plan.bills)
             Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.only(bottom: Sp.x8),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
               decoration: BoxDecoration(
                 color: iosSurfaceOf(p),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
                 border: Border.all(color: p.line),
               ),
               child: Row(
@@ -394,13 +385,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                         Text(b.name,
                             style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                         Text(t('due_day').replaceFirst('{d}', d2a(b.day)),
-                            style: TextStyle(fontSize: 12, color: p.mut)),
+                            style: TextStyle(fontSize: Fs.small, color: p.mut)),
                       ],
                     ),
                   ),
                   Text('${fmtNum(b.amt)} $cur'.trim(),
                       style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
-                  PressScale(onTap: () => _delBill(b), child: Padding(padding: const EdgeInsets.all(8), child: Icon(CupertinoIcons.trash, color: p.mut, size: 20))),
+                  PressScale(onTap: () => _delBill(b), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: Icon(CupertinoIcons.trash, color: p.mut, size: 20))),
                 ],
               ),
             ),
@@ -426,8 +417,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         children: [
           if (plan.goals.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(t('no_goals'), style: TextStyle(color: p.mut)),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x24),
+              child: EmptyState(
+                  a: a, icon: CupertinoIcons.flag, title: t('no_goals')),
             ),
           for (final g in plan.goals)
             () {
@@ -436,11 +428,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               return GestureDetector(
                 onTap: () => showAppSheet(context, _GoalSheet(goalId: g.id)),
                 child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: Sp.x8),
+                  padding: const EdgeInsets.all(Sp.x12),
                   decoration: BoxDecoration(
                     color: iosSurfaceOf(p),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
                     border: Border.all(color: p.line),
                   ),
                   child: Column(
@@ -460,7 +452,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text('${fmtNum(sv)} / ${fmtNum(g.target)} $cur'.trim(),
-                          style: TextStyle(fontSize: 12, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
                       const SizedBox(height: 6),
                       _bar(a, r.toDouble(), a.acc[0]),
                     ],
@@ -478,7 +470,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           : <String, dynamic>{};
       body = Column(
         children: [
-          const FixedCard(),
+          // (311) P3-09: نفس عنوان المجموعة زي باقي كروت الشاشة
+          _group(a, t('fixed_title'), [const FixedCard(showTitle: false)]),
           _group(a, t('plan_planning'), [
             _menuRow(a, CupertinoIcons.flag_fill, t('plan_bud'),
                 plan.budgets.isEmpty ? '' : d2a(plan.budgets.length), () => setState(() => _sub = 'bud')),
@@ -521,15 +514,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           body: SafeArea(
             child: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+              padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x16, Sp.x30),
               children: [
                 Row(
                   children: [
-                    PressScale(onTap: () => _sub.isEmpty ? Navigator.of(context).pop() : setState(() => _sub = ''), child: Padding(padding: const EdgeInsets.all(8), child: BackChevron(color: AppScope.of(context).acc[0]))),
+                    PressScale(onTap: () => _sub.isEmpty ? Navigator.of(context).pop() : setState(() => _sub = ''), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: BackChevron(color: AppScope.of(context).acc[0]))),
                     Expanded(
                       child: Text(title,
+                          // (323) ٣٤ زي iOS
                           style: TextStyle(
-                              fontSize: 30, fontWeight: FontWeight.w800, color: p.text)),
+                              fontSize: Fs.largeTitle, fontWeight: FontWeight.w800, color: p.text)),
                     ),
                   ],
                 ),
@@ -593,11 +587,11 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
     final lim = widget.limit;
     final r = (lim != null && lim > 0) ? widget.spent / lim : 0.0;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: Sp.x8),
+      padding: const EdgeInsets.all(Sp.x12),
       decoration: BoxDecoration(
         color: iosSurfaceOf(p),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
         border: Border.all(color: p.line),
       ),
       child: Row(
@@ -612,7 +606,7 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                 Text(
                     '${a.tr.t('spent')} ${fmtNum(widget.spent)} ${widget.cur}${lim != null ? ' · ${(r * 100).round()}%' : ''}',
-                    style: TextStyle(fontSize: 12, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 if (lim != null) ...[
                   const SizedBox(height: 6),
                   _AnimatedBar(r.toDouble()),
@@ -623,7 +617,7 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
           const SizedBox(width: 10),
           SizedBox(
             width: 100,
-            child: TextField(
+            child: IosField(
               controller: _c,
               focusNode: _f,
               textAlign: TextAlign.center,
@@ -700,7 +694,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               style: TextStyle(color: p.mut)),
         ),
         const SizedBox(height: 12),
-        TextField(
+        IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w800),
@@ -713,13 +707,13 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
         const SizedBox(height: 16),
         Text(t('goal_edit'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
         const SizedBox(height: 8),
-        TextField(
+        IosField(
           controller: _name,
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('goal_name')),
         ),
         const SizedBox(height: 8),
-        TextField(
+        IosField(
           controller: _tgt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text),
@@ -779,11 +773,11 @@ class PlanCards extends ConsumerWidget {
     Widget card(Widget child, {VoidCallback? onTap}) => GestureDetector(
           onTap: onTap,
           child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: Sp.x8),
+            padding: const EdgeInsets.all(Sp.x12),
             decoration: BoxDecoration(
               color: iosSurfaceOf(p),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
               border: Border.all(color: p.line),
             ),
             child: child,
@@ -791,15 +785,15 @@ class PlanCards extends ConsumerWidget {
         );
 
     Widget head(String s) => Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 8),
-          child: Text(s, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+          padding: const EdgeInsets.only(top: Sp.x10, bottom: Sp.x8),
+          child: Text(s, style: TextStyle(fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
         );
 
     if (plan.bills.isEmpty && plan.budgets.isEmpty) {
       return card(
         Row(
           children: [
-            const Text('🎯', style: TextStyle(fontSize: 24)),
+            const Text('🎯', style: TextStyle(fontSize: Fs.big)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -807,11 +801,11 @@ class PlanCards extends ConsumerWidget {
                 children: [
                   Text(t('plan_cta'),
                       style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                  Text(t('plan_cta_sub'), style: TextStyle(fontSize: 12, color: p.mut)),
+                  Text(t('plan_cta_sub'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 ],
               ),
             ),
-            Icon(CupertinoIcons.chevron_left, color: p.mut),
+            Icon(chevIconOf(context, start: false), color: p.mut),
           ],
         ),
         onTap: () => openPlan(context),
@@ -847,7 +841,7 @@ class PlanCards extends ConsumerWidget {
                                 ? t('paid_ok')
                                 : (late ? t('late') : t('due_day').replaceFirst('{d}', d2a(b.day))),
                             style: TextStyle(
-                                fontSize: 12,
+                                fontSize: Fs.small,
                                 fontWeight: late ? FontWeight.w800 : FontWeight.w500,
                                 color: late ? Sem.exp : p.mut),
                           ),
@@ -886,7 +880,7 @@ class PlanCards extends ConsumerWidget {
                     final sp = by[e.key] ?? 0;
                     final r = sp / e.value;
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.symmetric(vertical: Sp.x6),
                       child: Column(
                         children: [
                           Row(
@@ -912,7 +906,7 @@ class PlanCards extends ConsumerWidget {
           child: GestureDetector(
             onTap: () => openPlan(context),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x8),
               child: Text(t('manage_plan'),
                   style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
             ),
@@ -1048,7 +1042,7 @@ class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: Text('✅', style: TextStyle(fontSize: 30))),
+        const Center(child: Text('✅', style: TextStyle(fontSize: Fs.huge))),
         const SizedBox(height: 6),
         Center(
           child: Text(bill.name,
@@ -1062,7 +1056,7 @@ class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
         const SizedBox(height: 12),
         Center(
           child: Text(t(has ? 'bill_photo' : 'bill_photo_add'),
-              style: TextStyle(color: p.mut, fontSize: 13)),
+              style: TextStyle(color: p.mut, fontSize: Fs.sub)),
         ),
         const SizedBox(height: 10),
         Row(

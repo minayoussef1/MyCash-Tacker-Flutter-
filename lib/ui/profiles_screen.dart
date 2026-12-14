@@ -20,6 +20,7 @@ import 'widgets.dart';
 import 'stack_menu.dart';
 import 'package:flutter/cupertino.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 void openProfiles(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const ProfilesScreen()));
@@ -63,17 +64,17 @@ class ProfilesScreen extends ConsumerWidget {
     final r = await showCupertinoDialog<String>(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: Text(title, style: TextStyle(color: a.pal.text, fontSize: 17)),
+        title: Text(title, style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         content: Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(top: Sp.x10),
           child: CupertinoTextField(
             controller: c,
             autofocus: true,
             style: TextStyle(color: a.pal.text),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: 9),
             decoration: BoxDecoration(
               color: a.pal.inp,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Rd.xs),
               border: Border.all(color: a.pal.line, width: .5),
             ),
             onSubmitted: (v) => Navigator.pop(ctx, v),
@@ -152,33 +153,28 @@ class ProfilesScreen extends ConsumerWidget {
     final small = TextStyle(fontSize: 12.5, color: p.mut, height: 1.5);
     final rows = <Widget>[];
 
-    // (240-1) الرصيد + العملة
-    rows.add(Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('${t('prof_bal')} ', style: small),
-        Text('${fmtNum(st.bal)}$suffix',
-            style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: p.text,
-                height: 1.2)),
-      ],
-    ));
-
-    // (240-2) التغيّر عن الشهر اللي فات
+    // (310) P2-11: الرصيد والتغيّر في سطر واحد بدل سطرين — نفس المعلومة، زحمة أقل
     final m = st.mom;
     final momTxt = m == 0
         ? t('prof_mom_same')
         : '${m > 0 ? '+' : ''}${fmtNum(m)}$suffix ${t('prof_mom')}';
-    rows.add(Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Text(momTxt,
-          style: TextStyle(
-              fontSize: 12.5,
-              height: 1.5,
-              fontWeight: FontWeight.w600,
-              color: m > 0 ? incText(p) : (m < 0 ? expText(p) : p.mut))),
+    rows.add(Row(
+      children: [
+        Text('${t('prof_bal')} ', style: small),
+        Text('${fmtNum(st.bal)}$suffix',
+            style: TextStyle(
+                fontSize: Fs.body,
+                fontWeight: FontWeight.w700,
+                color: p.text,
+                height: 1.2)),
+        const Spacer(),
+        Text(momTxt,
+            style: TextStyle(
+                fontSize: Fs.small,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: m > 0 ? incText(p) : (m < 0 ? expText(p) : p.mut))),
+      ],
     ));
 
     // (240-3) المستحق: عليك / ليك
@@ -186,33 +182,40 @@ class ProfilesScreen extends ConsumerWidget {
         '${t('prof_owe')} ${fmtNum(st.owe)}$suffix · ${t('prof_due')} ${fmtNum(st.due)}$suffix',
         style: small));
 
-    // (240-4) ميزانية الشهر + شريط رفيع
+    // (310) P2-11: الميزانية والشريط في نفس السطر
     if (st.limit > 0) {
       final frac = (st.spent / st.limit).clamp(0.0, 1.0).toDouble();
-      rows.add(Text(
-          '${t('prof_budget')}: ${fmtNum(st.spent)} ${t('prof_of')} ${fmtNum(st.limit)}$suffix',
-          style: small));
       rows.add(Padding(
-        padding: const EdgeInsets.only(top: 5, bottom: 2),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(2),
-          child: SizedBox(
-            height: 4,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Container(color: p.line),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FractionallySizedBox(
-                    widthFactor: frac,
-                    heightFactor: 1,
-                    child: Container(color: a.acc[0]),
+        padding: const EdgeInsets.only(top: Sp.x4),
+        child: Row(
+          children: [
+            Text(
+                '${t('prof_budget')}: ${fmtNum(st.spent)} ${t('prof_of')} ${fmtNum(st.limit)}$suffix',
+                style: small),
+            const SizedBox(width: Sp.x8),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: SizedBox(
+                  height: 3,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Container(color: p.line),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FractionallySizedBox(
+                          widthFactor: frac,
+                          heightFactor: 1,
+                          child: Container(color: a.acc[0]),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ));
     }
@@ -255,7 +258,7 @@ class ProfilesScreen extends ConsumerWidget {
         toastOv(sm, tt('prof_switched'));
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -272,7 +275,7 @@ class ProfilesScreen extends ConsumerWidget {
                   child: Text(name.substring(0, 1),
                       style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 15,
+                          fontSize: Fs.body,
                           color: a.acc[0])),
                 ),
                 const SizedBox(width: 12),
@@ -282,12 +285,12 @@ class ProfilesScreen extends ConsumerWidget {
                     children: [
                       Text(name,
                           style: TextStyle(
-                              fontSize: 17,
+                              fontSize: Fs.title,
                               fontWeight: FontWeight.w600,
                               color: p.text)),
                       if (active)
                         Text(curLabel,
-                            style: TextStyle(fontSize: 12, color: a.acc[0])),
+                            style: TextStyle(fontSize: Fs.small, color: a.acc[0])),
                     ],
                   ),
                 ),
@@ -298,7 +301,7 @@ class ProfilesScreen extends ConsumerWidget {
                     if (nn != null) await n.rename(m.id, nn);
                   },
                   child: Padding(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(Sp.x10),
                     child: Icon(CupertinoIcons.pencil, size: 20, color: p.mut),
                   ),
                 ),
@@ -318,7 +321,7 @@ class ProfilesScreen extends ConsumerWidget {
                       if (ok == true) await n.remove(m.id);
                     },
                     child: Padding(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(Sp.x10),
                       child:
                           Icon(CupertinoIcons.delete, size: 20, color: Sem.exp),
                     ),
@@ -347,10 +350,10 @@ class ProfilesScreen extends ConsumerWidget {
                   name: 'mycash-family-${isoDay(DateTime.now())}.pdf',
                   build: () => ReportPdf.family(
                       [for (final s in items) (s.name, s.data)], a.tr,
-                      font: resolveFont(items.first.data.rest['font'])),
+                      font: resolvePdfFont(items.first.data.rest['font'])),
                 ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
           child: Row(
             children: [
               Container(
@@ -371,11 +374,11 @@ class ProfilesScreen extends ConsumerWidget {
                   children: [
                     Text(t('prof_pdf'),
                         style: TextStyle(
-                            fontSize: 16,
+                            fontSize: Fs.bodyL,
                             fontWeight: FontWeight.w600,
                             color: p.text)),
                     Text(t('prof_pdf_sub'),
-                        style: TextStyle(fontSize: 12, color: p.mut)),
+                        style: TextStyle(fontSize: Fs.small, color: p.mut)),
                   ],
                 ),
               ),
@@ -409,24 +412,36 @@ class ProfilesScreen extends ConsumerWidget {
       child: Column(
         children: [
           for (final s in items)
+            // (310) P2-12: كل رقم جنبه اسمه، وسطرين مش تلات أعمدة
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(s.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                  Text(s.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                  const SizedBox(height: Sp.x2),
+                  Row(
+                    children: [
+                      Text('${t('rep_income')} ',
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                      Text(money(s.inc, multi ? s.cur.trim() : '', plus: true),
+                          style: const TextStyle(
+                              fontSize: Fs.small,
+                              color: Sem.inc,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(width: 12),
+                      Text('${t('rep_expense')} ',
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                      Text(money(-s.exp, multi ? s.cur.trim() : ''),
+                          style: const TextStyle(
+                              fontSize: Fs.small,
+                              color: Sem.exp,
+                              fontWeight: FontWeight.w700)),
+                    ],
                   ),
-                  Text(money(s.inc, multi ? s.cur.trim() : '', plus: true),
-                      style:
-                          const TextStyle(color: Sem.inc, fontWeight: FontWeight.w700)),
-                  const SizedBox(width: 12),
-                  Text(money(-s.exp, multi ? s.cur.trim() : ''),
-                      style:
-                          const TextStyle(color: Sem.exp, fontWeight: FontWeight.w700)),
                 ],
               ),
             ),
@@ -482,7 +497,7 @@ class ProfilesScreen extends ConsumerWidget {
         if (nn != null) await n.add(nn);
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
         child: Row(
           children: [
             Container(
@@ -498,7 +513,7 @@ class ProfilesScreen extends ConsumerWidget {
             const SizedBox(width: 12),
             Text(t('prof_add'),
                 style: TextStyle(
-                    fontSize: 17,
+                    fontSize: Fs.title,
                     fontWeight: FontWeight.w500,
                     color: a.acc[0])),
           ],
@@ -511,11 +526,11 @@ class ProfilesScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
             children: [
               IosSubHeader(title: t('set_family')),
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x12),
                 child: Text(t('prof_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
               ),
               FutureBuilder<Map<String, _AccStat>>(
@@ -539,10 +554,10 @@ class ProfilesScreen extends ConsumerWidget {
                         ],
                       ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                        padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
                         child: Text(t('prof_report'),
                             style: TextStyle(
-                                fontSize: 13,
+                                fontSize: Fs.sub,
                                 fontWeight: FontWeight.w600,
                                 color: p.mut)),
                       ),

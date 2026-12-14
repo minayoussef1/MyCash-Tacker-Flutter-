@@ -4,13 +4,16 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/legal/legal.dart';
 import '../core/util/build_info.dart';
+import '../core/util/changelog.dart';
 import 'env_diag_card.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
+import 'stack_menu.dart';
 import 'ios_list.dart';
 import 'legal_screen.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 void openAbout(BuildContext c) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
@@ -34,6 +37,51 @@ Future<void> openAboutLink(String url) async {
   } catch (_) {}
 }
 
+/// (308) قائمة التغييرات: آخر عشر دفعات، سطر لكل واحدة.
+void openChangelog(BuildContext c) {
+  final a = AppScope.of(c);
+  final t = a.tr.t;
+  final p = a.pal;
+  final ar = a.tr.isAr;
+  showAppSheet(
+    c,
+    Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(t('about_changelog'),
+              style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: Sp.x12),
+        for (final e in kChangelog)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Sp.x10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 34,
+                  child: Text(e.phase,
+                      style: TextStyle(
+                          fontSize: Fs.small,
+                          fontWeight: FontWeight.w800,
+                          color: a.acc[0])),
+                ),
+                const SizedBox(width: Sp.x6),
+                Expanded(
+                  child: Text(ar ? e.ar : e.en,
+                      style: TextStyle(fontSize: Fs.sub, height: 1.55, color: p.text)),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+    compact: true,
+  );
+}
+
 /// عن التطبيق
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -51,7 +99,7 @@ class AboutScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 40),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
             children: [
               IosSubHeader(title: t('set_about')),
               Center(
@@ -59,9 +107,10 @@ class AboutScreen extends StatelessWidget {
                   width: 92,
                   height: 92,
                   alignment: Alignment.center,
+                  // (310) P2-14: لون واحد مسطح زي أيقونة التطبيق في الضبط
                   decoration: BoxDecoration(
+                    color: a.acc[0],
                     borderRadius: BorderRadius.circular(28),
-                    gradient: LinearGradient(colors: a.acc),
                   ),
                   child: const AppIcon('wallet', size: 46, color: Colors.white),
                 ),
@@ -69,17 +118,17 @@ class AboutScreen extends StatelessWidget {
               const SizedBox(height: 16),
               Center(
                 child: Text('My Cash: Tracker',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.text)),
+                    style: TextStyle(fontSize: Fs.big, fontWeight: FontWeight.w800, color: p.text)),
               ),
               const SizedBox(height: 4),
               // (230) علامة النسخة: عشان نعرف إيه الزيب المثبّت على الموبايل.
               Center(
-                  child: Text('${t('about_version')} 1.0 · $kBuildPhase',
+                  child: Text('${t('about_version')} $kAppVersion · $kBuildNumber',
                       style: TextStyle(color: p.mut))),
               const SizedBox(height: 2),
               Center(
                 child: Text(aboutDeveloperName,
-                    style: TextStyle(fontSize: 13, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
               ),
               const SizedBox(height: 22),
               IosCard(
@@ -111,6 +160,12 @@ class AboutScreen extends StatelessWidget {
                   color: const Color(0xFF8E8E93),
                   label: termsTitle,
                   onTap: () => openTerms(context),
+                ),
+                IosRow(
+                  icon: CupertinoIcons.time,
+                  color: const Color(0xFF34C759),
+                  label: t('about_changelog'),
+                  onTap: () => openChangelog(context),
                 ),
               ]),
               // (230) كارت التشخيص: مكانه هنا جنب علامة النسخة، عشان نطلب من

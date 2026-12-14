@@ -11,6 +11,7 @@ import '../core/util/format.dart';
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'digit_roll.dart';
+import '../core/theme/tokens.dart';
 
 /// أكشنز صف المعاملة (مرحلة 166): سحب = تعديل/حذف، وضغطة مطوّلة = قائمة
 /// تعديل/تكرار/حذف. الحذف دايمًا بتأكيد، والتعديل بيحافظ على باقي حقول العملية
@@ -47,6 +48,8 @@ void duplicateTx(WidgetRef ref, Tx x) {
         ref: x.ref,
         bill: x.bill,
         goal: x.goal,
+        payee: x.payee, tags: x.tags, parts: x.parts,
+        cur: x.cur, amtBase: x.amtBase,
         extra: x.extra,
       ));
 }
@@ -161,26 +164,26 @@ class _TxEditState extends ConsumerState<_TxEdit> {
     final cats = x.type == 'income' ? kIncomeCats : kExpenseCats;
 
     Widget lab(String s) => Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 6),
+          padding: const EdgeInsets.only(top: Sp.x10, bottom: Sp.x6),
           child: Text(s,
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+                  fontSize: Fs.sub, fontWeight: FontWeight.w600, color: p.mut)),
         );
     Widget field(TextEditingController c, {TextInputType? kb}) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
           decoration: BoxDecoration(
             color: p.inp,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(Rd.m),
             border: Border.all(color: p.line),
           ),
           child: TextField(
             controller: c,
             keyboardType: kb,
-            style: TextStyle(color: p.text, fontSize: 15),
+            style: TextStyle(color: p.text, fontSize: Fs.body),
             decoration: const InputDecoration(
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(vertical: 12)),
+                contentPadding: EdgeInsets.symmetric(vertical: Sp.x12)),
           ),
         );
 
@@ -191,16 +194,16 @@ class _TxEditState extends ConsumerState<_TxEdit> {
         Center(
           child: Text(t('edit'),
               style: TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
         ),
         lab(t('amount')),
         // (252) المبلغ بقى عدّاد: كل رقم في عمود بيلف لما يتغيّر، والحقل
         // الحقيقي تحته بنص شفاف فالكيبورد والمؤشر شغالين زي ما هما.
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
           decoration: BoxDecoration(
             color: p.inp,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(Rd.m),
             border: Border.all(color: p.line),
           ),
           child: Stack(
@@ -215,18 +218,18 @@ class _TxEditState extends ConsumerState<_TxEdit> {
                 cursorColor: a.acc[0],
                 style: const TextStyle(
                     color: Colors.transparent,
-                    fontSize: 24,
+                    fontSize: Fs.big,
                     fontWeight: FontWeight.w800),
                 decoration: const InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12)),
+                    contentPadding: EdgeInsets.symmetric(vertical: Sp.x12)),
               ),
               IgnorePointer(
                 child: DigitRoll(
                   text: _amt.text.isEmpty ? '0' : _amt.text,
                   style: TextStyle(
-                      fontSize: 24,
+                      fontSize: Fs.big,
                       fontWeight: FontWeight.w800,
                       color: p.text),
                 ),
@@ -253,12 +256,12 @@ class _TxEditState extends ConsumerState<_TxEdit> {
                         color: _cat == c.$2
                             ? a.acc[0].withValues(alpha: .16)
                             : p.inp,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(Rd.s),
                         border: Border.all(
                             color: _cat == c.$2 ? a.acc[0] : p.line),
                       ),
                       child: Text('${catIcon(c.$2)} ${catLabel(c.$2)}',
-                          style: TextStyle(fontSize: 13, color: p.text)),
+                          style: TextStyle(fontSize: Fs.sub, color: p.text)),
                     ),
                   ),
               ],
@@ -270,14 +273,14 @@ class _TxEditState extends ConsumerState<_TxEdit> {
           onTap: _pickDate,
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
             decoration: BoxDecoration(
               color: p.inp,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Rd.m),
               border: Border.all(color: p.line),
             ),
             child: Text(d2a(isoDay(_date)),
-                style: TextStyle(color: p.text, fontSize: 15)),
+                style: TextStyle(color: p.text, fontSize: Fs.body)),
           ),
         ),
         const SizedBox(height: 16),
@@ -288,13 +291,13 @@ class _TxEditState extends ConsumerState<_TxEdit> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0],
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('save'),
                 style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
-                    fontSize: 16)),
+                    fontSize: Fs.bodyL)),
           ),
         ),
       ],

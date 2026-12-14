@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +11,7 @@ import 'ios_list.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 void openSalary(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const SalaryScreen()));
@@ -175,11 +175,11 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: sel ? iosSurfaceOf(p) : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Rd.xs),
             ),
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: Fs.sub,
                     fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
                     color: p.text)),
           ),
@@ -188,8 +188,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(10)),
+      padding: const EdgeInsets.all(Sp.x2),
+      decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(Rd.s)),
       child: Row(children: [
         seg(t('sal_f_m'), 'm'),
         seg(t('sal_f_b'), 'b'),
@@ -214,17 +214,17 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
               }),
               child: Container(
                 height: 38,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
+                margin: const EdgeInsets.symmetric(horizontal: Sp.x2),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: cur == wd ? a.acc[0] : p.inp,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(Rd.s),
                   border: cur == wd ? null : Border.all(color: p.line),
                 ),
                 child: Text(names[wd - 1],
                     maxLines: 1,
                     style: TextStyle(
-                        fontSize: 11,
+                        fontSize: Fs.cap,
                         fontWeight: FontWeight.w700,
                         color: cur == wd ? Colors.white : p.text)),
               ),
@@ -266,8 +266,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       if (_freq == 'w') sub = '$sub - ${t('sal_then_w')}';
     }
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      margin: const EdgeInsets.only(bottom: Sp.x14),
+      padding: const EdgeInsets.fromLTRB(Sp.x18, Sp.x16, Sp.x18, Sp.x16),
       decoration: BoxDecoration(
         color: iosSurfaceOf(p),
         borderRadius: BorderRadius.circular(18),
@@ -276,7 +276,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(t('sal_next_h'),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+              style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: p.mut)),
           const SizedBox(height: 4),
           Text(
               d == null
@@ -286,7 +286,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           if (sub.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(sub,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.acc[0])),
+                style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.acc[0])),
           ],
         ],
       ),
@@ -299,18 +299,18 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     return PressHighlight(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 13),
         child: Row(
           children: [
             Text(label,
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
             const SizedBox(width: 12),
             Expanded(
               child: Align(alignment: AlignmentDirectional.centerEnd, child: value),
             ),
             if (chevron) ...[
               const SizedBox(width: 6),
-              Icon(CupertinoIcons.chevron_back, size: 15, color: p.mut),
+              Icon(chevIconOf(context, start: false), size: 15, color: p.mut),
             ],
           ],
         ),
@@ -325,14 +325,14 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       onChanged: (_) => setState(() {}),
       textAlign: TextAlign.end,
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text),
+      style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text),
       decoration: InputDecoration(
         border: InputBorder.none,
         isCollapsed: true,
         hintText: '0',
         hintStyle: TextStyle(color: p.mut),
         suffixText: suffix.isEmpty ? null : ' $suffix',
-        suffixStyle: TextStyle(fontSize: 15, color: p.mut),
+        suffixStyle: TextStyle(fontSize: Fs.body, color: p.mut),
       ),
     );
   }
@@ -357,11 +357,11 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     final cur = ref.read(appProvider).settings.cur;
     final amt = parseAmount(_amt.text) ?? 0;
     Widget lbl(String x) => Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x6),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(x,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+                style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: p.mut)),
           ),
         );
     final rows = <Widget>[
@@ -373,10 +373,10 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     ];
     if (_on) {
       rows.add(Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: Sp.x12),
         child: Column(children: [
           lbl(t('sal_freq')),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _freqSwitch(a)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.x14), child: _freqSwitch(a)),
         ]),
       ));
       rows.add(_kv(a, t(_freq == 'm' ? 'salary_amount' : 'sal_amt_pay'),
@@ -385,10 +385,10 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         rows.add(_kv(a, t('salary_day'), SizedBox(width: 90, child: _field(a, _day, ''))));
       } else if (_freq == 'w') {
         rows.add(Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: Sp.x12),
           child: Column(children: [
             lbl(t('sal_wd')),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: _wdChips(a)),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.x10), child: _wdChips(a)),
           ]),
         ));
       } else {
@@ -396,14 +396,14 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           a,
           t('sal_wd'),
           Text(wdNames(lang)[_first.weekday - 1],
-              style: TextStyle(fontSize: 17, color: p.mut)),
+              style: TextStyle(fontSize: Fs.title, color: p.mut)),
           onTap: _pickFirst,
           chevron: true,
         ));
         rows.add(_kv(
           a,
           t('sal_first'),
-          Text(d2a(isoDay(_first)), style: TextStyle(fontSize: 17, color: p.mut)),
+          Text(d2a(isoDay(_first)), style: TextStyle(fontSize: Fs.title, color: p.mut)),
           onTap: _pickFirst,
           chevron: true,
         ));
@@ -422,34 +422,46 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
+                  padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x20),
                   children: [
                     IosSubHeader(title: t('salary_title')),
+                    // (310) P2-07: سطر بيقول المرتب بيعمل إيه، تحت المفتاح على طول
+                    if (!_on)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x10),
+                        child: Text(t('salary_off_hint'),
+                            style: TextStyle(fontSize: Fs.small, height: 1.6, color: p.mut)),
+                      ),
                     if (_on) _summary(a),
                     IosGroup(rows: rows, dividerIndent: 14),
                     if (foot.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                        child: Text(foot, style: TextStyle(fontSize: 12, color: p.mut)),
+                        padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 0),
+                        child: Text(foot, style: TextStyle(fontSize: Fs.small, color: p.mut)),
                       ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
-                child: GestureDetector(
-                  onTap: _save,
-                  child: Container(
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: a.acc[0],
-                      borderRadius: BorderRadius.circular(14),
+                    // (310) P2-07: زرار الحفظ جنب المحتوى بدل ما يكون ملزوق في آخر الشاشة
+                    const SizedBox(height: Sp.x16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
+                      child: GestureDetector(
+                        onTap: _save,
+                        child: Container(
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: a.acc[0],
+                            borderRadius: BorderRadius.circular(Rd.l),
+                          ),
+                          child: Text(t('save'),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: Fs.bodyL)),
+                        ),
+                      ),
                     ),
-                    child: Text(t('save'),
-                        style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-                  ),
+                    const SizedBox(height: Sp.x8),
+                  ],
                 ),
               ),
             ],

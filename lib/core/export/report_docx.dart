@@ -9,10 +9,10 @@ import '../util/format.dart';
 
 /// تقرير الشهر كملف Word — نفس محتوى تقرير PDF (ملخص، بنود، أهم الحركات)
 class ReportDocx {
-  static Uint8List month(AppData d, Tr tr, {int off = 0}) {
+  static Uint8List month(AppData d, Tr tr, {int off = 0, ReportRange? period}) {
     final t = tr.t;
     final now = DateTime.now();
-    final range = reportRange('m', off, d.settings.startDay, now, tr.lang);
+    final range = period ?? reportRange('m', off, d.settings.startDay, now, tr.lang);
     final list = inRange(d.tx, range);
     final cur = d.settings.cur;
 

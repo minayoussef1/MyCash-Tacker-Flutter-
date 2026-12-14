@@ -10,6 +10,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'dup_peel.dart';
 import 'tx_actions.dart';
+import '../core/theme/tokens.dart';
 
 /// قائمة الضغطة المطوّلة (٢٤٩): معاينة العملية فوق القايمة المبهتة، وتحتها
 /// الأفعال في مجموعة واحدة. رفع الصباع مش بينفّذ حاجة، والضغط برّه بيلغي.
@@ -73,10 +74,10 @@ class _TxActionsState extends ConsumerState<_TxActions>
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x20),
                 child: Text(label,
                     style: TextStyle(
-                        fontSize: 16,
+                        fontSize: Fs.bodyL,
                         fontWeight: FontWeight.w600,
                         color: c)),
               ),
@@ -103,7 +104,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
             ),
             Positioned.fill(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x24),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -112,7 +113,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                       child: Transform.scale(
                         scale: .97 + .03 * pv,
                         child: Container(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.all(Sp.x14),
                           decoration: BoxDecoration(
                             color: card,
                             borderRadius: BorderRadius.circular(20),
@@ -149,7 +150,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
-                                                fontSize: 16,
+                                                fontSize: Fs.bodyL,
                                                 fontWeight: FontWeight.w700,
                                                 color: p.text)),
                                         Text(
@@ -168,7 +169,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                 children: [
                                   Text(x.date,
                                       style: TextStyle(
-                                          fontSize: 12, color: p.mut)),
+                                          fontSize: Fs.small, color: p.mut)),
                                   const Spacer(),
                                   Text(
                                       '${sign > 0 ? '+' : '-'}${moneyLabel(x, widget.cur)}',

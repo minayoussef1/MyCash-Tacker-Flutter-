@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/sms/sms_unread.dart';
 import '../core/state/app_state.dart';
+import '../core/i18n/names.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
-import '../core/util/format.dart';
 import 'add_screen.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
@@ -30,7 +30,7 @@ class SmsUnreadScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
             children: [
               IosSubHeader(title: t('sms_unread_title')),
               IosCard(
@@ -41,13 +41,13 @@ class SmsUnreadScreen extends ConsumerWidget {
                 IosCard(
                   child: Text(t('sms_unread_empty'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: p.mut)),
+                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                 )
               else
                 IosGroup(rows: [
                   for (var i = 0; i < items.length; i++)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -62,7 +62,7 @@ class SmsUnreadScreen extends ConsumerWidget {
                                         fontSize: 13.5,
                                         color: p.text)),
                               ),
-                              Text(_when(items[i]['t']),
+                              Text(_when(items[i]['t'], a.tr.lang),
                                   style: TextStyle(fontSize: Fs.small, color: p.mut)),
                             ],
                           ),
@@ -105,13 +105,13 @@ class SmsUnreadScreen extends ConsumerWidget {
                 fontSize: Fs.small, fontWeight: FontWeight.w600, color: p.text)),
       );
 
-  String _when(Object? v) {
+  String _when(Object? v, String lang) {
     final ms = v is int ? v : int.tryParse('$v');
     if (ms == null) return '';
     final x = DateTime.fromMillisecondsSinceEpoch(ms);
     final hh = x.hour.toString().padLeft(2, '0');
     final mm = x.minute.toString().padLeft(2, '0');
-    // d2a عشان التاريخ يمشي مع نمط الأرقام اللي المستخدم اختاره
-    return d2a('${isoDay(x)} $hh:$mm');
+    // (311) P3-06: نفس شكل التاريخ الطويل المستخدم في السجل
+    return '${longDateIn(x, lang)} · $hh:$mm';
   }
 }

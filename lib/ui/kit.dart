@@ -3,32 +3,74 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
 import 'widgets.dart';
+import 'dock.dart' show dockClearance;
+import '../core/theme/tokens.dart';
 
-/// سهم الصف/الرجوع: في RTL بيشاور ناحية البداية (زي التطبيق القديم)
-Widget chev(BuildContext c, {Color? color, double size = 22}) => Icon(
-      Directionality.of(c) == TextDirection.rtl
-          ? CupertinoIcons.chevron_right
-          : CupertinoIcons.chevron_left,
-      size: size,
-      color: color ?? AppScope.of(c).pal.mut,
-    );
-
-/// بيخلي آخر محتوى فوق الدوك العائم: ارتفاع الشريط (78) + هامشه السفلي (8) + حافة نظام التشغيل + 16
-/// (231) المساحة تحت آخر عنصر في أي ليستة عشان الدوك العائم ما يغطيهوش.
-/// الأرقام لازم تتبع dock.dart: 64 (ارتفاع الشريط) + 10 (هدوم فوقه) +
-/// الهامش السفلي (8 مع إنست النظام، 28 من غيره) + 16 تنفّس.
-/// (244) بقيت بنفس معادلة الدوك بالظبط (dock.dart: insetB > 0 ? 8 : 28)
-/// بدل viewPadding، عشان الاتنين ما يختلفوش على جهاز إنست الدوك صفر
-/// والحافة النظامية مش صفر — الفرق ده كان بيخلي آخر 4px من الليستة تحت الدوك.
-double dockBottomPad(BuildContext c) {
-  final inset = MediaQuery.of(c).padding.bottom;
-  final bottomPad = inset > 0 ? 8.0 : 28.0; // نفس _refBottom / _refBottomNoInset
-  return inset + bottomPad + 74 + 16; // 74 = _refBarH 64 + 10
+/// (320) قاعدة واحدة لكل سهم اتجاهي في التطبيق: السهم بيشاور على الحرف اللي
+/// هو واقف عليه، مش على اتجاه القراءة.
+///
+/// - في العربي المحتوى بيبدأ من اليمين: سهم الرجوع (قاعد على اليمين) بيشاور
+///   يمين، وسهم الصف اللي بيفتح شاشة (قاعد على الشمال) بيشاور شمال.
+/// - في الإنجليزي العكس: الرجوع على الشمال بيشاور شمال، وصف بيفتح شاشة على
+///   اليمين بيشاور يمين.
+///
+/// قبل 320 كان فيه تلات سلوكيات مختلفة: `chev()` كان بيقلب غلط في العربي،
+/// `BackChevron` كان بيتقلب مرتين فرجع بيشاور شمال في الاتجاهين، وتسع أسهم
+/// كانت متثبتة على chevron_left. دلوقتي كلهم بيمروا من هنا.
+///
+/// `start: true` = الحرف اللي بيبدأ منه المحتوى (زرار الرجوع)،
+/// `start: false` = الحرف اللي بينتهي عنده (صف بيفتح شاشة).
+IconData chevIconOf(BuildContext c, {required bool start}) {
+  final rtl = Directionality.of(c) == TextDirection.rtl;
+  if (start) {
+    return rtl ? CupertinoIcons.chevron_right : CupertinoIcons.chevron_left;
+  }
+  return rtl ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right;
 }
 
+/// سهم آخر صف: نفس القاعدة (بيشاور على حرفه).
+Widget chev(BuildContext c, {Color? color, double size = 14}) {
+  // (336) الرسمة بقت مسار الموك، والاتجاه لسه من نفس الدالة (320).
+  final left = chevIconOf(c, start: false) == CupertinoIcons.chevron_left;
+  return MockChevron(
+    size: size,
+    color: color ?? AppScope.of(c).pal.mut,
+    pointRight: !left,
+  );
+}
+
+/// Leave the last row above the dock and its raised Add button.
+double dockBottomPad(BuildContext c) => dockClearance(MediaQuery.viewPaddingOf(c).bottom);
+
 /// زرار دايري أبيض بحدود (رجوع، التنقل بين الشهور)
+/// (336) ضغطة iOS: العنصر بيصغر وهو متضغوط (0.95 للأزرار، 0.90 للعناصر
+/// الصغيرة زي العين) وبيرجع بحركة 120ms — مش بيقفز.
+class TapScale extends StatefulWidget {
+  final Widget child;
+  final double scale;
+  const TapScale({super.key, required this.child, this.scale = .95});
+
+  @override
+  State<TapScale> createState() => _TapScaleState();
+}
+
+class _TapScaleState extends State<TapScale> {
+  bool _down = false;
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => setState(() => _down = true),
+        onPointerUp: (_) => setState(() => _down = false),
+        onPointerCancel: (_) => setState(() => _down = false),
+        child: AnimatedScale(
+          scale: _down ? widget.scale : 1,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          child: widget.child,
+        ),
+      );
+}
+
 class RoundBtn extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -41,18 +83,21 @@ class RoundBtn extends StatelessWidget {
     final p = AppScope.of(context).pal;
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: TapScale(
+        scale: .95,
+        child: Container(
         width: size,
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white),
           shape: circle ? BoxShape.circle : BoxShape.rectangle,
-          borderRadius: circle ? null : BorderRadius.circular(16),
+          borderRadius: circle ? null : BorderRadius.circular(Rd.xl),
           border: Border.all(color: p.line),
           boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 8, offset: const Offset(0, 2))],
         ),
         child: child,
+      ),
       ),
     );
   }
@@ -107,21 +152,21 @@ class ListRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: tile ? 13 : 16),
+        padding: EdgeInsets.symmetric(vertical: tile ? 13 : Sp.x16),
         child: Row(
           children: [
             tile ? TileIcon(icon) : AppIcon(icon, size: 26, color: a.acc[0]),
             const SizedBox(width: 14),
             Expanded(
               child: Text(label,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text)),
+                  style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w600, color: p.text)),
             ),
             if (value.isNotEmpty)
               Flexible(
                 child: Text(value,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600, color: valueColor ?? p.mut)),
+                        fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: valueColor ?? p.mut)),
               ),
             if (onTap != null) ...[const SizedBox(width: 4), chev(context)],
           ],
@@ -143,7 +188,7 @@ class MenuGroup extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 17),
       child: GlassCard(
         radius: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x4),
         child: Column(
           children: [
             for (var i = 0; i < rows.length; i++) ...[
@@ -169,7 +214,7 @@ class Seg2<T> extends StatelessWidget {
     final p = AppScope.of(context).pal;
     final bg = (p.brightness == Brightness.light && !p.glassy) ? const Color(0xFFECEEF3) : p.inp;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(Sp.x4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
       child: Row(
         children: [
@@ -184,13 +229,13 @@ class Seg2<T> extends StatelessWidget {
                   decoration: it.$1 == value
                       ? BoxDecoration(
                           color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(Rd.l),
                           boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 6, offset: const Offset(0, 2))],
                         )
                       : null,
                   child: Text(it.$2,
                       style: TextStyle(
-                          fontSize: 15,
+                          fontSize: Fs.body,
                           fontWeight: FontWeight.w600,
                           color: it.$1 == value ? p.text : p.mut)),
                 ),
@@ -221,11 +266,11 @@ class Sw2 extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         width: 54,
         height: 32,
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(Sp.x3),
         alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
         decoration: BoxDecoration(
           color: value ? a.acc[0] : const Color(0xFFD9DCE3),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Rd.xl),
         ),
         child: Container(
           width: 26,

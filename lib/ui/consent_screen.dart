@@ -6,6 +6,8 @@ import '../core/legal/legal.dart';
 import '../core/theme/app_scope.dart';
 import 'ios_list.dart';
 import 'legal_screen.dart';
+import '../core/theme/tokens.dart';
+import 'kit.dart';
 
 /// جسم خطوة الموافقة: ملخص قصير + الوثيقتين + مربع الموافقة.
 /// بيستخدم في الأونبوردينج وفي شاشة الموافقة المستقلة (لو الإصدار اتغيّر).
@@ -36,7 +38,7 @@ class _ConsentBodyState extends State<ConsentBody> {
     final acc = a.acc[0];
 
     Widget bullet(String text) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: Sp.x10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -44,7 +46,7 @@ class _ConsentBodyState extends State<ConsentBody> {
               const SizedBox(width: 9),
               Expanded(
                 child: Text(text,
-                    style: TextStyle(fontSize: 14, height: 1.55, color: p.text)),
+                    style: TextStyle(fontSize: Fs.bodyS, height: 1.55, color: p.text)),
               ),
             ],
           ),
@@ -54,7 +56,7 @@ class _ConsentBodyState extends State<ConsentBody> {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 13),
             child: Row(
               children: [
                 Icon(icon, size: 18, color: acc),
@@ -64,7 +66,7 @@ class _ConsentBodyState extends State<ConsentBody> {
                       style: TextStyle(
                           fontSize: 15.5, fontWeight: FontWeight.w600, color: p.text)),
                 ),
-                Icon(CupertinoIcons.chevron_forward, size: 15, color: p.mut),
+                Icon(chevIconOf(context, start: false), size: 15, color: p.mut),
               ],
             ),
           ),
@@ -78,29 +80,29 @@ class _ConsentBodyState extends State<ConsentBody> {
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
         const SizedBox(height: 10),
         Text(
-            _s('قبل ما تبدأ، دي أهم حاجات لازم تعرفها عن بياناتك.',
-                'Before you start, here is what matters about your data.'),
+            _s('قبل ما تبدأ، دي أهم حاجات لازم تعرفها عن بياناتك',
+                'Before you start, here is what matters about your data'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14.5, height: 1.6, color: p.mut)),
         const SizedBox(height: 20),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x14, Sp.x14, Sp.x6),
           decoration: BoxDecoration(
             color: iosSurfaceOf(p),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(cardRadiusOf(p)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              bullet(_s('بياناتك بتتخزن على جهازك، ومفيش سيرفر بتاعنا.',
-                  'Your data stays on your device. There is no server of ours.')),
-              bullet(_s('النسخة على درايف اختيارية ومشفّرة بكلمة سرك انت.',
-                  'Drive backup is optional and encrypted with your own password.')),
-              bullet(_s('الرسائل والصور والصوت بتتعالج على الجهاز بس.',
-                  'Messages, photos and voice are handled on the device only.')),
-              bullet(_s('مفيش إعلانات، ومفيش بيع أو مشاركة لبياناتك.',
-                  'No ads, and your data is never sold or shared.')),
+              bullet(_s('بياناتك بتتخزن على جهازك، ومفيش سيرفر بتاعنا',
+                  'Your data stays on your device. There is no server of ours')),
+              bullet(_s('النسخة على درايف اختيارية ومشفّرة بكلمة سرك انت',
+                  'Drive backup is optional and encrypted with your own password')),
+              bullet(_s('الرسائل والصور والصوت بتتعالج على الجهاز بس',
+                  'Messages, photos and voice are handled on the device only')),
+              bullet(_s('مفيش إعلانات، ومفيش بيع أو مشاركة لبياناتك',
+                  'No ads, and your data is never sold or shared')),
             ],
           ),
         ),
@@ -108,7 +110,7 @@ class _ConsentBodyState extends State<ConsentBody> {
         Container(
           decoration: BoxDecoration(
             color: iosSurfaceOf(p),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(cardRadiusOf(p)),
           ),
           child: Column(
             children: [
@@ -143,9 +145,9 @@ class _ConsentBodyState extends State<ConsentBody> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                    _s('أوافقت على شروط الاستخدام وسياسة الخصوصية.',
-                        'I agree to the Terms of Use and the Privacy Policy.'),
-                    style: TextStyle(fontSize: 14, height: 1.5, color: p.text)),
+                    _s('أوافقت على شروط الاستخدام وسياسة الخصوصية',
+                        'I agree to the Terms of Use and the Privacy Policy'),
+                    style: TextStyle(fontSize: Fs.bodyS, height: 1.5, color: p.text)),
               ),
             ],
           ),
@@ -175,37 +177,43 @@ class _ConsentScreenState extends State<ConsentScreen> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: ConsentBody(onChanged: (v) => setState(() => _ok = v)),
+          padding: const EdgeInsets.all(Sp.x24),
+          // (310) P2-16: المحتوى من فوق والزرار تحته على طول، مش فراغ في النص
+          // وزرار بعيد في آخر الشاشة.
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                ConsentBody(onChanged: (v) => setState(() => _ok = v)),
+                const SizedBox(height: Sp.x16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  // (322) CupertinoButton بدل FilledButton — نفس الشكل
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: _ok
+                        ? () async {
+                            await Legal.accept();
+                            await widget.onAgreed();
+                          }
+                        : null,
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _ok ? acc : p.mut.withValues(alpha: .35),
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      child: Text(a.tr.isAr ? 'أوافق' : 'I agree',
+                          style: TextStyle(
+                              fontSize: Fs.title,
+                              fontWeight: FontWeight.w700,
+                              color: _ok ? Colors.white : p.text.withValues(alpha: .38))),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton(
-                  onPressed: _ok
-                      ? () async {
-                          await Legal.accept();
-                          await widget.onAgreed();
-                        }
-                      : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: acc,
-                    disabledBackgroundColor: p.mut.withValues(alpha: .35),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                  ),
-                  child: Text(a.tr.isAr ? 'أوافق' : 'I agree',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
+                const SizedBox(height: Sp.x8),
+              ],
+            ),
           ),
         ),
       ),

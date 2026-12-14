@@ -58,7 +58,13 @@ class Profiles {
             'list': [for (final p in s.list) {'id': p.id, 'name': p.name}],
           }),
           flush: true);
-    } catch (_) {}
+    } catch (e) {
+      // (306) قايمة الحسابات جزء من بياناتك: فشل حفظها مايتاكلش في السكوت.
+      if (storeHealth.value.ok) {
+        storeHealth.value = StoreHealth(
+            fault: StoreFault.saveFailed, detail: 'profiles.json: $e');
+      }
+    }
   }
 }
 

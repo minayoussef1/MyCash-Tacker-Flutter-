@@ -29,6 +29,7 @@ import 'sms_screen.dart' show openBankSms;
 import 'stack_menu.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import '../core/theme/tokens.dart';
 
 /// اختيار طريقة الإضافة: صوتي/يدوي + كرر آخر عملية + الأكتر استخدامًا + اختصارات
 void showAddChooser(BuildContext context) {
@@ -105,7 +106,7 @@ void showAddChooser(BuildContext context) {
       PressHighlight(
         onTap: f,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 11),
           child: Row(
             children: [
               Container(
@@ -127,25 +128,25 @@ void showAddChooser(BuildContext context) {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 17, fontWeight: FontWeight.w500, color: p.text)),
+                            fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
                     if (sub.isNotEmpty)
                       Text(sub,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
                   ],
                 ),
               ),
               if (badge.isNotEmpty)
                 Container(
                   margin: const EdgeInsetsDirectional.only(end: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x2),
                   decoration: BoxDecoration(
                       color: const Color(0xFFFF3B30),
-                      borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(Rd.s)),
                   child: Text(badge,
                       style: const TextStyle(
-                          color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                          color: Colors.white, fontSize: Fs.small, fontWeight: FontWeight.w800)),
                 ),
               chev(context, size: 18),
             ],
@@ -155,7 +156,7 @@ void showAddChooser(BuildContext context) {
 
   Widget group(List<Widget> rs) => Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(Rd.l)),
         child: Column(
           children: [
             for (var i = 0; i < rs.length; i++) ...[
@@ -223,9 +224,9 @@ void showAddChooser(BuildContext context) {
         ],
         if (top.isNotEmpty) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
             child: Text(t('chooser_top'),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.mut)),
+                style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: p.mut)),
           ),
           Wrap(
             spacing: 8,
@@ -244,7 +245,7 @@ void showAddChooser(BuildContext context) {
                   return GestureDetector(
                     onTap: () => prefill(latest[k]!, amt: best),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x8),
                       decoration: BoxDecoration(
                         color: card,
                         borderRadius: BorderRadius.circular(18),
@@ -254,10 +255,10 @@ void showAddChooser(BuildContext context) {
                         children: [
                           Text(latest[k]!.note.trim(),
                               style: TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.w600, color: p.text)),
+                                  fontSize: Fs.bodyS, fontWeight: FontWeight.w600, color: p.text)),
                           const SizedBox(width: 6),
                           Text(fmtNum(best),
-                              style: TextStyle(fontSize: 13, color: p.mut)),
+                              style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                         ],
                       ),
                     ),
@@ -893,7 +894,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     final t = a.tr.t;
     final p = a.pal;
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: Sp.x6),
       child: Text(t('voice_filled'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12.5, color: p.mut)),
@@ -906,7 +907,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     final p = a.pal;
     final ask = _turn!.ask!;
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: const EdgeInsets.only(top: Sp.x8, bottom: Sp.x4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t(ask.questionKey),
             textAlign: TextAlign.center,
@@ -923,14 +924,14 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 onTap: () => _answer(ask.slot, c.$1),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x8),
                   decoration: BoxDecoration(
                       color: a.acc[0].withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(Rd.xl)),
                   child: Text(
                       c.$2.startsWith('voice_') ? t(c.$2) : c.$2,
                       style: TextStyle(
-                          fontSize: 14,
+                          fontSize: Fs.bodyS,
                           fontWeight: FontWeight.w700,
                           color: a.acc[0])),
                 ),
@@ -1328,7 +1329,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     ];
     final picked = _revOn.where((e) => e).length;
     return Container(
-      margin: const EdgeInsets.only(top: 10),
+      margin: const EdgeInsets.only(top: Sp.x10),
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF2C2C2E) : Colors.white,
@@ -1368,7 +1369,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               decoration: BoxDecoration(
                 color:
                     picked == 0 ? a.acc[0].withValues(alpha: .35) : a.acc[0],
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('voice_save').replaceFirst('{n}', d2a(picked)),
                   style: const TextStyle(
@@ -1393,7 +1394,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         if (k < _revOn.length) _revOn[k] = !_revOn[k];
       }),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: Sp.x6),
         child: Row(
           children: [
             Container(
@@ -1427,7 +1428,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             const SizedBox(width: 8),
             Text('${fmtNum(it.amt)} $cur',
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: Fs.sub,
                     fontWeight: FontWeight.w700,
                     color: on ? p.text : p.mut)),
           ],
@@ -1447,10 +1448,10 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               behavior: HitTestBehavior.opaque,
               onTap: _cancel,
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                padding: const EdgeInsets.symmetric(vertical: Sp.x6, horizontal: Sp.x2),
                 child: Text(t('cancel'),
                     style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: Fs.title,
                         fontWeight: FontWeight.w800,
                         color: kVoiceCancel)),
               ),
@@ -1460,10 +1461,10 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               behavior: HitTestBehavior.opaque,
               onTap: _onSaveWord,
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                padding: const EdgeInsets.symmetric(vertical: Sp.x6, horizontal: Sp.x2),
                 child: Text(t('save'),
                     style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: Fs.title,
                         fontWeight: FontWeight.w800,
                         color: kVoiceSave)),
               ),
@@ -1519,11 +1520,11 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         Text(_err.isNotEmpty ? _err : t('voice_hint_live'),
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 13, height: 1.3, color: _err.isNotEmpty ? Sem.exp : p.mut)),
+                fontSize: Fs.sub, height: 1.3, color: _err.isNotEmpty ? Sem.exp : p.mut)),
         ],
         if (kVoiceDiag && _err.isNotEmpty && _diag.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 2),
+            padding: const EdgeInsets.only(top: Sp.x2, bottom: Sp.x2),
             child: Text(_diag,
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.ltr,
@@ -1593,7 +1594,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                           decoration: InputDecoration(
                             isDense: true,
                             border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                            contentPadding: const EdgeInsets.symmetric(vertical: Sp.x8),
                             hintText: t('voice_type_hint'),
                             hintStyle: TextStyle(fontSize: 13.5, color: p.mut),
                           ),
@@ -1694,7 +1695,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                   ? _err
                   : (_noEngine ? t('voice_dialog_hint') : t('voice_hint_live')),
               hintStyle: TextStyle(
-                  fontSize: 13,
+                  fontSize: Fs.sub,
                   color: _err.isNotEmpty ? Sem.exp : p.mut),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 7),
@@ -1702,7 +1703,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           ),
         if (kVoiceDiag && _err.isNotEmpty && _diag.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 2),
+            padding: const EdgeInsets.only(top: Sp.x2, bottom: Sp.x2),
             child: Text(_diag,
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.ltr,
@@ -1797,7 +1798,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           Container(
             decoration: BoxDecoration(
               color: card,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               border: Border.all(color: kCardLine, width: .6),
             ),
             child: Column(
@@ -1835,7 +1836,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       if (wname != null) wname,
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(Sp.x12, Sp.x10, Sp.x12, Sp.x10),
       child: Row(
         children: [
           Container(
@@ -1846,7 +1847,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               color: a.acc[0].withValues(alpha: .13),
               borderRadius: BorderRadius.circular(9),
             ),
-            child: Text(catIcon(it.cat), style: const TextStyle(fontSize: 17)),
+            child: Text(catIcon(it.cat), style: const TextStyle(fontSize: Fs.title)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1874,7 +1875,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _editItem(i),
                         child: Padding(
-                          padding: const EdgeInsets.all(3),
+                          padding: const EdgeInsets.all(Sp.x3),
                           child: Icon(CupertinoIcons.pencil,
                               size: 14, color: p.mut),
                         ),
@@ -1896,7 +1897,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               behavior: HitTestBehavior.opaque,
               onTap: () => _editNum(i),
               child: Padding(
-                padding: const EdgeInsets.all(3),
+                padding: const EdgeInsets.all(Sp.x3),
                 child: Icon(CupertinoIcons.slider_horizontal_3, size: 15, color: p.mut),
               ),
             ),
@@ -2072,11 +2073,11 @@ class _NumEditState extends State<_NumEdit> {
             filled: true,
             fillColor: p.inp,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               borderSide: BorderSide(color: p.line),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
               borderSide: BorderSide(color: p.line),
             ),
           ),
@@ -2085,7 +2086,7 @@ class _NumEditState extends State<_NumEdit> {
           const SizedBox(height: 14),
           Text(t('wallet'),
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w700, color: p.mut)),
+                  fontSize: Fs.sub, fontWeight: FontWeight.w700, color: p.mut)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -2096,12 +2097,12 @@ class _NumEditState extends State<_NumEdit> {
                   onTap: () => setState(() => _w = w.id),
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
                     decoration: BoxDecoration(
                       color: _w == w.id
                           ? a.acc[0].withValues(alpha: .16)
                           : p.inp,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Rd.m),
                     ),
                     child: Text('${w.ico} ${walletLabel(w.name)}',
                         style: TextStyle(
@@ -2125,13 +2126,13 @@ class _NumEditState extends State<_NumEdit> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0],
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('ok'),
                 style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
-                    fontSize: 16)),
+                    fontSize: Fs.bodyL)),
           ),
         ),
       ],
@@ -2192,14 +2193,14 @@ class _ItemEditState extends State<_ItemEdit> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0],
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('ok'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: Fs.bodyL)),
           ),
         ),
         const SizedBox(height: 6),
-        Center(child: Text(t('vm_learn_hint'), style: TextStyle(fontSize: 12, color: p.mut))),
+        Center(child: Text(t('vm_learn_hint'), style: TextStyle(fontSize: Fs.small, color: p.mut))),
       ],
     );
   }
@@ -2249,10 +2250,10 @@ class _Bubble extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(m.text,
-                style: TextStyle(fontSize: 15, height: 1.35, color: p.text)),
+                style: TextStyle(fontSize: Fs.body, height: 1.35, color: p.text)),
             if (m.sub.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.only(top: Sp.x3),
                 child: Text(m.sub,
                     style: TextStyle(fontSize: 11.5, color: p.mut)),
               ),
@@ -2262,20 +2263,20 @@ class _Bubble extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(catIcon(it.cat), style: const TextStyle(fontSize: 12)),
+                    Text(catIcon(it.cat), style: const TextStyle(fontSize: Fs.small)),
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
                         it.note.isEmpty ? catLabel(it.cat) : it.note,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: p.mut),
+                        style: TextStyle(fontSize: Fs.small, color: p.mut),
                       ),
                     ),
                     const SizedBox(width: 6),
                     Text('${fmtNum(it.amt)} $cur',
                         style: TextStyle(
-                            fontSize: 12,
+                            fontSize: Fs.small,
                             fontWeight: FontWeight.w700,
                             color: p.mut)),
                   ],

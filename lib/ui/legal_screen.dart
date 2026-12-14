@@ -6,6 +6,7 @@ import '../core/legal/legal_text.dart';
 import '../core/theme/app_scope.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 /// بيفتح نص سياسة الخصوصية أو شروط الاستخدام بلغة التطبيق الحالية.
 void openPrivacy(BuildContext c) =>
@@ -29,14 +30,14 @@ class LegalScreen extends StatelessWidget {
     final List<Widget> doc = [];
     for (final s in sections) {
       doc.add(Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 6),
+        padding: const EdgeInsets.only(top: Sp.x16, bottom: Sp.x6),
         child: Text(s.title(lang),
             style: TextStyle(
                 fontSize: 16.5, fontWeight: FontWeight.w800, color: p.text, height: 1.35)),
       ));
       for (final para in s.paras(lang)) {
         doc.add(Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: Sp.x8),
           child: Text(para, style: TextStyle(fontSize: 14.5, height: 1.8, color: p.text)),
         ));
       }
@@ -46,7 +47,8 @@ class LegalScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
+            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 34),
             children: [
               IosSubHeader(title: title),
               Text('My Cash: Tracker · v$legalVersion',

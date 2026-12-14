@@ -10,6 +10,7 @@ import '../core/util/format.dart';
 import 'dup_peel.dart';
 import 'tx_actions_menu.dart';
 import 'tx_detail.dart';
+import '../core/theme/tokens.dart';
 
 /// صف معاملة بدون blur (خفيف للقوايم). الضغط بيفتح صفحة التفاصيل من مكان
 /// الصف، والضغط المطوّل بيرفع الصف ويفتح المعاينة والأفعال (٢٤٩).
@@ -20,12 +21,19 @@ class TxRow extends StatefulWidget {
 
   /// true = جوّه IosGroup: صف عادي بدون كارت خاص، الفاصل بيجي من الجروب
   final bool inGroup;
+
+  /// (336) الرئيسية بتستخدم مقاسات الموك: سطر 11.5 ووزن المبلغ 700.
+  /// الافتراضي زي ما هو عشان السجل المعتمد ما يتغيّرش.
+  final double? subSize;
+  final FontWeight? amountWeight;
   const TxRow(
       {super.key,
       required this.tx,
       required this.cur,
       this.onLongPress,
-      this.inGroup = false});
+      this.inGroup = false,
+      this.subSize,
+      this.amountWeight});
 
   @override
   State<TxRow> createState() => _TxRowState();
@@ -65,9 +73,9 @@ class _TxRowState extends State<TxRow> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: col.withValues(alpha: .16),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(Rd.m),
           ),
-          child: Text(catIcon(x.cat), style: const TextStyle(fontSize: 20)),
+          child: Text(catIcon(x.cat), style: const TextStyle(fontSize: Fs.titleL)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -79,7 +87,8 @@ class _TxRowState extends State<TxRow> {
               Text(_subLine(a, x),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: p.mut)),
+                  style: TextStyle(
+                      fontSize: widget.subSize ?? Fs.small, color: p.mut)),
             ],
           ),
         ),
@@ -87,24 +96,24 @@ class _TxRowState extends State<TxRow> {
         Text(
           '${sign > 0 ? '+' : '-'}${moneyLabel(x, widget.cur)}',
           style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: widget.amountWeight ?? FontWeight.w800,
               color: sign > 0 ? incText(p) : expText(p)),
         ),
       ],
     );
     final body = widget.inGroup
         ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
             child: row,
           )
         : Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            margin: const EdgeInsets.only(bottom: Sp.x8),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x10),
             decoration: BoxDecoration(
               color: (p.text.computeLuminance() > 0.5
                   ? Colors.white.withValues(alpha: .08)
                   : Colors.white),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(Rd.xl),
               border: Border.all(color: p.line),
             ),
             child: row,
@@ -155,7 +164,7 @@ class _TxRowState extends State<TxRow> {
           child: AnimatedContainer(
             duration: Duration(milliseconds: noAnim ? 0 : 120),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(Rd.xl),
               boxShadow: _down
                   ? [
                       BoxShadow(

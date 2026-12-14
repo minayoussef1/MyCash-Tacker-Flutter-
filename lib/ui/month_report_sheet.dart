@@ -12,6 +12,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
+import '../core/theme/tokens.dart';
 
 /// ملخص الشهر اللي فات. بيظهر لوحده أول ما الشهر الجديد يبدأ (مرة واحدة)،
 /// وكمان من الإعدادات لو حبيت تشوفه في أي وقت.
@@ -84,7 +85,7 @@ class MonthReportSheet extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(label, style: TextStyle(fontSize: 14, color: p.mut)),
+                child: Text(label, style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
               ),
               Text(value,
                   style: TextStyle(
@@ -96,7 +97,7 @@ class MonthReportSheet extends ConsumerWidget {
         );
 
     Widget btn(String label, VoidCallback f, {bool primary = true}) => Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: Sp.x8),
           child: GestureDetector(
             onTap: f,
             child: Container(
@@ -104,13 +105,13 @@ class MonthReportSheet extends ConsumerWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16,
+                      fontSize: Fs.bodyL,
                       color: primary ? Colors.white : p.text)),
             ),
           ),
@@ -133,11 +134,11 @@ class MonthReportSheet extends ConsumerWidget {
         ),
         const SizedBox(height: 2),
         Center(
-          child: Text(label, style: TextStyle(fontSize: 13, color: p.mut)),
+          child: Text(label, style: TextStyle(fontSize: Fs.sub, color: p.mut)),
         ),
         const SizedBox(height: 10),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x4),
           decoration: BoxDecoration(
             color: p.inp,
             borderRadius: BorderRadius.circular(18),
@@ -147,9 +148,9 @@ class MonthReportSheet extends ConsumerWidget {
             children: [
               if (L.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(vertical: Sp.x14),
                   child: Text(t('mr_empty'),
-                      style: TextStyle(color: p.mut, fontSize: 14)),
+                      style: TextStyle(color: p.mut, fontSize: Fs.bodyS)),
                 )
               else ...[
                 row(t('mr_income'), '${fmtNum(s.income)} $cur'.trim(), color: incText(p)),
@@ -169,19 +170,36 @@ class MonthReportSheet extends ConsumerWidget {
         ),
         if (L.isNotEmpty && ch != null && ch != 0)
           Padding(
-            padding: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.only(top: Sp.x10),
             child: Text(
               d2a('${ch > 0 ? '↑ +$ch%' : '↓ ${ch.abs()}%'} ') +
                   '${t(ch > 0 ? 'mr_more' : 'mr_less')}',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: Fs.sub,
                   fontWeight: FontWeight.w700,
                   color: ch > 0 ? Sem.exp : Sem.inc),
             ),
           ),
         if (L.isNotEmpty) btn('📤 ${t('mr_export')}', exportMonth),
-        btn(t('close'), () => Navigator.pop(context), primary: false),
+        // (310) P2-17: «إغلاق» زرار نصي رفيع تحت زرار التصدير، مش زرارين عريضين
+        Padding(
+          padding: const EdgeInsets.only(top: Sp.x4),
+          child: GestureDetector(
+            onTap: () => Navigator.pop(context),
+            behavior: HitTestBehavior.opaque,
+            child: SizedBox(
+              height: 40,
+              child: Center(
+                child: Text(t('close'),
+                    style: TextStyle(
+                        fontSize: Fs.body,
+                        fontWeight: FontWeight.w600,
+                        color: p.mut)),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
