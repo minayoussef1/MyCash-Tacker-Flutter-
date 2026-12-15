@@ -713,7 +713,10 @@ jobs:
           fi
           echo "=== END SOURCE CHECK ==="
 
+      # (341) الـ bundle ده بتاع جوجل بلاي بس، وانت مش بترفعه دلوقتي.
+      # لو فشل، مش المفروض يوقّف الـ build كله ويمنع الـ APK من إنه ينزل.
       - name: Build release app bundle (Google Play, skipped without the upload key)
+        continue-on-error: true
         run: |
           if [ "${{ steps.ks.outputs.signing }}" = "missing" ]; then
             echo "::notice::no upload key yet - Play bundle skipped (UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD / UPLOAD_KEY_ALIAS are not set). The APK from the previous step is your build."
