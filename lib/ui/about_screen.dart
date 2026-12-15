@@ -8,7 +8,6 @@ import '../core/util/changelog.dart';
 import 'env_diag_card.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
-import 'kit.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
 import 'legal_screen.dart';

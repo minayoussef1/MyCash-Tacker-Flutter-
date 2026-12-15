@@ -70,6 +70,24 @@ class Tts {
     return _spokeLast;
   }
 
+  /// (355) بيتكلم ويرجع بعد ما الكلام يخلص فعلًا (onDone من الجسر).
+  /// اللي بعده — فتح المايك — بيعتمد عليها بدل تقدير مدة الكلام.
+  static Future<bool> speakAndWait(String text, {String lang = 'ar'}) async {
+    if (text.trim().isEmpty) return false;
+    try {
+      final ok = await _ch
+          .invokeMethod<bool>('speakWait', {'text': text, 'lang': lang})
+          .timeout(const Duration(seconds: 25), onTimeout: () => false);
+      _spokeLast = ok == true;
+    } on MissingPluginException {
+      _status = TtsStatus.missingBridge;
+      _spokeLast = false;
+    } catch (_) {
+      _spokeLast = false;
+    }
+    return _spokeLast;
+  }
+
   static Future<void> stop() async {
     try {
       await _ch.invokeMethod<void>('stop');

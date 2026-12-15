@@ -44,7 +44,7 @@ final ValueNotifier<int> sheetDepth = ValueNotifier<int>(0);
 /// كل الشيتات في التطبيق بتعدي من هنا، فأي شاشة بتاخد الشكل ده تلقائيًا.
 ///
 /// (186) راوت مخصوص بدل showModalBottomSheet عشان الدخول يبقى حركة واحدة
-/// متزامنة زي iOS: الشيت بيطلع من تحت بمنحنى فيه تخطّي بسيط (easeOutBack)،
+/// متزامنة زي iOS: الشيت بيطلع من تحت بمقدار ارتفاعه هو بمنحنى easeOut (354)،
 /// والبلور بيتدرّج مع نفس الأنيميشن، والتعتيم في حاجز الراوت نفسه (دايمًا
 /// تحت الشيت، مش فوقه زي ما كان بيحصل)، والشاشة وراه بتصغّر معاه لأن
 /// sheetDepth بينقص أول ما الرجوع يبدأ مش بعد ما يخلص. القفل عكس الفتح
@@ -98,7 +98,7 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     barrierColor: Colors.black.withValues(alpha: .42),
     transitionDuration: dur,
     reverseTransitionDuration: dur,
-    pageBuilder: (ctx, _, __) => PopScope(
+    pageBuilder: (ctx, anim, __) => PopScope(
       // canClose == null: الشيت زي ما كان، بيقفل بأي لمسة.
       canPop: canClose == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -122,13 +122,21 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
                 // (322) bare: نفس الراوت بلا _HalfSheet — للشيتات اللي عندها
                 // كونتينر وارتفاع بتاعها (شيت الإضافة وشيت الـPIN)، فبتغيّر
                 // الراوت بس ومفيش أي حاجة في شكلها بتتغيّر.
-                child: bare
-                    ? child
-                    : _HalfSheet(
-                        compact: compact,
-                        startFull: startFull,
-                        grouped: grouped,
-                        child: child),
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                          begin: const Offset(0, 1), end: Offset.zero)
+                      .animate(CurvedAnimation(
+                          parent: anim,
+                          curve: Curves.easeOut,
+                          reverseCurve: Curves.easeInCubic)),
+                  child: bare
+                      ? child
+                      : _HalfSheet(
+                          compact: compact,
+                          startFull: startFull,
+                          grouped: grouped,
+                          child: child),
+                ),
               ),
             ),
           ),
@@ -138,7 +146,7 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     transitionsBuilder: (ctx, anim, sec, page) {
       final t = CurvedAnimation(
         parent: anim,
-        curve: Curves.easeOutBack, // تخطّي بسيط فوق موضع الشيت ويرجع — زنبرك iOS
+        curve: Curves.easeOut, // (354) بدون تخطّي: الشيت بيطلع ويكفّ زي iOS
         reverseCurve: Curves.easeInCubic,
       ).value;
       // (336) الموك: 2px بلور على الصفحة ورا الشيت، ثابت طول ما هو مفتوح.
@@ -158,10 +166,7 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
                     : const SizedBox(),
               ),
             ),
-          FractionalTranslation(
-            translation: Offset(0, 1 - t),
-            child: page,
-          ),
+          page,
         ],
       );
     },

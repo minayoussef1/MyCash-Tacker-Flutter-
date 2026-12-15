@@ -49,7 +49,6 @@ void main() {
   setUpAll(() {
     digitStyle = 'western';
     noAnim = false;
-    glassDock = false;
     glassShaderOk = false;
   });
 
@@ -125,6 +124,11 @@ void main() {
     addTearDown(c.dispose);
     expect(ScreenSecure.of(c.read(appProvider).rest), isFalse);
 
+    // (350) الضبط بقى ١٣ صف بدل ٢٥، فالصف بيبان من غير سكرول — بنكبّر
+    // سطح الاختبار عشان الصف يبقى جوه الشاشة كامل والسويتش يتداس صح.
+    t.view.physicalSize = const Size(420, 1200);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
     await t.pumpWidget(UncontrolledProviderScope(
       container: c,
       child: MaterialApp(
@@ -145,8 +149,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
 
     final row = find.text('منع لقطات الشاشة');
-    await t.scrollUntilVisible(row, 120,
-        scrollable: find.byType(Scrollable).first);
     await t.tap(find.descendant(
         of: find.ancestor(of: row, matching: find.byType(Row)).first,
         matching: find.byType(IosSwitch)));

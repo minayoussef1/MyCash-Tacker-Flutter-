@@ -14,7 +14,6 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
-import 'kit.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
 import 'stack_menu.dart';

@@ -1908,8 +1908,7 @@ class _LinePainter extends CustomPainter {
 /// كارت iOS: أبيض مستدير بدون زجاج (بيتابع الوضع الفاتح/الداكن)
 class _Card extends StatelessWidget {
   final Widget child;
-  final EdgeInsets? padding;
-  const _Card({required this.child, this.padding});
+  const _Card({required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -1917,7 +1916,7 @@ class _Card extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: Sp.x14),
-      padding: padding ?? const EdgeInsets.all(Sp.x14),
+      padding: const EdgeInsets.all(Sp.x14),
       decoration: BoxDecoration(
         color: dark ? Colors.white.withValues(alpha: .08) : Colors.white,
         borderRadius: BorderRadius.circular(Rd.l),

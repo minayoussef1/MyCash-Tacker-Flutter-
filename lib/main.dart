@@ -18,6 +18,7 @@ import 'core/storage/backup.dart';
 import 'core/storage/drive_auto.dart';
 import 'core/storage/profiles.dart';
 import 'core/storage/store.dart';
+import 'core/voice/tts.dart';
 import 'core/models/cats.dart';
 import 'core/models/models.dart';
 import 'core/security/app_lock.dart';
@@ -135,10 +136,23 @@ class _BootState extends State<_Boot> {
       final data = await Store.load();
       await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
       // (213) شادر الزجاج: بنترجمه قبل أول فريم عشان الدوك يطلع زجاج من أول لحظة.
+      // (341) قبل كده كنا بنحمّل ensureLoaded (العدسة + الـblender) ونبلع أي
+      // استثناء. لو شادر الـblender فشل على جهاز، علم glassShaderOk كان
+      // بيفضل false والعدسة بتتقفل في صمت — وده اللي حصل على جهاز مينا.
+      // دلوقتي بنحمّل شادر العدسة لوحده (هو اللي بيرسم) ونسجّل السبب.
       try {
         await LiquidGlassShaders.ensureLoaded();
-        glassShaderOk = true;
-      } catch (_) {}
+      } catch (e, st) {
+        // (341) الاستثناء مش معناه إن العدسة مش شغالة: ensureLoaded بيحمّل
+        // شادر الـblender كمان، والعدسة ليها شادرها. بنسجّل السبب وبنقرأ
+        // الحالة الحقيقية من الباكدج بدل ما نفترض.
+        glassFailReason = '$e'.split('\n').first;
+        unawaited(CrashLog.add(e, st, kind: 'glass'));
+      }
+      glassShaderOk = LiquidGlassShaders.isLoaded;
+      if (!glassShaderOk && glassFailReason.isEmpty) {
+        glassFailReason = 'lens shader not loaded';
+      }
       return _BootData(meta, data);
     } catch (e, st) {
       // (284) أي استثناء غير متوقع بيتسجل في «الأخطاء الأخيرة» قبل ما الشاشة
@@ -273,6 +287,15 @@ class _AppState extends State<_App> {
         appProvider.overrideWith((ref) {
           final n = AppNotifier(widget.data);
           n.runRecurring(); // تسجيل العمليات المتكررة المستحقة
+          // (355) الرد الصوتي بيتشغّل لوحده أول مرة لو المستخدم ما اختارش
+          // قبل كده والمحرك فيه صوت عربي. مش متاح = يفضل مقفول بالسبب زي ما هو.
+          if (!widget.data.rest.containsKey('ttsOn')) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              unawaited(Tts.check().then((st) {
+                if (st == TtsStatus.ok) n.setRest('ttsOn', true);
+              }));
+            });
+          }
           return n;
         }),
       ],
@@ -325,8 +348,6 @@ class MyCashApp extends ConsumerWidget {
     // يقفله من الإعدادات بيقفل. الأداء المنخفض بيتحسب في dock.dart لوحده.
     liquidGlass =
         ref.watch(appProvider.select((d) => d.rest['liquidGlass'])) != false;
-    glassDock =
-        ref.watch(appProvider.select((d) => d.rest['glassDock'])) == true;
     noBlur = ref.watch(appProvider.select((d) => d.rest['noBlur'])) == true;
     // (337) منع لقطات الشاشة: مفتاح واحد في الإعدادات، مقفول افتراضيًا،
     // والجانب الأندرويدي بياخد القيمة على قناة mycash/priv.
@@ -345,7 +366,6 @@ class MyCashApp extends ConsumerWidget {
         .toDouble();
     blurScale = noBlur ? 0.0 : blurSaved;
     final fontScale = sc('fontScale').clamp(0.85, 1.40).toDouble();
-    final uiZoom = sc('uiZoom').clamp(0.85, 1.15).toDouble();
     final mode = switch (s.theme) {
       'auto' => ThemeMode.system,
       'dark' || 'glass' => ThemeMode.dark,
@@ -435,62 +455,7 @@ class MyCashApp extends ConsumerWidget {
             ),
           ],
         )));
-        if (uiZoom == 1.0) {
-          return MediaQuery(data: mq.copyWith(textScaler: textScaler), child: appTree);
-        }
-        // تكبير الواجهة الحقيقي: الشجرة بتتبنى على مقاس منطقي أصغر (الشاشة ÷ الزوم)،
-        // وبعدين Transform.scale بيكبّرها بصريًا لحد ما تملى الشاشة بالظبط.
-        // الارتكاز topLeft (فيزيائي مش اتجاهي): الـ RenderTransform بينقل الطفل لـ (0,0)
-        // ونقطة الارتكاز بتتحسب على صندوق العرض الكامل، فأي ارتكاز تاني (ومنه
-        // AlignmentDirectional.topStart اللي بينحل ليمين في RTL) كان هيزيح المحتوى
-        // ويسيب فراغ. الضغطات صح لأن hitTest بيعكس المصفوفة.
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final w = constraints.maxWidth / uiZoom;
-            final h = constraints.maxHeight / uiZoom;
-            // ليه OverflowBox مش SizedBox: الـ LayoutBuilder بيدي قيود TIGHT (مقاس
-            // الشاشة بالظبط)، والـ SizedBox بيتجبّر عليها فالطفل كان بيترتّب على
-            // مقاس الشاشة الكامل والـ Transform كان بيصغّر/يكبّر البيكسلز بس
-            // (وده اللي باين في السكرينشوتس: شرايط سودا عند 86% وقصّ عند 110%).
-            // RenderConstrainedOverflowBox بيبني للطفل قيوده الخاصة من min/max
-            // اللي تحت — مش بيمرر قيود الأب — فالطفل فعلًا بيترتّب على w×h،
-            // والـ OverflowBox نفسه بيفضل على مقاس الشاشة، وTransform.scale حوالين
-            // الركن الشمال-فوق (فيزيائي) بيحوّل المنطقة w×h لـ (w×زوم)×(h×زوم) =
-            // الشاشة بالظبط.
-            // (189) الضغطات: RenderBox.hitTest بيرفض أي نقطة بره مقاس العنصر نفسه
-            // قبل ما يوصّلها للطفل. الترتيب القديم (Transform بره) كان بيحوّل نقطة
-            // الضغط لـ نقطة/زوم — أكبر من مقاس الـ OverflowBox نفسه عند زوم < 1 —
-            // فالفحص كان بيرفضها وشرايط يمين وتحت الشاشة بتموت (زرار الرجوع
-            // والدوك وأزرار السحب). RenderTransform بالذات ماعندوش الفحص ده
-            // (بيعكس المصفوفة على طول)، فالترتيب الصح: OverflowBox بره (بيستقبل
-            // النقطة الخام — دايمًا جوه مقاسه) وTransform جوه (بيعكسها لمدى w×h
-            // اللي الطفل مترتب عليه). بكده الضغط صح في الاتجاهين: أقل وأكتر من 100%.
-            return ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topLeft,
-                minWidth: w,
-                maxWidth: w,
-                minHeight: h,
-                maxHeight: h,
-                child: Transform.scale(
-                  scale: uiZoom,
-                  alignment: Alignment.topLeft,
-                  child: MediaQuery(
-                    data: mq.copyWith(
-                      size: Size(w, h),
-                      devicePixelRatio: mq.devicePixelRatio * uiZoom,
-                      textScaler: textScaler,
-                      viewInsets: mq.viewInsets / uiZoom,
-                      padding: mq.padding / uiZoom,
-                      viewPadding: mq.viewPadding / uiZoom,
-                    ),
-                    child: appTree,
-                  ),
-                ),
-              ),
-            );
-          },
-        );
+        return MediaQuery(data: mq.copyWith(textScaler: textScaler), child: appTree);
       },
       home: LockGate(child: const OnboardingGate(child: Shell())),
     );

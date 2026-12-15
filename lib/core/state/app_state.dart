@@ -4,6 +4,8 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../theme/display_prefs.dart';
+
 import '../i18n/strings.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/commit_logic.dart';
@@ -101,6 +103,14 @@ class AppNotifier extends StateNotifier<AppData> {
   /// لون مخصص (لونين): بيتحفظ ويتفعّل
   void setAccCustom(List<String> hex2) => _set(state.copyWith(
       settings: state.settings.copyWith(accent: 'custom', accC: hex2)));
+
+  // (351) التمويه: كاتب واحد بس — بيضبط المفتاح والقوة مع بعض.
+  void setBlur(String v) {
+    setRest('noBlur', v == 'off');
+    if (v != 'off') {
+      setRest('blurScale', (v == 'soft' ? kBlurSoft : kBlurStrong).toStringAsFixed(2));
+    }
+  }
 
   void setLang(String v) =>
       _set(state.copyWith(settings: state.settings.copyWith(lang: v)));

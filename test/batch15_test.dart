@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +9,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/fonts.dart';
 import 'package:mycash/core/theme/palette.dart';
-import 'package:mycash/core/theme/tokens.dart';
-import 'package:mycash/ui/customise_screen.dart';
+import 'package:mycash/ui/appearance_screens.dart';
 import 'package:mycash/ui/ios_list.dart';
 
 /// (321) «الحواف»: نصف قطر حافة الكارت بقى إعداد حقيقي.
@@ -57,8 +55,9 @@ void main() {
   group('321 الحواف', () {
     test('من غير قيمة: الحافة القياسية بتاعة التطبيق', () {
       expect(Pal.light.corner, isNull);
-      expect(cardRadiusOf(Pal.light), Rd.l);
-      expect(cardRadiusOf(Pal.dark), Rd.l);
+      // (352) iOS: ١٠pt للخلايا المجمّعة
+      expect(cardRadiusOf(Pal.light), 10);
+      expect(cardRadiusOf(Pal.dark), 10);
     });
 
     test('القيمة بتوصل للحافة', () {
@@ -85,7 +84,7 @@ void main() {
       final s = File('lib/ui/ios_list.dart').readAsStringSync();
       // الاتنين (IosGroup وIosCard) بيمروا على نفس الدالة
       expect('BorderRadius.circular(cardRadiusOf(p))'.allMatches(s).length, 2);
-      expect(s, contains('double cardRadiusOf(Pal p) => p.corner ?? Rd.l;'));
+      expect(s, contains('double cardRadiusOf(Pal p) => p.corner ?? 10;'));
     });
 
     test('main.dart بيقرا cardCorner ويطبّقه', () {
@@ -94,18 +93,16 @@ void main() {
       expect(s, contains('pal.withCorner(cornerRaw.clamp(0, 28).toDouble())'));
     });
 
-    test('صف «الحواف» جوه نفس كارت لون الكارت وقبل قسم الخط', () {
-      final s = File('lib/ui/customise_screen.dart').readAsStringSync();
-      expect(s, contains("label: t('cust_corners')"));
+    test('صف «الحواف» جوه نفس كارت لون الكارت', () {
+      final s = File('lib/ui/appearance_screens.dart').readAsStringSync();
+      expect(s, contains("t('cust_corners')"));
       expect(s, contains("n.setRest('cardCorner', v.round().toString())"));
       final card = s.indexOf("label: t('cust_card_color')");
-      final corners = s.indexOf("label: t('cust_corners')");
-      final font = s.indexOf('cust_sec_font');
+      final corners = s.indexOf("t('cust_corners')");
       expect(card, lessThan(corners));
-      expect(corners, lessThan(font));
       // سلايدر مش زرار بيفتح شاشة، وبيقبل صفر
-      expect(s, contains('valueText: d2a('));
-      expect(s, contains('min: 0,\n                  max: 28,'));
+      expect(s, contains('min: 0,'));
+      expect(s, contains('max: 28,'));
     });
 
     test('المفتاح موجود في السبع لغات', () {
@@ -118,17 +115,16 @@ void main() {
   });
 
   group('321 الشاشة', () {
-    testWidgets('الهب بيعرض «الحواف» وقيمتها بالبكسل', (t) async {
+    testWidgets('«ألوان متقدمة» بتعرض «الحواف» وقيمتها بالبكسل', (t) async {
       t.view.physicalSize = const Size(420, 1600);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
-      await t.pumpWidget(_app(_data(), const CustomiseScreen()));
+      await t.pumpWidget(_app(_data(), const AdvancedColorsScreen()));
       await t.pump(const Duration(milliseconds: 50));
       expect(find.text('الحواف'), findsOneWidget);
       // الافتراضي 14 معروض كرقم مش كنسبة
       expect(find.text('14'), findsOneWidget);
-      expect(find.byType(Slider), findsNothing); // مفيش Material slider
-      expect(find.byType(CupertinoSlider), findsWidgets);
+      expect(find.byType(Slider), findsWidgets);
     });
 
     testWidgets('قيمة محفوظة بتظهر في الصف', (t) async {
@@ -136,7 +132,7 @@ void main() {
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
       await t.pumpWidget(
-          _app(_data(rest: {'cardCorner': '22'}), const CustomiseScreen()));
+          _app(_data(rest: {'cardCorner': '22'}), const AdvancedColorsScreen()));
       await t.pump(const Duration(milliseconds: 50));
       expect(find.text('22'), findsOneWidget);
     });

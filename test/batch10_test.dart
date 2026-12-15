@@ -1,18 +1,19 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/fonts.dart';
 import 'package:mycash/core/theme/palette.dart';
-import 'package:mycash/ui/customise_screen.dart';
+import 'package:mycash/ui/appearance_screens.dart';
 
-/// (313) «التخصيص»: hub لكل حاجة بتغيّر شكل التطبيق — من غير أي سلوك جديد.
+/// (351) «التخصيص» اتشال نهائيًا. كل حاجة كانت فيه بقت في شاشة المظهر أو في
+/// «ألوان متقدمة»، والشاشات الميتة اللي كانت بتكرر نفس الإعدادات اتشالت معاه.
+/// الاختبارات دي بتحرس إن مفيش رجوع ولا وظيفة ضاعت.
 AppData _data({Map<String, dynamic> rest = const {}}) => AppData(
       settings: const Settings(cur: 'ج.م', lang: 'ar', done: true),
       tx: const [],
@@ -45,8 +46,6 @@ Widget _app(AppData d, Widget home) => ProviderScope(
       ),
     );
 
-/// (318) الشاشة قايمة طويلة: بنكبّر سطح الاختبار عشان كل الصفوف تتبني
-/// (ListView بيبني الظاهر بس)، وإلا آخر مجموعة متبقاش موجودة في الشجرة.
 void _big(WidgetTester t) {
   t.view.physicalSize = const Size(420, 1700);
   t.view.devicePixelRatio = 1.0;
@@ -60,109 +59,96 @@ void main() {
     await loadAppFonts();
   });
 
-  group('313 نصوص الشاشة الجديدة', () {
-    test('كل مفتاح موجود بالعربي وبالإنجليزي', () {
-      final s = File('lib/core/i18n/strings.dart').readAsStringSync();
-      for (final k in ['cust_title', 'cust_sub', 'cust_sec_general', 'cust_sec_font']) {
-        expect("'$k':".allMatches(s).length, 7, reason: '$k لازم يكون في اللغات السبعة');
+  group('351 التخصيص خرج من الشجرة', () {
+    test('ملف customise_screen.dart مش موجود', () {
+      expect(File('lib/ui/customise_screen.dart').existsSync(), isFalse);
+    });
+
+    test('مفيش ملف في lib بيستورده أو بينادي CustomiseScreen', () {
+      for (final f in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
+        final s = f.readAsStringSync();
+        expect(s.contains('customise_screen.dart'), isFalse, reason: f.path);
+        expect(s.contains('CustomiseScreen'), isFalse, reason: f.path);
       }
     });
 
-    test('صف «التخصيص» في المظهر فوق قسم شكل الشاشة الرئيسية', () {
+    test('الشاشات الميتة التانية اتشالت كمان', () {
+      final app = File('lib/ui/appearance_screens.dart').readAsStringSync();
+      final look = File('lib/ui/look_widgets.dart').readAsStringSync();
+      expect(app.contains('class ModePickerScreen'), isFalse);
+      expect(app.contains('class _BlurScreen'), isFalse);
+      expect(look.contains('class StackPicker'), isFalse);
+    });
+  });
+
+  group('351 الوظايف اللي كانت في التخصيص ليها بيت واحد', () {
+    test('المظهر فيه لون الكارت والحواف والتمويه والأرقام والودجات والخط', () {
       final s = File('lib/ui/appearance_screens.dart').readAsStringSync();
-      final row = s.indexOf("label: t('cust_title')");
-      final homeSection = s.indexOf("_section(a, t('ap_home_style'))");
-      expect(row, greaterThan(-1));
-      expect(homeSection, greaterThan(-1));
-      expect(row, lessThan(homeSection), reason: 'الصف لازم يكون قبل أول قسم');
-      expect(s, contains('const CustomiseScreen()'));
+      expect(s, contains('const AdvancedColorsScreen()')); // لون الكارت + الحواف
+      expect(s, contains("label: t('cust_card_color')"));
+      expect(s, contains("n.setRest('cardCorner', v.round().toString())"));
+      expect(s, contains("label: t('digits_title')"));
+      expect(s, contains('const WidgetsScreen()'));
+      expect(s, contains('const FontScreen()'));
+      expect(s, contains("label: t('look_font_scale')"));
+    });
+
+    test('التمويه ليه كاتب واحد بس في التطبيق كله', () {
+      for (final f in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
+        final s = f.readAsStringSync();
+        if (f.path.endsWith('app_state.dart')) continue; // setBlur نفسه
+        expect(s.contains("setRest('noBlur'"), isFalse, reason: f.path);
+        expect(s.contains("setRest('blurScale'"), isFalse, reason: f.path);
+      }
+      expect(File('lib/core/state/app_state.dart').readAsStringSync(),
+          contains('void setBlur(String v)'));
+    });
+
+    test('تكبير الواجهة اتشال: كونترول واحد للمقاس', () {
+      for (final f in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
+        expect(f.readAsStringSync().contains('uiZoom'), isFalse, reason: f.path);
+      }
+    });
+
+    test('مفاتيح الرئيسية بقت في المظهر، ومفيش شاشة رئيسية تانية', () {
+      final app = File('lib/ui/appearance_screens.dart').readAsStringSync();
+      for (final k in ['showVerdict', 'showForecast', 'showDebts', 'monthRep']) {
+        expect(app, contains("setRest('$k'"), reason: k);
+      }
+      final set = File('lib/ui/settings_screen.dart').readAsStringSync();
+      expect(set.contains('_HomePrefsScreen'), isFalse);
     });
   });
 
-  group('313 صفر سلوك جديد', () {
-    test('الصفين المؤجلين مش في الدفعة', () {
-      // بنشيل الكومنتات الأول: الشاشة بتشرح في تعليق إن الصفين دول مؤجلين.
-      final s = File('lib/ui/customise_screen.dart')
-          .readAsStringSync()
-          .replaceAll(RegExp(r'\s*//[^\n]*'), '');
-      expect(s, isNot(contains('لون الكارت')));
-      expect(s, isNot(contains('الحواف')));
-    });
-
-    test('كل صف بيستخدم نفس الإعداد ونفس دالة الحفظ بتاعة الشاشة الأصلية', () {
-      final s = File('lib/ui/customise_screen.dart').readAsStringSync();
-      // شاشات موجودة بنفسها
-      for (final w in [
-        'ModePickerScreen()',
-        'ColorsScreen()',
-        'FontScreen()',
-        'WidgetsScreen()',
-      ]) {
-        expect(s, contains(w), reason: '$w لازم تتفتح من الـhub');
-      }
-      // نفس مفاتيح rest ونفس الصيغة
-      expect(s, contains("setRest('noBlur', !v)"));
-      expect(s, contains("setRest('blurScale', v.toStringAsFixed(2))"));
-      expect(s, contains("setScale('fontScale', v)"));
-      expect(s, contains("setScale('uiZoom', v)"));
-      expect(s, contains("toStringAsFixed(2)"));
-    });
-
-    test('مفيش باكدج جديد: الشاشة بتستورد flutter والكود المحلي بس', () {
-      final s = File('lib/ui/customise_screen.dart').readAsStringSync();
-      for (final line in s.split('\n').where((l) => l.startsWith('import '))) {
-        final ok = line.contains("'package:flutter/") ||
-            line.contains("'package:flutter_riverpod/") ||
-            line.startsWith("import '../") ||
-            line.startsWith("import '");
-        expect(ok, isTrue, reason: line);
-        expect(line.contains("'package:"), line.contains('flutter'), reason: line);
-      }
-    });
-  });
-
-  group('313 الشاشة بتشتغل', () {
-    testWidgets('أربع مجموعات وتسع صفوف', (t) async {
+  group('351 الشاشات بتشتغل', () {
+    testWidgets('المظهر بيعرض التمويه والأرقام ومفاتيح الرئيسية', (t) async {
       _big(t);
-      await t.pumpWidget(_app(_data(), const CustomiseScreen()));
+      await t.pumpWidget(_app(_data(), const AppearanceScreen()));
       await t.pump(const Duration(milliseconds: 50));
-      for (final label in [
-        'الشكل العام',
-        'الخط والحجم',
-        'التمويه',
-        'الرئيسية',
-        'المظهر',
-        'تخصيص الألوان',
-        'الخط',
-        'حجم الخط',
-        'حجم الواجهة',
-        'قوة التمويه',
-        'ودجات الرئيسية',
-      ]) {
+      for (final label in ['التمويه', 'شكل الأرقام', 'ودجات الرئيسية']) {
         expect(find.text(label), findsWidgets, reason: label);
       }
-      // أربع سلايدرز: حجم الخط، حجم الواجهة، قوة التمويه، والحواف (321)
-      expect(find.byType(CupertinoSlider), findsNWidgets(4));
+      // سوّي مؤقتات ظهور الصفوف عشان مفيش pending timers
+      await t.pump(const Duration(milliseconds: 600));
     });
 
-    // (318) الضغط والسحب مش بيوصلوا للودجت جوه الشاشة في الهارنس (فيه
-    // AbsorbPointer في كروم الصفحة بيبلوكهم)، فالتفاعل نفسه بيتأكد على الجهاز.
-    // اللي بنقدر نثبته هنا: كل صف مربوط بنفس النداء اللي الشاشة الأصلية بتستخدمه.
-    test('كل صف مربوط بنفس نداء الشاشة الأصلية', () {
-      final s = File('lib/ui/customise_screen.dart').readAsStringSync();
-      expect(s, contains("IosSwitch("));
-      expect(s, contains("onChanged: (v) => n.setRest('noBlur', !v)"));
-      expect(s, contains("onChanged: (v) => n.setRest('blurScale', v.toStringAsFixed(2))"));
-      expect(s, contains("onChanged: (v) => setScale('fontScale', v)"));
-      expect(s, contains("onChanged: (v) => setScale('uiZoom', v)"));
-      expect(s, contains("_push(context, const ModePickerScreen())"));
-      expect(s, contains("_push(context, const ColorsScreen())"));
-      expect(s, contains("_push(context, const FontScreen())"));
-      expect(s, contains("_push(context, const WidgetsScreen())"));
-      // المفتاح الوحيد في الشاشة هو مفتاح التمويه، والسلايدرز Cupertino
-      expect('IosSwitch('.allMatches(s).length, 1);
-      expect('CupertinoSlider('.allMatches(s).length, 1); // جوه _SliderRow
-      expect('_SliderRow('.allMatches(s).length, 5); // 4 استخدامات + التعريف
+    testWidgets('ألوان متقدمة فيها لون الكارت والحواف', (t) async {
+      _big(t);
+      await t.pumpWidget(_app(_data(), const AdvancedColorsScreen()));
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.text('لون الكارت'), findsOneWidget);
+      expect(find.text('الحواف'), findsOneWidget);
+      expect(find.text('14'), findsOneWidget); // الافتراضي بالبكسل
+      await t.pump(const Duration(milliseconds: 600));
     });
   });
 }

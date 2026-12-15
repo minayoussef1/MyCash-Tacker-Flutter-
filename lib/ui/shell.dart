@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,14 +31,42 @@ class Shell extends ConsumerStatefulWidget {
   ConsumerState<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends ConsumerState<Shell> {
+class _ShellState extends ConsumerState<Shell>
+    with SingleTickerProviderStateMixin {
   int _i = 0;
+
+  /// (345) تبديل التاب مش قطع لحظي بين فريمين: المحتوى الجديد بيدخل على
+  /// 380ms (نفس رقم الموك للـ opacity/filter). التابات نفسها بتفضل عايشة
+  /// في الـIndexedStack، فمفيش إعادة بناء ولا ضياع سكرول.
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+    value: 1,
+  );
 
   /// (285) مفتاح لكل تاب: الضغط على التاب المفتوح بيلفّه لفوق، ولازم يلاقي
   /// الليست بتاعة التاب النشط مش أول ليست في الشجرة.
   late final List<GlobalKey> _tabKeys = [
     for (var i = 0; i < 5; i++) GlobalKey(),
   ];
+
+  /// (343) التابات بتتبني أول مرة تتفتح بس، وبعد كده بتفضل في الشجرة.
+  /// قبل كده كل الخمسة كانوا بيتبنوا مع أول فريم، والرئيسية لوحدها بتاخد
+  /// ~620ms، فالتطبيق كان بيدفع تمن تاب السجل والإعدادات قبل ما حد يفتحهم.
+  final Set<int> _built = {0};
+
+  /// (343) بعد أول فريم بنبني باقي التابات واحدة واحدة في الخلفية، بدل ما
+  /// تتبنى كلها قبل ما حد يشوف حاجة، وبدل ما أول ضغطة على تاب تدفع تمن
+  /// بنائه. الفريم الأول بيفضل الرئيسية بس، والتبديل بعد كده فوري.
+  Future<void> _prewarm() async {
+    for (var i = 1; i < 5; i++) {
+      if (!mounted) return;
+      if (_built.contains(i)) continue;
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      if (!mounted) return;
+      setState(() => _built.add(i));
+    }
+  }
 
   /// (285) التابات بيتبنوا مرة واحدة وبيفضلوا في الشجرة. قبل كده كان
   /// switch بيبني التاب النشط بس، فأي تبديل كان بيهد الشاشة ويبنيها من جديد:
@@ -92,6 +122,8 @@ class _ShellState extends ConsumerState<Shell> {
       _onWidget();
       _maybeTour();
       if (mounted) maybeMonthReport(context, ref);
+      // (343) تسخين التابات بعد ما أول شاشة تظهر
+      if (!noAnim) unawaited(_prewarm());
     });
   }
 
@@ -109,6 +141,7 @@ class _ShellState extends ConsumerState<Shell> {
   void dispose() {
     remRoute.removeListener(_onRoute);
     widgetIntent.removeListener(_onWidget);
+    _tabFade.dispose();
     super.dispose();
   }
 
@@ -178,13 +211,24 @@ class _ShellState extends ConsumerState<Shell> {
           extendBody: true,
           body: SafeArea(
             bottom: false,
-            child: IndexedStack(
+            child: FadeTransition(
+              opacity: _tabFade.drive(
+                  CurveTween(curve: Curves.easeOut).chain(
+                      Tween(begin: .15, end: 1.0))),
+              child: IndexedStack(
               index: _i,
               children: [
                 for (var i = 0; i < _tabs.length; i++)
-                  KeyedSubtree(key: _tabKeys[i], child: _tabs[i]),
+                  KeyedSubtree(
+                    key: _tabKeys[i],
+                    // (343) اللي لسه ما اتفتحش مكانه فاضي، مش شاشة مبنية.
+                    child: _built.contains(i)
+                        ? _tabs[i]
+                        : const SizedBox.shrink(),
+                  ),
               ],
             ),
+          ),
           ),
           bottomNavigationBar: AppDock(
             index: _i,
@@ -192,7 +236,13 @@ class _ShellState extends ConsumerState<Shell> {
               if (i == _i) {
                 _retapScroll();
               } else {
-                setState(() => _i = i);
+                setState(() {
+                  _i = i;
+                  // (343) أول زيارة للتاب بتبنيه، وبعد كده بيفضل عايش.
+                  _built.add(i);
+                });
+                // (345) الحركة اللي كانت ناقصة: المحتوى بيدخل على 380ms.
+                _tabFade.forward(from: 0);
               }
             },
             onFab: () => showAddChooser(context),

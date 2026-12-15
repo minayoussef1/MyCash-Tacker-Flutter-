@@ -27,6 +27,29 @@ class VoiceResult {
   const VoiceResult(this.items, this.w, this.dOff);
 }
 
+/// (355) رد المستخدم على سؤال «تحب تحفظ دي؟» — آه، لا، أو حاجة تانية.
+enum VoiceAnswer { yes, no, none }
+
+/// الكلمات بعد التطبيع اللي بيعمله [vNorm] (من غير تشكيل، الألف والهمزة
+/// واحدة، الياء موحّدة، التاء المربوطة هاء).
+const Set<String> kVoiceYes = <String>{
+  'اه', 'ايوه', 'تمام', 'ماشي', 'اكيد', 'yes', 'ok', 'yeah',
+};
+const Set<String> kVoiceNo = <String>{
+  'لا', 'خلاص', 'لغي', 'الغي', 'اقفل', 'قفل', 'no', 'cancel',
+};
+
+/// جملة من كلمة أو اتنين بس، عشان «لا قهوة ٢٥» تفضل عملية مش رد.
+VoiceAnswer voiceAnswer(String txt) {
+  final s = vNorm(txt).trim();
+  if (s.isEmpty) return VoiceAnswer.none;
+  final w = s.split(RegExp(r'\s+'));
+  if (w.length > 2) return VoiceAnswer.none;
+  if (w.any(kVoiceYes.contains)) return VoiceAnswer.yes;
+  if (w.any(kVoiceNo.contains)) return VoiceAnswer.no;
+  return VoiceAnswer.none;
+}
+
 String vNorm(String s) {
   var r = s.replaceAll(RegExp('[\u064B-\u065F\u0670\u0640]'), '');
   r = r.replaceAll(RegExp('[أإآ]'), 'ا').replaceAll('ى', 'ي').replaceAll('ة', 'ه');

@@ -7,7 +7,6 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
-import 'kit.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'widgets.dart';

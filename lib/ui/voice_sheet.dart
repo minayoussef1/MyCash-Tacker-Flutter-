@@ -320,6 +320,56 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     final line = ttsReply(list, ar: ar, cur: ar ? cur : '');
     if (line.isNotEmpty) _spoke = await Tts.speak(line, lang: ar ? 'ar' : 'en');
   }
+  /// (355) بينطق السطر وبعدين يفتح المايك — بعد ما الكلام يخلص فعلًا
+  /// (speakAndWait)، مش بعد مدة مقدّرة. الصوت مقفول = يفتح المايك على طول.
+  Future<void> _sayThenListen(String line) async {
+    if (!mounted) return;
+    final d = ref.read(appProvider);
+    if (d.rest['ttsOn'] != true || line.trim().isEmpty) {
+      if (!_noEngine) _start();
+      return;
+    }
+    final ar = AppScope.of(context).tr.isAr;
+    final st = await Tts.check(lang: ar ? 'ar' : 'en');
+    if (st != TtsStatus.ok) {
+      _ttsWhy = st;
+      if (mounted && !_noEngine) _start();
+      return;
+    }
+    // (355) المايك بيقف بالطريقة اللي بتصفّر _listening، وإلا _start()
+    // هيرجع على طول والمايك ما يفتحش تاني بعد الكلام.
+    await _stop(ask: false);
+    if (!mounted) return;
+    _spoke = await Tts.speakAndWait(line, lang: ar ? 'ar' : 'en');
+    if (!mounted) return;
+    if (!_noEngine) _start();
+  }
+
+  /// (355) «تمام، ضفت {x}. حاجة كمان؟»
+  String _okLine(List<VoiceItem> items) {
+    final cur = ref.read(appProvider).settings.cur;
+    final t = AppScope.of(context).tr.t;
+    return '${_replyText(items, cur, key: 'voice_ok')}. ${t('voice_more')}';
+  }
+
+  /// (355) قبل الحفظ بنسأل بصوت عالي، والمايك بيفضل سامع.
+  /// مفيش حاجة متجمّعة = مفيش سؤال، الجلسة بتتقفل زي الأول.
+  void _askSave() {
+    if (_pending.isEmpty) {
+      _cancel();
+      return;
+    }
+    final t = AppScope.of(context).tr.t;
+    _awaitSave = true;
+    _thread.add(_Msg.reply(t('voice_ask_save'), const <VoiceItem>[]));
+    _scrollToLatest();
+    _sayThenListen(t('voice_ask_save'));
+  }
+
+  bool _isYes(String txt) => voiceAnswer(txt) == VoiceAnswer.yes;
+
+  bool _isNoNow(String txt) => voiceAnswer(txt) == VoiceAnswer.no;
+
   final _tc = TextEditingController();
 
   // شريط الصوت: حلقة مستويات، ٠ = سكون (نقطة صغيرة على الخط).
@@ -356,6 +406,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
   /// (297) هل الكلام طلع فعلًا، ولو لأ ليه — بيتقال للمستخدم بعد الحفظ.
   bool _spoke = false;
   TtsStatus? _ttsWhy;
+  /// (355) سألنا «تحب تحفظ دي؟» ومستنيين آه أو لا.
+  bool _awaitSave = false;
   bool _heard = false;
 
   Timer? _tick;
@@ -708,8 +760,24 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       // (263) «لأ / خلاص / كفاية» بتقفل الحكاية.
       // (264) وبتكتب كل اللي اتجمع في الجلسة، والتوست بيقول العدد.
       // (266) «خلاص» بتأكد، و«لأ» بتوقف من غير ما تكتب حاجة.
+      // (355) نفس فلو الشيت: بنسأل قبل الحفظ، والمايك بيفضل سامع.
+      if (_awaitSave) {
+        if (_isYes(txt)) {
+          _awaitSave = false;
+          _confirmReview();
+          return;
+        }
+        if (_isNoNow(txt)) {
+          _awaitSave = false;
+          final tt = AppScope.of(context).tr.t;
+          _thread.add(_Msg.reply(tt('voice_cancelled'), const <VoiceItem>[]));
+          _scrollToLatest();
+          _sayThenListen(tt('voice_cancelled'));
+          return;
+        }
+      }
       if (_closes(txt)) {
-        _closeByWord(txt);
+        _askSave();
         return;
       }
       setState(() {
@@ -1105,8 +1173,25 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
   void _commitWords(String txt) {
     final t = AppScope.of(context).tr.t;
     final d = ref.read(appProvider);
+    // (355) إحنا سألنا «تحب تحفظ دي؟» — الرد هنا بيفصل.
+    if (_awaitSave) {
+      if (_isYes(txt)) {
+        _awaitSave = false;
+        _confirmReview();
+        return;
+      }
+      if (_isNoNow(txt)) {
+        // «لا» تاني: بنقول لغيت وبنسيب الشيت مفتوح بالعمليات اللي فيه.
+        _awaitSave = false;
+        final tt = AppScope.of(context).tr.t;
+        _thread.add(_Msg.reply(tt('voice_cancelled'), const <VoiceItem>[]));
+        _scrollToLatest();
+        _sayThenListen(tt('voice_cancelled'));
+        return;
+      }
+    }
     if (_closes(txt)) {
-      _closeByWord(txt);
+      _askSave();
       return;
     }
     final res = parseVoice(txt, d.wallets, d.settings.lang,
@@ -1127,6 +1212,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     _lastWords = '';
     _armReview();
     _scrollToLatest();
+    _awaitSave = false; // (355) سطر جديد = السؤال القديم اتلغي
+    _sayThenListen(_okLine(res.items));
   }
 
   /// (263) جملة من نافذة النظام: فقاعته ومعاها سطر العملية اللي اتفهم،
@@ -1155,6 +1242,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     _lastWords = '';
     _armReview();
     _scrollToLatest();
+    _awaitSave = false; // (355) سطر جديد = السؤال القديم اتلغي
+    _sayThenListen(_okLine(res.items));
   }
 
   /// (263) «لأ» بأشكالها: لأ / لا / لاء / خلاص / كفاية / كافي / بس،

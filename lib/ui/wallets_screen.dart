@@ -7,7 +7,6 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';

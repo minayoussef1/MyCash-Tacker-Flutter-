@@ -5,7 +5,6 @@ import 'export_sheet.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/report_logic.dart' show monthName;
 import '../core/models/cats.dart';
-import '../core/models/models.dart';
 import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';

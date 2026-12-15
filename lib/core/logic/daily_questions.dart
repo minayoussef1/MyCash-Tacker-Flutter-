@@ -3,7 +3,6 @@
 /// للنهارده بس من غير ما تسجل حاجة. التخزين في settings.rest['dailyQs']
 /// كقايمة خرايط — نفس نمط bills/goals بالظبط.
 import '../models/models.dart';
-import '../state/app_state.dart';
 
 class DailyQ {
   final String id, q, cat;

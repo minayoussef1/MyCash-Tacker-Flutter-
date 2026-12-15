@@ -16,7 +16,6 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
-import 'ios_feedback.dart';
 import 'kit.dart';
 import 'debts_screen.dart' show openDebts;
 import '../core/i18n/names.dart';
@@ -487,20 +486,6 @@ class HomeQuickRows extends ConsumerWidget {
       );
     }
 
-    // 1) الجاي قريب
-    final up = remItems(d, a.tr, now).where((i) => !i.key.startsWith('daily')).toList();
-    if (up.isNotEmpty) {
-      final it = up.first;
-      final wds = wdNames(a.tr.lang);
-      // (207) العنوان من غير إيموجي في الأول: الأيقونة في المربع كفاية
-      final rt = it.title.replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
-      rows.add(row(rt.isEmpty ? it.title : rt,
-          value: '${wds[it.at.weekday - 1]} ${d2a(it.at.day)} ${monthName(it.at.month, d.settings.lang)}',
-          icon: CupertinoIcons.calendar,
-          iconColor: const Color(0xFF3B82F6),
-          onTap: () => remRoute.value = (it.to, it.ref)));
-    }
-
     // 1.5) الديون والسلف: دايمًا موجودة، بتفتح شاشة الديون
     {
       final loanSum = openOf('loan', d.tx).fold<num>(0, (x, e) => x + e.rem);
@@ -574,21 +559,20 @@ class HomeQuickRows extends ConsumerWidget {
         iconColor: const Color(0xFFF59E0B),
         onTap: onPlan));
 
-    // 5) نصيحة اليوم
+    final up = remItems(d, a.tr, now).where((i) => !i.key.startsWith('daily')).toList();
     final tip = getTip(
         d: d, tr: a.tr, s: s, avail: avail, p: per, L: L, left: left, tithe: tithe, now: now);
-    // (311) P3-02: النصيحة على سطرين بدل ما تتقطع بـ«…»
-    rows.add(row(t('tip_title'),
-        value: tip.text,
-        maxValue: 240,
-        maxLines: 2,
-        icon: CupertinoIcons.lightbulb,
-        iconColor: const Color(0xFFEC4899),
-        onTap: () => toast(context, tip.text)));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // (mock) «الجاي قريب»: تاب جوه تاب — كارت مطوي بسطر واحد وبيفتح
+        // على التفاصيل، بدل ما ياخد صف دايم في القايمة.
+        if (up.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x12),
+            child: _UpcomingFold(items: up),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 7),
           child: Text(t('quick_look'),
@@ -596,7 +580,187 @@ class HomeQuickRows extends ConsumerWidget {
                   fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
         ),
         IosGroup(rows: rows, dividerIndent: 52),
+        const SizedBox(height: 18),
+        // (mock) «خطط شهرك»: عنوان، وتحته «نصيحة اليوم» بالنص كامل.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 7),
+          child: Text('خطط شهرك',
+              style: TextStyle(
+                  fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x12, Sp.x14, Sp.x14),
+            decoration: BoxDecoration(
+              color: a.pal.card ?? Colors.white,
+              borderRadius: BorderRadius.circular(Rd.l),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: .05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4)),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Container(
+                    width: Sp.x28,
+                    height: Sp.x28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFEC4899),
+                        borderRadius: BorderRadius.circular(Rd.xs)),
+                    child: const Icon(CupertinoIcons.lightbulb,
+                        size: 16, color: Colors.white),
+                  ),
+                  const SizedBox(width: Sp.x12),
+                  Text(t('tip_title'),
+                      style: TextStyle(
+                          fontSize: Fs.bodyS,
+                          fontWeight: FontWeight.w700,
+                          color: a.pal.text)),
+                ]),
+                const SizedBox(height: 8),
+                Text(tip.text,
+                    style: TextStyle(
+                        fontSize: Fs.bodyS, height: 1.5, color: a.pal.mut)),
+              ],
+            ),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+
+/// (mock) «الجاي قريب» كارت مطوي: سطر واحد + عدّاد، وبيفتح على التفاصيل.
+class _UpcomingFold extends StatefulWidget {
+  final List<dynamic> items;
+  const _UpcomingFold({required this.items});
+  @override
+  State<_UpcomingFold> createState() => _UpcomingFoldState();
+}
+
+class _UpcomingFoldState extends State<_UpcomingFold> {
+  bool open = false;
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final pal = a.pal;
+    final first = widget.items.first;
+    final n = widget.items.length;
+    return Container(
+      key: const ValueKey('upcoming-fold'),
+      decoration: BoxDecoration(
+        color: pal.card ?? Colors.white,
+        borderRadius: BorderRadius.circular(Rd.l),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: .05),
+              blurRadius: 12,
+              offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        children: [
+          PressHighlight(
+            key: const ValueKey('upcoming-toggle'),
+            onTap: () => setState(() => open = !open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x12, Sp.x14, Sp.x12),
+              child: Row(children: [
+                Container(
+                  width: Sp.x28,
+                  height: Sp.x28,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: const Color(0xFF3B82F6),
+                      borderRadius: BorderRadius.circular(Rd.xs)),
+                  child: const Icon(CupertinoIcons.calendar,
+                      size: 16, color: Colors.white),
+                ),
+                const SizedBox(width: Sp.x12),
+                Expanded(
+                  child: Text('الجاي قريب',
+                      style: TextStyle(
+                          fontSize: Fs.bodyS,
+                          fontWeight: FontWeight.w600,
+                          color: pal.text)),
+                ),
+                if (n > 1)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: Sp.x2),
+                    decoration: BoxDecoration(
+                        color: pal.line, borderRadius: BorderRadius.circular(9)),
+                    child: Text('$n',
+                        style: TextStyle(
+                            fontSize: Fs.small,
+                            fontWeight: FontWeight.w700,
+                            color: pal.mut)),
+                  ),
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  turns: open ? .5 : 0,
+                  duration: const Duration(milliseconds: 220),
+                  child:
+                      Icon(CupertinoIcons.chevron_down, size: 16, color: pal.mut),
+                ),
+              ]),
+            ),
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x12),
+              child: Column(
+                key: const ValueKey('upcoming-detail'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Divider(height: 1, color: pal.line),
+                  const SizedBox(height: 8),
+                  for (final it in widget.items.take(3))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Sp.x6),
+                      child: Row(children: [
+                        Expanded(
+                          child: Text('${it.title}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  TextStyle(fontSize: Fs.bodyS, color: pal.text)),
+                        ),
+                        const SizedBox(width: 8),
+                        Text('${it.at.day}/${it.at.month}',
+                            style: TextStyle(fontSize: Fs.sub, color: pal.mut)),
+                      ]),
+                    ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x12),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                    () {
+                      final d = first.at.difference(DateTime.now()).inDays;
+                      final when = d <= 0
+                          ? 'النهاردة'
+                          : (d == 1 ? 'بعد يوم' : (d == 2 ? 'بعد يومين' : 'بعد $d أيام'));
+                      return '${first.title} · $when';
+                    }(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.sub, color: pal.mut)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

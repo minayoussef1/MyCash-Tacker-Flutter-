@@ -779,7 +779,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
 
   /// تقليب المفتاح: خزّن الاختيار وأعد تسجيل مهمة الخلفية بالقيد الجديد.
   Future<void> _setCell(bool v) async {
-    await DriveAuto.setCellAllowed(ref.read(appProvider.notifier), v);
+    await DriveAuto.setCellAllowed(
+        ref.read(appProvider.notifier), ref.read(appProvider), v);
     if (mounted) {
       _toast(v
           ? _s('النسخ التلقائي هيشتغل على الواي فاي وبيانات الموبايل',

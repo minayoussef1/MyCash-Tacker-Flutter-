@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
 import 'ios_list.dart';
 import 'field_dec.dart';
 import 'stack_menu.dart';

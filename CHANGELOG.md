@@ -3,6 +3,381 @@
 All notable changes to My Cash Tracker. One entry per phase; the build number in
 `pubspec.yaml` follows the phase number.
 
+## 355 - The voice flow answers out loud and never loses an entry
+
+1. `ttsOn` is on from the first launch when the device has an Arabic voice:
+   if the setting was never written, boot asks `Tts.check()` and stores `true`
+   only when the engine answers ok. No voice = stays off with the same reason
+   shown as before.
+2. The Kotlin bridge got an `UtteranceProgressListener`, a `speakWait` method
+   that returns when the utterance is done (30s safety net), and `speak` now
+   returns false when the engine is not ready instead of claiming success.
+   Dart side: `Tts.speakAndWait`, with a 25s timeout, so the microphone opens
+   after the last word rather than on a guessed duration.
+3. The spoken flow: after a parsed entry the app says «تمام، ضفت {x}. حاجة
+   كمان؟» and reopens the mic itself. «لا» or «خلاص» asks «تحب تحفظ دي؟» and
+   keeps listening. «آه» saves, says the saved line and closes. A second «لا»
+   says «تمام، لغيت» and leaves the sheet open with its entries - it no longer
+   closes and drops them.
+4. Yes/no words (Arabic and English, matched on `vNorm` output) live in
+   `voice_logic.dart` as `voiceAnswer`: آه/أيوه/تمام/ماشي/أكيد/yes/ok/yeah and
+   لا/لأ/خلاص/لغى/الغي/اقفل/قفل/no/cancel. A sentence longer than two words is
+   never treated as an answer, so «لا قهوة ٢٥» stays an entry.
+5. One new string, `voice_cancelled` («تمام، لغيت»). Everything else reuses
+   the existing voice strings, so what is said is what is written.
+
+flutter analyze: No issues found. Tests: 231/231 (10 new in voice355_test).
+
+## 354 - iOS motion: no overshoot anywhere, and the sheet slides its own height
+
+Five motion fixes, no visual redesign:
+
+1. Sheet (stack_menu): the page used to translate by its own full height (852pt)
+   with `easeOutBack`, so the sheet was off-screen for the first ~80% of the
+   curve and popped in during the last 110ms with a 74pt overshoot. It now slides
+   with `SlideTransition` by the sheet's own height with `easeOut`: visible from
+   ~45ms, settles at 340ms, no overshoot. The blur ramp follows the same curve.
+2. Toast (ios_feedback): `easeOutBack` -> `easeOut` on the entry curve (24pt
+   travel, the overshoot was 2pt).
+3. Onboarding checkmark: `elasticOut` 220ms -> `easeOut` 300ms, no oscillation.
+4. Onboarding badge float removed: `_Float`/`_FloatState` (3600ms, dy 5, 0.012rad)
+   deleted, replaced by the static `_Still` passthrough. Elements stay still.
+5. After all of the above the tree contains zero `easeOutBack`, zero
+   `elasticOut`, zero `Curves.elastic*` and zero `Curves.bounce*`.
+
+flutter analyze: No issues found. Tests: 221/221.
+
+## 353 - flutter analyze is clean: no issues found
+
+The user's CI runs `flutter analyze` before anything else and it fails on any
+issue, so every warning and info is gone: 59 → 0, with no `// ignore`.
+
+Removed dead code rather than silencing it: unused imports and duplicate imports
+across 26 files, the unused `_UndoButton` widget in home_screen, the unused
+`_i` field and two unused locals, `_down`/`_tapSlop`/`n` in stack_carousel, and
+the unused `_shotKey` in the local render harness. Dead optional parameters
+(`skip`, `actionWidth`, `dy`, `rot`, `period`, `padding`) were removed and their
+call sites updated. Four redundant `!` in salary_screen dropped. `Share.shareXFiles`
+became `SharePlus.instance.share`. `DriveAuto.setCellAllowed` no longer reads the
+notifier's protected `state`: it takes the AppData from the caller.
+
+221 tests green.
+
+## 352 - iOS list metrics: 44pt rows, 10pt corners, no card shadow
+
+Numbers taken from the iOS HIG and applied everywhere the shared list widgets are
+used:
+- Row height 50 → 44 (29pt icon + 7.5 padding). Settings, appearance, profile.
+- Grouped-card corner radius 14 → 10 (cardRadiusOf).
+- IosCard shadow removed: iOS grouped lists carry no shadow.
+- Separator inset 54 → 45 so it starts at the text, not before it.
+- Row icon 28 → 29 with radius 7.
+- Chevron 14 → 13.
+
+Measured effect: settings content 964 → 890 (scroll 112 → 38), appearance
+1263 → 1227 (scroll 411 → 375). Home, log and reports do not change: their rows
+are tiles, not the shared list row.
+
+Dock and FAB untouched. Sheets (10pt + grabber) are the next piece, not here.
+
+## 351 - Settings spacing, duplicates removed, dead screens deleted
+
+Spacing: 36pt between groups (was 68) and 22pt under the search field, with the
+group title inside the gap. Row height untouched. The tight header is a variant
+used by Settings and its sub-screen only; other screens keep the old padding.
+
+Duplicates gone:
+- The five rows that also lived in Settings left the profile screen: currency,
+  start day, week start, tithe, and the lock row.
+- The «الرئيسية» row left Settings; its four switches moved into the Home group
+  of the appearance screen, so home has one door.
+- The 3 notification rows got a one-line description each, and the automatic
+  report switch is now named «تقرير شهري تلقائي» so it stops reading like the
+  month report row.
+
+One writer per setting:
+- Blur: `setBlur` in app_state writes the flag and the strength together; no
+  screen writes `noBlur` or `blurScale` any more.
+- UI zoom is gone: one size knob (`fontScale`). The whole-UI scale transform in
+  main.dart was removed, so uiZoom no longer applies to anyone.
+- `glassDock` (never written anywhere) was removed.
+
+Deleted from the tree: lib/ui/customise_screen.dart (the whole file),
+ModePickerScreen and _BlurScreen (appearance_screens.dart), StackPicker
+(look_widgets.dart). CardColourScreen moved from customise_screen.dart into
+appearance_screens.dart so the card colour stays reachable.
+
+Fixed: `digits_title` was missing from the strings map, so the digits row showed
+the raw key; and build 350 shipped with kBuildNumber 349, so the About screen
+reported the wrong phase.
+
+## 350 - Settings rebuilt on variant (ج): five titled groups
+
+The screen had eight untitled groups and twenty-five rows, so nothing told you
+where one idea ended and the next began.
+
+Now five titled groups and thirteen rows, in Mina's order:
+- الحساب: مدخلي (family and salary live inside it, unchanged).
+- المال: العملة، بداية الشهر، بداية الأسبوع، النسبة، التصنيفات.
+- المظهر: المظهر واللغة (opens the 349 appearance screen)، الرئيسية.
+- الأمان: القفل، منع لقطات الشاشة.
+- المزيد: التنبيهات، النسخ الاحتياطي، حول التطبيق — each opens the new
+  «التنبيهات والبيانات» screen at its own section.
+
+«التنبيهات والبيانات» carries the rest in three sections: التنبيهات (التذكيرات،
+رسائل البنك، إشعارات التطبيقات، ردّ الصوت، ذاكرة الصوت)، البيانات (تقرير الشهر،
+النسخ الاحتياطي، النقل، مسح البيانات)، التطبيق (حول التطبيق، المساعدة، الجولة،
+سجل الأخطاء). تقرير الشهر stays here, not in the reports tab.
+
+All twenty-five functions are still reachable; nothing was deleted. Group titles
+are visible for the first time.
+
+## 349 - Appearance is one screen with four groups
+
+The screen had the same setting three times and hid seven of its own rows behind
+a second screen («التخصيص») that repeated them.
+
+Now, four titled groups, twelve rows, one screen:
+- المظهر: mode segment, language, accent swatches inline with a ring on the
+  selected one.
+- الحجم والخط: font size, UI zoom, font. The reset is a plain text button under
+  the group instead of a card that looked like a row.
+- الرئيسية: one card-style control (the three previews, one variable, homeStyle)
+  and the widgets row.
+- المؤثرات: glass switch, blur as off / soft / strong, reduce motion, digits.
+
+Removed: the «التخصيص» hub row and screen (its seven duplicates), the duplicate
+«الكروت» row and the StackPicker, so the card style has one control and one
+variable. The two rows that existed only in «التخصيص» (card colour and corners)
+now live in «ألوان متقدمة», opened from the accent row.
+
+Digits now always occupies its row. It used to appear only in Arabic, which
+shifted everything below it on a language change.
+
+Blur is stored as noBlur plus blurScale 0.55 / 1.00, named constants in
+display_prefs.dart so no screen holds a hand-written strength.
+
+## 348 - the balance card flips like the mock
+
+Card size (mock frame 576 wide)
+- width 92.2% of the screen (531/576), height = width / 2.25 (236).
+- measured at rest on a 576x1412 frame: 530x236 at (23, 206). Mock: 531x236 at
+  (23, 206).
+- the extra horizontal padding only applies when the screen is wide enough that
+  16pt a side is not already 3.9%; at 393 the card is 362x161.
+
+Flip
+- rotateY 13.1 degrees at the peak, perspective setEntry(3, 2, 0.0006).
+- vertical squash 5.2% at the peak. That number is measured, not derived: with
+  perspective the near edge magnifies and the card gets taller, so the squash
+  compensates to land the mock's 232 height.
+- 8pt downward shift at the peak, scaled to the card width.
+- 8pt horizontal compensation at the peak: perspective pushes the rendered box
+  right by 8pt, so the box is pulled back to stay centred like the mock.
+- timing: peak at 145ms, back at rest at 300ms. Content swaps at the peak.
+- face B is rotated by -angle, so no frame shows a mirrored face.
+- shadow expands and softens at the peak; lightImpact at the start.
+- cards behind stay put until the peak, then shuffle to their new ranks, so at
+  the peak there is one card on screen, not two stacked.
+
+Measured at the peak on the mock's frame: 517x232 at (31, 216) to (547, 447).
+Mock: 517x232, 31/547, 216/447. Frames: 18 rotation frames of the 300ms, first
+frame after the tap is frame 1 (16ms).
+
+Tests: test/phase348_test.dart (motion frames, swap at the peak, no mirrored
+face, settles upright) and test/phase346_test.dart rewritten for the 3D motion.
+
+## 346 - the card flip actually animates
+
+Measured on the device from the user's video: the tap registered, then the card
+swapped between two consecutive frames with no motion at all.
+
+Cause, in `stack_carousel.dart`: the controller's listener only ever wrote `_dx`,
+and only when `_tween` was non-null. `_tween` is set only by the drag-settle path
+(`_release`). The tap path (`_flip`) started the controller but nothing read
+`_anim.value` into `_t`, so the build kept the pre-flip depths for the whole
+480ms and the completion callback advanced `_front` in one frame. The controller
+was running the entire time; nothing was listening for the value that matters.
+
+Fix
+- the listener now writes `_t = _anim.value` while `_flipping`, and clears
+  `_tween` in `_flip` so a stale drag tween cannot drive a flip.
+- the depth now uses `settleCurve.transform(_t)`, so the 480ms runs on the
+  mock's Cubic(0.22, 1.15, 0.36, 1) with its overshoot, not linear.
+- content still swaps once, at the end, when the front card has reached the back.
+
+Measured with `test/_flip_diag_test.dart` (local harness, not shipped)
+- before: 0 moving frames out of 45; content swapped 496ms after the tap.
+- after: 29 moving frames; first moved frame 16ms after the tap; content swaps
+  at 480ms.
+
+`test/phase346_test.dart` locks it: the flip must show intermediate positions
+within the first 160ms, must not swap content while moving, and must settle on
+whole slots. It fails on the pre-fix code.
+
+## 345 - dock: one notch more transparent, and the capsule stops hitting the ends
+
+Two device findings on 344.
+
+- bar tint 86% -> 78% white (dark 88% -> 80%). Behind the bar now reads as a
+  blurred shape instead of a solid surface. Blur stays at 10 logical px so what
+  shows through stays soft and unreadable.
+- bar end padding 0 -> 10pt (`_refPad`). The tab slots are inset from each end,
+  so the selected capsule no longer sits against the rounded corner at the last
+  tab, where the corner curve was cutting it. Everything else about the capsule
+  is unchanged: 50 tall, slot width -8, radius 25, 58%/46% fill, 68% rim,
+  1.2pt accent rim along its bottom edge, press scale 1.10.
+
+## 345 - dock reads as one material, and the tab switch gets its motion back
+
+Device findings on 344.
+
+Bar
+- tint 86% -> 78% white (dark 88% -> 80%). A blurred shape shows through now
+  instead of a solid surface; blur stays at 10 logical px so it stays soft.
+- end padding 0 -> 10pt (`_refPad`). The tab slots are inset from each end, so
+  the capsule no longer sits against the rounded corner at the last tab where
+  the corner curve was cutting it.
+
+Capsule - a lens sunk into the bar instead of a flat white shape on top
+- no uniform white border any more; the hard edge at the bottom was what made
+  it read as a separate layer.
+- body gradient inverted: 40% white at the top -> 66% at the bottom (dark
+  26% -> 42%), so it is darker at the top edge and lighter at the bottom.
+- 1.5px specular line on the top edge itself, white mixed 22% with the accent.
+- 3px inset shadow under that top edge, black 7% fading out.
+- the accent rim along the bottom edge stays.
+- the lens now renders at rest, not only while pressed: refraction amount 16 /
+  band 5 (index about 1.03) so the selected label reads as refracted through the
+  capsule rather than hidden behind a flat surface. Press adds the existing
+  14 / 10 on top.
+
+Tab switch motion
+- the switch was a hard cut between two frames. The content now enters on 380ms
+  (Curves.easeOut, opacity 0.15 -> 1) while the tabs stay mounted, so state and
+  scroll position survive.
+- the balance card flip already ran 480ms on Cubic(0.22, 1.15, 0.36, 1), which is
+  the mock's timing, so it was left alone.
+
+## 344 - the dock gets its body back (SukiSU Nova reference)
+
+The bar was see-through: at 8% white the page behind it read straight through and
+it looked like a hole in the page. The reference is the other way round - a
+near-solid white surface, and the glass does its work at the edge.
+
+Bar (`_LensBar`)
+- tint 8% -> 86% white (dark 88%). Behind the bar is now a ghost, not text.
+- blur 2 -> 10 logical px. What little shows through is softened.
+- refraction index 1.35 -> 1.08, band 26 -> 10, magnification 1.12 -> 1.0.
+  No duplicated text behind the bar.
+- shadow 10% -> 12%, blur +2. The bar has an edge again.
+- 1px rim kept as it was.
+
+Capsule (`_DropLens`)
+- split into two layers: the light fill draws *below* the tabs, the lens layer
+  above them. The white fill used to sit on top of the icon and wash it out.
+- fill 95%/72% -> 58%/46% white (dark 30%/20%): one shade lighter than the bar,
+  never brighter than it.
+- rim 55% -> 68%, shadow 6%/8 -> 10%/10.
+- a 1.2pt accent rim along its bottom edge only, clipped to the capsule.
+- size 56 -> 50 tall, slot width -8 (was slot width -6), radius 25.
+
+Selection
+- the selected icon and label keep the accent at full strength because nothing
+  paints over them any more.
+
+Measured, not visible in a still: the shader path has no render in the test
+harness, so the stills show the flat fallback for the bar. Numbers above are the
+shipped ones.
+
+## 343 - the shell stops building all five tabs before the first frame
+
+Home is the expensive screen (619-632ms of Dart build on its own), and the shell
+used to build all five tabs in the first frame, so the app paid for Settings and
+the Log before anyone opened them.
+
+- The shell now builds a tab the first time it is visited, and keeps it alive
+  afterwards, so scroll position, day filters and search survive switching
+  exactly as they did in 285.
+- After the first frame it prewarms the rest in the background, one tab every
+  120ms, so the first visit to a tab is not the one that pays for it. The first
+  frame shows Home only.
+- Measured with the real Shell, headless, 400 transactions, same harness both
+  ways: startup 1397ms with all five tabs built eagerly, 770ms with lazy build
+  plus prewarm. Tab switches: 106/31/32/19/20ms eager, 90/28/34/25/38ms after
+  prewarm. So the first frame costs about 630ms less and switching does not get
+  slower.
+- What this does not fix: Home's own build cost, which is still ~620ms and is
+  the next thing to attack. It also does not touch the paint or the shader
+  compile that happen on the device, which the headless harness cannot measure.
+
+Tests: 2 new in test/phase343_test.dart (only Home is built on the first frame;
+a tab is built on first visit and stays in the tree after switching away).
+Suite 216/216, analyze 0 errors.
+
+## 342 - Home: the header, the tip, and the collapsed «الجاي قريب»
+
+Mina approved the mocks and added one condition: keep it light, put any new
+weight inside a tab, and do not make Home's first build worse. This is the
+approved shape, built, with the cost measured before and after.
+
+- Header: the profile circle and the undo button are gone. The greeting and date
+  start at the edge and the bell sits alone. `availState` and `heroGrad` existed
+  only for the removed avatar's ring, so they went with it.
+- «نصيحة اليوم» has its own section, «خطط شهرك»: the title on one line and the
+  full tip underneath, wrapping as far as it needs. The row that truncated it
+  with an ellipsis is gone.
+- «الجاي قريب» is a collapsed card above «نظرة سريعة»: calendar icon, title, a
+  count badge, a chevron, and one muted line saying what is next and when. It
+  opens in place to the next three items with their dates. The detail column is
+  built only when it is open, so the collapsed state costs one row, not a list.
+- «خطة الشهر» and the bell are untouched, as he asked.
+
+Cost, measured the same way before and after, headless, 400 transactions, Dart
+build only: Home 673ms before, 619-632ms after (three runs). So the new pieces
+cost nothing and the screen got about 45ms cheaper, because two rows with their
+own text and callbacks became one collapsed card and one card.
+
+Tests: 5 new in test/phase342_test.dart. Suite 214/214, analyze 0 errors.
+
+## 341 - the capsule stops being a grey blob, and the glass says why it is off
+
+Device verdict on 339: the selection capsule is a grey smear, and the bar does
+not bend what is behind it. Both real. Diagnosis first, then the two fixes.
+
+Why the glass was not running, and how the pixels say so
+- The dock gates the lens on four things: kGlassDock, liquidGlass,
+  glassShaderOk, and ImageFilter.isShaderFilterSupported. When that gate is
+  false the bar is painted by the blur bar and the capsule by the flat fill.
+- What the video shows is exactly that pair: a translucent grey bar with a faint
+  row through it and no bending at the edge, and a capsule that is a solid grey
+  fill across its whole slot. So the lens path was not live on his phone.
+- The gate hid which condition failed, because main.dart called
+  LiquidGlassShaders.ensureLoaded() inside try/catch and threw the exception
+  away. ensureLoaded also compiles the blender's program, which the lens does
+  not draw with: if that one fails, the lens is fine and our flag stayed false.
+  We disabled a working lens and recorded nothing.
+
+The fixes
+- main.dart now calls ensureLoaded, records any exception into the crash log
+  and into glassFailReason, and then reads the truth from the package
+  (LiquidGlassShaders.isLoaded) instead of assuming. A blender failure no longer
+  takes the lens down with it.
+- dockLensDiag() now starts with the gate itself: glass on/off, shader
+  loaded/MISSING, filter ok/NO, and the reason string. The environment card
+  shows it, so the next "the glass is off" answer comes with a reason.
+- The bar's no-lens fallback is 217's near-solid fill, not a blur bar. A blur
+  with no refraction reads as half-finished glass, which is what he saw.
+- The capsule at rest is 217's capsule: a white gradient, a white rim and a soft
+  shadow, with the icon and label tinted. It was a black 10% scrim at rest and a
+  15% accent fill when the shader was off, and both read as a grey smear. The
+  lens now fades in with the press only, so at rest there is no scrim at all.
+- Dead code removed with the fallback change: the blur bar, the refraction bar
+  and the saturation matrix they used.
+
+Tests: 209/209, analyze 0 errors. The stills cannot show the shader, so they
+prove the capsule and the bar's shape, not the refraction.
+
 ## 340 - the dock tests that described 335 are updated, not deleted
 
 - test/dock_335_test.dart is back. 338 deleted it because the dock it guarded

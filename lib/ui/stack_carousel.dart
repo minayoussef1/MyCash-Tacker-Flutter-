@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../core/theme/tokens.dart';
 
@@ -58,7 +59,7 @@ class StackCarousel extends StatefulWidget {
 }
 
 class StackCarouselState extends State<StackCarousel> with SingleTickerProviderStateMixin {
-  static const _down = 8.0; // وبينزل تحت اللي قبله بالقدر ده
+  static const _flipX = 32.0, _flipY = 28.0;
 
   late int _front = widget.initial;
   bool _drag = false;
@@ -72,7 +73,6 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
   // (336) الموك: الكارت بيتبع الصباع بـ 0.45 عرضي و0.35 رأسي و0.04° لكل بكسل،
   // والحد اللي بيقلب عنده 32 أفقي و28 رأسي، واللمسة النضيفة تحت 8.
   static const _followX = 0.45, _followY = 0.35, _rotPerPx = 0.04;
-  static const _flipX = 32.0, _flipY = 28.0, _tapSlop = 8.0;
   Tween<double>? _tween;
   // (285) الكنترولر بيتعمل في initState مش lazy: النسخة الـ late كانت بتتعمل
   // أول مرة وقت dispose لو الكاروسيل ما اتحركش، وده بيدور على TickerMode
@@ -86,6 +86,15 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
       vsync: this,
       duration: Duration(milliseconds: widget.settleMs),
     )..addListener(() {
+        // (346) ده كان السبب: الليسنر كان بيحدّث _dx بس ومش بيتنفذ خالص لو
+        // _tween فاضي، و_tween بيتحط في مسار السحب وحده. التقليب بالدوس
+        // (_flip) كان بيشغّل الكنترولر من غير ما حد يقرا _anim.value، فـ_t
+        // يفضل صفر: مفيش حركة خالص لمدة 480ms وبعدين المحتوى بيتبدل في
+        // فريم واحد. القياس: 0 فريم متحرك، التبديل عند 496ms.
+        if (_flipping) {
+          setState(() => _t = _anim.value);
+          return;
+        }
         final tw = _tween;
         if (tw != null) {
           setState(() => _dx =
@@ -114,6 +123,11 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
       _flipping = true;
       _t = 0;
     });
+    // (348) فيبرا خفيفة عند بداية اللفة.
+    HapticFeedback.lightImpact();
+    // (348) الموك: 145ms للقمة و300ms إجمالي. مسار السحب بيرجع لـsettleMs.
+    _anim.duration = const Duration(milliseconds: 300);
+    _tween = null; // (346) ما يفضلش تويين سحب قديم يشتغل مع التقليب
     _anim.forward(from: 0).then((_) {
       if (!mounted) return;
       setState(() {
@@ -136,6 +150,7 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
       return;
     }
     _dy = 0;
+    _anim.duration = Duration(milliseconds: widget.settleMs);
     _tween = Tween(begin: _dx, end: 0.0);
     _anim.forward(from: 0).then((_) {
       if (!mounted) return;
@@ -153,7 +168,10 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
     final d0 = ((i - _front) % n + n) % n;
     if (!_flipping) return d0.toDouble();
     if (d0 == 0) return (n - 1) * t;
-    return d0 - t;
+    // (348) الكروت اللي ورا ما بتتحركش غير بعد القمة: عند القمة لازم يبان
+    // كارت واحد (اللي بيلف) مش اتنين فوق بعض. التبديل بيحصل والقمة بتغطيها.
+    final move = t <= _peakT ? 0.0 : (t - _peakT) / (1 - _peakT);
+    return d0 - move;
   }
 
   double _lerpSlot(double d, double a, double b, double c) {
@@ -161,8 +179,98 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
     return b + (c - b) * (d - 1);
   }
 
-  Widget _card(int i, double cardW, double w, double h, double p) {
+  /// (348) منحنى الحركة زي الموك: قمة عند 145ms من 300، ورجوع بتباطؤ.
+  double _bell(double t) {
+    const peak = 145 / 300;
+    if (t <= peak) {
+      return Curves.easeOutCubic.transform((t / peak).clamp(0.0, 1.0));
+    }
+    final back = ((t - peak) / (1 - peak)).clamp(0.0, 1.0);
+    return 1 - Curves.easeInCubic.transform(back);
+  }
+
+  static const double _peakT = 145 / 300;
+
+  /// (348) كارت الموك: rotateY صغير (يطلع انضغاط عرض 2.6%) + انضغاط رأسي
+  /// 1.7% + نزول ~10px على إطار 576. المحتوى بيتبدّل عند القمة بالظبط، والوش
+  /// التاني بياخد الزاوية بالسالب عشان ما يتقراش من ضهره.
+  Widget _flipCard(int i, double cardW, double w, double h) {
     final n = widget.count;
+    final b = _bell(_t);
+    final swapped = _t >= 145 / 300;
+    final deg = 13.1 * b; // 13.1° -> cos = 0.974 أي -2.6% عرض
+    final angle = deg * math.pi / 180;
+    final faceAngle = swapped ? -angle : angle;
+    // (348) الانضغاط الرأسي مقيس مش محسوب: مع perspective 0.001 الحرف القريب
+    // بيكبر فالطول بيزيد، فبنضغط 7.3% عشان الـbbox المقيس يطلع 232 زي الموك.
+    final scY = 1 - .052 * b;
+    final dy = cardW * (8 / 531) * b;
+    // (348) المنظور بيميل الـbbox لليمين (الحرف القريب بيكبر): على 531 عرض
+    // الإزاحة المقيسة 8px. بنعوّضها عشان الصندوق المرسوم يفضل زي الموك
+    // متماثل حول نفس المركز (31..547).
+    final dx = -cardW * (8 / 531) * b;
+    final faceOpacity = 1 - .15 * b;
+    final m = Matrix4.identity()
+      ..setEntry(3, 2, .0006)
+      ..rotateY(faceAngle);
+    return Positioned(
+      left: (w - cardW) / 2,
+      top: widget.lift,
+      width: cardW,
+      height: h - widget.lift,
+      child: RepaintBoundary(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // ظل بيتوسّع ويلين عند القمة
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: b.clamp(0.0, 1.0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(Rd.xxl),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: .18),
+                          blurRadius: 40,
+                          spreadRadius: 5,
+                          offset: const Offset(0, 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Opacity(
+                opacity: faceOpacity,
+                child: Transform.translate(
+                  offset: Offset(dx, dy),
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: m,
+                    child: Transform.scale(
+                      scaleY: scY,
+                      scaleX: 1.0,
+                      child: widget.itemBuilder(
+                          context, swapped ? (i + 1) % n : i),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _card(int i, double cardW, double w, double h, double p) {
+    // (348) كارت الموك: rotateY صغير + انضغاط رأسي 1.7% + نزول 10px، والقمة
+    // عند 145ms والرجوع عند 300ms، والمحتوى بيتبدّل عند القمة.
+    if (_flipping && i == _front) return _flipCard(i, cardW, w, h);
     final d = _depthOf(i);
     final isFront = d < 0.001;
     // الموك: الترانسفورم 0.48s والشفافية/الفلتر 0.38s ease — التغميق بيوصل
@@ -228,10 +336,13 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
         final depth = widget.flat ? 0 : math.min(widget.count - 1, 2);
         // الكروت الأبعد الأول، والقدام آخراً عشان يبقى فوق
         final order = [
-          for (var k = 0; k <= depth; k++) (_front + k) % widget.count
+          for (var k = 0; k <= depth; k++)
+            if (!(_flipping && k == 0)) (_front + k) % widget.count
         ]..sort((a, b) => _depthOf(b).compareTo(_depthOf(a)));
         final children = <Widget>[
           for (final i in order) _card(i, cardW, w, h, p),
+          // (348) الكارت اللي بيلف فوق الكل
+          if (_flipping) _card(_front, cardW, w, h, p),
         ];
         return GestureDetector(
           behavior: HitTestBehavior.translucent,

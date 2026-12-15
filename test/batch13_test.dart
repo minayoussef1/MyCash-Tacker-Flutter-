@@ -9,7 +9,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/fonts.dart';
 import 'package:mycash/core/theme/palette.dart';
-import 'package:mycash/ui/customise_screen.dart';
+import 'package:mycash/ui/appearance_screens.dart';
 import 'package:mycash/ui/ios_list.dart';
 
 /// (319) «لون الكارت»: إعداد حقيقي بيغيّر سطح الكروت في التطبيق كله.
@@ -90,17 +90,17 @@ void main() {
       expect(s, contains('pal.withCard(hexColor(cardHex))'));
     });
 
-    test('صف «لون الكارت» في الهب ووراه شاشة الاختيار', () {
-      final s = File('lib/ui/customise_screen.dart').readAsStringSync();
+    test('صف «لون الكارت» في الألوان المتقدمة ووراه شاشة الاختيار', () {
+      final s = File('lib/ui/appearance_screens.dart').readAsStringSync();
       expect(s, contains("label: t('cust_card_color')"));
       expect(s, contains('_push(context, const CardColourScreen())'));
       expect(s, contains("n.setRest('cardTint', hex ?? '')"));
       // الصف جاي بعد تخصيص الألوان وقبل قسم الخط (نفس ترتيب الموك)
       final card = s.indexOf("label: t('cust_card_color')");
       final colors = s.indexOf("label: t('ap_colors_cust')");
-      final font = s.indexOf("cust_sec_font");
+      final corners = s.indexOf("t('cust_corners')");
       expect(colors, lessThan(card));
-      expect(card, lessThan(font));
+      expect(card, lessThan(corners));
     });
 
     test('١٥ لون + الافتراضي، كلهم هيكس سليم', () {

@@ -132,14 +132,14 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       }
     } else {
       final same = ex != null && freqOf(ex) == _freq;
-      final lastKept = same ? '${ex!.extra['lastDay'] ?? ''}' : '';
+      final lastKept = same ? '${ex.extra['lastDay'] ?? ''}' : '';
       final Map<String, dynamic> extra;
       if (_freq == 'w') {
-        final keep = same && ex!.day == _wd && lastKept.isNotEmpty;
+        final keep = same && ex.day == _wd && lastKept.isNotEmpty;
         extra = {
           'freq': 'w',
           'days': [_wd],
-          'from': keep ? '${ex!.extra['from'] ?? isoDay(_today())}' : isoDay(_today()),
+          'from': keep ? '${ex.extra['from'] ?? isoDay(_today())}' : isoDay(_today()),
           'lastDay': keep ? lastKept : '',
         };
       } else {
@@ -148,7 +148,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           'freq': 'b',
           'every': 14,
           'wd': _first.weekday,
-          'from': keep ? '${ex!.extra['from'] ?? isoDay(_first)}' : isoDay(_first),
+          'from': keep ? '${ex.extra['from'] ?? isoDay(_first)}' : isoDay(_first),
           'lastDay': keep ? lastKept : '',
         };
       }

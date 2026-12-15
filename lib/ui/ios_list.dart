@@ -16,14 +16,16 @@ import '../core/theme/tokens.dart';
 class IosGroup extends StatelessWidget {
   final List<Widget> rows;
   final double dividerIndent;
-  const IosGroup({super.key, required this.rows, this.dividerIndent = 54});
+  // (351) الضبط بيستخدم 12 بدل 18 عشان المسافة بين الأقسام تبقى 36pt.
+  final double? marginBottom;
+  const IosGroup({super.key, required this.rows, this.dividerIndent = 45, this.marginBottom});
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final p = AppScope.of(context).pal;
     return Container(
-      margin: const EdgeInsets.only(bottom: Sp.x18),
+      margin: EdgeInsets.only(bottom: marginBottom ?? Sp.x18),
       clipBehavior: Clip.antiAlias, // عشان غسالة الضغط (172) ما تعدّيش الزوايا المدوّرة
       decoration: BoxDecoration(
         // (210) الداكن: رمادي iOS الصلب (secondarySystemGroupedBackground) بدل أبيض 8%
@@ -57,13 +59,16 @@ class IosGroup extends StatelessWidget {
 /// مش IosSubHeader — ده عنوان شاشة كامل وفيه سهم رجوع.
 class IosGroupHeader extends StatelessWidget {
   final String title;
-  const IosGroupHeader({super.key, required this.title});
+  // (351) النسخة المضبوطة: 6 فوق و2 تحت — للضبط والفرعية بس.
+  final bool tight;
+  const IosGroupHeader({super.key, required this.title, this.tight = false});
 
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 17, end: 14, top: 20, bottom: 12),
+      padding: EdgeInsetsDirectional.only(
+          start: 17, end: 14, top: tight ? 6 : 20, bottom: tight ? 2 : 12),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: Text(title,
@@ -106,12 +111,12 @@ class IosRow extends StatelessWidget {
     return PressHighlight(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 7.5),
         child: Row(
           children: [
             Container(
-              width: Sp.x28,
-              height: Sp.x28,
+              width: 29,
+              height: 29,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
               child: Icon(icon, size: 17, color: Colors.white),
@@ -141,7 +146,7 @@ class IosRow extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             if (trailing != null) ...[const SizedBox(width: 6), trailing!],
-            if (onTap != null) chev(context, size: Sp.x14),
+            if (onTap != null) chev(context, size: 13),
           ],
         ),
       ),
@@ -211,7 +216,8 @@ Color iosSurfaceOf(Pal p) {
 /// (321) نصف قطر حافة الكارت: قيمة «الحواف» من التخصيص لو متحددة، وإلا
 /// الحافة القياسية Rd.l — يعني من غير ما المستخدم يلمس السلايدر الشكل ما
 /// بيتغيّرش.
-double cardRadiusOf(Pal p) => p.corner ?? Rd.l;
+// (352) iOS: ١٠pt للخلايا المجمّعة بدل ١٤.
+double cardRadiusOf(Pal p) => p.corner ?? 10;
 
 /// (321) نفس الحواف للكروت الكبيرة (اللي حافتها الأصلية Rd.xl): بتفضل 16 في
 /// الافتراضي، وبتتحرك مع السلايدر بفرق +2 عشان تفضل أكبر من الكارت العادي.

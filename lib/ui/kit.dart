@@ -30,7 +30,7 @@ IconData chevIconOf(BuildContext c, {required bool start}) {
 }
 
 /// سهم آخر صف: نفس القاعدة (بيشاور على حرفه).
-Widget chev(BuildContext c, {Color? color, double size = 14}) {
+Widget chev(BuildContext c, {Color? color, double size = 13}) {
   // (336) الرسمة بقت مسار الموك، والاتجاه لسه من نفس الدالة (320).
   final left = chevIconOf(c, start: false) == CupertinoIcons.chevron_left;
   return MockChevron(
@@ -94,7 +94,6 @@ class RoundBtn extends StatelessWidget {
           shape: circle ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: circle ? null : BorderRadius.circular(Rd.xl),
           border: Border.all(color: p.line),
-          boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 8, offset: const Offset(0, 2))],
         ),
         child: child,
       ),

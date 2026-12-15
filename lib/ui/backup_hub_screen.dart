@@ -333,7 +333,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                       trailing: IosSwitch(
                         value: DriveAuto.cellOk(d),
                         onChanged: (v) =>
-                            DriveAuto.setCellAllowed(ref.read(appProvider.notifier), v),
+                            DriveAuto.setCellAllowed(ref.read(appProvider.notifier), d, v),
                       ),
                     ),
                   ],

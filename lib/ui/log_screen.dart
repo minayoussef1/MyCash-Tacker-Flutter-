@@ -2338,14 +2338,13 @@ class _SwipeReveal extends StatefulWidget {
   final _SwipeAction leftAction; // حذف — يتكشّف بالسحب لليمين
   final _SwipeAction duplicateAction;
   final _SwipeAction rightAction; // تعديل — يتكشّف بالسحب للشمال
-  final double actionWidth;
+  static const double actionWidth = 104;
   const _SwipeReveal({
     super.key,
     required this.child,
     required this.leftAction,
     required this.rightAction,
     required this.duplicateAction,
-    this.actionWidth = 104,
   });
 
   @override
@@ -2378,7 +2377,7 @@ class _SwipeRevealState extends State<_SwipeReveal>
   }
 
   double get _wL => _binW;
-  double get _wR => widget.actionWidth;
+  double get _wR => _SwipeReveal.actionWidth;
 
   VoidCallback? _settleListener;
 

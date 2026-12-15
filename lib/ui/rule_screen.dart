@@ -7,7 +7,6 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';

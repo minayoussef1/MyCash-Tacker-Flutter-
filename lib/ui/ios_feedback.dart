@@ -184,7 +184,7 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
             ? (dark ? const Color(0xFFFF9F0A) : const Color(0xFFFF9500))
             : textCol);
     final fade = CurvedAnimation(
-        parent: _c, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
+        parent: _c, curve: Curves.easeOut, reverseCurve: Curves.easeIn);
     final alpha = CurvedAnimation(parent: _c, curve: Curves.easeOut);
     final radius = BorderRadius.circular(26);
     // (290) التوست بيتقرا لوحده لما يظهر (liveRegion)، من غير كده رسالة
@@ -515,7 +515,7 @@ Future<void> showShareSheet(BuildContext c,
                   final f = File('${dir.path}/$name');
                   await f.writeAsBytes(bytes, flush: true);
                   h.close();
-                  await Share.shareXFiles([XFile(f.path)]);
+                  await SharePlus.instance.share(ShareParams(files: [XFile(f.path)]));
                 } catch (_) {
                   h.close();
                   toastRetryOv(ov, t('pdf_err'), run, retryLabel: t('retry'));

@@ -147,7 +147,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         );
 
     // رسمة صغيرة فوق الكارت — هي اللي بتعوم في الهوا بهدوء.
-    Widget badge(IconData icon, Color color) => _Float(
+    Widget badge(IconData icon, Color color) => _Still(
           child: Container(
             width: 64,
             height: 64,
@@ -500,7 +500,7 @@ class _FeatureReelState extends State<_FeatureReel> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _Float(
+                _Still(
                   child: Container(
                     width: 74,
                     height: 74,
@@ -630,8 +630,8 @@ class _OptRowState extends State<_OptRow> {
             ),
             AnimatedScale(
               scale: widget.on ? 1 : 0,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.elasticOut,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
               child: Icon(CupertinoIcons.checkmark, color: a.acc[0], size: 22),
             ),
           ],
@@ -641,74 +641,11 @@ class _OptRowState extends State<_OptRow> {
   }
 }
 
-/// حركة «طفو» هادية لرسمة الكارت: مش عايزين حاجة ملفتة، بس إحساس إن الرسمة
-/// عايمة في الهوا — طلوع ونزول بطيء مع ميلان خفيف جداً، بيلف ويرجع من غير توقف.
-///
-/// - الرسمة متحركة بـ Transform بس، فمقاسها في الـ layout ثابت ومفيش اهتزاز
-///   في المحتوى حواليها.
-/// - بتقف لو الجهاز طالب تقليل الحركة (Reduce Motion): بترجع تثبت في نص
-///   الحركة من غير أي تحريك.
-/// - بتقف لوحدها وبتتنضف أول ما الكارت بيسيب الشاشة (dispose للكونترولر)،
-///   فمفيش تحريك شغال برّه الشاشة.
-class _Float extends StatefulWidget {
+/// (354) حركة الطفو الدايمة اتشالت: الرسمة ساكنة زي باقي العناصر.
+class _Still extends StatelessWidget {
   final Widget child;
-
-  /// أقصى طفو لفوق ولتحت بالبكسل.
-  final double dy;
-
-  /// أقصى ميلان بالراديان.
-  final double rot;
-
-  /// مدة الاتجاه الواحد (طلوع أو نزول). كله 3.6 ثانية.
-  final Duration period;
-
-  const _Float({
-    required this.child,
-    this.dy = 5,
-    this.rot = 0.012,
-    this.period = const Duration(milliseconds: 3600),
-  });
+  const _Still({required this.child});
 
   @override
-  State<_Float> createState() => _FloatState();
-}
-
-class _FloatState extends State<_Float> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: widget.period);
-  late final Animation<double> _t =
-      CurvedAnimation(parent: _c, curve: Curves.easeInOut);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (reduce) {
-      if (_c.isAnimating) _c.stop();
-      _c.value = 0.5; // وضع ثابت في نص الحركة
-    } else if (!_c.isAnimating) {
-      _c.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _t,
-      builder: (context, child) {
-        final v = _t.value * 2 - 1; // -1 .. 1
-        return Transform.translate(
-          offset: Offset(0, v * widget.dy),
-          child: Transform.rotate(angle: v * widget.rot, child: child),
-        );
-      },
-      child: widget.child,
-    );
-  }
+  Widget build(BuildContext context) => child;
 }

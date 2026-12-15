@@ -354,7 +354,7 @@ class GenericSmsParser {
     return (v == null || v <= 0) ? null : v;
   }
 
-  static int _first(String f, List<String> words, {String? skip}) {
+  static int _first(String f, List<String> words) {
     var best = -1;
     for (final w in words) {
       var from = 0;

@@ -9,7 +9,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/commit_logic.dart';
@@ -31,7 +30,6 @@ import 'debts_screen.dart';
 import '../core/theme/app_icons.dart';
 import 'home_extras.dart';
 import 'home_styles.dart';
-import 'hero_swap.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
@@ -43,7 +41,6 @@ import 'stack_group.dart';
 import 'stack_menu.dart';
 import 'tx_row.dart';
 import 'wallets_screen.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
 // (336) تدرجات الموك بالحرف (160deg، 3 محطات) للكروت اللي ليها مرجع في
@@ -132,9 +129,6 @@ class HomeScreen extends ConsumerWidget {
     final adj = base - billsDue - debtOut;
     final daily = (adj < 0 ? 0 : adj) / left;
     final pct = sm.income > 0 ? (sm.expense / sm.income * 100).round() : 0;
-    final pcol = pct < 60
-        ? const Color(0xFF22C55E)
-        : (pct < 85 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
 
     num paidTithe = 0;
     for (final x in L) {
@@ -206,20 +200,13 @@ class HomeScreen extends ConsumerWidget {
         };
 
     final availNow = sm.bal - debtOut - billsDue;
-    final availState = availNow < 0
-        ? 2
-        : (sm.income > 0 && availNow < sm.income * .2 ? 1 : 0);
-    final heroGrad = parseCssGradient(prefs.heroCol);
 
     // (242) البلوكات كل واحد widget لوحده، والجسم بيتجمّع منهم حسب الشكل المختار.
+    // (mock) الهيدر: اتشالت صورة البروفايل وزرار التراجع بقرار مينا،
+    // والجرس فاضل لحد ما يقرر.
     final header = Row(
+      key: const ValueKey('home-header'),
       children: [
-        RoundBtn(
-          size: 40,
-          onTap: () => onGo(3),
-          child: AppIcon('person', size: 26, color: a.acc[0], stroke: 2.2),
-        ),
-        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,8 +222,6 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const _UndoButton(),
-        const SizedBox(width: 8),
         const BellButton(),
       ],
     );
@@ -609,7 +594,7 @@ class _StatStackState extends ConsumerState<_StatStack> {
                 initial: cur,
 fraction: 0.6,
                 count: items.length,
-                onPage: (v) => setState(() => _i = v),
+                onPage: (_) {},
                 itemBuilder: (ctx, i) {
                   final it = items[i].$2;
                   return Padding(
@@ -647,34 +632,6 @@ fraction: 0.6,
 // تصميم جديد مطابق للتطبيق القديم (v15)
 // =====================================================================
 
-/// زرار التراجع عن آخر عملية (بجنب الجرس)
-class _UndoButton extends ConsumerWidget {
-  const _UndoButton();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = AppScope.of(context);
-    // (276) بنسمع «فاضي ولا لأ» بس — مش بنعمل reduce على كل العمليات في الـ build
-    final empty = ref.watch(appProvider.select((d) => d.tx.isEmpty));
-    if (empty) return const SizedBox.shrink();
-    return RoundBtn(
-      size: 48,
-      onTap: () {
-        // (275) الزر ده بقى «تراجع» عن آخر حاجة اتعملت من الستاك (حذف عملية،
-        // محفظة، بند، استرجاع...) — مش بس حذف آخر عملية بـ snackbar ٤ ثواني.
-        // ولو الستاك فاضي، بيمسح آخر عملية زي الأول وبيحطها في الستاك.
-        final n = ref.read(appProvider.notifier);
-        if (undoEntry.value != null) {
-          n.undoLast();
-          return;
-        }
-        // (276) البحث عن الأحدث بقى في الـ notifier، مش في الـ build
-        n.deleteNewestTx();
-      },
-      child: PngIcon('undo', size: 24, color: a.pal.text),
-    );
-  }
-}
 
 /// (246) شريط نسبة بيتحرك لقيمته بدل ما ينط — بيبدأ من صفر أول مرة.
 class _FillBar extends StatelessWidget {
@@ -1025,25 +982,32 @@ class _HeroStack extends StatefulWidget {
 
 class _HeroStackState extends State<_HeroStack> {
   final _key = GlobalKey<StackCarouselState>();
-  int _i = 0;
 
   @override
   Widget build(BuildContext context) {
-    final a = AppScope.of(context);
     // (336) تلات درجات من لون الأكسنت زي تلات كروت الموك (hero / alt1 / alt2)
     final n = widget.cards.length;
     // (336) المقاسات دي منقولة حرفيًا من CSS الموك (155deg، ظل واحد بس،
     // لمعة 1px من فوق). أي رقم هنا مش تقدير.
-    return SizedBox(
-      height: 176,
-      child: StackCarousel(
-        key: _key,
-        initial: 0,
+    // (348) مقاس كارت الموك بالظبط: عرضه 92.2% من عرض الشاشة (531/576)،
+    // وطوله/عرضه 2.25:1 (531×236). الحشو الأصلي 16، فالزيادة بتحسب الفرق.
+    final sw = MediaQuery.sizeOf(context).width;
+    final cardW = sw * .922;
+    final extra = math.max(0.0, (sw - cardW) / 2 - 16);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: extra),
+      child: SizedBox(
+        // (348) الطول من نسبة الموك، بس بسقف 236: على شاشة عريضة (تابلت/
+        // تيست 800) النسبة لوحدها كانت بتطلع كارت 328 يزقّ الصفحة كلها.
+        height: (cardW / 2.25).clamp(120.0, 236.0),
+        child: StackCarousel(
+          key: _key,
+          initial: 0,
         fraction: 1,
         peekX: 0,
         lift: 0,
         count: n,
-        onPage: (v) => setState(() => _i = v),
+        onPage: (_) {},
         itemBuilder: (ctx, i) {
           final c = widget.cards[i];
           final grad = _heroBlues(i);
@@ -1082,7 +1046,13 @@ class _HeroStackState extends State<_HeroStack> {
                           color: Colors.white.withValues(alpha: .38)),
                     ),
                     Padding(
-                      padding: const EdgeInsets.all(Sp.x20),
+                      // (348) الكارت بقى بطول الموك (236 على 576، يعني 161 على
+                      // 393)، فالحشو الثابت 20 مش بيسمح للمحتوى يدخل. الحشو
+                      // بقى نسبة من الارتفاع: 20 عند 236 (زي الموك بالظبط)
+                      // و14 عند 161 (أقل 6pt من كل ناحية).
+                      padding: EdgeInsets.all(
+                          (MediaQuery.sizeOf(context).width * .922 / 2.25 * .085)
+                              .clamp(14.0, 20.0)),
                       // الموك: justify-between على مجموعتين — (نص + شرايط)
                       // و(فاصل + صف تحت).
                       child: Column(
@@ -1341,6 +1311,7 @@ class _HeroStackState extends State<_HeroStack> {
           );
         },
       ),
+      ),
     );
   }
 }
@@ -1526,8 +1497,6 @@ class _DeckState extends ConsumerState<_Deck> {
 
   @override
   Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final p = a.pal;
     final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
     final cur = _i >= items.length ? items.length - 1 : _i;

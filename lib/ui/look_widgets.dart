@@ -5,12 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/i18n/strings.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart' show showAppSheet;
-import 'widgets.dart';
 
 /// (336) حقل بحث iOS في أعلى القائمة: نفس شكل الموك (كبسولة رمادية، أيقونة
 /// بحث، وزر مسح لما يكون فيه نص).
@@ -77,115 +75,6 @@ class SettingsSearchField extends StatelessWidget {
   }
 }
 
-class StackPicker extends StatelessWidget {
-  final bool open;
-  final ValueChanged<bool> onPick;
-  const StackPicker({required this.open, required this.onPick});
-
-  @override
-  Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    Widget bar(double w, Color c) => Container(
-          height: 5,
-          width: w,
-          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-        );
-    Widget mini(bool stack) {
-      Widget row() => Container(
-            height: 22,
-            margin: const EdgeInsets.only(bottom: Sp.x4),
-            padding: const EdgeInsets.symmetric(horizontal: Sp.x6),
-            decoration: BoxDecoration(
-              color: iosSurfaceOf(p),
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: p.line),
-            ),
-            child: Row(children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                    color: a.acc[0].withValues(alpha: .25),
-                    borderRadius: BorderRadius.circular(3)),
-              ),
-              const SizedBox(width: 6),
-              bar(50, p.text.withValues(alpha: .7)),
-            ]),
-          );
-      if (!stack) {
-        return Column(children: [row(), row(), row(), row()]);
-      }
-      return Column(children: [
-        row(),
-        Container(
-          height: 8,
-          margin: const EdgeInsets.symmetric(horizontal: Sp.x8),
-          decoration: BoxDecoration(
-            color: p.line,
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(t('n_more').replaceFirst('{n}', d2a(4)),
-            style: TextStyle(fontSize: 10, color: p.mut)),
-      ]);
-    }
-
-    Widget opt(bool o, String label) {
-      final sel = open == o;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => onPick(o),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(Sp.x10, Sp.x10, Sp.x10, Sp.x8),
-            decoration: BoxDecoration(
-              color: sel ? a.acc[0].withValues(alpha: .12) : p.inp,
-              borderRadius: BorderRadius.circular(Rd.m),
-              border: Border.all(color: sel ? a.acc[0] : p.line, width: sel ? 2.5 : 1),
-            ),
-            child: Column(
-              children: [
-                SizedBox(height: 108, child: mini(!o)),
-                const SizedBox(height: 6),
-                Text(label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: Fs.sub,
-                        fontWeight: FontWeight.w800,
-                        color: sel ? a.acc[0] : p.text)),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t('look_stacks'),
-              style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
-          const SizedBox(height: 2),
-          Text(t('look_stacks_sub'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
-          const SizedBox(height: 10),
-          Row(children: [
-            opt(false, t('stack_piled')),
-            const SizedBox(width: 10),
-            opt(true, t('stack_open')),
-          ]),
-          const SizedBox(height: 8),
-          Text(t('stack_open_hint'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
-        ],
-      ),
-    );
-  }
-}
-
-/// اختيار شكل الأرقام المعروضة: غربية 123 أو عربية ١٢٣ — الاختيار نفسه بيوري الشكلين
 class DigitsPicker extends StatelessWidget {
   final String value;
   final ValueChanged<String> onPick;

@@ -74,9 +74,9 @@ class DriveAuto {
   static bool cellOk(AppData d) => '${d.rest['driveCell'] ?? ''}' == '1';
 
   /// بيغيّر سماح النسخ على بيانات الموبايل وبيحدّث قيد الشبكة في جدولة WorkManager
-  static Future<void> setCellAllowed(AppNotifier n, bool v) async {
+  static Future<void> setCellAllowed(AppNotifier n, AppData d, bool v) async {
     n.setRest('driveCell', v ? '1' : '0');
-    await syncSchedule(n.state);
+    await syncSchedule(d);
   }
 
   /// هل الشبكة الحالية غير محسوبة (واي فاي/إيثرنت/في بي إن)؟

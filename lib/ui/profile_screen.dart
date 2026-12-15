@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/accounts_data.dart';
 import '../core/logic/commit_logic.dart';
-import '../core/security/app_lock.dart';
 import '../core/storage/profiles.dart';
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
@@ -128,68 +127,9 @@ class ProfileSettingsScreen extends ConsumerWidget {
                 ),
               ),
 
-              // 3) (303) المال: جاية من الضبط — العملة ويبدأ يوم وأول يوم أسبوع والعشور.
-              IosGroupHeader(title: t('set_g_money')),
-              IosGroup(rows: [
-                SettingsRow(
-                  icon: CupertinoIcons.creditcard_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('set_cur'),
-                  value: s.cur,
-                  onTap: () => showAppSheet(context, const CurrencySheet(), compact: true),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.calendar_today,
-                  color: const Color(0xFF007AFF),
-                  label: t('set_startday'),
-                  value: d2a(s.startDay),
-                  onTap: () => editStepperSheet(context, t('set_startday'), s.startDay,
-                      n.setStartDay, 1, 31, 1),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.calendar,
-                  color: const Color(0xFF5AC8FA),
-                  label: t('set_weekstart'),
-                  value: wdNames(a.tr.lang, short: true)[s.weekStart.clamp(1, 7) - 1],
-                  onTap: () => showAppSheet(context, const WeekStartSheet(), compact: true),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.percent,
-                  color: const Color(0xFF34C759),
-                  label: titheKindOf(d.rest, s.tithe) == 'zakat'
-                      ? t('set_zakat')
-                      : (titheKindOf(d.rest, s.tithe) == 'custom'
-                          ? t('tithe_custom_label')
-                          : t('set_tithe')),
-                  value: fmtPct(s.tithe),
-                  onTap: () => showAppSheet(
-                    context,
-                    TitheSheet(
-                      kind: titheKindOf(d.rest, s.tithe),
-                      value: s.tithe,
-                      onChange: (k, v) {
-                        n.setRest('titheKind', k);
-                        n.setTithe(v);
-                      },
-                    ),
-                    compact: true,
-                  ),
-                ),
-              ]),
-
               // (303) الحساب والأمان: القفل والحسابات والمرتب — انتقلوا هنا من الضبط.
               IosGroupHeader(title: t('set_g_account')),
               IosGroup(rows: [
-                SettingsRow(
-                  icon: CupertinoIcons.lock_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('lock_row'),
-                  value: lockMode(d) == 'pin'
-                      ? t('lock_pin')
-                      : (lockMode(d) == 'bio' ? t('lock_bio') : t('lock_none')),
-                  onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const LockSettingsScreen())),
-                ),
                 SettingsRow(
                   icon: CupertinoIcons.person_2_fill,
                   color: const Color(0xFF007AFF),

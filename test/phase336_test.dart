@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -82,7 +81,6 @@ void main() {
     await _loadFamily('NotoEmoji', ['$_fontDir/NotoEmoji.ttf']);
     digitStyle = 'western';
     noAnim = false;
-    glassDock = false;
     glassShaderOk = false;
   });
 
@@ -101,11 +99,13 @@ void main() {
     await t.pumpWidget(_app(_data(), const AppearanceScreen()));
     await t.pump(const Duration(milliseconds: 300));
     // فوق: النمط سجمنت واللغة على نفس الشاشة
-    expect(find.byType(IosSegment<String>), findsOneWidget);
+    // (349) بقى فيه سجمنتين على الشاشة: الوضع وشكل الأرقام.
+    expect(find.byType(IosSegment<String>), findsWidgets);
     expect(find.text('اللغة'), findsOneWidget);
     // وتحت: مفتاح الزجاج السائل
-    await t.scrollUntilVisible(find.byKey(const ValueKey('glass-dock-switch')), 220,
-        maxScrolls: 14);
+    await t.scrollUntilVisible(
+        find.byKey(const ValueKey('glass-dock-switch')), 220,
+        maxScrolls: 14, scrollable: find.byType(Scrollable).first);
     await t.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const ValueKey('glass-dock-switch')), findsOneWidget);
     await t.pump(const Duration(seconds: 1)); // سوّي أي تايمر معلّق
