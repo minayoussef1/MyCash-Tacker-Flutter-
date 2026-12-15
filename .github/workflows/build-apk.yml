@@ -840,23 +840,11 @@ jobs:
             if [ -f "$f" ]; then ls -l "$f"; sha256sum "$f"; fi
           done
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mycash-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mycash-aab
-          path: build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mycash-mapping
-          path: build/app/outputs/mapping/release/mapping.txt
-          if-no-files-found: warn
-
+      # (341) خطوات رفع الـ artifact اتشالت من هنا.
+      # كل build كان بيحفظ ~120 ميجا (APK 69 + AAB 52) في مساحة الحساب اللي حدها 500 ميجا،
+      # فالحساب كان بيتملى بعد 4 builds والـ build كان بيفشل عند الرفع رغم إن البناء نفسه سليم.
+      # الـ APK والـ AAB والـ mapping بينزلوا على الـ Release في الخطوة اللي تحت،
+      # ومساحة الـ Release مش بتتحسب على مساحة الـ artifacts، فالحد ده مش هيتكرر.
       - name: Publish GitHub Release (APK, bundle, mapping)
         if: success() && hashFiles('build/app/outputs/flutter-apk/app-release.apk') != ''
         env:
