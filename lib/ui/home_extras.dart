@@ -377,25 +377,29 @@ class HomeOps extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(title,
-                style: TextStyle(
-                    fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
-            GestureDetector(
-              onTap: onAll,
-              child: Text(allLabel,
-                  style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        rows,
-      ],
+    // Match the gap before the preceding group (18pt margin + 18pt spacer).
+    return Padding(
+      padding: const EdgeInsets.only(top: Sp.x18 + Sp.x18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(title,
+                  style: TextStyle(
+                      fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
+              GestureDetector(
+                onTap: onAll,
+                child: Text(allLabel,
+                    style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          rows,
+        ],
+      ),
     );
   }
 }
@@ -443,7 +447,8 @@ class HomeQuickRows extends ConsumerWidget {
         double maxValue = 150,
         int maxLines = 1,
         IconData icon = CupertinoIcons.circle_fill,
-        Color iconColor = const Color(0xFF8E8E93)}) {
+        Color? iconColor}) {
+      final chip = iconColor ?? a.acc[0];
       final p = a.pal;
       return PressHighlight(
         onTap: onTap,
@@ -456,7 +461,7 @@ class HomeQuickRows extends ConsumerWidget {
                 height: Sp.x28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: iconColor, borderRadius: BorderRadius.circular(Rd.xs)),
+                    color: chip, borderRadius: BorderRadius.circular(Rd.xs)),
                 child: Icon(icon, size: 16, color: Colors.white),
               ),
               const SizedBox(width: Sp.x12),
@@ -581,13 +586,7 @@ class HomeQuickRows extends ConsumerWidget {
         ),
         IosGroup(rows: rows, dividerIndent: 52),
         const SizedBox(height: 18),
-        // (mock) «خطط شهرك»: عنوان، وتحته «نصيحة اليوم» بالنص كامل.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 7),
-          child: Text('خطط شهرك',
-              style: TextStyle(
-                  fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
-        ),
+        // The Plan link stays in Quick Look. The separate tip already has a title.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
           child: Container(

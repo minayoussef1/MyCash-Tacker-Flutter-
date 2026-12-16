@@ -1,8 +1,8 @@
 import 'field_dec.dart';
 import 'look_widgets.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import '../core/voice/tts.dart';
-import 'cats_screen.dart';
 import '../core/security/app_lock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/i18n/names.dart';
 import '../core/i18n/strings.dart';
+import '../core/util/backup_stamp.dart';
 import '../core/util/format.dart';
 import '../core/util/build_info.dart';
 import '../core/notify/reminders.dart';
@@ -65,15 +66,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final n = ref.read(appProvider.notifier);
     final s = d.settings;
     final rem = RemPrefs.from(d.rest);
+    // (357) السطر التحتاني في صف الحساب: الاسم + العملة + آخر نسخة — عشان
+    // العملة تفضل مكشوفة من غير ما تدخل شاشة الحساب.
     final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
-    final lastDt = last == null ? null : DateTime.tryParse(last);
-    final stale = d.tx.isNotEmpty && (lastDt == null || DateTime.now().difference(lastDt).inDays > 14);
-    final now = DateTime.now();
-    final lastLabel = last == null
-        ? t('bk_never')
-        : (last == isoDay(now)
-            ? t('today')
-            : (last == isoDay(now.subtract(const Duration(days: 1))) ? t('yesterday') : last));
+    // (358) «امبارح 9:40 م» — الوقت بقى جزء من الختم، والقيمة القديمة بتتعرض
+    // من غير وقت (الترحيل في backupWhenLabel).
+    final lastLabel = backupWhenLabel(last, t, a.tr.lang);
 
     void push(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
@@ -89,66 +87,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // كل الـ٢٥ وظيفة موصولة: مفيش صف اتشال من غير بديل.
     final groups = <(String, List<(String, Widget)>)>[
       (t('set_h_account'), [
-        (profileLabel, SettingsRow(
+        (t('set_profile_sub'), SettingsRow(
           icon: CupertinoIcons.person_fill,
           color: const Color(0xFF007AFF),
-          label: profileLabel,
-          sub: t('set_profile_sub'),
+          label: t('set_profile_sub'),
+          sub: '$profileLabel · ${s.cur} · $lastLabel',
           onTap: () => push(const ProfileSettingsScreen()),
-        )),
-      ]),
-      (t('set_g_money'), [
-        (t('set_cur'), SettingsRow(
-          icon: CupertinoIcons.creditcard_fill,
-          color: const Color(0xFF8E8E93),
-          label: t('set_cur'),
-          value: s.cur,
-          onTap: () => showAppSheet(context, const CurrencySheet(), compact: true),
-        )),
-        (t('set_startday'), SettingsRow(
-          icon: CupertinoIcons.calendar_today,
-          color: const Color(0xFF007AFF),
-          label: t('set_startday'),
-          value: d2a(s.startDay),
-          onTap: () => editStepperSheet(
-              context, t('set_startday'), s.startDay, n.setStartDay, 1, 31, 1),
-        )),
-        (t('set_weekstart'), SettingsRow(
-          icon: CupertinoIcons.calendar,
-          color: const Color(0xFF5AC8FA),
-          label: t('set_weekstart'),
-          value: wdNames(a.tr.lang, short: true)[s.weekStart.clamp(1, 7) - 1],
-          onTap: () => showAppSheet(context, const WeekStartSheet(), compact: true),
-        )),
-        (t('set_tithe'), SettingsRow(
-          icon: CupertinoIcons.percent,
-          color: const Color(0xFF34C759),
-          label: titheKindOf(d.rest, s.tithe) == 'zakat'
-              ? t('set_zakat')
-              : (titheKindOf(d.rest, s.tithe) == 'custom'
-                  ? t('tithe_custom_label')
-                  : t('set_tithe')),
-          value: fmtPct(s.tithe),
-          onTap: () => showAppSheet(
-            context,
-            TitheSheet(
-              kind: titheKindOf(d.rest, s.tithe),
-              value: s.tithe,
-              onChange: (k, v) {
-                n.setRest('titheKind', k);
-                n.setTithe(v);
-              },
-            ),
-            compact: true,
-          ),
-        )),
-        // (292) تصنيفات المستخدم: من هنا بيتضاف ويعدّل ويتحذف.
-        (t('cat_manage'), SettingsRow(
-          icon: CupertinoIcons.tag_fill,
-          color: const Color(0xFFFF9500),
-          label: t('cat_manage'),
-          value: d2a(userCats.length),
-          onTap: () => openCats(context),
         )),
       ]),
       (t('set_h_look'), [
@@ -164,7 +108,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       (t('set_h_secure'), [
         (t('lock_row'), SettingsRow(
           icon: CupertinoIcons.lock_fill,
-          color: const Color(0xFF8E8E93),
+          color: a.acc[0],
           label: t('lock_row'),
           value: lockMode(d) == 'pin'
               ? t('lock_pin')
@@ -175,7 +119,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         // افتراضيًا — قافل دلوقتي عشان لقطات الشاشة تشتغل، وبيترجع قبل النشر.
         (t('set_secure'), _CToggle(
           icon: CupertinoIcons.eye_slash_fill,
-          color: const Color(0xFF8E8E93),
+          color: a.acc[0],
           label: t('set_secure'),
           value: d.rest['screenSecure'] == true,
           onChanged: (v) => n.setRest('screenSecure', v),
@@ -190,19 +134,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           value: rem.on ? t('set_on') : t('set_off'),
           onTap: () => push(const NotifDataScreen(initial: 0)),
         )),
-        (t('bk_title'), SettingsRow(
-          icon: CupertinoIcons.cloud_fill,
-          color: const Color(0xFF5AC8FA),
-          label: t('bk_title'),
-          value: lastLabel,
-          valueColor: stale ? Sem.exp : null,
-          onTap: () => push(const NotifDataScreen(initial: 1)),
-        )),
         (t('set_about'), SettingsRow(
           icon: CupertinoIcons.info_circle_fill,
-          color: const Color(0xFF8E8E93),
+          color: a.acc[0],
           label: t('set_about'),
-          onTap: () => push(const NotifDataScreen(initial: 2)),
+          onTap: () => push(const _AboutHubScreen()),
         )),
       ]),
     ];
@@ -233,7 +169,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               setState(() => _query = '');
             },
           ),
-          const SizedBox(height: Sp.x16),
+          // (359) مسافة أول عنوان قسم = نفس 20pt بتاعة التلاتة التانية (كانت 25).
+          const SizedBox(height: Sp.x16 - 5),
           if (shown.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: Sp.x30),
@@ -405,8 +342,6 @@ class WeekStartSheet extends ConsumerWidget {
   }
 }
 
-Widget _subHeader(BuildContext context, AppScope a, String title) => IosSubHeader(title: title);
-
 class LockSettingsScreen extends ConsumerWidget {
   const LockSettingsScreen({super.key});
 
@@ -473,7 +408,10 @@ class LockSettingsScreen extends ConsumerWidget {
             child: Row(children: [
               Expanded(
                 child: Text(label,
-                    style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: a.acc[0])),
+                    style: TextStyle(
+                        fontSize: Fs.title,
+                        fontWeight: FontWeight.w500,
+                        color: accentTextOn(p, a.acc[0]))),
               ),
             ]),
           ),
@@ -491,7 +429,7 @@ class LockSettingsScreen extends ConsumerWidget {
             children: [
               IosGroup(rows: [
                 opt('none', const Icon(CupertinoIcons.lock_open_fill, size: 18, color: Colors.white),
-                    const Color(0xFF8E8E93), t('lock_none')),
+                    a.acc[0], t('lock_none')),
                 opt('pin', const Icon(CupertinoIcons.number, size: 18, color: Colors.white),
                     const Color(0xFF007AFF), t('lock_pin')),
                 opt('bio', const FingerprintIcon(size: 18, color: Colors.white),
@@ -703,52 +641,50 @@ class _AboutHubScreen extends StatelessWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              _subHeader(context, a, t('set_about')),
-              // (239) هيدر التطبيق: الأيقونة والاسم وسطر النسخة
-              Center(
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: a.acc[0],
-                    borderRadius: BorderRadius.circular(Rd.l),
-                  ),
-                  child: const AppIcon('wallet', size: 26, color: Colors.white),
+        body: IosNavPage(
+          title: t('set_about'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            // (239) هيدر التطبيق: الأيقونة والاسم وسطر النسخة
+            Center(
+              child: Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: a.acc[0],
+                  borderRadius: BorderRadius.circular(Rd.l),
                 ),
+                child: const AppIcon('wallet', size: 26, color: Colors.white),
               ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text('My Cash: Tracker',
-                    style: TextStyle(
-                        fontSize: 19, fontWeight: FontWeight.w800, color: p.text)),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text('My Cash: Tracker',
+                  style: TextStyle(
+                      fontSize: 19, fontWeight: FontWeight.w800, color: p.text)),
+            ),
+            const SizedBox(height: 2),
+            Center(
+              child: Text('${t('about_version')} $kAppVersion · $kBuildNumber',
+                  style: TextStyle(fontSize: Fs.small, color: p.mut)),
+            ),
+            const SizedBox(height: 18),
+            _sec(a, t('ab_sec_app')),
+            IosGroup(rows: [
+              SettingsRow(
+                icon: CupertinoIcons.info_circle_fill,
+                color: a.acc[0],
+                label: t('set_about'),
+                onTap: () => openAbout(context),
               ),
-              const SizedBox(height: 2),
-              Center(
-                child: Text('${t('about_version')} $kAppVersion · $kBuildNumber',
-                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
-              ),
-              const SizedBox(height: 18),
-              _sec(a, t('ab_sec_app')),
-              IosGroup(rows: [
-                SettingsRow(
-                  icon: CupertinoIcons.info_circle_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('set_about'),
-                  onTap: () => openAbout(context),
-                ),
-              ]),
-              _sec(a, t('ab_sec_caps')),
-              IosGroup(rows: [
-                for (final c in caps)
-                  _CapRow(icon: c.$1, label: c.$2, sub: c.$3),
-              ]),
-            ],
-          ),
+            ]),
+            _sec(a, t('ab_sec_caps')),
+            IosGroup(rows: [
+              for (final c in caps)
+                _CapRow(icon: c.$1, label: c.$2, sub: c.$3),
+            ]),
+          ],
         ),
       ),
     );
@@ -967,21 +903,36 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
 
 /// (296) شيت مفتاح الرد بالصوت. لو الجهاز مفيهوش صوت عربي، المفتاح بيتقفل
 /// والسبب بيتقال مرة واحدة — من غير ما نمنع الحفظ أو نرمي أي خطأ.
-void _ttsSheet(BuildContext c, WidgetRef ref) {
+void _ttsSheet(BuildContext c, WidgetRef ref, int vmCount) {
   final d = ref.read(appProvider);
   final n = ref.read(appProvider.notifier);
   final on = d.rest['ttsOn'] == true;
   showAppSheet(
     c,
-    _TtsSheet(on: on, onChange: (v) => n.setRest('ttsOn', v)),
+    _TtsSheet(
+      on: on,
+      vmCount: vmCount,
+      onChange: (v) => n.setRest('ttsOn', v),
+      // (357) باب «ذاكرة الصوت» بقى هنا بعد ما صفها اتدمج في صف الرد بالصوت.
+      onVoice: () {
+        Navigator.of(c).pop();
+        openVoiceMemory(c);
+      },
+    ),
     compact: true,
   );
 }
 
 class _TtsSheet extends StatefulWidget {
   final bool on;
+  final int vmCount;
   final ValueChanged<bool> onChange;
-  const _TtsSheet({required this.on, required this.onChange});
+  final VoidCallback onVoice;
+  const _TtsSheet(
+      {required this.on,
+      required this.vmCount,
+      required this.onChange,
+      required this.onVoice});
 
   @override
   State<_TtsSheet> createState() => _TtsSheetState();
@@ -1078,6 +1029,27 @@ class _TtsSheetState extends State<_TtsSheet> {
                       : p.mut,
                   height: 1.7)),
         ),
+        const SizedBox(height: Sp.x14),
+        // (357) ذاكرة الصوت: كانت صف في «التنبيهات والبيانات»، بقت هنا.
+        GestureDetector(
+          onTap: widget.onVoice,
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x6),
+            child: Row(children: [
+              const Icon(CupertinoIcons.mic_fill,
+                  size: 18, color: Color(0xFFFF9500)),
+              const SizedBox(width: Sp.x8),
+              Text(t('set_voice'),
+                  style: TextStyle(fontSize: Fs.body, color: p.text)),
+              const Spacer(),
+              Text(widget.vmCount == 0 ? '' : d2a(widget.vmCount),
+                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              const SizedBox(width: 4),
+              chev(context),
+            ]),
+          ),
+        ),
         const SizedBox(height: Sp.x20),
       ],
     );
@@ -1123,19 +1095,10 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
     final t = a.tr.t;
     final d = ref.watch(appProvider);
     final rem = RemPrefs.from(d.rest);
-    final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
-    final lastDt = last == null ? null : DateTime.tryParse(last);
-    final stale = d.tx.isNotEmpty && (lastDt == null || DateTime.now().difference(lastDt).inDays > 14);
     final vmCount = (d.rest['vlearn'] is Map ? (d.rest['vlearn'] as Map).length : 0) +
         (d.rest['vlearnW'] is Map ? (d.rest['vlearnW'] as Map).length : 0);
     final smsPend = SmsInbox.pending(d).length;
     final notifApps = NotifSources.known(d).length;
-    final now = DateTime.now();
-    final lastLabel = last == null
-        ? t('bk_never')
-        : (last == isoDay(now)
-            ? t('today')
-            : (last == isoDay(now.subtract(const Duration(days: 1))) ? t('yesterday') : last));
 
     void push(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
@@ -1143,113 +1106,95 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: t('nd_title')),
-              KeyedSubtree(key: _keys[0], child: IosGroupHeader(title: t('nd_alerts'), tight: true)),
-              IosGroup(rows: [
-                SettingsRow(
-                  icon: CupertinoIcons.bell_fill,
-                  color: const Color(0xFFFF3B30),
-                  label: t('set_reminders'),
-                  sub: t('nd_rem_sub'),
-                  value: rem.on ? t('set_on') : t('set_off'),
-                  onTap: () => openReminders(context),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.chat_bubble_text_fill,
-                  color: const Color(0xFF34C759),
-                  label: t('sms_title'),
-                  sub: t('nd_sms_sub'),
-                  value: smsPend == 0 ? '' : d2a(smsPend),
-                  onTap: () => openBankSms(context),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.bell_fill,
-                  color: const Color(0xFF5AC8FA),
-                  label: t('notif_apps_title'),
-                  sub: t('nd_apps_sub'),
-                  value: notifApps == 0 ? '' : d2a(notifApps),
-                  onTap: () => push(const NotifAppsScreen()),
-                ),
-                // (296) الرد بالصوت: مقفول افتراضيًا، وبيتقفل لوحده لو الجهاز مفيهوش صوت.
-                SettingsRow(
-                  icon: CupertinoIcons.speaker_2_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('tts_on'),
-                  value: d.rest['ttsOn'] == true ? t('tts_val_on') : t('tts_val_off'),
-                  onTap: () => _ttsSheet(context, ref),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.mic_fill,
-                  color: const Color(0xFFFF9500),
-                  label: t('set_voice'),
-                  value: vmCount == 0 ? '' : d2a(vmCount),
-                  onTap: () => openVoiceMemory(context),
-                ),
-              ]),
-              KeyedSubtree(key: _keys[1], child: IosGroupHeader(title: t('nd_data'), tight: true)),
-              IosGroup(rows: [
-                // (350) تقرير الشهر فضل هنا زي ما هو — متحوّلش للتقارير في البيلد ده.
-                SettingsRow(
-                  icon: CupertinoIcons.chart_bar_fill,
-                  color: const Color(0xFF007AFF),
-                  label: t('mr_row'),
-                  onTap: () => openMonthReport(context),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.cloud_fill,
-                  color: const Color(0xFF5AC8FA),
-                  label: t('bk_title'),
-                  value: lastLabel,
-                  valueColor: stale ? Sem.exp : null,
-                  onTap: () => openBackup(context),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.device_phone_portrait,
-                  color: const Color(0xFF5856D6),
-                  label: t('set_transfer'),
-                  onTap: () => openTransfer(context),
-                ),
-                // (286) مسح كل البيانات: عرض نسخة الأول وكتابة تأكيد وشريط تراجع.
-                SettingsRow(
-                  icon: CupertinoIcons.trash_fill,
-                  color: Sem.exp,
-                  label: t('wipe_row'),
-                  onTap: () => showAppSheet(context, const _WipeSheet(), compact: true),
-                ),
-              ]),
-              KeyedSubtree(key: _keys[2], child: IosGroupHeader(title: t('nd_app'), tight: true)),
-              IosGroup(rows: [
-                SettingsRow(
-                  icon: CupertinoIcons.info_circle_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('set_about'),
-                  onTap: () => push(const _AboutHubScreen()),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.question_circle_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('set_help'),
-                  onTap: () => openHelp(context),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.sparkles,
-                  color: const Color(0xFF5856D6),
-                  label: t('tour_title'),
-                  onTap: () => showTour(context),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.exclamationmark_bubble_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('log_title'),
-                  onTap: () => push(const CrashLogScreen()),
-                ),
-              ]),
-            ],
-          ),
+        // (367) ناف بار حقيقي: العنوان الكبير بيقفل على صف صغير مثبّت
+        // والمحتوى بيمر تحته، بدل صف عنوان بيسكرول ويُقصّ عند حد الـSafeArea.
+        // (369) بقى بيستخدم IosNavPage زي باقي الشاشات — جسم واحد للكل.
+        body: IosNavPage(
+          title: t('nd_title'),
+          children: [
+            KeyedSubtree(key: _keys[0], child: IosGroupHeader(title: t('nd_alerts'), tight: true)),
+            IosGroup(rows: [
+              SettingsRow(
+                icon: CupertinoIcons.bell_fill,
+                color: const Color(0xFFFF3B30),
+                label: t('set_reminders'),
+                sub: t('nd_rem_sub'),
+                value: rem.on ? t('set_on') : t('set_off'),
+                onTap: () => openReminders(context),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.chat_bubble_text_fill,
+                color: const Color(0xFF34C759),
+                label: t('sms_title'),
+                sub: t('nd_sms_sub'),
+                value: smsPend == 0 ? '' : d2a(smsPend),
+                onTap: () => openBankSms(context),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.bell_fill,
+                color: const Color(0xFF5AC8FA),
+                label: t('notif_apps_title'),
+                sub: t('nd_apps_sub'),
+                value: notifApps == 0 ? '' : d2a(notifApps),
+                onTap: () => push(const NotifAppsScreen()),
+              ),
+              // (296) الرد بالصوت: مقفول افتراضيًا، وبيتقفل لوحده لو الجهاز مفيهوش صوت.
+              // (357) «ذاكرة الصوت» اندمجت هنا كقيمة على نفس السطر، وبابها
+              // بقى جوه شيت الرد بالصوت (مش صف مستقل) — الصفوف نزلت من ١٣ لـ١٠.
+              SettingsRow(
+                icon: CupertinoIcons.speaker_2_fill,
+                color: a.acc[0],
+                label: t('tts_on'),
+                value:
+                    '${d.rest['ttsOn'] == true ? t('tts_val_on') : t('tts_val_off')} · ${d2a(vmCount)} ${t('vm_words')}',
+                onTap: () => _ttsSheet(context, ref, vmCount),
+              ),
+            ]),
+            KeyedSubtree(key: _keys[1], child: IosGroupHeader(title: t('nd_data'), tight: true)),
+            IosGroup(rows: [
+              // (350) تقرير الشهر فضل هنا زي ما هو — متحوّلش للتقارير في البيلد ده.
+              SettingsRow(
+                icon: CupertinoIcons.chart_bar_fill,
+                color: const Color(0xFF007AFF),
+                label: t('mr_row'),
+                onTap: () => openMonthReport(context),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.device_phone_portrait,
+                color: const Color(0xFF5856D6),
+                label: t('set_transfer'),
+                onTap: () => openTransfer(context),
+              ),
+              // (286) مسح كل البيانات: عرض نسخة الأول وكتابة تأكيد وشريط تراجع.
+              SettingsRow(
+                icon: CupertinoIcons.trash_fill,
+                color: Sem.exp,
+                label: t('wipe_row'),
+                onTap: () => showAppSheet(context, const _WipeSheet(), compact: true),
+              ),
+            ]),
+            KeyedSubtree(key: _keys[2], child: IosGroupHeader(title: t('nd_app'), tight: true)),
+            IosGroup(rows: [
+              SettingsRow(
+                icon: CupertinoIcons.question_circle_fill,
+                color: a.acc[0],
+                label: t('set_help'),
+                onTap: () => openHelp(context),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.sparkles,
+                color: const Color(0xFF5856D6),
+                label: t('tour_title'),
+                onTap: () => showTour(context),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.exclamationmark_bubble_fill,
+                color: a.acc[0],
+                label: t('log_title'),
+                onTap: () => push(const CrashLogScreen()),
+              ),
+            ]),
+          ],
         ),
       ),
     );

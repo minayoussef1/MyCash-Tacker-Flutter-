@@ -66,7 +66,7 @@ void main() {
     var adds = 0;
     await tester.pumpWidget(_ledger(add: () => adds++));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('log-advanced-search')));
+    await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
     expect(find.text('Advanced filter'), findsOneWidget);
     Navigator.of(tester.element(find.text('Advanced filter'))).pop();
@@ -92,8 +92,7 @@ void main() {
     // (335) تبويب الديون اتشال من الدوك، والسجل هو اللي واقف مكانه.
     expect(find.text('Debts'), findsNothing);
     expect(
-        find.descendant(
-            of: find.byType(AppDock), matching: find.text('Log')),
+        find.descendant(of: find.byType(AppDock), matching: find.text('Log')),
         findsOneWidget);
     await tester.tap(addButton);
     expect(adds, 1);
@@ -119,7 +118,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_ledger());
     await tester.pumpAndSettle();
-    final pill = find.byKey(const ValueKey('log-advanced-search'));
+    final pill = find.byKey(const ValueKey('log-filter'));
     final before = tester.getTopLeft(pill).dy;
     await tester.drag(
         find.byType(CustomScrollView).first, const Offset(0, -120));

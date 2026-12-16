@@ -20,6 +20,7 @@ import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'sms_senders_screen.dart';
 import 'sms_unread_screen.dart';
 import 'sms_sheets.dart';
@@ -393,156 +394,157 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-                sliver: SliverList.list(children: [
-              IosSubHeader(title: t('sms_title')),
-              IosCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        body: CustomScrollView(
+          slivers: [
+            IosNavBar(title: t('sms_title')),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+              sliver: SliverList.list(children: [
+            IosCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t('sms_sub'),
+                      style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                  const SizedBox(height: Sp.x6),
+                  Text(t('sms_local'),
+                      style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
+                ],
+              ),
+            ),
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.person_2_fill,
+                color: a.acc[0],
+                label: t('sms_src_title'),
+                value: d2a(srcs.length),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const SmsSendersScreen())),
+              ),
+              // (288) رسائل من مصدر متابع مقدرناش نقراها: مش بتختفي، بتتعد هنا.
+              if (unread.isNotEmpty)
+                IosRow(
+                  icon: CupertinoIcons.question_diamond,
+                  color: const Color(0xFFFF9500),
+                  label: t('sms_unread_row'),
+                  value: d2a(unread.length),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const SmsUnreadScreen())),
+                ),
+            ]),
+            IosGroup(rows: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
+                child: Row(
                   children: [
-                    Text(t('sms_sub'),
-                        style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
-                    const SizedBox(height: Sp.x6),
-                    Text(t('sms_local'),
-                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
+                    Container(
+                      width: Sp.x30,
+                      height: Sp.x30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          color: const Color(0xFF34C759),
+                          borderRadius: BorderRadius.circular(7)),
+                      child: const Icon(CupertinoIcons.chat_bubble_text_fill,
+                          size: 17, color: Colors.white),
+                    ),
+                    const SizedBox(width: Sp.x12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t('sms_on'),
+                              style: TextStyle(
+                                  fontSize: Fs.title,
+                                  fontWeight: FontWeight.w500,
+                                  color: p.text)),
+                          const SizedBox(height: Sp.x2),
+                          Text(t('sms_on_sub'),
+                              style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Sp.x8),
+                    IosSwitch(
+                        value: on,
+                        onChanged: (v) =>
+                            ref.read(appProvider.notifier).setSmsOn(v)),
                   ],
                 ),
               ),
-              IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.person_2_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: t('sms_src_title'),
-                  value: d2a(srcs.length),
-                  onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const SmsSendersScreen())),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x4, Sp.x4, Sp.x2),
+              child: Text(t('sms_wallets'),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
+              child: Text(t('sms_wallets_sub'),
+                  style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
+            ),
+            if (d.wallets.isEmpty)
+              // (302) رسالة عن المحافظ مش عن الرسائل: قبل كده كان نفس نص
+              // «مفيش رسائل في الانتظار» بيتكرر تحت القسمين.
+              IosCard(
+                child: Text(t('sms_wallets_none'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              )
+            else
+              IosGroup(rows: [for (final w in d.wallets) _walletTile(a, d, w)]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
+              child: Text('${t('sms_pending')} · ${d2a(pend.length)}',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+            ),
+            if (pend.isEmpty)
+              // (276) مفيش رسائل مستنية: أيقونة + سطرين بدل سطر صغير
+              IosCard(
+                child: EmptyState(
+                  a: a,
+                  icon: CupertinoIcons.tray,
+                  title: t('sms_none'),
+                  sub: t('sms_none_sub'),
                 ),
-                // (288) رسائل من مصدر متابع مقدرناش نقراها: مش بتختفي، بتتعد هنا.
-                if (unread.isNotEmpty)
-                  IosRow(
-                    icon: CupertinoIcons.question_diamond,
-                    color: const Color(0xFFFF9500),
-                    label: t('sms_unread_row'),
-                    value: d2a(unread.length),
-                    onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const SmsUnreadScreen())),
-                  ),
+              )
               ]),
-              IosGroup(rows: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: Sp.x30,
-                        height: Sp.x30,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                            color: const Color(0xFF34C759),
-                            borderRadius: BorderRadius.circular(7)),
-                        child: const Icon(CupertinoIcons.chat_bubble_text_fill,
-                            size: 17, color: Colors.white),
-                      ),
-                      const SizedBox(width: Sp.x12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(t('sms_on'),
-                                style: TextStyle(
-                                    fontSize: Fs.title,
-                                    fontWeight: FontWeight.w500,
-                                    color: p.text)),
-                            const SizedBox(height: Sp.x2),
-                            Text(t('sms_on_sub'),
-                                style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: Sp.x8),
-                      IosSwitch(
-                          value: on,
-                          onChanged: (v) =>
-                              ref.read(appProvider.notifier).setSmsOn(v)),
-                    ],
-                  ),
-                ),
-              ]),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x4, Sp.x4, Sp.x2),
-                child: Text(t('sms_wallets'),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+            ),
+            // (307) الرسائل المعلّقة بقت builder: بتتبني بس اللي على الشاشة
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+              sliver: SliverList.builder(
+                itemCount: pend.length,
+                itemBuilder: (c, i) {
+                  final it = pend[i];
+                  return it.kind == 'bill'
+                      ? _billCard(a, it, cur)
+                      : _card(a, it.tx!, cur);
+                },
               ),
+            ),
+            SliverPadding(
+              // (369) الحافة السفلية هنا بدل SafeArea — القايمة بتمتد لآخر
+              // الشاشة وآخر زرار بيقدر يطلع فوق مؤشر الهوم.
+              padding: EdgeInsets.fromLTRB(
+                  Sp.x14, 0, Sp.x14, Sp.x30 + MediaQuery.paddingOf(context).bottom),
+              sliver: SliverList.list(children: [
+            const SizedBox(height: Sp.x6),
+            if (!_bridge && _native)
               Padding(
                 padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
-                child: Text(t('sms_wallets_sub'),
+                child: Text(t('sms_perm_sub'),
                     style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
               ),
-              if (d.wallets.isEmpty)
-                // (302) رسالة عن المحافظ مش عن الرسائل: قبل كده كان نفس نص
-                // «مفيش رسائل في الانتظار» بيتكرر تحت القسمين.
-                IosCard(
-                  child: Text(t('sms_wallets_none'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-                )
-              else
-                IosGroup(rows: [for (final w in d.wallets) _walletTile(a, d, w)]),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
-                child: Text('${t('sms_pending')} · ${d2a(pend.length)}',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
-              ),
-              if (pend.isEmpty)
-                // (276) مفيش رسائل مستنية: أيقونة + سطرين بدل سطر صغير
-                IosCard(
-                  child: EmptyState(
-                    a: a,
-                    icon: CupertinoIcons.tray,
-                    title: t('sms_none'),
-                    sub: t('sms_none_sub'),
-                  ),
-                )
-                ]),
-              ),
-              // (307) الرسائل المعلّقة بقت builder: بتتبني بس اللي على الشاشة
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
-                sliver: SliverList.builder(
-                  itemCount: pend.length,
-                  itemBuilder: (c, i) {
-                    final it = pend[i];
-                    return it.kind == 'bill'
-                        ? _billCard(a, it, cur)
-                        : _card(a, it.tx!, cur);
-                  },
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x30),
-                sliver: SliverList.list(children: [
-              const SizedBox(height: Sp.x6),
-              if (!_bridge && _native)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
-                  child: Text(t('sms_perm_sub'),
-                      style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
-                ),
-              if (!_bridge && _native) _btn(a, t('sms_perm_btn'), _askPerm),
-              _btn(a, t('sms_paste'), _paste, primary: true),
-              if (_bridge) _btn(a, t('sms_check'), _check),
-              if (pend.isNotEmpty)
-                _btn(a, t('sms_clear'), () {
-                  ref.read(appProvider.notifier).smsClear();
-                }),
-                ]),
-              ),
-            ],
-          ),
+            if (!_bridge && _native) _btn(a, t('sms_perm_btn'), _askPerm),
+            _btn(a, t('sms_paste'), _paste, primary: true),
+            if (_bridge) _btn(a, t('sms_check'), _check),
+            if (pend.isNotEmpty)
+              _btn(a, t('sms_clear'), () {
+                ref.read(appProvider.notifier).smsClear();
+              }),
+              ]),
+            ),
+          ],
         ),
       ),
     );

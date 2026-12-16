@@ -7,6 +7,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import '../core/util/spoken.dart';
 import 'dup_peel.dart';
 import 'tx_actions_menu.dart';
 import 'tx_detail.dart';
@@ -93,11 +94,16 @@ class _TxRowState extends State<TxRow> {
           ),
         ),
         AttachIcons(extra: x.extra, color: p.mut),
-        Text(
+        Semantics(
+          // (372) «1250 جنيه مصري» مش «١٬٢٥٠٫٠٠ ج.م»
+          label: spokenAmount(x.base, widget.cur, ar: AppScope.of(context).tr.isAr),
+          excludeSemantics: true,
+          child: Text(
           '${sign > 0 ? '+' : '-'}${moneyLabel(x, widget.cur)}',
           style: TextStyle(
               fontWeight: widget.amountWeight ?? FontWeight.w800,
               color: sign > 0 ? incText(p) : expText(p)),
+        ),
         ),
       ],
     );

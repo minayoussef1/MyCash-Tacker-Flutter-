@@ -8,6 +8,7 @@ import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
@@ -365,10 +366,16 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           ),
         );
     final rows = <Widget>[
-      _kv(
-        a,
-        t('salary_enable'),
-        IosSwitch(value: _on, onChanged: (v) => setState(() => _on = v)),
+      // (373) الصف والمفتاح عقدة واحدة.
+      MergeSemantics(
+        child: _kv(
+          a,
+          t('salary_enable'),
+          IosSwitch(
+              label: t('salary_enable'),
+              value: _on,
+              onChanged: (v) => setState(() => _on = v)),
+        ),
       ),
     ];
     if (_on) {
@@ -417,55 +424,53 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x20),
-                  children: [
-                    IosSubHeader(title: t('salary_title')),
-                    // (310) P2-07: سطر بيقول المرتب بيعمل إيه، تحت المفتاح على طول
-                    if (!_on)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x10),
-                        child: Text(t('salary_off_hint'),
-                            style: TextStyle(fontSize: Fs.small, height: 1.6, color: p.mut)),
-                      ),
-                    if (_on) _summary(a),
-                    IosGroup(rows: rows, dividerIndent: 14),
-                    if (foot.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 0),
-                        child: Text(foot, style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                      ),
-                    // (310) P2-07: زرار الحفظ جنب المحتوى بدل ما يكون ملزوق في آخر الشاشة
-                    const SizedBox(height: Sp.x16),
+        body: Column(
+          children: [
+            Expanded(
+              child: IosNavPage(
+                title: t('salary_title'),
+                padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x20),
+                children: [
+                  // (310) P2-07: سطر بيقول المرتب بيعمل إيه، تحت المفتاح على طول
+                  if (!_on)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
-                      child: GestureDetector(
-                        onTap: _save,
-                        child: Container(
-                          height: 52,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: a.acc[0],
-                            borderRadius: BorderRadius.circular(Rd.l),
-                          ),
-                          child: Text(t('save'),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: Fs.bodyL)),
+                      padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x10),
+                      child: Text(t('salary_off_hint'),
+                          style: TextStyle(fontSize: Fs.small, height: 1.6, color: p.mut)),
+                    ),
+                  if (_on) _summary(a),
+                  IosGroup(rows: rows, dividerIndent: 14),
+                  if (foot.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 0),
+                      child: Text(foot, style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                    ),
+                  // (310) P2-07: زرار الحفظ جنب المحتوى بدل ما يكون ملزوق في آخر الشاشة
+                  const SizedBox(height: Sp.x16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
+                    child: GestureDetector(
+                      onTap: _save,
+                      child: Container(
+                        height: 52,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: a.acc[0],
+                          borderRadius: BorderRadius.circular(Rd.l),
                         ),
+                        child: Text(t('save'),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: Fs.bodyL)),
                       ),
                     ),
-                    const SizedBox(height: Sp.x8),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: Sp.x8),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

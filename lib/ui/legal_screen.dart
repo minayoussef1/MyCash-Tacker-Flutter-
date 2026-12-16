@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/legal/legal.dart';
 import '../core/legal/legal_text.dart';
 import '../core/theme/app_scope.dart';
-import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
 
@@ -44,18 +44,16 @@ class LegalScreen extends StatelessWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 34),
-            children: [
-              IosSubHeader(title: title),
-              Text('My Cash: Tracker · v$legalVersion',
-                  style: TextStyle(fontSize: 12.5, color: p.mut)),
-              const SizedBox(height: 14),
-              ...doc,
-            ],
-          ),
+        body: IosNavPage(
+          title: title,
+          // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 34),
+          children: [
+            Text('My Cash: Tracker · v$legalVersion',
+                style: TextStyle(fontSize: 12.5, color: p.mut)),
+            const SizedBox(height: 14),
+            ...doc,
+          ],
         ),
       ),
     );

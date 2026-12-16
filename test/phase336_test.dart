@@ -111,8 +111,11 @@ void main() {
     await t.pump(const Duration(seconds: 1)); // سوّي أي تايمر معلّق
   });
 
+  // (361) الستاكس مبقاش في الرئيسية الافتراضية (لوحة ١: هيرو + قايمة مجمّعة)،
+  // فالتست بيشغّله على الشكل ٢١ اللي لسه بيرندره.
   testWidgets('336 the deck body tap cycles and the value keeps its own target', (t) async {
-    await t.pumpWidget(_app(_data(), HomeScreen(onGo: (_) {})));
+    await t.pumpWidget(
+        _app(_data(rest: {'homeStyle': 'quiet'}), HomeScreen(onGo: (_) {})));
     await t.pump(const Duration(milliseconds: 1200));
 
     // جسم الكارت مربوط بالتقليب
@@ -153,13 +156,15 @@ void main() {
     expect(page, 1, reason: 'التقليب لازم يقدّم الكارت القدام');
   });
 
-  testWidgets('336 dragging the hero on Home flips the stack in place', (t) async {
+  // (359) الهيرو بقى كارت واحد ثابت: مفيش ستاك بيتقلّب بالسحب ولا شريحة
+  // «1/3». التيست بقى بيتأكد من القرار الجديد بدل السلوك اللي اتشال.
+  testWidgets('359 the hero on Home is one static card', (t) async {
     t.view.physicalSize = const Size(1179, 2556);
     t.view.devicePixelRatio = 3.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(_app(_data(), HomeScreen(onGo: (_) {})));
     await t.pump(const Duration(milliseconds: 1200));
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1/3'), findsNothing, reason: 'مفيش شريحة عدّاد');
     final g = await t.startGesture(const Offset(60, 210));
     for (var i = 0; i < 6; i++) {
       await g.moveBy(const Offset(15, 0));
@@ -168,6 +173,7 @@ void main() {
     await g.up();
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 700));
-    expect(find.text('2/3'), findsOneWidget, reason: 'drag 90px must flip');
+    expect(find.text('2/3'), findsNothing, reason: 'السحب مش بيقلّب حاجة');
+    expect(find.byKey(const ValueKey('hero-body-0')), findsOneWidget);
   });
 }

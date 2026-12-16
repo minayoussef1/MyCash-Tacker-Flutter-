@@ -33,10 +33,13 @@ IconData chevIconOf(BuildContext c, {required bool start}) {
 Widget chev(BuildContext c, {Color? color, double size = 13}) {
   // (336) الرسمة بقت مسار الموك، والاتجاه لسه من نفس الدالة (320).
   final left = chevIconOf(c, start: false) == CupertinoIcons.chevron_left;
-  return MockChevron(
-    size: size,
-    color: color ?? AppScope.of(c).pal.mut,
-    pointRight: !left,
+  // (371) السهم ديكور: عمره ما بيتقرا في قارئ الشاشة.
+  return ExcludeSemantics(
+    child: MockChevron(
+      size: size,
+      color: color ?? AppScope.of(c).pal.mut,
+      pointRight: !left,
+    ),
   );
 }
 

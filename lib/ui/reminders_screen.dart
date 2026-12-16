@@ -11,6 +11,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'settings_screen.dart' show SettingsRow, DailyQSheet;
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
@@ -195,113 +196,111 @@ class RemindersScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: t('set_reminders')),
-              IosCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    switchRow(t('rem_enable'), r.on, (v) async {
-                      if (v) {
-                        final ok = await Reminders.requestPermission();
-                        if (!ok) {
-                          toastOv(sm, t('rem_denied'));
-                          if (context.mounted) {
-                            showAppSheet(context,
-                                const _NotifHelp(kind: NotifTest.blocked));
-                          }
-                          return;
+        body: IosNavPage(
+          title: t('set_reminders'),
+          // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, Sp.x30),
+          children: [
+            IosCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  switchRow(t('rem_enable'), r.on, (v) async {
+                    if (v) {
+                      final ok = await Reminders.requestPermission();
+                      if (!ok) {
+                        toastOv(sm, t('rem_denied'));
+                        if (context.mounted) {
+                          showAppSheet(context,
+                              const _NotifHelp(kind: NotifTest.blocked));
                         }
-                        toastOv(sm, t('rem_enabled'));
+                        return;
                       }
-                      put(r.copy(on: v));
-                    }),
-                    if (r.on) ...[
-                      Divider(color: p.line),
-                      switchRow(t('rem_daily'), r.daily, (v) => put(r.copy(daily: v))),
-                      if (r.daily)
-                        GestureDetector(
-                          onTap: () async {
-                            final tp = r.time.split(':');
-                            final init = TimeOfDay(
-                                hour: int.tryParse(tp[0]) ?? 21,
-                                minute: int.tryParse(tp.length > 1 ? tp[1] : '') ?? 0);
-                            final x = await pickTimeWheel(context, initial: init);
-                            if (x != null) {
-                              put(r.copy(
-                                  time:
-                                      '${x.hour.toString().padLeft(2, '0')}:${x.minute.toString().padLeft(2, '0')}'));
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: Sp.x8),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(t('rem_time'), style: TextStyle(color: p.mut)),
-                                ),
-                                Text(r.time,
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: Fs.bodyL,
-                                        color: a.acc[0])),
-                              ],
-                            ),
+                      toastOv(sm, t('rem_enabled'));
+                    }
+                    put(r.copy(on: v));
+                  }),
+                  if (r.on) ...[
+                    Divider(color: p.line),
+                    switchRow(t('rem_daily'), r.daily, (v) => put(r.copy(daily: v))),
+                    if (r.daily)
+                      GestureDetector(
+                        onTap: () async {
+                          final tp = r.time.split(':');
+                          final init = TimeOfDay(
+                              hour: int.tryParse(tp[0]) ?? 21,
+                              minute: int.tryParse(tp.length > 1 ? tp[1] : '') ?? 0);
+                          final x = await pickTimeWheel(context, initial: init);
+                          if (x != null) {
+                            put(r.copy(
+                                time:
+                                    '${x.hour.toString().padLeft(2, '0')}:${x.minute.toString().padLeft(2, '0')}'));
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: Sp.x8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(t('rem_time'), style: TextStyle(color: p.mut)),
+                              ),
+                              Text(r.time,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: Fs.bodyL,
+                                      color: a.acc[0])),
+                            ],
                           ),
                         ),
-                      switchRow(t('rem_due'), r.due, (v) => put(r.copy(due: v))),
-                      btn('🔔 ${t('rem_test')}', () async {
-                        final res = await Reminders.test(
-                            t('app_name'), t('rem_test_body'));
-                        if (res == NotifTest.ok) {
-                          toastOv(sm, t('rem_t_ok'), ok: true);
-                        } else if (context.mounted) {
-                          showAppSheet(context, _NotifHelp(kind: res));
-                        }
-                      }),
-                    ],
+                      ),
+                    switchRow(t('rem_due'), r.due, (v) => put(r.copy(due: v))),
+                    btn('🔔 ${t('rem_test')}', () async {
+                      final res = await Reminders.test(
+                          t('app_name'), t('rem_test_body'));
+                      if (res == NotifTest.ok) {
+                        toastOv(sm, t('rem_t_ok'), ok: true);
+                      } else if (context.mounted) {
+                        showAppSheet(context, _NotifHelp(kind: res));
+                      }
+                    }),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: 12),
-              Text(t('rem_hint'), style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
-              const SizedBox(height: 22),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x6),
-                child: Text(t('dq_sec'),
-                    style: TextStyle(
-                        fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
-              ),
-              // (311) P3-10: الشرح قبل صف الإضافة، والفراغ اللي تحته اتقلل
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
-                child: Text(t('dq_sec_hint'),
-                    style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
-              ),
-              IosGroup(rows: [
-                for (final q in dailyQuestions(d))
-                  SettingsRow(
-                    icon: CupertinoIcons.question_circle_fill,
-                    color: const Color(0xFFA56E3C),
-                    label: q.q,
-                    sub: '${fmtNum(q.amt)} ${d.settings.cur} · ${q.cat}',
-                    value: q.on ? t('set_on') : t('set_off'),
-                    onTap: () => showAppSheet(context, DailyQSheet(edit: q)),
-                  ),
+            ),
+            const SizedBox(height: 12),
+            Text(t('rem_hint'), style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
+            const SizedBox(height: 22),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x6),
+              child: Text(t('dq_sec'),
+                  style: TextStyle(
+                      fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
+            ),
+            // (311) P3-10: الشرح قبل صف الإضافة، والفراغ اللي تحته اتقلل
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
+              child: Text(t('dq_sec_hint'),
+                  style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
+            ),
+            IosGroup(rows: [
+              for (final q in dailyQuestions(d))
                 SettingsRow(
-                  icon: CupertinoIcons.plus_circle_fill,
-                  color: const Color(0xFF34C759),
-                  label: t('dq_add'),
-                  onTap: () => showAppSheet(context, const DailyQSheet()),
+                  icon: CupertinoIcons.question_circle_fill,
+                  color: const Color(0xFFA56E3C),
+                  label: q.q,
+                  sub: '${fmtNum(q.amt)} ${d.settings.cur} · ${q.cat}',
+                  value: q.on ? t('set_on') : t('set_off'),
+                  onTap: () => showAppSheet(context, DailyQSheet(edit: q)),
                 ),
-              ]),
+              SettingsRow(
+                icon: CupertinoIcons.plus_circle_fill,
+                color: const Color(0xFF34C759),
+                label: t('dq_add'),
+                onTap: () => showAppSheet(context, const DailyQSheet()),
+              ),
+            ]),
 
-            ],
-          ),
+          ],
         ),
       ),
     );

@@ -15,6 +15,7 @@ import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'widgets.dart';
 import 'stack_menu.dart';
 import 'package:flutter/cupertino.dart';
@@ -293,7 +294,11 @@ class ProfilesScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                GestureDetector(
+                // (374) زر القلم باسمه.
+                Semantics(
+                  button: true,
+                  label: tt('prof_rename'),
+                  child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () async {
                     final nn = await _ask(context, tt('prof_rename'), m.name);
@@ -303,9 +308,13 @@ class ProfilesScreen extends ConsumerWidget {
                     padding: const EdgeInsets.all(Sp.x10),
                     child: Icon(CupertinoIcons.pencil, size: 20, color: p.mut),
                   ),
+                  ),
                 ),
                 if (!active)
-                  GestureDetector(
+                  Semantics(
+                    button: true,
+                    label: '${tt('delete')} ${m.name}',
+                    child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () async {
                       final ok = await showIosAlert<bool>(
@@ -324,6 +333,7 @@ class ProfilesScreen extends ConsumerWidget {
                       child:
                           Icon(CupertinoIcons.delete, size: 20, color: Sem.exp),
                     ),
+                  ),
                   ),
               ],
             ),
@@ -523,51 +533,49 @@ class ProfilesScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
-            children: [
-              IosSubHeader(title: t('set_family')),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x12),
-                child: Text(t('prof_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
-              ),
-              FutureBuilder<Map<String, _AccStat>>(
-                future: _stats(ref, ps, me),
-                builder: (ctx, snap) {
-                  final st = snap.data ?? const <String, _AccStat>{};
-                  final items = [
-                    for (final m in ps.list)
-                      if (st[m.id] != null) st[m.id]!
-                  ];
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      IosGroup(
-                        dividerIndent: 58,
-                        rows: [
-                          for (var i = 0; i < ps.list.length; i++)
-                            _accRow(context, ref, a, t('prof_current'), ps.list[i],
-                                ps.list[i].id == ps.active, nameOf(ps.list[i]), st[ps.list[i].id]),
-                          addRow,
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
-                        child: Text(t('prof_report'),
-                            style: TextStyle(
-                                fontSize: Fs.sub,
-                                fontWeight: FontWeight.w600,
-                                color: p.mut)),
-                      ),
-                      _familyCard(a, st, ps),
-                      _pdfRow(context, a, items),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+        body: IosNavPage(
+          title: t('set_family'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x12),
+              child: Text(t('prof_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
+            ),
+            FutureBuilder<Map<String, _AccStat>>(
+              future: _stats(ref, ps, me),
+              builder: (ctx, snap) {
+                final st = snap.data ?? const <String, _AccStat>{};
+                final items = [
+                  for (final m in ps.list)
+                    if (st[m.id] != null) st[m.id]!
+                ];
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    IosGroup(
+                      dividerIndent: 58,
+                      rows: [
+                        for (var i = 0; i < ps.list.length; i++)
+                          _accRow(context, ref, a, t('prof_current'), ps.list[i],
+                              ps.list[i].id == ps.active, nameOf(ps.list[i]), st[ps.list[i].id]),
+                        addRow,
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
+                      child: Text(t('prof_report'),
+                          style: TextStyle(
+                              fontSize: Fs.sub,
+                              fontWeight: FontWeight.w600,
+                              color: p.mut)),
+                    ),
+                    _familyCard(a, st, ps),
+                    _pdfRow(context, a, items),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
       ),
     );

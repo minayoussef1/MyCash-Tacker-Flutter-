@@ -13,10 +13,12 @@ import '../core/state/app_state.dart';
 import '../core/storage/backup.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
+import '../core/util/backup_stamp.dart';
 import '../core/util/format.dart';
 import 'backup_hub_screen.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
@@ -109,46 +111,6 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
   return true;
 }
 
-Widget _screenHeader(BuildContext context, AppScope a, String title) =>
-    IosSubHeader(title: title);
-
-Widget _bigBtn(AppScope a, String label, VoidCallback f, {bool primary = false}) => Padding(
-      padding: const EdgeInsets.only(bottom: Sp.x10),
-      child: GestureDetector(
-        onTap: f,
-        child: Container(
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: primary ? a.acc[0] : a.pal.inp,
-            borderRadius: BorderRadius.circular(Rd.l),
-            border: primary ? null : Border.all(color: a.pal.line),
-          ),
-          child: Text(label,
-              style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: Fs.bodyL,
-                  color: primary ? Colors.white : a.pal.text)),
-        ),
-      ),
-    );
-
-Widget _group(AppScope a, String title, List<Widget> kids) => Padding(
-      padding: const EdgeInsets.only(bottom: Sp.x16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x6),
-            child: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: a.pal.mut)),
-          ),
-          IosCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids),
-          ),
-        ],
-      ),
-    );
-
 /// النسخ الاحتياطي: حفظ في ملف + استرجاع من ملف + نسخ تلقائي
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
@@ -192,7 +154,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         bytes: bytes,
       );
       if (p == null) return; // اتلغى
-      ref.read(appProvider.notifier).setRest('lastBackup', isoDay(DateTime.now()));
+      ref.read(appProvider.notifier).setRest('lastBackup', backupStampNow());
       _toast(t('bk_file_saved'));
     } catch (_) {
       // (276) فشل الحفظ بقى له «جرّب تاني» بدل رسالة تختفي
@@ -272,105 +234,104 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              _screenHeader(context, a, ar ? 'نسخ واسترجاع من الجهاز' : 'Back up or restore from device'),
-              _iosHdr(a, t('bk_section_data')),
-              IosCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t('bk_summary')
-                          .replaceFirst('{t}', d2a(d.tx.length))
-                          .replaceFirst('{w}', d2a(d.wallets.length)),
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text),
+        body: IosNavPage(
+          title: ar ? 'نسخ واسترجاع من الجهاز' : 'Back up or restore from device',
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            _iosHdr(a, t('bk_section_data')),
+            IosCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t('bk_summary')
+                        .replaceFirst('{t}', d2a(d.tx.length))
+                        .replaceFirst('{w}', d2a(d.wallets.length)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    t('bk_last').replaceFirst(
+                        '{d}', backupWhenLabel(last, t, a.tr.lang)),
+                    style: TextStyle(fontSize: Fs.sub, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
+                  ),
+                  if (stale && d.tx.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Sp.x4),
+                      child: Text(t('bk_stale'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      last == null ? t('bk_never') : t('bk_last').replaceFirst('{d}', last),
-                      style: TextStyle(fontSize: Fs.sub, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
-                    ),
-                    if (stale && d.tx.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: Sp.x4),
-                        child: Text(t('bk_stale'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                      ),
-                  ],
-                ),
+                ],
               ),
+            ),
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.square_arrow_up,
+                color: const Color(0xFF007AFF),
+                label: t('bk_file_save'),
+                onTap: _saveFile,
+              ),
+              IosRow(
+                icon: CupertinoIcons.square_arrow_down,
+                color: const Color(0xFF34C759),
+                label: t('bk_file_pick'),
+                onTap: _pickFile,
+              ),
+              if (_hasPrev)
+                IosRow(
+                  icon: CupertinoIcons.arrow_uturn_left,
+                  color: const Color(0xFFFF9500),
+                  label: t('bk_undo'),
+                  onTap: () async {
+                    final x = await Backup.readPrev();
+                    if (x == null) return;
+                    ref.read(appProvider.notifier).restoreData(x);
+                    if (mounted) _toast(t('bk_undo_done'));
+                  },
+                ),
+            ]),
+            _iosFoot(a, t('bk_file_hint')),
+            _iosHdr(a, t('bk_section_auto')),
+            IosGroup(rows: [
+              _SwitchRow(
+                title: t('bk_auto'),
+                sub: t('bk_auto_sub'),
+                value: autoOn,
+                onChanged: (v) => ref.read(appProvider.notifier).setRest('autoBak', v),
+              ),
+              IosRow(
+                icon: CupertinoIcons.clock,
+                color: const Color(0xFF5856D6),
+                label: t('bk_now'),
+                onTap: () async {
+                  final ok = await Backup.saveAuto(ref.read(appProvider));
+                  await _refresh();
+                  if (ok) _toast(t('bk_saved'));
+                },
+              ),
+            ]),
+            if (_autos.isEmpty)
+              _iosFoot(a, t('bk_none'))
+            else
               IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.square_arrow_up,
-                  color: const Color(0xFF007AFF),
-                  label: t('bk_file_save'),
-                  onTap: _saveFile,
-                ),
-                IosRow(
-                  icon: CupertinoIcons.square_arrow_down,
-                  color: const Color(0xFF34C759),
-                  label: t('bk_file_pick'),
-                  onTap: _pickFile,
-                ),
-                if (_hasPrev)
+                for (final b in _autos)
                   IosRow(
-                    icon: CupertinoIcons.arrow_uturn_left,
-                    color: const Color(0xFFFF9500),
-                    label: t('bk_undo').replaceFirst('↩️ ', ''),
+                    icon: CupertinoIcons.doc_text,
+                    color: a.acc[0],
+                    label: d2a('${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB'),
+                    value: t('bk_restore_item'),
                     onTap: () async {
-                      final x = await Backup.readPrev();
-                      if (x == null) return;
-                      ref.read(appProvider.notifier).restoreData(x);
-                      if (mounted) _toast(t('bk_undo_done'));
+                      final x = await Backup.readAuto(b.$1);
+                      if (x == null) {
+                        _toast(t('bk_invalid'));
+                        return;
+                      }
+                      if (!mounted) return;
+                      await confirmAndRestore(context, ref, x);
+                      await _refresh();
                     },
                   ),
               ]),
-              _iosFoot(a, t('bk_file_hint')),
-              _iosHdr(a, t('bk_section_auto')),
-              IosGroup(rows: [
-                _SwitchRow(
-                  title: t('bk_auto'),
-                  sub: t('bk_auto_sub'),
-                  value: autoOn,
-                  onChanged: (v) => ref.read(appProvider.notifier).setRest('autoBak', v),
-                ),
-                IosRow(
-                  icon: CupertinoIcons.clock,
-                  color: const Color(0xFF5856D6),
-                  label: t('bk_now'),
-                  onTap: () async {
-                    final ok = await Backup.saveAuto(ref.read(appProvider));
-                    await _refresh();
-                    if (ok) _toast(t('bk_saved'));
-                  },
-                ),
-              ]),
-              if (_autos.isEmpty)
-                _iosFoot(a, t('bk_none'))
-              else
-                IosGroup(rows: [
-                  for (final b in _autos)
-                    IosRow(
-                      icon: CupertinoIcons.doc_text,
-                      color: const Color(0xFF8E8E93),
-                      label: d2a('${b.$1.substring(3, b.$1.length - 5)} • ${(b.$2 / 1024).ceil()} KB'),
-                      value: t('bk_restore_item'),
-                      onTap: () async {
-                        final x = await Backup.readAuto(b.$1);
-                        if (x == null) {
-                          _toast(t('bk_invalid'));
-                          return;
-                        }
-                        if (!mounted) return;
-                        await confirmAndRestore(context, ref, x);
-                        await _refresh();
-                      },
-                    ),
-                ]),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -440,17 +401,29 @@ class TransferScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              _screenHeader(context, a, t('set_transfer')),
-              _group(a, t('bk_section_data'), [
-                _bigBtn(a, t('bk_copy'), () async {
-                  await Clipboard.setData(ClipboardData(text: Backup.exportJson(d)));
+        body: IosNavPage(
+          title: t('set_transfer'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            // (365) صفوف iOS مجمّعة بدل أزرار عريضة: تسمية على اليمين،
+            // أيقونة على الشمال، سهم على الطرف، وارتفاع الصف من IosRow.
+            IosGroupHeader(title: t('bk_section_data'), tight: true),
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.square_arrow_down,
+                color: const Color(0xFF34C759),
+                label: t('bk_copy'),
+                onTap: () async {
+                  await Clipboard.setData(
+                      ClipboardData(text: Backup.exportJson(d)));
                   _toastLocal(t('bk_copied'));
-                }, primary: true),
-                _bigBtn(a, t('bk_restore_text'), () {
+                },
+              ),
+              IosRow(
+                icon: CupertinoIcons.square_arrow_up,
+                color: const Color(0xFF0A84FF),
+                label: t('bk_restore_text'),
+                onTap: () {
                   showAppSheet(
                     context,
                     _PasteSheet(onRestore: (x) {
@@ -458,15 +431,27 @@ class TransferScreen extends ConsumerWidget {
                       confirmAndRestore(context, ref, x);
                     }),
                   );
-                }),
-                _bigBtn(a, t('bk_xlsx'), () => showShareSheet(context,
+                },
+              ),
+              IosRow(
+                icon: CupertinoIcons.arrow_up_doc,
+                color: const Color(0xFFFF9F0A),
+                label: t('bk_xlsx'),
+                onTap: () => showShareSheet(context,
                     name: 'mycash-${isoDay(DateTime.now())}.xlsx',
                     kind: t('share_xls_kind'),
-                    build: () async => Backup.exportXlsx(d, a.tr))),
-                Text(t('bk_howto'), style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
-              ]),
-            ],
-          ),
+                    build: () async => Backup.exportXlsx(d, a.tr)),
+              ),
+            ]),
+            // (365) الشرح فوتر تحت الجروب بنفس ستايل الفوتر في الإعدادات:
+            // 12pt رمادي، بره الكارت.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x30),
+              child: Text(t('bk_howto'),
+                  style: TextStyle(
+                      fontSize: Fs.small, color: p.mut, height: 1.7)),
+            ),
+          ],
         ),
       ),
     );

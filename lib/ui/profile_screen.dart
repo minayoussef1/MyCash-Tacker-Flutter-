@@ -7,11 +7,17 @@ import '../core/logic/commit_logic.dart';
 import '../core/storage/profiles.dart';
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
+import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
+import '../core/util/backup_stamp.dart';
 import '../core/util/format.dart';
+import 'backup_screen.dart';
+import 'cats_screen.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'profiles_screen.dart';
 import 'salary_screen.dart';
 import 'settings_screen.dart';
@@ -47,6 +53,13 @@ class ProfileSettingsScreen extends ConsumerWidget {
             ? wdNames(a.tr.lang, short: true)[salaryRecs.first.day.clamp(1, 7).toInt() - 1]
             : d2a(salaryRecs.first.day);
 
+    // (357) النسخ الاحتياطي: بقى مكان واحد في التطبيق كله — هنا.
+    final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
+    final lastDt = last == null ? null : DateTime.tryParse(last);
+    final staleBk = d.tx.isNotEmpty &&
+        (lastDt == null || DateTime.now().difference(lastDt).inDays > 14);
+    final lastLabel = backupWhenLabel(last, t, a.tr.lang);
+
     // شهور الاستخدام من أول عملية
     final months = _monthsUsed(d);
     final heroLine = d.tx.isEmpty
@@ -67,117 +80,187 @@ class ProfileSettingsScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              _subHeader(context, a, t('set_profile')),
+        body: IosNavPage(
+          title: t('set_profile'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
 
-              // 1) الهيرو: حرف الاسم + الاسم + مدة الاستخدام (ضغطة = تعديل الاسم)
-              IosCard(
-                onTap: () => _editField(
-                    context, t('set_name'), t('set_name'), s.name, n.setName),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: a.acc[0].withValues(alpha: .12),
-                      ),
-                      child: Text(
-                        name.trim().isEmpty ? '؟' : name.trim()[0],
-                        style: TextStyle(
-                            fontSize: Fs.big, fontWeight: FontWeight.w700, color: a.acc[0]),
-                      ),
+            // 1) الهيرو: حرف الاسم + الاسم + مدة الاستخدام (ضغطة = تعديل الاسم)
+            IosCard(
+              onTap: () => _editField(
+                  context, t('set_name'), t('set_name'), s.name, n.setName),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: a.acc[0].withValues(alpha: .12),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name,
-                              style: TextStyle(
-                                  fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text)),
-                          const SizedBox(height: 3),
-                          Text(heroLine,
-                              style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
-                        ],
-                      ),
+                    child: Text(
+                      name.trim().isEmpty ? '؟' : name.trim()[0],
+                      style: TextStyle(
+                          fontSize: Fs.big, fontWeight: FontWeight.w700, color: a.acc[0]),
                     ),
-                  ],
-                ),
-              ),
-
-              // 2) الإحصائيات: 3 أعمدة بفواصل رفيعة
-              IosCard(
-                child: Row(
-                  children: [
-                    _stat(context, d2a(d.tx.length),
-                        _s(context, 'عملية', 'transactions')),
-                    _vline(p),
-                    _stat(context, '${fmtNum(totalExp)} ${s.cur}',
-                        _s(context, 'إجمالي المصروف', 'Total spent')),
-                    _vline(p),
-                    _stat(context, '${fmtNum(avgMonth.round())} ${s.cur}',
-                        _s(context, 'متوسط الشهر', 'Monthly avg')),
-                  ],
-                ),
-              ),
-
-              // (303) الحساب والأمان: القفل والحسابات والمرتب — انتقلوا هنا من الضبط.
-              IosGroupHeader(title: t('set_g_account')),
-              IosGroup(rows: [
-                SettingsRow(
-                  icon: CupertinoIcons.person_2_fill,
-                  color: const Color(0xFF007AFF),
-                  label: t('set_family'),
-                  value: profName,
-                  onTap: () => openProfiles(context),
-                ),
-                SettingsRow(
-                  icon: CupertinoIcons.creditcard_fill,
-                  color: const Color(0xFF34C759),
-                  label: t('set_salary'),
-                  value: salaryLabel,
-                  onTap: () => openSalary(context),
-                ),
-              ]),
-
-              // 4) التحليل الشخصي: أقوى 3 ملاحظات من الداتا، أو كارت هادي لو البيانات قليلة
-              _sec(context, _s(context, 'تحليل شخصي', 'Personal insights')),
-              if (insights.isEmpty)
-                IosCard(
-                  child: _insightRow(
-                    context,
-                    const _Insight(
-                      icon: CupertinoIcons.lightbulb,
-                      color: Color(0xFF8E8E93),
-                      title: '',
-                      line: '',
-                      stake: 0,
-                    ),
-                    titleOverride:
-                        _s(context, 'التحليل محتاج بيانات أكتر', 'Not enough data yet'),
-                    lineOverride: _s(
-                        context,
-                        'سجّل عملياتك يوم بيوم — بعد أول شهرين هتلاقي هنا ملاحظات عن عاداتك',
-                        'Log your transactions daily — after your first two months you will see insights about your habits here'),
                   ),
-                )
-              else
-                for (final i in insights) IosCard(child: _insightRow(context, i)),
-            ],
-          ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            style: TextStyle(
+                                fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text)),
+                        const SizedBox(height: 3),
+                        Text(heroLine,
+                            style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 2) الإحصائيات: 3 أعمدة بفواصل رفيعة
+            IosCard(
+              child: Row(
+                children: [
+                  _stat(context, d2a(d.tx.length),
+                      _s(context, 'عملية', 'transactions')),
+                  _vline(p),
+                  _stat(context, '${fmtNum(totalExp)} ${s.cur}',
+                      _s(context, 'إجمالي المصروف', 'Total spent')),
+                  _vline(p),
+                  _stat(context, '${fmtNum(avgMonth.round())} ${s.cur}',
+                      _s(context, 'متوسط الشهر', 'Monthly avg')),
+                ],
+              ),
+            ),
+
+            // (303) الحساب والأمان: القفل والحسابات والمرتب — انتقلوا هنا من الضبط.
+            IosGroupHeader(title: t('set_g_account')),
+            IosGroup(rows: [
+              SettingsRow(
+                icon: CupertinoIcons.person_2_fill,
+                color: const Color(0xFF007AFF),
+                label: t('set_family'),
+                value: profName,
+                onTap: () => openProfiles(context),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.creditcard_fill,
+                color: const Color(0xFF34C759),
+                label: t('set_salary'),
+                value: salaryLabel,
+                onTap: () => openSalary(context),
+              ),
+            ]),
+
+            // (357) «المال» انتقل هنا من الضبط الرئيسي بنفس الصفوف الخمسة
+            // ونفس الأفعال — الضبط الرئيسي فضل ٤ مجموعات و٦ صفوف.
+            IosGroupHeader(title: t('set_g_money')),
+            IosGroup(rows: [
+              SettingsRow(
+                icon: CupertinoIcons.creditcard_fill,
+                color: a.acc[0],
+                label: t('set_cur'),
+                value: s.cur,
+                onTap: () =>
+                    showAppSheet(context, const CurrencySheet(), compact: true),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.calendar_today,
+                color: const Color(0xFF007AFF),
+                label: t('set_startday'),
+                value: d2a(s.startDay),
+                onTap: () => editStepperSheet(context, t('set_startday'),
+                    s.startDay, n.setStartDay, 1, 31, 1),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.calendar,
+                color: const Color(0xFF5AC8FA),
+                label: t('set_weekstart'),
+                value: wdNames(a.tr.lang, short: true)[s.weekStart.clamp(1, 7) - 1],
+                onTap: () => showAppSheet(context, const WeekStartSheet(),
+                    compact: true),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.percent,
+                color: const Color(0xFF34C759),
+                label: titheKindOf(d.rest, s.tithe) == 'zakat'
+                    ? t('set_zakat')
+                    : (titheKindOf(d.rest, s.tithe) == 'custom'
+                        ? t('tithe_custom_label')
+                        : t('set_tithe')),
+                value: fmtPct(s.tithe),
+                onTap: () => showAppSheet(
+                  context,
+                  TitheSheet(
+                    kind: titheKindOf(d.rest, s.tithe),
+                    value: s.tithe,
+                    onChange: (k, v) {
+                      n.setRest('titheKind', k);
+                      n.setTithe(v);
+                    },
+                  ),
+                  compact: true,
+                ),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.tag_fill,
+                color: const Color(0xFFFF9500),
+                label: t('cat_manage'),
+                value: d2a(userCats.length),
+                onTap: () => openCats(context),
+              ),
+            ]),
+
+            // (357) النسخ الاحتياطي: ده بابه الرئيسي — بيوصل لهَب النسخ على
+            // درايف (openBackup).
+            // (369) وفي باب تاني في «التنبيهات والبيانات» بيعمل حاجة تانية خالص:
+            // نقل البيانات من النسخة القديمة (openTransfer). مش تكرار للنسخ.
+            IosGroupHeader(title: t('bk_title')),
+            IosGroup(rows: [
+              SettingsRow(
+                icon: CupertinoIcons.cloud_fill,
+                color: const Color(0xFF5AC8FA),
+                label: t('bk_title'),
+                value: lastLabel,
+                valueColor: staleBk ? Sem.exp : null,
+                onTap: () => openBackup(context),
+              ),
+            ]),
+
+            // 4) التحليل الشخصي: أقوى 3 ملاحظات من الداتا، أو كارت هادي لو البيانات قليلة
+            _sec(context, _s(context, 'تحليل شخصي', 'Personal insights')),
+            if (insights.isEmpty)
+              IosCard(
+                child: _insightRow(
+                  context,
+                  const _Insight(
+                    icon: CupertinoIcons.lightbulb,
+                    color: Color(0xFF8E8E93),
+                    title: '',
+                    line: '',
+                    stake: 0,
+                  ),
+                  titleOverride:
+                      _s(context, 'التحليل محتاج بيانات أكتر', 'Not enough data yet'),
+                  lineOverride: _s(
+                      context,
+                      'سجّل عملياتك يوم بيوم — بعد أول شهرين هتلاقي هنا ملاحظات عن عاداتك',
+                      'Log your transactions daily — after your first two months you will see insights about your habits here'),
+                ),
+              )
+            else
+              for (final i in insights) IosCard(child: _insightRow(context, i)),
+          ],
         ),
       ),
     );
   }
-
-  Widget _subHeader(BuildContext c, AppScope a, String title) =>
-      IosSubHeader(title: title);
 
   Widget _sec(BuildContext c, String title) => Padding(
         padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x18, Sp.x4, Sp.x8),

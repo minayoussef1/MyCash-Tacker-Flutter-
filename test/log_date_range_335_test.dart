@@ -60,12 +60,13 @@ Future<void> _tapInSheet(WidgetTester t, Finder f) async {
   await t.pumpAndSettle();
 }
 
+/// (356) العجلة بقت جوه الشيت تحت صف «من»/«إلى» نفسها، مش شيت تاني —
+/// فبنفتحها بضغطة على الصف وبعدين بنغيّر التاريخ من العجلة اللي ظهرت.
 Future<void> _pickDate(WidgetTester t, String fieldKey, DateTime day) async {
   await _tapInSheet(t, find.byKey(ValueKey(fieldKey)));
   t
-      .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+      .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker).first)
       .onDateTimeChanged(day);
-  await t.tap(find.text('OK'));
   await t.pumpAndSettle();
 }
 
@@ -73,15 +74,14 @@ void main() {
   testWidgets('335 a from/to date range keeps whole days', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('log-advanced-search')));
+    await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
 
-    expect(find.text('From: Any day'), findsOneWidget);
-    expect(find.text('To: Any day'), findsOneWidget);
+    expect(find.text('Any day'), findsNWidgets(2));
 
     await _pickDate(tester, 'log-range-from', DateTime(2026, 12, 2));
     await _pickDate(tester, 'log-range-to', DateTime(2026, 12, 2));
-    await _tapInSheet(tester, find.text('Apply'));
+    await _tapInSheet(tester, find.text('OK'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('afternoon lunch', findRichText: true),
@@ -104,37 +104,35 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('log-advanced-search')));
+    await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
 
     await _tapInSheet(tester, find.byKey(const ValueKey('log-range-timed')));
 
+    // «من» ٢ ديسمبر ٢:٠٠ م: عجلة يوم وبعدها عجلة وقت، الاتنين جوه الشيت.
     await _tapInSheet(tester, find.byKey(const ValueKey('log-range-from')));
+    expect(find.byType(CupertinoDatePicker), findsNWidgets(2));
     tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(DateTime(2026, 12, 2, 14, 0));
-    await tester.tap(find.text('OK'));
+        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker).first)
+        .onDateTimeChanged(DateTime(2026, 12, 2));
     await tester.pumpAndSettle();
     tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(DateTime(2026, 12, 2, 14, 0));
-    await tester.tap(find.text('OK'));
+        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker).last)
+        .onDateTimeChanged(DateTime(2000, 1, 1, 14, 0));
     await tester.pumpAndSettle();
 
     // وإلى ٢ ديسمبر ٢٣:٥٩
     await _tapInSheet(tester, find.byKey(const ValueKey('log-range-to')));
     tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(DateTime(2026, 12, 2, 23, 59));
-    await tester.tap(find.text('OK'));
+        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker).first)
+        .onDateTimeChanged(DateTime(2026, 12, 2));
     await tester.pumpAndSettle();
     tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(DateTime(2026, 12, 2, 23, 59));
-    await tester.tap(find.text('OK'));
+        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker).last)
+        .onDateTimeChanged(DateTime(2000, 1, 1, 23, 59));
     await tester.pumpAndSettle();
 
-    await _tapInSheet(tester, find.text('Apply'));
+    await _tapInSheet(tester, find.text('OK'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('afternoon lunch', findRichText: true),
@@ -149,19 +147,19 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('log-advanced-search')));
+    await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
     await _pickDate(tester, 'log-range-from', DateTime(2026, 12, 2));
-    await _tapInSheet(tester, find.text('Apply'));
+    await _tapInSheet(tester, find.text('OK'));
     expect(find.textContaining('next day shop', findRichText: true),
         findsOneWidget);
     expect(find.textContaining('afternoon lunch', findRichText: true),
         findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('log-advanced-search')));
+    await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
     await _tapInSheet(tester, find.byKey(const ValueKey('log-range-from-x')));
-    await _tapInSheet(tester, find.text('Apply'));
+    await _tapInSheet(tester, find.text('OK'));
     expect(find.textContaining('next day shop', findRichText: true),
         findsOneWidget);
   });

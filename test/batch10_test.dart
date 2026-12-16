@@ -110,13 +110,14 @@ void main() {
           contains('void setBlur(String v)'));
     });
 
-    test('تكبير الواجهة اتشال: كونترول واحد للمقاس', () {
-      for (final f in Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))) {
-        expect(f.readAsStringSync().contains('uiZoom'), isFalse, reason: f.path);
-      }
+    test('حجم الواجهة رجع منفصل عن حجم الخط', () {
+      final appearance = File('lib/ui/appearance_screens.dart').readAsStringSync();
+      final main = File('lib/main.dart').readAsStringSync();
+      expect(appearance, contains("label: t('look_font_scale')"));
+      expect(appearance, contains("label: t('look_ui_zoom')"));
+      expect(appearance, contains("setScale('uiZoom', 1.0)"));
+      expect(main, contains("sc('uiZoom').clamp(0.85, 1.15)"));
+      expect(main, contains('child: Transform.scale('));
     });
 
     test('مفاتيح الرئيسية بقت في المظهر، ومفيش شاشة رئيسية تانية', () {

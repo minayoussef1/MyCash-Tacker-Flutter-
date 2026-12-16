@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'category_symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models/cats.dart';
@@ -12,6 +13,7 @@ import '../core/util/format.dart';
 import 'cat_picker.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 
@@ -42,68 +44,109 @@ class CatsScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: t('cat_manage')),
-              IosCard(
-                child: Text(t('cat_manage_sub'),
-                    style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.7)),
+        body: IosNavPage(
+          title: t('cat_manage'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.add_circled,
+                color: const Color(0xFF34C759),
+                label: t('cat_add'),
+                showChevron: false,
+                onTap: () => _edit(context, null),
               ),
+            ]),
+            // (359) الشرح بقى footer تحت القسم: 13pt، لون ثانوي، ومحاذاة
+            // البداية — زي أي شرح قسم في iOS، مش كارت في وسط الشاشة.
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                  Sp.x14, Sp.x6, Sp.x14, Sp.x12),
+              child: Text(t('cat_manage_sub'),
+                  textAlign: TextAlign.start,
+                  style: TextStyle(fontSize: Fs.sub, color: p.mut, height: 1.6)),
+            ),
+            // (307) حالة فاضية واحدة للتطبيق كله: EmptyState
+            // (359) «مفيش تصنيفات ليك» سطر واحد صغير — التصنيفات الجاهزة
+            // هي المحتوى، مش صفحة فاضية في النص.
+            if (mine.isEmpty)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                    Sp.x14, Sp.x2, Sp.x14, Sp.x10),
+                child: Text(t('cat_none_yet'),
+                    textAlign: TextAlign.start,
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              )
+            else
               IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.add_circled,
-                  color: const Color(0xFF34C759),
-                  label: t('cat_add'),
-                  onTap: () => _edit(context, null),
-                ),
+                for (final c in mine)
+                  IosRow(
+                    // (363) نفس مصدر الرمز اللي الشيت بيستخدمه، ومفيش
+                    // إيموجي مخزّن في القايمة.
+                    icon: categorySymbolOf(c.name),
+                    color: _colorOf(c),
+                    label: catLabel(c.name),
+                    value: _kindLabel(t, c.type),
+                    onTap: () => _edit(context, c),
+                  ),
               ]),
-              // (307) حالة فاضية واحدة للتطبيق كله: EmptyState
-              if (mine.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: Sp.x30),
-                  child: EmptyState(
-                      a: a, icon: CupertinoIcons.tag, title: t('cat_none_yet')),
-                )
-              else
-                IosGroup(rows: [
-                  for (final c in mine)
-                    IosRow(
-                      icon: CupertinoIcons.tag,
-                      color: _colorOf(c),
-                      label: '${c.icon}  ${catLabel(c.name)}',
-                      value: _kindLabel(t, c.type),
-                      onTap: () => _edit(context, c),
-                    ),
-                ]),
-              // (310) P2-05: عنوان مجموعة مش عنوان شاشة (كان بيسحب سهم رجوع)
-              IosGroupHeader(title: t('cat_builtin')),
-              IosCard(
-                child: Wrap(
+            // (310) P2-05: عنوان مجموعة مش عنوان شاشة (كان بيسحب سهم رجوع)
+            IosGroupHeader(title: t('cat_builtin')),
+            IosCard(
+              // (359) شبكة بأعمدة متساوية (٣) زي شبكات iOS: كل صف بيبدأ من
+              // نفس المكان مهما كان عدد عناصره، بدل Wrap بيوسّط كل صف لوحده.
+              child: LayoutBuilder(builder: (c2, cons) {
+                const n = 3;
+                final cellW = (cons.maxWidth - Sp.x8 * (n - 1)) / n;
+                return Wrap(
                   spacing: Sp.x8,
                   runSpacing: Sp.x8,
                   children: [
-                    // (310) P2-04: «أخرى» موجودة في المصروف والدخل — بتتعرض مرة واحدة
+                    // (310) P2-04: «أخرى» موجودة في المصروف والدخل — مرة واحدة
                     for (final c in _builtinOnce)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: Sp.x10, vertical: Sp.x6),
-                        decoration: BoxDecoration(
-                          color: p.inp,
-                          borderRadius: BorderRadius.circular(Rd.s),
-                        ),
-                        child: Text('${c.$1} ${catLabel(c.$2)}',
-                            style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                      SizedBox(
+                        width: cellW,
+                        child: _presetChip(
+                            a, p, catLabel(c.$2), categorySymbolOf(c.$2)),
                       ),
                   ],
-                ),
-              ),
-              _usage(context, d, p, t),
-            ],
-          ),
+                );
+              }),
+            ),
+            _usage(context, d, p, t),
+          ],
         ),
       ),
+    );
+  }
+
+  /// (359) نفس شكل شريحة التصنيف في شيت «عملية جديدة»: systemGray6 في الفاتح
+  /// و#2C2C2E في الداكن، كبسولة، ونص في النص.
+  Widget _presetChip(AppScope a, Pal p, String label,
+      [IconData? symbol]) {
+    final dark = p.brightness == Brightness.dark;
+    return Container(
+      height: 34,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x8),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF2C2C2E) : const Color(0xFFEFEFF4),
+        borderRadius: BorderRadius.circular(Rd.pill),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (symbol != null) ...[
+          Icon(symbol, size: 14, color: p.mut),
+          const SizedBox(width: Sp.x6),
+        ],
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: Fs.small,
+                  color: dark ? Colors.white : const Color(0xFF1C1C1E))),
+        ),
+      ]),
     );
   }
 
@@ -154,14 +197,12 @@ class CatEditSheet extends ConsumerStatefulWidget {
 class _CatEditSheetState extends ConsumerState<CatEditSheet> {
   late final TextEditingController _name =
       TextEditingController(text: widget.original?.name ?? '');
-  late String _icon = widget.original?.icon ?? '🏷️';
+  /// (363) الرمز بقى تلقائي من الاسم، فالحقل مش بيتعرض ولا بيتغيّر. بنحفظ
+  /// اللي كان موجود زي ما هو عشان الداتا القديمة تفضل تقرا.
+  late final String _icon = widget.original?.icon ?? '';
   late String _color = widget.original?.color ?? '';
   late String _type = widget.original?.type ?? '';
 
-  static const _icons = [
-    '🏷️', '🍽️', '🚌', '🧾', '🛒', '❤️', '🎮', '🎓', '🏠', '💊',
-    '✈️', '🎁', '📱', '🐾', '👶', '💼', '💻', '💰', '⋯',
-  ];
   static const _colors = [
     '22C55E', '818CF8', 'F59E0B', 'EC4899', 'EF4444', '06B6D4',
     'A3E635', '94A3B8', '8B5CF6', '0EA5E9',
@@ -199,7 +240,6 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
               borderRadius: BorderRadius.circular(Rd.s),
             ),
             child: Row(children: [
-              Text('$_icon ', style: const TextStyle(fontSize: 18)),
               Expanded(
                 child: TextField(
                   controller: _name,
@@ -215,34 +255,6 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
                 ),
               ),
             ]),
-          ),
-        ),
-        const SizedBox(height: Sp.x14),
-        _label(p, t('cat_icon')),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
-            children: [
-              for (final i in _icons)
-                GestureDetector(
-                  onTap: () => setState(() => _icon = i),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    margin: const EdgeInsetsDirectional.only(end: Sp.x6),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _icon == i ? a.acc[0].withValues(alpha: .18) : p.inp,
-                      borderRadius: BorderRadius.circular(Rd.s),
-                      border: Border.all(
-                          color: _icon == i ? a.acc[0] : Colors.transparent),
-                    ),
-                    child: Text(i, style: const TextStyle(fontSize: 18)),
-                  ),
-                ),
-            ],
           ),
         ),
         const SizedBox(height: Sp.x14),

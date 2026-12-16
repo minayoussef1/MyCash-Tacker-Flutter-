@@ -1,7 +1,7 @@
 name: mycash
 description: My Cash Tracker
 publish_to: "none"
-version: 1.1.0+355
+version: 1.1.0+374
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -54,6 +54,8 @@ dependencies:
 dev_dependencies:
   # (280) اختبارات الوحدة للاستيراد والسجل. dev بس: مفيش أي حاجة منها في الـAPK.
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
 dependency_overrides:

@@ -22,7 +22,6 @@ import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
-import 'wheel_pickers.dart';
 
 const _catColors = <String, int>{
   'الديون': 0xFF8B5CF6,
@@ -52,7 +51,11 @@ String _amount2(num v) {
 /// التقارير: ملخص + حسب البند + خلال الوقت + مقارنة الشهور + تحليل.
 class ReportsScreen extends ConsumerStatefulWidget {
   final ValueChanged<int> onGo;
-  const ReportsScreen({super.key, required this.onGo});
+
+  /// (362) لما الرئيسية تفتح التقارير على فترة محددة (أسبوع «ملخص الأسبوع»)،
+  /// الشاشة بتبدأ على الوضع المخصص بنفس الفترة بدل شهر كامل.
+  final DateTimeRange? initialRange;
+  const ReportsScreen({super.key, required this.onGo, this.initialRange});
 
   @override
   ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
@@ -60,6 +63,16 @@ class ReportsScreen extends ConsumerStatefulWidget {
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   String _mode = 'm';
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.initialRange;
+    if (r != null) {
+      _mode = 'c';
+      _custom = r;
+    }
+  }
   int _off = 0;
   DateTimeRange? _custom;
   String _sub = '';
@@ -278,8 +291,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     const SizedBox(width: 48),
                   Expanded(
                     child: GestureDetector(
+                      key: const ValueKey('report-month-open'),
                       behavior: HitTestBehavior.opaque,
-                      onTap: _mode == 'c' ? () => _pickRange(r) : null,
+                      onTap: () => _pickRange(r),
                       child: AnimatedSwitcher(
                         duration: Duration(milliseconds: noAnim ? 0 : 280),
                         transitionBuilder: (c, an) => _slideFx(_lKey, c, an),
@@ -432,14 +446,31 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         header: t('rep_more'));
   }
 
+  /// (356) شيت واحد للتاريخ: عجلة شهر/سنة، أو فترة مخصصة بعجلة تحت كل طرف.
   Future<void> _pickRange(ReportRange current) async {
-    final range = await showAppSheet<DateTimeRange>(
+    final pick = await showAppSheet<_ReportPick>(
       context,
       _ReportRangeSheet(
-          initial: _custom ?? DateTimeRange(start: current.s, end: current.e)),
+        initial: _custom ?? DateTimeRange(start: current.s, end: current.e),
+        initialMonth: current.s,
+      ),
       compact: true,
     );
-    if (!mounted || range == null) return;
+    if (!mounted || pick == null) return;
+    final month = pick.month;
+    if (month != null) {
+      // الشهر المالي بيبدأ من startDay، فالفارق بيتحسب من بداية الشهر الحالي.
+      final d = ref.read(appProvider);
+      final base = periodOf(d.settings.startDay, DateTime.now()).s;
+      setState(() {
+        _mode = 'm';
+        _off = (month.year - base.year) * 12 + (month.month - base.month);
+        _custom = null;
+      });
+      return;
+    }
+    final range = pick.range;
+    if (range == null) return;
     setState(() {
       _mode = 'c';
       _custom = range;
@@ -2107,9 +2138,20 @@ class _ReportSegments extends StatelessWidget {
   }
 }
 
+/// (356) نتيجة شيت التاريخ: شهر/سنة، أو فترة مخصصة.
+class _ReportPick {
+  final DateTime? month;
+  final DateTimeRange? range;
+  const _ReportPick.month(this.month) : range = null;
+  const _ReportPick.range(this.range) : month = null;
+}
+
+/// (356) شيت واحد للتاريخ في التقارير: عجلة شهر/سنة زي آبل، أو فترة مخصصة
+/// بعجلة تاريخ تحت كل طرف (نفس عجلة السجل)، مع «إلغاء/تطبيق» في الآخر.
 class _ReportRangeSheet extends StatefulWidget {
   final DateTimeRange initial;
-  const _ReportRangeSheet({required this.initial});
+  final DateTime initialMonth;
+  const _ReportRangeSheet({required this.initial, required this.initialMonth});
 
   @override
   State<_ReportRangeSheet> createState() => _ReportRangeSheetState();
@@ -2118,56 +2160,156 @@ class _ReportRangeSheet extends StatefulWidget {
 class _ReportRangeSheetState extends State<_ReportRangeSheet> {
   late DateTime _start = widget.initial.start;
   late DateTime _end = widget.initial.end;
+  late DateTime _month =
+      DateTime(widget.initialMonth.year, widget.initialMonth.month);
+  bool _monthMode = true;
 
-  Future<void> _edit(bool start) async {
-    final value = await pickDateWheel(
+  /// مين طرف الفترة اللي عجلته مفتوحة: true = «من»، false = «إلى»، null = مقفول.
+  bool? _openBound;
+
+  void _apply() => Navigator.pop(
       context,
-      initial: start ? _start : _end,
-      first: start ? null : _start,
-      last: start ? _end : null,
-    );
-    if (!mounted || value == null) return;
-    setState(() {
-      if (start) {
-        _start = value;
-      } else {
-        _end = value;
-      }
-    });
+      _monthMode
+          ? _ReportPick.month(_month)
+          : _ReportPick.range(DateTimeRange(start: _start, end: _end)));
+
+  Widget _boundRow(AppScope a, bool start, String Function(String) t) {
+    final p = a.pal;
+    final date = start ? _start : _end;
+    final open = _openBound == start;
+    final other = start ? _end : _start;
+    return Column(children: [
+      GestureDetector(
+        key: ValueKey(start ? 'report-range-start' : 'report-range-end'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _openBound = open ? null : start),
+        child: Padding(
+          padding:
+              const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
+          child: Row(children: [
+            Text(t(start ? 'from' : 'to'),
+                style: TextStyle(
+                    fontSize: Fs.body,
+                    fontWeight: FontWeight.w600,
+                    color: p.text)),
+            const Spacer(),
+            Text(longDateIn(date, a.tr.lang),
+                style: TextStyle(
+                    fontSize: Fs.bodyS, color: open ? a.acc[0] : p.mut)),
+            const SizedBox(width: Sp.x6),
+            Icon(CupertinoIcons.calendar,
+                size: 16, color: open ? a.acc[0] : p.mut),
+          ]),
+        ),
+      ),
+      if (open)
+        SizedBox(
+          height: 216,
+          child: CupertinoDatePicker(
+            key: ValueKey(start ? 'report-wheel-start' : 'report-wheel-end'),
+            mode: CupertinoDatePickerMode.date,
+            dateOrder: DatePickerDateOrder.dmy,
+            initialDateTime: date,
+            minimumDate:
+                start ? null : DateTime(other.year, other.month, other.day),
+            maximumDate:
+                start ? DateTime(other.year, other.month, other.day) : null,
+            onDateTimeChanged: (d) => setState(() {
+              final day = DateTime(d.year, d.month, d.day);
+              if (start) {
+                _start = day;
+              } else {
+                _end = day;
+              }
+            }),
+          ),
+        ),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
+    final p = a.pal;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(t('rep_custom_title'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                color: a.pal.text, fontSize: 18, fontWeight: FontWeight.w700)),
+        // (356) نفس ترويسة شيت فلتر السجل: «إلغاء» و«تمام» في الترويسة،
+        // «تمام» بلون التمييز — مش أزرار Material بنفسجية تحت.
+        SizedBox(
+          height: 44,
+          child: Stack(alignment: Alignment.center, children: [
+            Text(t('log_date'),
+                style: TextStyle(
+                    color: p.text,
+                    fontSize: Fs.title,
+                    fontWeight: FontWeight.w800)),
+            PositionedDirectional(
+              start: 0,
+              top: 0,
+              bottom: 0,
+              child: GestureDetector(
+                key: const ValueKey('report-range-cancel'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.pop(context),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x6),
+                  child: Center(
+                    child: Text(t('cancel'),
+                        style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              child: GestureDetector(
+                key: const ValueKey('report-range-apply'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _apply,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x6),
+                  child: Center(
+                    child: Text(t('ok'),
+                        style: TextStyle(
+                            fontSize: Fs.bodyL,
+                            fontWeight: FontWeight.w700,
+                            color: accentTextOn(p, a.acc[0]))),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Seg2<bool>(
+          value: _monthMode,
+          onChanged: (v) => setState(() {
+            _monthMode = v;
+            _openBound = null;
+          }),
+          items: [(true, t('log_p_month')), (false, t('rep_custom_title'))],
+        ),
         const SizedBox(height: 8),
-        for (final (start, date) in [(true, _start), (false, _end)])
-          ListTile(
-            key: ValueKey(start ? 'report-range-start' : 'report-range-end'),
-            title: Text(t(start ? 'from' : 'to')),
-            subtitle: Text(longDateIn(date, a.tr.lang)),
-            trailing: const Icon(CupertinoIcons.calendar),
-            onTap: () => _edit(start),
-          ),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(t('cancel'))),
-          FilledButton(
-            key: const ValueKey('report-range-apply'),
-            onPressed: () =>
-                Navigator.pop(context, DateTimeRange(start: _start, end: _end)),
-            child: Text(t('apply')),
-          ),
-        ]),
+        if (_monthMode)
+          SizedBox(
+            height: 216,
+            child: CupertinoDatePicker(
+              key: const ValueKey('report-month-wheel'),
+              mode: CupertinoDatePickerMode.monthYear,
+              initialDateTime: _month,
+              onDateTimeChanged: (d) =>
+                  setState(() => _month = DateTime(d.year, d.month)),
+            ),
+          )
+        else ...[
+          _boundRow(a, true, t),
+          _boundRow(a, false, t),
+        ],
       ],
     );
   }

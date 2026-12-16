@@ -7,6 +7,7 @@ import '../core/log/crash_log.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
 import 'kit.dart';
@@ -57,64 +58,62 @@ class _CrashLogScreenState extends ConsumerState<CrashLogScreen> {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: t('log_title')),
-              IosCard(
-                child: Text(t('log_note'),
-                    style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+        body: IosNavPage(
+          title: t('log_title'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            IosCard(
+              child: Text(t('log_note'),
+                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+            ),
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.share,
+                color: const Color(0xFF0A84FF),
+                label: t('log_share'),
+                onTap: _share,
               ),
-              IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.share,
-                  color: const Color(0xFF0A84FF),
-                  label: t('log_share'),
-                  onTap: _share,
+              IosRow(
+                icon: CupertinoIcons.trash,
+                color: const Color(0xFFFF3B30),
+                label: t('log_clear'),
+                onTap: _clear,
+              ),
+            ]),
+            if (items == null)
+              Padding(
+                padding: const EdgeInsets.only(top: Sp.x20),
+                child: Column(
+                  children: [
+                    const Center(child: CupertinoActivityIndicator()),
+                    const SizedBox(height: Sp.x8),
+                    // (311) P3-05: السبينر لوحده مايقولش حاجة
+                    Text(t('log_loading'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                  ],
                 ),
-                IosRow(
-                  icon: CupertinoIcons.trash,
-                  color: const Color(0xFFFF3B30),
-                  label: t('log_clear'),
-                  onTap: _clear,
+              )
+            else if (items.isEmpty)
+              IosCard(
+                child: Column(
+                  children: [
+                    Icon(CupertinoIcons.checkmark_shield,
+                        size: 26, color: const Color(0xFF34C759)),
+                    const SizedBox(height: 8),
+                    Text(t('log_empty'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: Fs.sub, color: p.mut, height: 1.6)),
+                  ],
                 ),
-              ]),
-              if (items == null)
-                Padding(
-                  padding: const EdgeInsets.only(top: Sp.x20),
-                  child: Column(
-                    children: [
-                      const Center(child: CupertinoActivityIndicator()),
-                      const SizedBox(height: Sp.x8),
-                      // (311) P3-05: السبينر لوحده مايقولش حاجة
-                      Text(t('log_loading'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                    ],
-                  ),
-                )
-              else if (items.isEmpty)
-                IosCard(
-                  child: Column(
-                    children: [
-                      Icon(CupertinoIcons.checkmark_shield,
-                          size: 26, color: const Color(0xFF34C759)),
-                      const SizedBox(height: 8),
-                      Text(t('log_empty'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: Fs.sub, color: p.mut, height: 1.6)),
-                    ],
-                  ),
-                )
-              else ...[
-                const SizedBox(height: 4),
-                IosSubHeader(title: t('log_last')),
-                for (final e in items) _EntryCard(entry: e),
-              ],
+              )
+            else ...[
+              const SizedBox(height: 4),
+              IosSubHeader(title: t('log_last')),
+              for (final e in items) _EntryCard(entry: e),
             ],
-          ),
+          ],
         ),
       ),
     );

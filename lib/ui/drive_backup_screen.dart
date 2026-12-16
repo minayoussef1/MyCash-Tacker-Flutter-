@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/models/models.dart';
+import '../core/util/backup_stamp.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/backup.dart';
 import '../core/storage/drive_auto.dart';
@@ -16,6 +17,7 @@ import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'backup_screen.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'kit.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
@@ -435,6 +437,104 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     return r;
   }
 
+  /// (370) كلمة السر بتظهر مرة واحدة: النسخة بتعيش على درايف بعد الموبايل،
+  /// وكلمة السر هي الحاجة الوحيدة اللي مابتعيشش معاه. فقبل أول نسخة بنوريها
+  /// له في خانة بنسخ، وبنطلب إقرار إنه حفظها برّه الموبايل. مفيش تخطي
+  /// ومفيش قفل الديالوج من برّه — الزرار بيفضل مقفول لحد الإقرار.
+  Future<bool> _confirmSavedOnce(String pass) async {
+    final a = AppScope.of(context);
+    final acked = ValueNotifier<bool>(false);
+    final ok = await showCupertinoDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(_s('كلمة السر دي هتظهر مرة واحدة', 'This password is shown once'),
+            style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Text(
+                _s('النسخة بتتحفظ على جوجل درايف وبتفضل موجودة لو الموبايل ضاع أو اتغيّر. كلمة السر هي الحاجة الوحيدة اللي مابتفضلش: لو ضاعت، مفيش حد يقدر يفتح النسخة — لا إحنا ولا جوجل',
+                    'The backup lives in Google Drive and survives a lost or replaced phone. The password is the one thing that does not: if it is lost, nobody can open the backup - not us, not Google'),
+                style: TextStyle(color: a.pal.mut, fontSize: Fs.sub, height: 1.6)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x8),
+              decoration: BoxDecoration(
+                color: a.pal.inp,
+                borderRadius: BorderRadius.circular(Rd.s),
+                border: Border.all(color: a.pal.line),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(pass,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                            fontSize: Fs.body,
+                            fontWeight: FontWeight.w700,
+                            color: a.pal.text)),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: pass));
+                      if (mounted) _toast(_s('اتنسخت', 'Copied'));
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(Sp.x6),
+                      child: Icon(CupertinoIcons.doc_on_doc,
+                          size: 20, color: a.acc[0]),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => acked.value = !acked.value,
+              child: Row(
+                children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: acked,
+                    builder: (c, v, _) => Icon(
+                        v
+                            ? CupertinoIcons.checkmark_square_fill
+                            : CupertinoIcons.square,
+                        size: 22,
+                        color: v ? const Color(0xFF34C759) : a.pal.mut),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                        _s('حفظتها برّه الموبايل (ورقة أو مدير كلمات سر)',
+                            'I saved it outside the phone (paper or a password manager)'),
+                        style: TextStyle(fontSize: Fs.sub, color: a.pal.text, height: 1.4)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: acked,
+            builder: (c, v, _) => CupertinoDialogAction(
+              isDefaultAction: v,
+              onPressed: v ? () => Navigator.pop(ctx, true) : null,
+              child: Text(_s('تمام، اعمل النسخة', 'Done, make the backup')),
+            ),
+          ),
+        ],
+      ),
+    );
+    acked.dispose();
+    return ok == true;
+  }
+
   /// "نسيت الباسورد؟" - توضيح صادق من غير أي وهم استرجاع + طريق واحد مفيد.
   Future<void> _forgotInfo(BuildContext passCtx) async {
     final a = AppScope.of(context);
@@ -471,8 +571,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     var pass = newPass ? null : await DriveAuto.savedPass();
     if (pass == null || pass.length < _kBackupPassMin) {
       pass = await _askPass(confirm: true);
+      if (pass == null || !mounted) return;
+      // (370) أول ما الكلمة تتولد، بتظهر مرة واحدة وقبل أي رفع.
+      if (!await _confirmSavedOnce(pass)) return;
+      if (!mounted) return;
     }
-    if (pass == null || !mounted) return;
+    if (!mounted) return;
     // طريق "نسيت الباسورد": لو التلقائي شغّال، الباسورد الجديدة تبقى هي المخزّنة،
     // وإلا النسخ الجاية هتتشفّر بالقديمة اللي اتنسيت.
     if (newPass && DriveAuto.freq(ref.read(appProvider)) != 'off') {
@@ -485,7 +589,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final enc = await DriveSync.encryptText(plain, pass);
       final name = 'mycash-${DateTime.now().toUtc().millisecondsSinceEpoch}.enc.json';
       await DriveSync.upload(name, enc);
-      ref.read(appProvider.notifier).setRest('lastBackup', isoDay(DateTime.now()));
+      ref.read(appProvider.notifier).setRest('lastBackup', backupStampNow());
       await _reload();
       await _refreshPassFlag();
       if (mounted) _toast(_s('اتحفظت النسخة على درايف', 'Backup saved to Drive'));
@@ -870,10 +974,13 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final p = await _askPass(
         confirm: true,
         note: _s(
-            'كلمة السر دي هتتحفظ مشفّرة على الجهاز (Android Keystore) عشان النسخة تشتغل لوحدها',
-            'This password is stored encrypted on the device (Android Keystore) so backups can run on their own'),
+            'كلمة السر دي هتتحفظ مشفّرة على الجهاز (Android Keystore) عشان النسخة تشتغل لوحدها. النسخة نفسها على درايف وبتعيش بعد الموبايل — كلمة السر هي اللي مابتعيشش معاه',
+            'This password is stored encrypted on the device (Android Keystore) so backups can run on their own. The backup itself is in Drive and outlives the phone - the password is what does not'),
       );
       if (p == null || !mounted) return;
+      // (370) نفس البوابة قبل ما تتحفظ وتشتغل لوحدها.
+      if (!await _confirmSavedOnce(p)) return;
+      if (!mounted) return;
       final ok = await DriveAuto.savePass(p);
       if (!ok) {
         if (mounted) {
@@ -913,194 +1020,192 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: _s('نسخة على جوجل درايف', 'Google Drive backup')),
-              ValueListenableBuilder<int>(
-                valueListenable: driveUploads,
-                builder: (context, n, _) => _CloudBadge(
-                  uploading: n > 0,
-                  uploadingText:
-                      _s('بيترفع نسخة على درايف...', 'Uploading backup to Drive...'),
+        body: IosNavPage(
+          title: _s('نسخة على جوجل درايف', 'Google Drive backup'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            ValueListenableBuilder<int>(
+              valueListenable: driveUploads,
+              builder: (context, n, _) => _CloudBadge(
+                uploading: n > 0,
+                uploadingText:
+                    _s('بيترفع نسخة على درايف...', 'Uploading backup to Drive...'),
+              ),
+            ),
+            if (_email != null) ...[
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                    newest == null
+                        ? _s('مفيش نسخة محفوظة لسه', 'No backup saved yet')
+                        : _s('نسختك محفوظة', 'Your backup is saved'),
+                    style: TextStyle(
+                        fontSize: Fs.body,
+                        fontWeight: FontWeight.w700,
+                        color: p.text)),
+              ),
+              const SizedBox(height: 2),
+              Center(
+                child: Text(
+                    newest == null
+                        ? _s('اعمل نسخة تحمي بياناتك لو الجهاز ضاع أو اتبدّل',
+                            'Make a backup so your data survives a lost or new phone')
+                        : '${_s('آخر نسخة', 'Last backup')}: ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}',
+                    style: TextStyle(fontSize: 12.5, color: p.mut)),
+              ),
+              const SizedBox(height: 6),
+            ],
+            if (_email == null)
+              IosCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                        _s('سجّل دخول بجوجل عشان ترفع نسخة مشفّرة بكلمة سر في مساحة مخفية خاصة بالتطبيق. التطبيق مبيشوفش أي ملف تاني في درايف',
+                            'Sign in with Google to upload a password-encrypted backup to a hidden app-only area. The app cannot see any other Drive file'),
+                        style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                    const SizedBox(height: 14),
+                    _btn(a, _s('تسجيل الدخول بجوجل', 'Sign in with Google'), _signIn,
+                        primary: true),
+                  ],
+                ),
+              )
+            else ...[
+              IosCard(
+                child: Column(
+                  children: [
+                    _settingRow(a, _s('النسخ السحابي', 'Cloud backup'),
+                        _s('مفعّل · جوجل', 'On · Google'), null),
+                    _underRow(a, _s('نسخة من بياناتك بتتخزّن في مساحة خاصة بالتطبيق على جوجل درايف',
+                        'A copy of your data, stored in a private app-only space on Google Drive')),
+                    Divider(height: 1, color: p.line),
+                    _settingRow(a, _s('الحساب', 'Account'), _email ?? '', null),
+                    Divider(height: 1, color: p.line),
+                    _settingRow(a, _s('النسخ التلقائي', 'Automatic backup'),
+                        _freqLabel(freq), _pickFreq),
+                    _underRow(a, _s('بياخد نسخة لوحده بالتكرار اللي تختاره، حتى والتطبيق مقفول',
+                        'Takes a backup on the schedule you pick, even while the app is closed')),
+                    Divider(height: 1, color: p.line),
+                    _cellRow(a, d),
+                    _underRow(a, _s('لو مقفولة، النسخ التلقائي على الواي فاي بس',
+                        'Off means automatic backups use Wi-Fi only')),
+                  ],
                 ),
               ),
-              if (_email != null) ...[
-                const SizedBox(height: 4),
-                Center(
-                  child: Text(
-                      newest == null
-                          ? _s('مفيش نسخة محفوظة لسه', 'No backup saved yet')
-                          : _s('نسختك محفوظة', 'Your backup is saved'),
-                      style: TextStyle(
-                          fontSize: Fs.body,
-                          fontWeight: FontWeight.w700,
-                          color: p.text)),
-                ),
-                const SizedBox(height: 2),
-                Center(
-                  child: Text(
-                      newest == null
-                          ? _s('اعمل نسخة تحمي بياناتك لو الجهاز ضاع أو اتبدّل',
-                              'Make a backup so your data survives a lost or new phone')
-                          : '${_s('آخر نسخة', 'Last backup')}: ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}',
-                      style: TextStyle(fontSize: 12.5, color: p.mut)),
-                ),
-                const SizedBox(height: 6),
-              ],
-              if (_email == null)
-                IosCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                          _s('سجّل دخول بجوجل عشان ترفع نسخة مشفّرة بكلمة سر في مساحة مخفية خاصة بالتطبيق. التطبيق مبيشوفش أي ملف تاني في درايف',
-                              'Sign in with Google to upload a password-encrypted backup to a hidden app-only area. The app cannot see any other Drive file'),
-                          style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
-                      const SizedBox(height: 14),
-                      _btn(a, _s('تسجيل الدخول بجوجل', 'Sign in with Google'), _signIn,
-                          primary: true),
-                    ],
-                  ),
-                )
-              else ...[
-                IosCard(
-                  child: Column(
-                    children: [
-                      _settingRow(a, _s('النسخ السحابي', 'Cloud backup'),
-                          _s('مفعّل · جوجل', 'On · Google'), null),
-                      _underRow(a, _s('نسخة من بياناتك بتتخزّن في مساحة خاصة بالتطبيق على جوجل درايف',
-                          'A copy of your data, stored in a private app-only space on Google Drive')),
-                      Divider(height: 1, color: p.line),
-                      _settingRow(a, _s('الحساب', 'Account'), _email ?? '', null),
-                      Divider(height: 1, color: p.line),
-                      _settingRow(a, _s('النسخ التلقائي', 'Automatic backup'),
-                          _freqLabel(freq), _pickFreq),
-                      _underRow(a, _s('بياخد نسخة لوحده بالتكرار اللي تختاره، حتى والتطبيق مقفول',
-                          'Takes a backup on the schedule you pick, even while the app is closed')),
-                      Divider(height: 1, color: p.line),
-                      _cellRow(a, d),
-                      _underRow(a, _s('لو مقفولة، النسخ التلقائي على الواي فاي بس',
-                          'Off means automatic backups use Wi-Fi only')),
-                    ],
-                  ),
-                ),
-                IosCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+              IosCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(_s('التشفير', 'Encryption'),
+                              style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+                        ),
+                        Text(_s('بكلمة سر من اختيارك', 'With a password you choose'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, color: p.text)),
+                      ],
+                    ),
+                    if (lastAuto != null) ...[
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
-                            child: Text(_s('التشفير', 'Encryption'),
+                            child: Text(_s('آخر نسخة تلقائية', 'Last automatic'),
                                 style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                           ),
-                          Text(_s('بكلمة سر من اختيارك', 'With a password you choose'),
+                          Text(_day(lastAuto.toIso8601String()),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700, color: p.text)),
                         ],
                       ),
-                      if (lastAuto != null) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(_s('آخر نسخة تلقائية', 'Last automatic'),
-                                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-                            ),
-                            Text(_day(lastAuto.toIso8601String()),
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w700, color: p.text)),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      Text(
-                          _s('النسخة بتتشفّر على جهازك قبل ما تترفع، وجودل مش بيشوف المحتوى',
-                              'The backup is encrypted on your device before upload; Google cannot read it'),
-                          style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
-                      const SizedBox(height: 6),
-                      Text(
-                          _s('النسخة مشفّرة بكلمة سر من اختيارك. لو مفعّل النسخ التلقائي، البرنامج بيحفظها على الجهاز عشان يشتغل لوحده — ولو لأ، بيسألك كل مرة',
-                              'Backups are encrypted with a password you choose. With automatic backup on, it is saved on the device so it can run on its own - otherwise you are asked each time'),
-                          style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
-                      if (_hasPass) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                            _s('النسخة الجديدة هتتشفّر بالباسورد المحفوظة على جهازك',
-                                'The new backup will be encrypted with the password saved on this device'),
-                            style: TextStyle(
-                                fontSize: Fs.small, color: p.mut, height: 1.6)),
-                      ],
-                      const SizedBox(height: 6),
-                      Text(
-                          _s('لو نسيت الباسورد، دوس "نسيت الباسورد؟" في ديايلوج الباسورد - والنسخ القديمة مش بتتفتح من غيرها',
-                              'Forgot it? The "Forgot password?" button in the password dialog explains it - old backups cannot be opened without it'),
-                          style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
-                      const SizedBox(height: 12),
-                      _btn(a, _s('ارفع نسخة دلوقتي', 'Back up now'), _backup, primary: true),
-                      if (_busy)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: Sp.x10),
-                          child: Center(child: CupertinoActivityIndicator()),
-                        ),
                     ],
-                  ),
+                    const SizedBox(height: 12),
+                    Text(
+                        _s('النسخة بتتشفّر على جهازك قبل ما تترفع، وجودل مش بيشوف المحتوى',
+                            'The backup is encrypted on your device before upload; Google cannot read it'),
+                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
+                    const SizedBox(height: 6),
+                    Text(
+                        _s('النسخة بتتحفظ على درايف وبتعيش بعد الموبايل. كلمة السر هي الحاجة الوحيدة اللي مابتعيشش: مع النسخ التلقائي البرنامج بيحفظها على الجهاز عشان يشتغل لوحده، ولو الموبايل ضاع أو اتغيّر مش هتكون موجودة — عشان كده لازم تكون محفوظة برّاه',
+                            'The backup lives in Drive and outlives the phone. The password is the one thing that does not: with automatic backup on, the app keeps it on this device so it can run on its own, and on a lost or replaced phone it will not be there - so keep a copy outside'),
+                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
+                    if (_hasPass) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                          _s('النسخة الجديدة هتتشفّر بالباسورد المحفوظة على جهازك',
+                              'The new backup will be encrypted with the password saved on this device'),
+                          style: TextStyle(
+                              fontSize: Fs.small, color: p.mut, height: 1.6)),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                        _s('لو نسيت الباسورد، دوس "نسيت الباسورد؟" في ديايلوج الباسورد - والنسخ القديمة مش بتتفتح من غيرها',
+                            'Forgot it? The "Forgot password?" button in the password dialog explains it - old backups cannot be opened without it'),
+                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
+                    const SizedBox(height: 12),
+                    _btn(a, _s('ارفع نسخة دلوقتي', 'Back up now'), _backup, primary: true),
+                    if (_busy)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: Sp.x10),
+                        child: Center(child: CupertinoActivityIndicator()),
+                      ),
+                  ],
                 ),
-                if (_notExempt &&
-                    !_batDismissed &&
-                    DriveAuto.freq(d) != 'off')
-                  _batteryCard(a),
-                const SizedBox(height: 10),
+              ),
+              if (_notExempt &&
+                  !_batDismissed &&
+                  DriveAuto.freq(d) != 'off')
+                _batteryCard(a),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x4, Sp.x4, Sp.x8),
+                child: Text(_s('النسخ على درايف', 'Copies on Drive'),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+              ),
+              if (_files.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x4, Sp.x4, Sp.x8),
-                  child: Text(_s('النسخ على درايف', 'Copies on Drive'),
-                      style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+                  padding: const EdgeInsets.all(Sp.x8),
+                  child: Text(_s('مفيش نسخ على درايف', 'No backups on Drive'),
+                      textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
                 ),
-                if (_files.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(Sp.x8),
-                    child: Text(_s('مفيش نسخ على درايف', 'No backups on Drive'),
-                        textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
-                  ),
-                if (_files.isNotEmpty)
-                  IosGroup(
-                    rows: [
-                      for (final f in _files)
-                        IosRow(
-                          icon: CupertinoIcons.cloud_fill,
-                          color: a.acc[0],
-                          label: _day(f.modified),
-                          value: d2a('${(f.size / 1024).ceil()} KB'),
-                          onTap: _busy ? null : () => _fileActions(f),
-                        ),
-                    ],
-                  ),
-                const SizedBox(height: 10),
-                if (freq != 'off')
-                  Center(
-                    child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
-                      onPressed: _busy ? null : () => _setFreq('off'),
-                      child: Text(
-                          _s('قفل النسخ التلقائي', 'Turn automatic backups off'),
-                          style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
-                    ),
-                  ),
+              if (_files.isNotEmpty)
+                IosGroup(
+                  rows: [
+                    for (final f in _files)
+                      IosRow(
+                        icon: CupertinoIcons.cloud_fill,
+                        color: a.acc[0],
+                        label: _day(f.modified),
+                        value: d2a('${(f.size / 1024).ceil()} KB'),
+                        onTap: _busy ? null : () => _fileActions(f),
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 10),
+              if (freq != 'off')
                 Center(
                   child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
-                    onPressed: _busy ? null : _signOut,
-                    child: Text(_s('تسجيل الخروج', 'Sign out'),
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+                    onPressed: _busy ? null : () => _setFreq('off'),
+                    child: Text(
+                        _s('قفل النسخ التلقائي', 'Turn automatic backups off'),
                         style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
                   ),
                 ),
-              ],
+              Center(
+                child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+                  onPressed: _busy ? null : _signOut,
+                  child: Text(_s('تسجيل الخروج', 'Sign out'),
+                      style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );

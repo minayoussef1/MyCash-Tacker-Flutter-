@@ -19,6 +19,7 @@ import 'flight.dart';
 import 'tick_num.dart';
 import 'wheel_pickers.dart';
 import 'wallet_accounts.dart';
+import 'kit.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
 
@@ -181,37 +182,76 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     );
   }
 
-  /// نقط + "كارت 3 من 20"
-  Widget _pos(int n, AppScope a) {
-    final t = a.tr.t;
+  /// (356) العدّاد البصري: نقط بس. نص «كارت 3 من 20 - اسحب…» كان سطر تعليمات
+  /// تحت الكروت واتشال مع اختيار التصميم (أ). فوق 7 محافظ النقط بتتقلّص لـ7
+  /// زي الأول، والسحب بيفضل بيلف على الكل.
+  Widget _dots(int n, AppScope a) {
     final sel = _sel >= n ? 0 : _sel;
     final dots = n < 7 ? n : 7;
     final on = n <= 7 ? sel : ((sel * (dots - 1)) / (n - 1)).round();
-    return Column(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < dots; i++)
-              Container(
-                width: Sp.x6,
-                height: Sp.x6,
-                margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i == on ? a.pal.text : a.pal.mut.withValues(alpha: .4),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: Sp.x6),
-        Text(
-            t('wal_pos')
-                .replaceFirst('{i}', d2a(sel + 1))
-                .replaceFirst('{n}', d2a(n)),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: Fs.small, color: a.pal.mut)),
+        for (var i = 0; i < dots; i++)
+          Container(
+            width: Sp.x6,
+            height: Sp.x6,
+            margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i == on ? a.pal.text : a.pal.mut.withValues(alpha: .4),
+            ),
+          ),
       ],
+    );
+  }
+
+  /// (356) التصميم (أ): تلات صفوف إجراءات مكتوبة تحت الكروت بدل الزرار الأزرق
+  /// بعرض الشاشة، وبدل عنوان «محافظك» + قايمة بتكرر نفس المحافظ.
+  Widget _actions(AppScope a, bool canTransfer) {
+    final t = a.tr.t;
+    final p = a.pal;
+    Widget row(IconData icon, String label, VoidCallback? onTap) =>
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            height: 50,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: onTap == null ? p.mut : a.acc[0]),
+                  const SizedBox(width: Sp.x12),
+                  Expanded(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: Fs.body,
+                            color: onTap == null ? p.mut : p.text)),
+                  ),
+                  if (onTap != null) chev(context, size: 13),
+                ],
+              ),
+            ),
+          ),
+        );
+    return Container(
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(Rd.l),
+      ),
+      child: Column(
+        children: [
+          row(CupertinoIcons.plus, t('wal_add'), _newWallet),
+          // (302) التحويل محتاج محفظتين — الصف بيفضل مكانه ويتقفل.
+          row(CupertinoIcons.arrow_left_right, t('wal_transfer'),
+              canTransfer ? _transfer : null),
+          row(CupertinoIcons.money_dollar_circle, t('fx_title'),
+              () => showAppSheet(context, const FxSheet())),
+        ],
+      ),
     );
   }
 
@@ -233,6 +273,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
 
     final total = d.wallets.fold<num>(0, (x, w) => x + convOf(w));
     final foreign = foreignBalances(d);
+    final two = d.wallets.length > 1;
 
     return PageBackground(
       child: Scaffold(
@@ -251,57 +292,46 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     onPressed: () => Navigator.of(context).pop(),
                     child: BackChevron(color: AppScope.of(context).acc[0]),
                   ),
-                  Expanded(
-                    child: Text(t('wal_title'),
-                        // (323) ٣٤ زي iOS — الرصيد الكبير تحت لسه على huge
-                        style: TextStyle(
-                            fontSize: Fs.largeTitle,
-                            fontWeight: FontWeight.w800,
-                            color: p.text)),
-                  ),
                 ],
               ),
-              const SizedBox(height: Sp.x4),
-              Center(
-                child: Column(
-                  children: [
-                    Text(t('wal_total'), style: TextStyle(color: p.mut)),
-                    const SizedBox(height: Sp.x2),
-                    Text('${fmtNum(total.round())} $cur'.trim(),
-                        style: TextStyle(
-                            fontSize: Fs.huge,
-                            fontWeight: FontWeight.w800,
-                            color: p.text)),
-                    // (271) أرصدة العملات التانية بعملاتها — مش متجمّعة على الجنيه
-                    if (foreign.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: Sp.x2),
-                        child: Text(
-                            foreign.entries
-                                .map((e) => '${fmtNum(e.value)} ${e.key}')
-                                .join(' · '),
-                            style: TextStyle(fontSize: 12.5, color: p.mut)),
-                      ),
-                    const SizedBox(height: Sp.x6),
-                    GestureDetector(
-                      onTap: () => showAppSheet(context, const FxSheet()),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: p.text.withValues(alpha: .07),
-                          borderRadius: BorderRadius.circular(Rd.l),
-                        ),
-                        child: Text(t('fx_title'),
-                            style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: a.acc[0])),
-                      ),
-                    ),
-                  ],
-                ),
+              // (356) التصميم (أ): العنوان الكبير في سطر لوحده، والإجمالي فوق
+              // الكروت، والإجراءات في مجموعة تحتها.
+              Text(t('wal_title'),
+                  style: TextStyle(
+                      fontSize: Fs.largeTitle,
+                      fontWeight: FontWeight.w800,
+                      color: p.text)),
+              const SizedBox(height: Sp.x24),
+              Text(t('wal_total'),
+                  style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
+              const SizedBox(height: 5),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(fmtNum(total.round()),
+                      style: TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.w800,
+                          color: p.text)),
+                  const SizedBox(width: 7),
+                  Text(cur,
+                      style: TextStyle(
+                          fontSize: Fs.bodyL,
+                          fontWeight: FontWeight.w600,
+                          color: p.text)),
+                ],
               ),
+              // (271) أرصدة العملات التانية بعملاتها — مش متجمّعة على الجنيه
+              if (foreign.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.x2),
+                  child: Text(
+                      foreign.entries
+                          .map((e) => '${fmtNum(e.value)} ${e.key}')
+                          .join(' · '),
+                      style: TextStyle(fontSize: 12.5, color: p.mut)),
+                ),
               const SizedBox(height: Sp.x18),
               if (d.wallets.isEmpty)
                 // (276) نفس مكوّن الحالة الفاضية الموحّد
@@ -316,25 +346,15 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 )
               else ...[
                 _stack(d.wallets, bal, cur),
-                if (d.wallets.length > 1) ...[
-                  const SizedBox(height: Sp.x6),
-                  _pos(d.wallets.length, a),
+                if (two) ...[
+                  const SizedBox(height: Sp.x12),
+                  _dots(d.wallets.length, a),
                 ],
-                if (d.wallets.length > 1)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Sp.x8),
-                    child: Text(t('wal_stack_hint'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                  ),
               ],
-              // (302) التحويل محتاج محفظتين: صفر محافظ = الزرار مش موجود،
-              // محفظة واحدة = الزرار مقفول وتحته سطر بيقول إيه الناقص.
               if (d.wallets.isNotEmpty) ...[
-                const SizedBox(height: Sp.x18),
-                _primaryBtn(a, t('wal_transfer'),
-                    d.wallets.length > 1 ? _transfer : null),
-                if (d.wallets.length == 1)
+                const SizedBox(height: Sp.x24),
+                _actions(a, two),
+                if (!two)
                   Padding(
                     padding: const EdgeInsets.only(top: Sp.x8),
                     child: Text(t('wal_transfer_need2'),
@@ -342,81 +362,6 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                         style: TextStyle(fontSize: Fs.small, color: p.mut)),
                   ),
               ],
-              const SizedBox(height: Sp.x18),
-              Text(t('wal_mine'),
-                  style: TextStyle(
-                      fontSize: Fs.bodyL, fontWeight: FontWeight.w800, color: p.text)),
-              const SizedBox(height: Sp.x10),
-              GestureDetector(
-                onTap: _newWallet,
-                child: Container(
-                  height: 48,
-                  alignment: Alignment.center,
-                  margin: const EdgeInsets.only(bottom: Sp.x10),
-                  decoration: BoxDecoration(
-                    color: p.inp,
-                    borderRadius: BorderRadius.circular(Rd.l),
-                    border: Border.all(color: p.line),
-                  ),
-                  child: Text('➕ ${t('wal_add')}',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                ),
-              ),
-              for (final w in d.wallets)
-                GestureDetector(
-                  onTap: () {
-                    final k = d.wallets.indexOf(w);
-                    final cur0 = _sel >= d.wallets.length ? 0 : _sel;
-                    if (k == cur0) {
-                      _editWallet(w, bal[w.id] ?? 0);
-                    } else {
-                      setState(() => _sel = k);
-                    }
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: Sp.x8),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
-                    decoration: BoxDecoration(
-                      color: iosSurfaceOf(p),
-                      borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
-                      border: Border.all(color: p.line),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                                colors: accFace(w, d.wallets.indexOf(w))),
-                            borderRadius: BorderRadius.circular(Rd.s),
-                          ),
-                          child: Text(w.ico, style: const TextStyle(fontSize: Fs.bodyL)),
-                        ),
-                        const SizedBox(width: Sp.x12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(accLabel(w),
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w700, color: p.text)),
-                              // (311) P3-13: النوع بيظهر بس لو مش «محفظة» الافتراضي
-                              if (accKind(w) != 'wallet')
-                                Text(accKindName(accKind(w), t),
-                                    style: TextStyle(fontSize: Fs.cap, color: p.mut)),
-                            ],
-                          ),
-                        ),
-                        Text('${fmtNum((bal[w.id] ?? 0).round())} $cur'.trim(),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800, color: p.text)),
-                      ],
-                    ),
-                  ),
-                ),
             ],
           ),
         ),

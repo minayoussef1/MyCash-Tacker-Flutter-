@@ -1,10 +1,12 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ios_list.dart';
+import 'sheet_blur.dart';
+
 import '../core/logic/home_prefs.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
@@ -31,9 +33,21 @@ const kHeroGrads = [
 /// أجزاء الكارت اللي اتنفذت لحد دلوقتي (الباقي بيتضاف مع الديون والفواتير)
 const kHeroParts = ['pill'];
 
-/// عدّاد الشيتات المفتوحة (174): main.dart بيقراه عشان يصغّر الشاشة ويعتمها
-/// ورا أي شيت مفتوح (عمق iOS)، وبيرجعها أول ما الشيت يتقفل.
-final ValueNotifier<int> sheetDepth = ValueNotifier<int>(0);
+/// (357) الشيت العايم على طريقة iOS 26: مسافة 8pt من الجناب والقاع، ونصف قطر
+/// 36 بأربع زوايا، وسط زجاجي. لما يوصل الارتفاع الكامل بيرجع ملزوق على الحواف
+/// (مسافة 0) بنصف قطر 38 فوق، والسطح يبقى مصمت.
+/// الأرقام من قياس آبل: inset 8 للشيت المتوسط، radius = deviceCorner - inset
+/// بحد أدنى 32، والارتفاع الكامل inset 0 بأقطار 38/44.
+const kSheetFloatInset = 8.0;
+const kSheetFloatRadius = 36.0;
+const kSheetFullRadius = 38.0;
+
+/// (359) الافتراضي بقى الحشو: 8pt من الجناب والقاع بالحرف، ومش بيتأثر
+/// بالزوم — التحويل (scale) كان بيزحّ المسافة مع زوم الواجهة (9.2pt عند 1.15).
+/// `--dart-define=MYCASH_SHEET_SCALE=scale` بيرجّع موديل آبل (تحويل موحّد على
+/// الشيت ومحتواه، والنص بيصغّر 4%) للمقارنة.
+const kSheetScaleMode =
+    String.fromEnvironment('MYCASH_SHEET_SCALE') == 'scale';
 
 /// الشيت النصفي على طريقة iOS (181): بيفتح على ~55% من ارتفاع الشاشة مع مقبض
 /// سحب — الشريط اللي فوق يتشدّ لفوق فيكبّر لـ92%، ولتحت فيرجع/يقفل، والضغط بره
@@ -63,10 +77,14 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     VoidCallback? onBlocked,
     bool bare = false,
     bool grouped = false}) {
-  sheetDepth.value++;
   final amt = blurScale;
   final blurOk = AppScope.of(context).perf != Perf.low && amt > 0;
-  final dur = noAnim ? Duration.zero : const Duration(milliseconds: 340);
+  final sigma = 2 * amt;
+  final dur = noAnim ? Duration.zero : kSheetMotion;
+  final snap = blurOk && !kSheetLiveBlur ? SheetSnapshot() : null;
+  // Capture the previous painted scene before the new barrier is added.
+  if (snap != null) unawaited(snap.grab(sigma));
+  sheetDepth.value++;
   // (188) الراوت المخصوص مش بيوفر ستايل نص ولا Material لمحتواه، فالنص جواه
   // كان بيقع على ستايل الفريمورك الافتراضي (أصفر بتحديد مزدوج وحجم كبير كسر
   // التخطيط). بنلتقط ستايل النص والأيقونات من سياق الشاشة اللي بتفتح الشيت
@@ -95,7 +113,7 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     // (336) الموك: الصفحة ورا الشيت بتعتّم 42% وتتبلور 2px، وتظهر في
     // 0.28s ease. التعتيم في الحاجز والبلور جوه المحتوى، والاتنين ثابتين
     // طول ما الشيت مفتوح (مفيش إعادة حساب كل فريم).
-    barrierColor: Colors.black.withValues(alpha: .42),
+    barrierColor: Colors.black.withValues(alpha: kSheetBarrier),
     transitionDuration: dur,
     reverseTransitionDuration: dur,
     pageBuilder: (ctx, anim, __) => PopScope(
@@ -143,36 +161,22 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
         ),
       ),
     ),
-    transitionsBuilder: (ctx, anim, sec, page) {
-      final t = CurvedAnimation(
-        parent: anim,
-        curve: Curves.easeOut, // (354) بدون تخطّي: الشيت بيطلع ويكفّ زي iOS
-        reverseCurve: Curves.easeInCubic,
-      ).value;
-      // (336) الموك: 2px بلور على الصفحة ورا الشيت، ثابت طول ما هو مفتوح.
-      final sigma = blurOk ? 2 * amt * t.clamp(0.0, 1.0) : 0.0;
-      return Stack(
-        children: [
-          if (blurOk)
-            Positioned.fill(
-              top: MediaQuery.of(ctx).padding.top, // شريط الحالة يفضل واضح
-              child: IgnorePointer(
-                child: sigma > 0
-                    ? BackdropFilter(
-                        filter:
-                            ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                        child: const SizedBox.expand(),
-                      )
-                    : const SizedBox(),
-              ),
-            ),
-          page,
-        ],
-      );
-    },
+    // (359) مفيش بلور للصفحة اللي ورا: iOS 26 بيعتّم بس. الطبقة المتجمّدة
+    // (SheetBlurLayer) اتشالت، والتعتيم في الحاجز زي ما هو.
+    transitionsBuilder: (ctx, anim, sec, page) => page,
   );
-  final pushed = Navigator.of(context).push<T?>(route);
-  // التصغير يرجع مع بداية نزول الشيت مش بعد ما الراوت يتشال: حركة واحدة.
+  final Future<T?> pushed;
+  try {
+    pushed = Navigator.of(context).push<T?>(route);
+  } catch (_) {
+    markClosed();
+    snap?.dispose();
+    rethrow;
+  }
+  if (snap != null) {
+    unawaited(route.completed.then((_) => snap.dispose()));
+  }
+  // التصغير يرجع مع بداية نزول الشيت مش بعد ما الراوت يتشال.
   route.animation!.addStatusListener((st) {
     if (st == AnimationStatus.reverse) markClosed();
   });
@@ -267,10 +271,16 @@ class _HalfSheetState extends State<_HalfSheet>
     final mq = MediaQuery.of(context);
     final h = mq.size.height - mq.viewInsets.bottom;
     if (widget.compact) {
-      return ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: h * _full),
+      // (357) الشيت الصغير عايم برضه: نفس المسافة ونفس نصف القطر.
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+            kSheetFloatInset, 0, kSheetFloatInset, kSheetFloatInset),
+        child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: h * _full - kSheetFloatInset),
         // (226) سطح الشيت الزجاجي (أو المصمت القديم لو الزجاج مقفول).
         child: GlassSheetSurface(
+          radius: kSheetFloatRadius,
+          bottomRadius: kSheetFloatRadius,
           grouped: widget.grouped,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -303,13 +313,23 @@ class _HalfSheetState extends State<_HalfSheet>
             ],
           ),
         ),
+      ),
       );
     }
-    return SizedBox(
+    // (357) المسافة ونصف القطر بيتدرّجوا مع الارتفاع: 8pt و36 عند النص،
+    // وصفر و38 عند الكامل (زي آبل: الشيت الكامل بيرجع ملزوق ومصمت).
+    final t = ((_frac - _half) / (_full - _half)).clamp(0.0, 1.0);
+    final inset = kSheetFloatInset * (1 - t);
+    final topR = kSheetFloatRadius + (kSheetFullRadius - kSheetFloatRadius) * t;
+    final botR = kSheetFloatRadius * (1 - t);
+    final surface = SizedBox(
       height: h * _frac,
       // (226) سطح الشيت الزجاجي: بلور + صبغة أتقل من القوايم عشان الفورم
       // يفضل مقروء. الزجاج مقفول = نفس السطح المصمت القديم بالحرف.
       child: GlassSheetSurface(
+        radius: topR,
+        bottomRadius: botR,
+        opaque: t >= .999,
         grouped: widget.grouped,
         child: Column(
           children: [
@@ -341,6 +361,23 @@ class _HalfSheetState extends State<_HalfSheet>
           ],
         ),
       ),
+    );
+    if (kSheetScaleMode && t < .999) {
+      // موديل آبل الحرفي: تحويل موحّد على الشيت ومحتواه.
+      // inset = 8*(1-percentFullHeight)، scale = 1 - 2*inset/naturalWidth.
+      final sc = (1 - 2 * kSheetFloatInset / mq.size.width).clamp(0.0, 1.0);
+      return Padding(
+        padding: EdgeInsets.only(bottom: inset),
+        child: Transform.scale(
+          scale: sc + (1 - sc) * t,
+          alignment: Alignment.bottomCenter,
+          child: surface,
+        ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.fromLTRB(inset, 0, inset, inset),
+      child: surface,
     );
   }
 }
@@ -431,7 +468,7 @@ Future<void> showMenuDialog(
   return showDialog<void>(
     context: context,
     // (336) نفس إحساس الشيت: تعتيم 42% على الصفحة وراه.
-    barrierColor: Colors.black.withValues(alpha: .42),
+    barrierColor: Colors.black.withValues(alpha: kSheetBarrier),
     builder: (ctx) {
       final p = AppScope.of(ctx).pal;
       // (221) لوح القايمة زجاج لما «الزجاج السائل» شغال.

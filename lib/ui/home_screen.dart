@@ -15,6 +15,7 @@ import '../core/logic/commit_logic.dart';
 import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/daily_questions.dart';
+import '../core/logic/home_logic.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
@@ -26,9 +27,12 @@ import '../core/util/memo.dart';
 import '../core/theme/css_color.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
+import '../core/util/spoken.dart';
 import 'debts_screen.dart';
 import '../core/theme/app_icons.dart';
 import 'home_extras.dart';
+import 'reports_screen.dart';
+import 'home_layout.dart';
 import 'home_styles.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
@@ -62,6 +66,9 @@ class _Stat {
   final VoidCallback? onTap;
   const _Stat(this.k, this.icon, this.label, this.value, this.hint, [this.onTap]);
 }
+
+/// (361) كام يوم فاضل على يوم الشهر ده (فاتورة يوم ١٩ والنهارده ١٦ = ٣).
+int _daysTo(int day, DateTime now) => (day - now.day + 31) % 31;
 
 /// سحب لتحت للتحديث (178): البيانات محلية ومباشرة، فده بيورّي سبينر آيفون
 /// وبيستنى لحظة والبروفايدر بيعيد الرسم لوحده لو في جديد.
@@ -140,6 +147,105 @@ class HomeScreen extends ConsumerWidget {
     final titheDue = math.max<num>(0, sm.income * s.tithe / 100 - paidTithe);
     String money(num v) => '${fmtNum(v.round())} $cur'.trim();
     final recent = _homeRecent.of(L, () => [...L]..sort((x, y) => y.t.compareTo(x.t)));
+
+    // (361) أرقام الرئيسية (لوحة ١): كل قيمة من الحالة الحقيقية، والترتيب
+    // والعرض في home_layout.dart — الشاشة بتحسب الأرقام بس.
+    final fc = forecast(d, per, L, left, total, now);
+    // (361) في البلوك القيمة قصيرة: «—» مع السبب في سطر الشرح، لأن نص
+    // «سجّل دخلك...» مش بيتقرا في ١٧٢ نقطة.
+    var fcValue = '—';
+    String? fcCap = t('fc_need_s');
+    Color? fcColor;
+    if (fc.kind == 'ok') {
+      fcValue = fmtNum(fc.end.round());
+      fcCap = cur;
+      fcColor = incText(p);
+    } else if (fc.kind == 'short') {
+      fcValue = t('fc_short');
+      fcColor = expText(p);
+    } else if (fc.kind == 'run') {
+      fcValue = d2a('${fc.day}/${fc.month}');
+      fcColor = const Color(0xFFFF9500);
+    }
+    final loanSum = openOf('loan', d.tx).fold<num>(0, (x, e) => x + e.rem);
+    final borrowSum = openOf('borrow', d.tx).fold<num>(0, (x, e) => x + e.rem);
+    var debtsValue = t('home_debts_none');
+    if (loanSum > 0 && borrowSum > 0) {
+      debtsValue = t('home_debts_val')
+          .replaceFirst('{a}', fmtNum(loanSum.round()))
+          .replaceFirst('{b}', fmtNum(borrowSum.round()));
+    } else if (loanSum > 0) {
+      debtsValue = '${t('home_debts_l')} ${fmtNum(loanSum.round())} $cur'.trim();
+    } else if (borrowSum > 0) {
+      debtsValue = '${t('home_debts_b')} ${fmtNum(borrowSum.round())} $cur'.trim();
+    }
+    final wk = weekSummary(d.tx, now);
+    var weekValue = t('wk_none');
+    if (wk != null && wk.cur > 0) {
+      weekValue = '${fmtNum(wk.cur.round())} $cur'.trim();
+      if (wk.prev > 0) {
+        weekValue += wk.cur <= wk.prev
+            ? ' - ${t('wk_less2').replaceFirst('{n}', d2a(((1 - wk.cur / wk.prev) * 100).round()))}'
+            : ' - ${t('wk_more2').replaceFirst('{n}', d2a(((wk.cur / wk.prev - 1) * 100).round()))}';
+      }
+    }
+    // أقرب فاتورة لسه ما اتدفعتش: الرقم اللي بيتعرض في بلوك «الجاي».
+    Bill? nextBill;
+    for (final b in unpaid) {
+      if (nextBill == null || _daysTo(b.day, now) < _daysTo(nextBill.day, now)) {
+        nextBill = b;
+      }
+    }
+    final metrics = <HomeMetric>[
+      HomeMetric('income', t('total_income'), fmtNum(sm.income.round()),
+          CupertinoIcons.arrow_up_right, const Color(0xFF10B981),
+          caption: cur, onTap: () => openSalary(context)),
+      HomeMetric(
+          'days',
+          t('days_left'),
+          a.tr.isAr
+              ? arCount(left, 'يوم', 'يومين', 'أيام', 'يوم')
+              : '${d2a(left)} ${left == 1 ? 'day' : 'days'}',
+          CupertinoIcons.calendar,
+          const Color(0xFF3B82F6),
+          caption: t('until_end'),
+          onTap: () => editStepperSheet(context, t('set_startday'), s.startDay,
+              ref.read(appProvider.notifier).setStartDay, 1, 31, 1)),
+      HomeMetric(
+          'upcoming',
+          t('up_title'),
+          nextBill != null
+              ? fmtNum(nextBill.amt.round())
+              : fmtNum(billsDue.round()),
+          CupertinoIcons.doc_text_fill,
+          const Color(0xFFF59E0B),
+          caption: nextBill != null
+              ? '${nextBill.name} · ${d2a(nextBill.day)}'
+              : (unpaid.isEmpty
+                  ? t('plan_cta')
+                  : t('n_bills').replaceFirst('{n}', d2a(unpaid.length))),
+          onTap: () => openPlan(context)),
+      HomeMetric('forecast', t('fc_title'), fcValue,
+          CupertinoIcons.chart_bar_alt_fill, const Color(0xFF8B5CF6),
+          caption: fcCap, valueColor: fcColor),
+      HomeMetric('debts', t('home_debts_title'), debtsValue,
+          CupertinoIcons.money_dollar, const Color(0xFF10B981),
+          onTap: () => openDebts(context)),
+      HomeMetric('week', t('wk_title'), weekValue,
+          CupertinoIcons.calendar_today, const Color(0xFF3B82F6),
+          // (362) الصف بيفتح التقارير على نفس الأسبوع اللي بيحسبه
+          // weekSummary: آخر ٧ أيام شاملة النهارده.
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => ReportsScreen(
+                    onGo: (i) {
+                      Navigator.of(context).pop();
+                      onGo(i);
+                    },
+                    initialRange: DateTimeRange(
+                        start: DateTime(now.year, now.month, now.day - 6),
+                        end: DateTime(now.year, now.month, now.day)),
+                  )))),
+    ];
 
     final all = <String, _Stat>{
       // (336) محرّر «الأيام المتبقية» هو بداية الشهر المالي نفسها
@@ -239,6 +345,7 @@ class HomeScreen extends ConsumerWidget {
       hidden: s.hide,
       onToggle: () => ref.read(appProvider.notifier).setHide(!s.hide),
       pct: pct,
+      hasPct: sm.income > 0,
       spentLabel: t('spent_month'),
       cards: [
         (
@@ -277,6 +384,7 @@ class HomeScreen extends ConsumerWidget {
         '${walletLabel(w.name)} ${fmtNum(walletBalance(w, d.tx).round())}'
     ].join(' · ');
     final quietHero = _QuietHero(
+      cur: cur,
       label: t('total_balance'),
       value: s.hide ? '••••••' : fmtNum(total.round()),
       amount: s.hide ? null : total.toDouble(),
@@ -296,6 +404,7 @@ class HomeScreen extends ConsumerWidget {
 
     // (243) الشكل ٢٣: أربع بطاقات أرقام فوق بدل الهيرو — نفس الأرقام
     final dashTiles = _DashTiles(
+      cur: cur,
       totalText: s.hide ? '••••••' : fmtNum(total.round()),
       totalNum: s.hide ? null : total.toDouble(),
       availText: s.hide ? '••••••' : money(availNow),
@@ -339,6 +448,9 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
 
+    // (361) جسم الرئيسية الافتراضي: أقسام لوحة ١ من الأرقام المحسوبة فوق.
+    final sectionsBlock = HomeSections(metrics: metrics);
+
     final rowsBlock = HomeQuickRows(
       per: per,
       L: L,
@@ -380,6 +492,7 @@ class HomeScreen extends ConsumerWidget {
           subsAlert: subsAlert,
           decks: decks,
           rows: rowsBlock,
+          sections: sectionsBlock,
           ops: opsBlock,
     );
 
@@ -421,6 +534,7 @@ class HomeScreen extends ConsumerWidget {
     Widget? subsAlert,
     required Widget decks,
     required Widget rows,
+    required Widget sections,
     required Widget ops,
   }) {
     switch (style) {
@@ -456,19 +570,20 @@ class HomeScreen extends ConsumerWidget {
           if (subsAlert != null) subsAlert,
           ops,
         ];
+      // (361) لوحة ١: هيرو واحد + «بلوكات الشهر» (٢×٢) + «أرقام» (صفوف
+      // مجمّعة) + آخر العمليات. الستاكس القديمة («الكروت القابلة للسحب»)
+      // و«نظرة سريعة» مكانهم بس في الشكلين ٢١ و٢٣.
       case HomeStyle.walletStrip:
         return [
           header,
           const SizedBox(height: 10),
           hero,
-          // (336) الموك: 24 بين آخر الكارت القدام وأول الكروت الصغيرة
+          // (336) الموك: 24 بين آخر الكارت القدام وأول البلوكات
           const SizedBox(height: Sp.x24),
           if (smsBanner != null) smsBanner,
           if (bakNudge != null) bakNudge,
           if (dailyQ != null) dailyQ,
-          decks,
-          const SizedBox(height: 4),
-          rows,
+          sections,
           if (subsAlert != null) subsAlert,
           ops,
         ];
@@ -492,14 +607,6 @@ class _StatStack extends ConsumerStatefulWidget {
 }
 
 class _StatStackState extends ConsumerState<_StatStack> {
-  final _c = PageController(viewportFraction: .47);
-  int _i = 0;
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   Widget _card(AppScope a, _Stat it) {
     final p = a.pal;
@@ -561,13 +668,11 @@ class _StatStackState extends ConsumerState<_StatStack> {
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
-    final p = a.pal;
     final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
-    final cur = _i >= items.length ? items.length - 1 : _i;
 
-    void menu() {
-      final (idx, it) = items[cur];
+    void menu(int k) {
+      final (idx, it) = items[k];
       showCardMenu(
         context,
         ref,
@@ -582,47 +687,40 @@ class _StatStackState extends ConsumerState<_StatStack> {
       );
     }
 
+    // (359) كروت ثابتة: مفيش بيجر ولا نقط. الكروت بتتقسم صفوف من اتنين
+    // (الجوز اللي الموك بيوريه)، وكل كارت بيفتح بضغطة وبيعرض قائمته بالضغط
+    // الطويل — نفس الوظايف، من غير سحب.
+    final rows = <Widget>[];
+    for (var k = 0; k < items.length; k += 2) {
+      final pair = [for (var j = k; j < k + 2 && j < items.length; j++) j];
+      rows.add(SizedBox(
+        height: 118,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final j in pair) ...[
+              if (j != pair.first) const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onLongPress: () => menu(j),
+                  onTap: items[j].$2.onTap,
+                  child: _card(a, items[j].$2),
+                ),
+              ),
+            ],
+            // صف فيه كارت واحد: ياخد نص العرض زي التاني، مش يمدد نفسه.
+            if (pair.length == 1) ...[
+              const SizedBox(width: 8),
+              const Spacer(),
+            ],
+          ],
+        ),
+      ));
+      if (k + 2 < items.length) rows.add(const SizedBox(height: 8));
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: Sp.x10),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 118,
-            child: GestureDetector(
-              onLongPress: menu,
-              child: StackCarousel(
-                initial: cur,
-fraction: 0.6,
-                count: items.length,
-                onPage: (_) {},
-                itemBuilder: (ctx, i) {
-                  final it = items[i].$2;
-                  return Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: GestureDetector(onTap: it.onTap, child: _card(a, it)),
-                  );
-                },
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var k = 0; k < items.length; k++)
-                Container(
-                  width: k == cur ? 16 : 6,
-                  height: 6,
-                  margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(3),
-                    color: k == cur ? a.acc[0] : p.line,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
+      child: Column(children: rows),
     );
   }
 }
@@ -694,6 +792,8 @@ class _RingPainter extends CustomPainter {
 /// صفوف بخطوط رفيعة، لون واحد، من غير تدرجات ولا ظلال.
 /// نفس بيانات الهيرو بالحرف: الرصيد، المتاح، الديون، صرفت، المحافظ.
 class _QuietHero extends StatelessWidget {
+  /// (374) عملة الرقم: كانت فاضية فالرقم كان بيتنطق من غير عملة.
+  final String cur;
   final String label, value, availText, debtsText, walletsLine;
   final num? amount;
   final String? spentText;
@@ -702,6 +802,7 @@ class _QuietHero extends StatelessWidget {
   final VoidCallback onToggle, onTap;
 
   const _QuietHero({
+    required this.cur,
     this.amount,
     required this.label,
     required this.value,
@@ -767,6 +868,8 @@ class _QuietHero extends StatelessWidget {
                       : CountUp(
                           value: amount!.toDouble(),
                           fmt: (v) => fmtNum(v.round()),
+                          spoken: spokenAmount(amount!.toDouble(), cur,
+                              ar: a.tr.isAr),
                           style: TextStyle(
                               fontSize: Fs.titleL,
                               fontWeight: FontWeight.w800,
@@ -843,6 +946,8 @@ class _QuietHero extends StatelessWidget {
 /// (243) الشكل ٢٣ «لوحة»: أربع بطاقات أرقام ٢×٢ فوق —
 /// نفس بيانات الهيرو (رصيد، متاح، ديون، صرفت) من غير أي رقم جديد.
 class _DashTiles extends StatelessWidget {
+  /// (374) عملة الرقم اللي بيتنطق.
+  final String cur;
   final String totalText, availText, debtsText, spentText;
   final num? totalNum;
   final bool availNeg;
@@ -850,6 +955,7 @@ class _DashTiles extends StatelessWidget {
   final VoidCallback onTap;
 
   const _DashTiles({
+    required this.cur,
     this.totalNum,
     required this.totalText,
     required this.availText,
@@ -891,6 +997,8 @@ class _DashTiles extends StatelessWidget {
                 : CountUp(
                     value: num0.toDouble(),
                     fmt: (v) => fmtNum(v.round()),
+                    spoken: spokenAmount(num0.toDouble(), cur,
+                        ar: a.tr.isAr),
                     style: TextStyle(
                         fontSize: Fs.titleL,
                         fontWeight: FontWeight.w800,
@@ -955,7 +1063,6 @@ const _heroGrads = <List<int>>[
   [0xFF3B82F6, 0xFF2563EB, 0xFF1D4ED8], // theme-blue-alt1
   [0xFF5B7CFA, 0xFF4361EE, 0xFF3A0CA3], // theme-blue-alt2
 ];
-const _heroShadow = <int>[0xFF2256E2, 0xFF1D4ED8, 0xFF4361EE];
 
 List<Color> _heroBlues(int i) =>
     [for (final c in _heroGrads[i % 3]) Color(c)];
@@ -967,6 +1074,10 @@ class _HeroStack extends StatefulWidget {
   final bool hidden;
   final VoidCallback onToggle;
   final int pct;
+
+  /// (362) من غير دخل مفيش مقام: الحلقة بتعرض «—» بدل «٠٪» عشان ما تقولش
+  /// «ما صرفتش حاجة» وهي مش عارفة تصرف من إيه.
+  final bool hasPct;
   final String spentLabel;
   const _HeroStack({
     required this.cards,
@@ -974,6 +1085,7 @@ class _HeroStack extends StatefulWidget {
     required this.onToggle,
     required this.pct,
     required this.spentLabel,
+    this.hasPct = true,
   });
 
   @override
@@ -986,20 +1098,26 @@ class _HeroStackState extends State<_HeroStack> {
   @override
   Widget build(BuildContext context) {
     // (336) تلات درجات من لون الأكسنت زي تلات كروت الموك (hero / alt1 / alt2)
-    final n = widget.cards.length;
+    // (359) كارت واحد ثابت: مفيش بيجر ولا نقط ولا كارت جاي من الجناب.
+    const n = 1;
     // (336) المقاسات دي منقولة حرفيًا من CSS الموك (155deg، ظل واحد بس،
     // لمعة 1px من فوق). أي رقم هنا مش تقدير.
     // (348) مقاس كارت الموك بالظبط: عرضه 92.2% من عرض الشاشة (531/576)،
     // وطوله/عرضه 2.25:1 (531×236). الحشو الأصلي 16، فالزيادة بتحسب الفرق.
     final sw = MediaQuery.sizeOf(context).width;
     final cardW = sw * .922;
+    final zoomed = MediaQuery.devicePixelRatioOf(context) >
+        View.of(context).devicePixelRatio;
+    // Keep the reference height at 100%. When zoom narrows the layout, the
+    // two content groups still need enough vertical room at full text size.
+    final minimumHeight = zoomed ? 152.0 : 120.0;
     final extra = math.max(0.0, (sw - cardW) / 2 - 16);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: extra),
       child: SizedBox(
         // (348) الطول من نسبة الموك، بس بسقف 236: على شاشة عريضة (تابلت/
         // تيست 800) النسبة لوحدها كانت بتطلع كارت 328 يزقّ الصفحة كلها.
-        height: (cardW / 2.25).clamp(120.0, 236.0),
+        height: (cardW / 2.25).clamp(minimumHeight, 236.0),
         child: StackCarousel(
           key: _key,
           initial: 0,
@@ -1024,13 +1142,6 @@ class _HeroStackState extends State<_HeroStack> {
                   colors: grad,
                   stops: const [0, .55, 1],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                      color: Color(_heroShadow[i % 3]).withValues(alpha: .42),
-                      blurRadius: 28,
-                      spreadRadius: -10,
-                      offset: Offset(0, 14)),
-                ],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(Rd.xxl),
@@ -1077,24 +1188,6 @@ class _HeroStackState extends State<_HeroStack> {
                                                       .withValues(alpha: .85),
                                                   fontSize: 12.5,
                                                   fontWeight: FontWeight.w500)),
-                                        ),
-                                        const SizedBox(width: Sp.x6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: Sp.x6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white
-                                                .withValues(alpha: .15),
-                                            borderRadius:
-                                                BorderRadius.circular(6),
-                                          ),
-                                          child: Text('${i + 1}/$n',
-                                              style: TextStyle(
-                                                  color: Colors.white
-                                                      .withValues(alpha: .95),
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                  height: 1.2)),
                                         ),
                                       ],
                                     ),
@@ -1187,36 +1280,6 @@ class _HeroStackState extends State<_HeroStack> {
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: Sp.x6),
-                              // الشرايط الرأسية في ركن الكارت: النشط 6×14،
-                              // الباقي 6×6، المسافة 6، وبتدخل 4 من فوق.
-                              Padding(
-                                padding: const EdgeInsets.only(top: Sp.x4),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (var k = 0; k < n; k++)
-                                      // (336) الموك: عرض/طول النقطة بيتحركوا في
-                                      // 150ms بمنحنى المنصة، مش بيقفزوا.
-                                      AnimatedContainer(
-                                        duration: const Duration(milliseconds: 150),
-                                        curve: const Cubic(.4, 0, .2, 1),
-                                        width: 6,
-                                        height: k == i ? 14 : 6,
-                                        margin: EdgeInsets.only(
-                                            bottom: k == n - 1 ? 0 : 6),
-                                        decoration: BoxDecoration(
-                                          color: k == i
-                                              ? Colors.white
-                                              : Colors.white
-                                                  .withValues(alpha: .40),
-                                          borderRadius:
-                                              BorderRadius.circular(3),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
                             ],
                           ),
                           Column(
@@ -1236,10 +1299,15 @@ class _HeroStackState extends State<_HeroStack> {
                                       children: [
                                         CustomPaint(
                                           size: const Size.square(36),
-                                          painter:
-                                              _RingPainter(widget.pct / 100),
+                                          painter: _RingPainter(
+                                              widget.hasPct
+                                                  ? widget.pct / 100
+                                                  : 0),
                                         ),
-                                        Text('${d2a(widget.pct)}%',
+                                        Text(
+                                            widget.hasPct
+                                                ? '${d2a(widget.pct)}%'
+                                                : '—',
                                             style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 9.5,

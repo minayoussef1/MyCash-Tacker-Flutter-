@@ -39,7 +39,11 @@ class SettingsSearchField extends StatelessWidget {
         color: p.inp,
         borderRadius: BorderRadius.circular(Rd.s),
       ),
+      // (359) في العربي العدسة على اليمين (حرف البداية) والنص على شمالها.
+      // الـ Row كان بياخد اتجاه مش عربي هنا، فالعدسة كانت بتطلع على الشمال.
       child: Row(
+        textDirection:
+            AppScope.of(context).tr.isAr ? TextDirection.rtl : TextDirection.ltr,
         children: [
           Icon(CupertinoIcons.search, size: 17, color: p.mut),
           const SizedBox(width: Sp.x6),

@@ -10,6 +10,7 @@ import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'legal_screen.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
@@ -96,83 +97,81 @@ class AboutScreen extends StatelessWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
-            children: [
-              IosSubHeader(title: t('set_about')),
-              Center(
-                child: Container(
-                  width: 92,
-                  height: 92,
-                  alignment: Alignment.center,
-                  // (310) P2-14: لون واحد مسطح زي أيقونة التطبيق في الضبط
-                  decoration: BoxDecoration(
-                    color: a.acc[0],
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: const AppIcon('wallet', size: 46, color: Colors.white),
+        body: IosNavPage(
+          title: t('set_about'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
+          children: [
+            Center(
+              child: Container(
+                width: 92,
+                height: 92,
+                alignment: Alignment.center,
+                // (310) P2-14: لون واحد مسطح زي أيقونة التطبيق في الضبط
+                decoration: BoxDecoration(
+                  color: a.acc[0],
+                  borderRadius: BorderRadius.circular(28),
                 ),
+                child: const AppIcon('wallet', size: 46, color: Colors.white),
               ),
-              const SizedBox(height: 16),
-              Center(
-                child: Text('My Cash: Tracker',
-                    style: TextStyle(fontSize: Fs.big, fontWeight: FontWeight.w800, color: p.text)),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text('My Cash: Tracker',
+                  style: TextStyle(fontSize: Fs.big, fontWeight: FontWeight.w800, color: p.text)),
+            ),
+            const SizedBox(height: 4),
+            // (230) علامة النسخة: عشان نعرف إيه الزيب المثبّت على الموبايل.
+            Center(
+                child: Text('${t('about_version')} $kAppVersion · $kBuildNumber',
+                    style: TextStyle(color: p.mut))),
+            const SizedBox(height: 2),
+            Center(
+              child: Text(aboutDeveloperName,
+                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+            ),
+            const SizedBox(height: 22),
+            IosCard(
+              child: Text(t('about_text'), style: TextStyle(fontSize: 14.5, height: 1.9, color: p.text)),
+            ),
+            const SizedBox(height: 18),
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.paperplane_fill,
+                color: const Color(0xFF229ED9),
+                label: t('about_telegram'),
+                value: aboutTelegramHandle,
+                onTap: () => openAboutLink(aboutTelegramUrl),
               ),
-              const SizedBox(height: 4),
-              // (230) علامة النسخة: عشان نعرف إيه الزيب المثبّت على الموبايل.
-              Center(
-                  child: Text('${t('about_version')} $kAppVersion · $kBuildNumber',
-                      style: TextStyle(color: p.mut))),
-              const SizedBox(height: 2),
-              Center(
-                child: Text(aboutDeveloperName,
-                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              IosRow(
+                icon: CupertinoIcons.play_rectangle_fill,
+                color: const Color(0xFFFF3B30),
+                label: t('about_youtube'),
+                onTap: () => openAboutLink(aboutYoutubeUrl),
               ),
-              const SizedBox(height: 22),
-              IosCard(
-                child: Text(t('about_text'), style: TextStyle(fontSize: 14.5, height: 1.9, color: p.text)),
+              IosRow(
+                icon: CupertinoIcons.hand_raised_fill,
+                color: a.acc[0],
+                label: privacyTitle,
+                onTap: () => openPrivacy(context),
               ),
-              const SizedBox(height: 18),
-              IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.paperplane_fill,
-                  color: const Color(0xFF229ED9),
-                  label: t('about_telegram'),
-                  value: aboutTelegramHandle,
-                  onTap: () => openAboutLink(aboutTelegramUrl),
-                ),
-                IosRow(
-                  icon: CupertinoIcons.play_rectangle_fill,
-                  color: const Color(0xFFFF3B30),
-                  label: t('about_youtube'),
-                  onTap: () => openAboutLink(aboutYoutubeUrl),
-                ),
-                IosRow(
-                  icon: CupertinoIcons.hand_raised_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: privacyTitle,
-                  onTap: () => openPrivacy(context),
-                ),
-                IosRow(
-                  icon: CupertinoIcons.doc_text_fill,
-                  color: const Color(0xFF8E8E93),
-                  label: termsTitle,
-                  onTap: () => openTerms(context),
-                ),
-                IosRow(
-                  icon: CupertinoIcons.time,
-                  color: const Color(0xFF34C759),
-                  label: t('about_changelog'),
-                  onTap: () => openChangelog(context),
-                ),
-              ]),
-              // (230) كارت التشخيص: مكانه هنا جنب علامة النسخة، عشان نطلب من
-              // مينا حاجة واحدة بس (نسخة + حالة الزجاج والتمويه والسحب) بدل
-              // ما نخمّن من الصور. مفيش تسجيل دخول ومفيش أي تعديل على الشكل.
-              const EnvDiagCard(),
-            ],
-          ),
+              IosRow(
+                icon: CupertinoIcons.doc_text_fill,
+                color: a.acc[0],
+                label: termsTitle,
+                onTap: () => openTerms(context),
+              ),
+              IosRow(
+                icon: CupertinoIcons.time,
+                color: const Color(0xFF34C759),
+                label: t('about_changelog'),
+                onTap: () => openChangelog(context),
+              ),
+            ]),
+            // (230) كارت التشخيص: مكانه هنا جنب علامة النسخة، عشان نطلب من
+            // مينا حاجة واحدة بس (نسخة + حالة الزجاج والتمويه والسحب) بدل
+            // ما نخمّن من الصور. مفيش تسجيل دخول ومفيش أي تعديل على الشكل.
+            const EnvDiagCard(),
+          ],
         ),
       ),
     );

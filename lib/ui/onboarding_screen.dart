@@ -228,7 +228,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             _OptRow(
               icon: CupertinoIcons.sun_max_fill,
-              color: const Color(0xFF8E8E93),
+              color: a.acc[0],
               label: _s('تلقائي', 'Automatic'),
               on: th == 'auto',
               onTap: () => ref.read(appProvider.notifier).setMode('auto'),

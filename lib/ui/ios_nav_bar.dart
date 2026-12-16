@@ -1,0 +1,211 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+
+import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
+import '../core/theme/tokens.dart';
+import 'ios_list.dart';
+
+/// (367) ناف بار iOS مشترك: عنوان كبير وهو واقف، وبيتقفل على عنوان صغير
+/// في النص مع بلور وخط شعري لما المحتوى يمر تحته.
+///
+/// واحد لكل الشاشات الفرعية اللي فيها قايمة بتسكرول — أول تطبيق على شاشة
+/// «التنبيهات والبيانات»، والباقي بعد ما الشكل يتقبل.
+class IosNavBar extends StatelessWidget {
+  final String title;
+
+  /// ارتفاع الجزء الظاهر من العنوان الكبير تحت الصف الصغير.
+  static const double largeTitleHeight = 52;
+
+  /// ارتفاع الصف الصغير (نفس 44pt بتاعة iOS).
+  static const double compactHeight = 44;
+
+  const IosNavBar({super.key, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _IosNavBarDelegate(
+        title: title,
+        pal: a.pal,
+        top: MediaQuery.paddingOf(context).top,
+      ),
+    );
+  }
+}
+
+class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
+  final String title;
+  final Pal pal;
+  final double top;
+
+  _IosNavBarDelegate({required this.title, required this.pal, required this.top});
+
+  double get _collapsed => top + IosNavBar.compactHeight;
+
+  @override
+  double get minExtent => _collapsed;
+
+  @override
+  double get maxExtent => _collapsed + IosNavBar.largeTitleHeight;
+
+  @override
+  bool shouldRebuild(covariant _IosNavBarDelegate old) =>
+      old.title != title || old.pal != pal || old.top != top;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    // 0 = واقف (العنوان الكبير ظاهر)، 1 = مقفول (الصف الصغير بس)
+    final t = (shrinkOffset / IosNavBar.largeTitleHeight).clamp(0.0, 1.0);
+    // النافذتين مش بيتقاطعوا: الكبير بيخلص خفوت عند ٠٫٧ والصغير بيبدأ بعده،
+    // فمفيش لحظة الاتنين فيها ظاهرين مع بعض.
+    final compactIn = ((t - .62) / .30).clamp(0.0, 1.0);
+    final surface = iosSurfaceOf(pal);
+    final line = pal.line;
+    final dark = pal.brightness == Brightness.dark;
+
+    // (374) البار عقدة واحدة بمفتاح ترتيب ٠: المفتاح اللي على زرار الرجوع
+    // لوحده مكانش بيفيد، لأن الـSliverList جنبه من غير مفتاح فالمقارنة بتقع
+    // على الترتيب الهندسي — وفي العربي الترتيب الهندسي بيحط المحتوى قبل
+    // البار (خوارزمية الـknot بتاعة Flutter بتعكس في RTL). العقدة دي بتخلي
+    // البار والمحتوى شقيقين بمفتاح/بدون مفتاح، فالبار ييجي أول في الاتجاهين.
+    return Semantics(
+      container: true,
+      sortKey: const OrdinalSortKey(0),
+      child: ClipRect(
+      child: Stack(
+        children: [
+          // الخلفية: بلور + سطح شبه شفاف تحته، بقيم material بتاع iOS
+          // (٨٦٪ فاتح / ٨٠٪ غامق) — المحتوى اللي بيمر تحت البار بيبان مموّه
+          // مش مستوي. الشفافية بتتحرك مع الطي، والبلور دايم في الشجرة —
+          // Opacity فوق BackdropFilter بتخرجه من الحساب.
+          //
+          // (370) الهارنس مش بيرندر BackdropFilter خالص، فالستيلات من هنا
+          // بتوريك سطح شبه شفاف من غير بلور تحته — ده مش اللي بيتبعت على
+          // الجهاز. عشان كده الجولدنز بتتقص من فوق (١٠٣ + ٥٢) ومابتشهدش
+          // على شكل البار.
+          Positioned.fill(
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+                child: Container(
+                  key: const ValueKey('nav-surface'),
+                  decoration: BoxDecoration(
+                    color: surface.withValues(alpha: (dark ? .80 : .86) * ((t - .05) / .35).clamp(0.0, 1.0)),
+                    border:
+                        Border(bottom: BorderSide(color: line, width: .5)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // الصف الصغير: رجوع على اليمين (RTL) وعنوان في النص
+          Positioned(
+            top: top,
+            left: 0,
+            right: 0,
+            height: IosNavBar.compactHeight,
+            child: Row(
+              children: [
+                const SizedBox(width: Sp.x8),
+                const IosBackButton(),
+                Expanded(
+                  child: Center(
+                    child: Opacity(
+                      opacity: compactIn,
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                        title,
+                        key: const ValueKey('nav-compact-title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: Fs.navTitle,
+                            fontWeight: FontWeight.w800,
+                            color: pal.text),
+                      ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 44),
+              ],
+            ),
+          ),
+          // العنوان الكبير: بيطلع لفوق ويتلاشى مع الطي
+          Positioned(
+            top: _collapsed - IosNavBar.largeTitleHeight * t,
+            left: Sp.x16,
+            right: Sp.x16,
+            height: IosNavBar.largeTitleHeight,
+            child: Opacity(
+              opacity: 1 - ((t - .30) / .40).clamp(0.0, 1.0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                  title,
+                  key: const ValueKey('nav-large-title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: Fs.big,
+                      fontWeight: FontWeight.w800,
+                      color: pal.text),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    );
+  }
+}
+
+/// (369) صفحة فرعية بالناف بار المشترك: العنوان الكبير بيقفل على صف صغير
+/// مثبّت والمحتوى بيمر تحته.
+///
+/// ده الجسم الموحّد لكل الشاشات اللي كانت بتبدأ بـ`IosSubHeader`: الـSliver
+/// والبار بيتكتبوا مرة واحدة هنا، فأي تعديل في البار بيوصل لكلهم. الشاشة
+/// بتلفّها في `SafeArea(top: false)` — البار بياخد ارتفاع الحافة العلوية من
+/// `MediaQuery` بنفسه، فلو SafeArea خدها قبله الصف الصغير يقع تحت الحافة
+/// بمسافة زيادة.
+class IosNavPage extends StatelessWidget {
+  final String title;
+  final EdgeInsets padding;
+  final List<Widget> children;
+
+  const IosNavPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.padding = const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // الحافة السفلية بتتضاف هنا بدل ما الشاشة تلفّ نفسها في SafeArea: القايمة
+    // بتمتد لآخر الشاشة والمحتوى بيمر تحت مؤشر الهوم، وآخر صف بيقدر يطلع
+    // فوقه — نفس سلوك قوايم iOS.
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    // (373) ترتيب التركيز اتقاس ومحتاجش مفاتيح: الـpinned header بيطلع
+    // أول محطة في traversalOrder زي ما هو (الجرد بيقيسه لكل شاشة).
+    return CustomScrollView(
+      slivers: [
+        IosNavBar(title: title),
+        SliverPadding(
+          padding: padding.copyWith(bottom: padding.bottom + bottom),
+          sliver: SliverList.list(children: children),
+        ),
+      ],
+    );
+  }
+}

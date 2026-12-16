@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
@@ -90,6 +91,9 @@ class IosRow extends StatelessWidget {
   final String Function(double)? countFmt;
   final Color? valueColor;
   final VoidCallback? onTap;
+  // (359) صف بيفتح فورم ومعاه أيقونة +: السهم بيتشال عشان ميبقاش فيه
+  // زرارين لنفس الحاجة.
+  final bool showChevron;
   // (237) ودجت اختيارية قبل السهم (نقط الألوان في صف «تخصيص الألوان»)
   final Widget? trailing;
   const IosRow({
@@ -103,6 +107,7 @@ class IosRow extends StatelessWidget {
     this.valueColor,
     this.trailing,
     this.onTap,
+    this.showChevron = true,
   });
 
   @override
@@ -111,7 +116,10 @@ class IosRow extends StatelessWidget {
     return PressHighlight(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 7.5),
+        // (359) نفس المسافة على الجهتين: الأيقونة 14 من الحرف، والسهم 10
+        // عشان حرفه البصري (13 عرض، ~6 مرسوم) يقف على 13 زي الأيقونة.
+        padding: const EdgeInsetsDirectional.only(
+            start: Sp.x14, end: Sp.x10, top: 7.5, bottom: 7.5),
         child: Row(
           children: [
             Container(
@@ -146,7 +154,7 @@ class IosRow extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             if (trailing != null) ...[const SizedBox(width: 6), trailing!],
-            if (onTap != null) chev(context, size: 13),
+            if (onTap != null && showChevron) chev(context, size: 13),
           ],
         ),
       ),
@@ -490,9 +498,12 @@ class _PressHighlightState extends State<PressHighlight> {
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown:
+    // (371) الصف اللي بيتداس كله حاجة واحدة = عقدة واحدة في قارئ الشاشة:
+    // العنوان والقيمة والحالة بيتقروا مع بعض، مش أربع عناصر منفصلة.
+    return MergeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown:
           widget.onTap == null ? null : (_) => setState(() => _down = true),
       onTapCancel: () => setState(() => _down = false),
       onTapUp: (_) => setState(() => _down = false),
@@ -505,7 +516,8 @@ class _PressHighlightState extends State<PressHighlight> {
       child: AnimatedContainer(
         duration: noAnim ? Duration.zero : const Duration(milliseconds: 140),
         color: _down ? p.text.withValues(alpha: .08) : Colors.transparent,
-        child: widget.child,
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -522,7 +534,8 @@ class FadeSlideIn extends StatefulWidget {
 }
 
 class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
+  AnimationController? _controller;
+  AnimationController get _c => _controller ??= AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 420),
   );
@@ -539,7 +552,7 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
 
   @override
   void dispose() {
-    _c.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -570,14 +583,19 @@ class CountUp extends StatefulWidget {
   final double value;
   final String Function(double) fmt;
   final TextStyle? style;
-  const CountUp({super.key, required this.value, required this.fmt, this.style});
+
+  /// (372) اللي قارئ الشاشة بيقوله: أرقام لاتينية من غير فواصل + اسم العملة
+  /// منطوق. فاضي = بيتنطق زي ما هو مكتوب.
+  final String? spoken;
+  const CountUp({super.key, required this.value, required this.fmt, this.style, this.spoken});
 
   @override
   State<CountUp> createState() => _CountUpState();
 }
 
 class _CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
+  AnimationController? _controller;
+  AnimationController get _c => _controller ??=
       AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
   double _from = 0;
 
@@ -598,19 +616,22 @@ class _CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
-    _c.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    Widget wrap(Widget t) => widget.spoken == null
+        ? t
+        : Semantics(label: widget.spoken, excludeSemantics: true, child: t);
     // مفتاح إيقاف الحركة: الرقم النهائي على طول، من غير ما الكنترولر يشتغل
-    if (noAnim) return Text(widget.fmt(widget.value), style: widget.style);
+    if (noAnim) return wrap(Text(widget.fmt(widget.value), style: widget.style));
     final curved = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
     return AnimatedBuilder(
       animation: curved,
-      builder: (_, __) =>
-          Text(widget.fmt(_from + (widget.value - _from) * curved.value), style: widget.style),
+      builder: (_, __) => wrap(
+          Text(widget.fmt(_from + (widget.value - _from) * curved.value), style: widget.style)),
     );
   }
 }
@@ -840,19 +861,34 @@ class GlassSheetSurface extends StatelessWidget {
   final Widget child;
   final double radius;
 
+  /// (357) نصف قطر الزوايا السفلية: 0 = الزوايا السفلية قائمة (الشيت الملزوق)،
+  /// وأي رقم = الشيت عايم فالأربع زوايا مدوّرة.
+  final double bottomRadius;
+
+  /// (357) سطح مصمت: بيستخدمه الشيت لما يوصل الارتفاع الكامل (زي iOS 26 —
+  /// عايم = زجاج، كامل = مصمت وملزوق).
+  final bool opaque;
+
   /// (327) الخلفية المجمّعة: الشيت بيبقى #F2F2F7 (أو أسود في الداكن) والكروت
   /// اللي جواه بيفضلوا أبيض، فالحواف المدوّرة بتبان. من غيرها السطح أبيض
   /// زي الكارت بالظبط ومفيش أي حد فاصل بينهم.
   final bool grouped;
   const GlassSheetSurface(
-      {super.key, this.radius = 28, this.grouped = false, required this.child});
+      {super.key,
+      this.radius = 28,
+      this.bottomRadius = 0,
+      this.opaque = false,
+      this.grouped = false,
+      required this.child});
 
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
     final dark = p.brightness == Brightness.dark;
-    final radius = BorderRadius.vertical(top: Radius.circular(this.radius));
-    final glass = kGlassSheets && glassUiOn(context);
+    final radius = BorderRadius.vertical(
+        top: Radius.circular(this.radius),
+        bottom: Radius.circular(bottomRadius));
+    final glass = kGlassSheets && glassUiOn(context) && !opaque;
     // لون الخلفية المجمّعة زي iOS بالحرف: F2F2F7 في الفاتح وأسود في الداكن.
     final groupedCol =
         dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
@@ -1034,8 +1070,12 @@ class IosSwitch extends StatelessWidget {
   // (241) haptic:false للسويتشات اللي كانت من غير هابتيك قبل ما تتحوّل لـ IosSwitch
   // (صفوف شاشة المظهر). الشكل واحد بالحرف — اللي بيتغيّر الضغطة بس.
   final bool haptic;
+
+  /// (373) اسم اللي المفتاح بيشغّله. من غيره قارئ الشاشة بيقول «زرار، شغال»
+  /// من غير ما يقول على ايه.
+  final String? label;
   const IosSwitch(
-      {super.key, required this.value, this.onChanged, this.haptic = true});
+      {super.key, required this.value, this.onChanged, this.haptic = true, this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -1043,6 +1083,7 @@ class IosSwitch extends StatelessWidget {
     // شغال ولا مقفول.
     return Semantics(
       toggled: value,
+      label: label,
       child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onChanged == null
@@ -1268,12 +1309,21 @@ class IosBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap ?? () => Navigator.of(context).pop(),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        child: Center(child: BackChevron(color: a.acc[0])),
+    // (371) سهم الرجوع بيتقرا باسمه: «رجوع»، مش زرار من غير اسم.
+    // (373) ترتيب التركيز: البار لازم يكون أول محطة، مش آخرها. الـpinned
+    // header بيترسم بعد القايمة فالـsemantics بيتبع الرسم — مفتاح ترتيب
+    // صريح بيحطه قبل المحتوى.
+    return Semantics(
+      button: true,
+      sortKey: const OrdinalSortKey(0),
+      label: a.tr.t('back'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap ?? () => Navigator.of(context).pop(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(child: BackChevron(color: a.acc[0])),
+        ),
       ),
     );
   }
@@ -1359,7 +1409,12 @@ class IosSegment<T> extends StatelessWidget {
               children: [
                 for (final it in items)
                   Expanded(
-                    child: GestureDetector(
+                    // (372) كل شريحة باسمها وحالتها: «داكن، مختار» مش زرار.
+                    child: Semantics(
+                      button: true,
+                      selected: it.$1 == value,
+                      label: it.$2,
+                      child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
                         if (haptic) HapticFeedback.selectionClick();
@@ -1386,6 +1441,7 @@ class IosSegment<T> extends StatelessWidget {
                           ),
                           child: Text(it.$2),
                         ),
+                      ),
                       ),
                     ),
                   ),

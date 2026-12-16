@@ -31,7 +31,7 @@ import 'ui/onboarding_screen.dart';
 import 'ui/shell.dart';
 import 'ui/sms_watcher.dart';
 import 'ui/backup_watcher.dart';
-import 'ui/stack_menu.dart';
+import 'ui/sheet_blur.dart';
 import 'ui/status_bar.dart';
 import 'core/theme/tokens.dart';
 
@@ -85,13 +85,13 @@ class _SheetBackdrop extends StatelessWidget {
       valueListenable: sheetDepth,
       builder: (context, depth, child) {
         final down = depth > 0;
-        final dur = noAnim ? Duration.zero : const Duration(milliseconds: 340);
+        final dur = noAnim ? Duration.zero : kSheetMotion;
         return Stack(
           fit: StackFit.passthrough,
           children: [
             Positioned.fill(child: DecoratedBox(decoration: bg)),
             AnimatedScale(
-              scale: down && !lowPerf ? 0.95 : 1.0,
+              scale: down && !lowPerf ? kSheetDepthScale : 1.0,
               duration: dur,
               curve: Curves.easeOut,
               child: child,
@@ -366,6 +366,7 @@ class MyCashApp extends ConsumerWidget {
         .toDouble();
     blurScale = noBlur ? 0.0 : blurSaved;
     final fontScale = sc('fontScale').clamp(0.85, 1.40).toDouble();
+    final uiZoom = sc('uiZoom').clamp(0.85, 1.15).toDouble();
     final mode = switch (s.theme) {
       'auto' => ThemeMode.system,
       'dark' || 'glass' => ThemeMode.dark,
@@ -425,7 +426,12 @@ class MyCashApp extends ConsumerWidget {
           child: _SheetBackdrop(
             lowPerf: noBlur,
             pal: pal,
-            child: Stack(
+            // (356) اللقطة اللي ورا الشيت بتتصوّر من هنا: الـ RepaintBoundary
+            // ده بيلف الشاشة كلها (وأي شيت مفتوح فوقها)، فتصويره قبل فتح شيت
+            // جديد بيجيب اللي وراه بالظبط.
+            child: RepaintBoundary(
+                key: sheetCaptureKey,
+                child: Stack(
           fit: StackFit.passthrough,
           children: [
             AppScope(
@@ -454,8 +460,61 @@ class MyCashApp extends ConsumerWidget {
               child: const EdgeBack(),
             ),
           ],
-        )));
-        return MediaQuery(data: mq.copyWith(textScaler: textScaler), child: appTree);
+        ))));
+        // نفس الشجرة عند 100% وباقي المقاسات عشان تغيير الزوم ما يعيدش بناء الصفحات.
+        // تكبير الواجهة الحقيقي: الشجرة بتتبنى على مقاس منطقي أصغر (الشاشة ÷ الزوم)،
+        // وبعدين Transform.scale بيكبّرها بصريًا لحد ما تملى الشاشة بالظبط.
+        // الارتكاز topLeft (فيزيائي مش اتجاهي): الـ RenderTransform بينقل الطفل لـ (0,0)
+        // ونقطة الارتكاز بتتحسب على صندوق العرض الكامل، فأي ارتكاز تاني (ومنه
+        // AlignmentDirectional.topStart اللي بينحل ليمين في RTL) كان هيزيح المحتوى
+        // ويسيب فراغ. الضغطات صح لأن hitTest بيعكس المصفوفة.
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth / uiZoom;
+            final h = constraints.maxHeight / uiZoom;
+            // ليه OverflowBox مش SizedBox: الـ LayoutBuilder بيدي قيود TIGHT (مقاس
+            // الشاشة بالظبط)، والـ SizedBox بيتجبّر عليها فالطفل كان بيترتّب على
+            // مقاس الشاشة الكامل والـ Transform كان بيصغّر/يكبّر البيكسلز بس
+            // (وده اللي باين في السكرينشوتس: شرايط سودا عند 86% وقصّ عند 110%).
+            // RenderConstrainedOverflowBox بيبني للطفل قيوده الخاصة من min/max
+            // اللي تحت — مش بيمرر قيود الأب — فالطفل فعلًا بيترتّب على w×h،
+            // والـ OverflowBox نفسه بيفضل على مقاس الشاشة، وTransform.scale حوالين
+            // الركن الشمال-فوق (فيزيائي) بيحوّل المنطقة w×h لـ (w×زوم)×(h×زوم) =
+            // الشاشة بالظبط.
+            // (189) الضغطات: RenderBox.hitTest بيرفض أي نقطة بره مقاس العنصر نفسه
+            // قبل ما يوصّلها للطفل. الترتيب القديم (Transform بره) كان بيحوّل نقطة
+            // الضغط لـ نقطة/زوم — أكبر من مقاس الـ OverflowBox نفسه عند زوم < 1 —
+            // فالفحص كان بيرفضها وشرايط يمين وتحت الشاشة بتموت (زرار الرجوع
+            // والدوك وأزرار السحب). RenderTransform بالذات ماعندوش الفحص ده
+            // (بيعكس المصفوفة على طول)، فالترتيب الصح: OverflowBox بره (بيستقبل
+            // النقطة الخام — دايمًا جوه مقاسه) وTransform جوه (بيعكسها لمدى w×h
+            // اللي الطفل مترتب عليه). بكده الضغط صح في الاتجاهين: أقل وأكتر من 100%.
+            return ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: w,
+                maxWidth: w,
+                minHeight: h,
+                maxHeight: h,
+                child: Transform.scale(
+                  scale: uiZoom,
+                  alignment: Alignment.topLeft,
+                  child: MediaQuery(
+                    data: mq.copyWith(
+                      size: Size(w, h),
+                      devicePixelRatio: mq.devicePixelRatio * uiZoom,
+                      textScaler: textScaler,
+                      viewInsets: mq.viewInsets / uiZoom,
+                      padding: mq.padding / uiZoom,
+                      viewPadding: mq.viewPadding / uiZoom,
+                    ),
+                    child: appTree,
+                  ),
+                ),
+              ),
+            );
+          },
+        );
       },
       home: LockGate(child: const OnboardingGate(child: Shell())),
     );

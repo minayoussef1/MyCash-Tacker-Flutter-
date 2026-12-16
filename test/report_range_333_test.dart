@@ -76,14 +76,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('report-period-c')));
     await tester.pumpAndSettle();
-    expect(find.text('Custom date range'), findsOneWidget);
+    // (356) الشيت بيفتح على عجلة الشهر/السنة، والفترة المخصصة تاب تحته.
+    expect(find.byKey(const ValueKey('report-month-wheel')), findsOneWidget);
+    await tester.tap(find.text('Custom date range'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('report-range-start')));
     await tester.pumpAndSettle();
-    expect(find.text('OK'), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-wheel-start')), findsOneWidget);
     tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+        .widget<CupertinoDatePicker>(
+            find.byKey(const ValueKey('report-wheel-start')))
         .onDateTimeChanged(DateTime(now.year, now.month, 2));
-    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('report-range-apply')));
     await tester.pumpAndSettle();

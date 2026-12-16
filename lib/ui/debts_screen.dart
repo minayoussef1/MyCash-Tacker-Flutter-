@@ -12,6 +12,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'field_dec.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
@@ -523,12 +524,7 @@ class DebtsScreen extends ConsumerWidget {
             ],
           );
 
-    final list = ListView(
-            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
-            padding: EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14,
-              embedded ? dockBottomPad(context) : Sp.x30),
-            children: [
-              if (!embedded) IosSubHeader(title: t('debts_title')),
+    final kids = <Widget>[
               Row(
                 children: [
                   total(t('total_loans'), sumRem(loans), const Color(0xFF8B5CF6)),
@@ -559,13 +555,25 @@ class DebtsScreen extends ConsumerWidget {
                 ),
               section(t('owed_to_me'), loans, 'loan'),
               section(t('i_owe'), debts, 'borrow'),
-            ],
-          );
-    if (embedded) return LargeTitlePage(title: t('debts_title'), body: list);
+    ];
+    if (embedded) {
+      return LargeTitlePage(
+        title: t('debts_title'),
+        body: ListView(
+          // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+          padding: EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, dockBottomPad(context)),
+          children: kids,
+        ),
+      );
+    }
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(child: list),
+        body: IosNavPage(
+          title: t('debts_title'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, Sp.x30),
+          children: kids,
+        ),
       ),
     );
   }

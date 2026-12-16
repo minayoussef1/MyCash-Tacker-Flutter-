@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'cats_screen.dart';
+import 'category_symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,17 +23,27 @@ const _catColors = <String, int>{
   'تعليم': 0xFFA3E635,
   'أخرى': 0xFF94A3B8,
 };
-Color catColorOf(String c) => Color(_catColors[c] ?? 0xFF94A3B8);
+const _fallbackCategoryColor = 0xFF94A3B8;
+Color catColorOf(String c) => Color(_catColors[c] ?? _fallbackCategoryColor);
+
+Color? _builtinCategoryColor(String id) {
+  final value = _catColors[id];
+  return value == null || value == _fallbackCategoryColor ? null : Color(value);
+}
 
 /// عنصر واحد في أي قايمة اختيار.
 class PickerItem {
   final String id, label, icon;
   final Color color;
+  final IconData? categorySymbol;
+  final Color? categoryColor;
   const PickerItem(
       {required this.id,
       required this.label,
       required this.icon,
-      required this.color});
+      required this.color,
+      this.categorySymbol,
+      this.categoryColor});
 }
 
 /// قسم في القايمة: عنوان + عناصره.
@@ -48,6 +59,7 @@ class PickerSection {
 class IosPickerSheet extends StatefulWidget {
   final String title, searchHint, resultsHeader, emptyText, current;
   final List<PickerSection> sections;
+  final bool categoryStyle;
   final ValueChanged<String> onPick;
 
   /// (292) اختياري: زرار تحت القايمة بيفتح إدارة التصنيفات.
@@ -62,6 +74,7 @@ class IosPickerSheet extends StatefulWidget {
       required this.current,
       required this.sections,
       required this.onPick,
+      this.categoryStyle = false,
       this.manageLabel,
       this.onManage});
 
@@ -95,11 +108,14 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                   it
           ];
 
+    final sectionColor = widget.categoryStyle && p.brightness == Brightness.light
+        ? categoryLightHeader
+        : p.mut;
     Widget head(String s) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 7),
           child: Text(s,
               style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w600, color: p.mut)),
+                  fontSize: 12.5, fontWeight: FontWeight.w600, color: sectionColor)),
         );
 
     Widget group(List<PickerItem> items) => Container(
@@ -230,6 +246,10 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
     final a = AppScope.of(context);
     final p = a.pal;
     final sel = it.id == widget.current;
+    final categoryStyle = widget.categoryStyle;
+    final chipFill = categoryStyle
+        ? categoryChipFill(it.categoryColor, a.acc[0])
+        : it.color.withValues(alpha: .18);
     BuildContext? iconCtx;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -239,7 +259,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
         final box = iconCtx?.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize) {
           lastPickRect = box.localToGlobal(Offset.zero) & box.size;
-          lastPickColor = it.color;
+          lastPickColor = categoryStyle ? chipFill : it.color;
           lastPickIcon = it.icon;
         }
         widget.onPick(it.id);
@@ -248,19 +268,29 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
         height: 48,
         child: Row(
           children: [
-            Builder(builder: (ic) {
-              iconCtx = ic;
-              return Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: it.color.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(it.icon, style: const TextStyle(fontSize: 18)),
-              );
-            }),
+            SizedBox.square(
+              dimension: 34,
+              child: Center(child: Builder(builder: (ic) {
+                iconCtx = ic;
+                if (categoryStyle) {
+                  return CategoryChip(
+                    symbol: it.categorySymbol,
+                    emoji: it.icon,
+                    fill: chipFill,
+                  );
+                }
+                return Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: chipFill,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(it.icon, style: const TextStyle(fontSize: 18)),
+                );
+              })),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(it.label,
@@ -295,18 +325,27 @@ List<String> _recentsOf(AppData d, bool income) {
   return out;
 }
 
-PickerItem _catItem(String c) {
-  // (292) لون التصنيف اللي المستخدم عمله هو اللي بيتعرض، مش لون المدمج.
-  for (final u in userCats) {
-    if (u.name == c && u.color.isNotEmpty) {
-      final v = int.tryParse(u.color.replaceAll('#', ''), radix: 16);
-      if (v != null) {
-        return PickerItem(
-            id: c, label: catLabel(c), icon: u.icon, color: Color(0xFF000000 | v));
-      }
+PickerItem _catItem(String id) {
+  for (final custom in userCats) {
+    if (custom.name == id) {
+      final fill = explicitCategoryColor(custom.color);
+      return PickerItem(
+        id: id,
+        label: catLabel(id),
+        icon: custom.icon,
+        color: fill ?? catColorOf(id),
+        categoryColor: fill,
+      );
     }
   }
-  return PickerItem(id: c, label: catLabel(c), icon: catIcon(c), color: catColorOf(c));
+  return PickerItem(
+    id: id,
+    label: catLabel(id),
+    icon: catIcon(id),
+    color: catColorOf(id),
+    categorySymbol: builtinCategorySymbols[id],
+    categoryColor: _builtinCategoryColor(id),
+  );
 }
 
 /// منتقي البند: «الأخيرة» من سجله، وبعدها نوع العملية اللي بيضيفها، وبعده التاني.
@@ -336,6 +375,7 @@ class CatPickerSheet extends ConsumerWidget {
     ];
     return IosPickerSheet(
       title: t('category'),
+      categoryStyle: true,
       searchHint: t('cat_search'),
       resultsHeader: t('cat_results'),
       emptyText: t('cat_none'),

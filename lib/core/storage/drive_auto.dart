@@ -6,7 +6,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../models/models.dart';
 import '../state/app_state.dart';
-import '../util/format.dart';
+import '../util/backup_stamp.dart';
 import 'backup.dart';
 import 'drive_sync.dart';
 import 'profiles.dart';
@@ -127,7 +127,7 @@ class DriveAuto {
     try {
       await _upload(d, pass, now);
       n.setRest('lastAutoBk', now.toIso8601String());
-      n.setRest('lastBackup', isoDay(now));
+      n.setRest('lastBackup', backupStampNow(now));
       return null;
     } catch (e) {
       // (287) «مفيش نت» مشكلة تانية خالص عن «الحساب/الرفع فشل»: بنفرّقهم
@@ -192,7 +192,7 @@ class DriveAuto {
       final now = DateTime.now();
       await _upload(d, pass, now);
       d.rest['lastAutoBk'] = now.toIso8601String();
-      d.rest['lastBackup'] = isoDay(now);
+      d.rest['lastBackup'] = backupStampNow(now);
       await Store.saveNow(d);
       return null;
     } catch (_) {

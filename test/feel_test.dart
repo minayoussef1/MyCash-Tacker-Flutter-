@@ -120,14 +120,17 @@ void main() {
       expect(find.text(const Tr('ar').t('rep_empty')), findsOneWidget);
     });
 
-    testWidgets('التصنيفات: مفيش تصنيفات → نفس EmptyState', (t) async {
+    // (360) «مفيش تصنيفات» بقى سطر واحد صغير بدل صفحة فاضية كاملة —
+    // التصنيفات الجاهزة هي المحتوى، مش الحالة الفاضية.
+    testWidgets('التصنيفات: مفيش تصنيفات → سطر واحد مش EmptyState', (t) async {
       t.view.physicalSize = const Size(393, 800);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
       await t.pumpWidget(_app(_data(), const CatsScreen()));
       await t.pump(const Duration(milliseconds: 400));
 
-      expect(find.byType(EmptyState), findsWidgets);
+      expect(find.byType(EmptyState), findsNothing);
+      expect(find.text(const Tr('ar').t('cat_none_yet')), findsOneWidget);
     });
   });
 

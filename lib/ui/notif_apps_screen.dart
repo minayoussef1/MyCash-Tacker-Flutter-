@@ -12,6 +12,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
@@ -36,111 +37,110 @@ class NotifAppsScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: t('notif_apps_title')),
-              IosCard(
-                child: Text(t('notif_apps_all_sub'),
-                    style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
-              ),
-              const _AccessCard(),
-              IosCard(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t('notif_on_t'),
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, color: p.text)),
-                          const SizedBox(height: 3),
-                          Text(t('notif_on_s'),
-                              style: TextStyle(
-                                  fontSize: Fs.small, color: p.mut, height: 1.6)),
-                        ],
-                      ),
+        body: IosNavPage(
+          title: t('notif_apps_title'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            IosCard(
+              child: Text(t('notif_apps_all_sub'),
+                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+            ),
+            const _AccessCard(),
+            IosCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t('notif_on_t'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, color: p.text)),
+                        const SizedBox(height: 3),
+                        Text(t('notif_on_s'),
+                            style: TextStyle(
+                                fontSize: Fs.small, color: p.mut, height: 1.6)),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    IosSwitch(
-                      value: NotifCapture.isOn(d),
-                      haptic: false,
-                      onChanged: (v) => NotifCapture.setOn(n, v),
-                    ),
-                  ],
-                ),
-              ),
-              IosGroup(rows: [
-                _Row(
-                  title: t('notif_apps_all'),
-                  letter: null,
-                  icon: null,
-                  on: all,
-                  onTap: () {
-                    NotifSources.setAll(n);
-                    NotifCapture.pushConfig(ref.read(appProvider));
-                  },
-                ),
-              ]),
-              // (307) نفس الحالة الفاضية الموحّدة
-              if (apps.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: Sp.x20),
-                  child: EmptyState(
-                    a: a,
-                    icon: CupertinoIcons.bell,
-                    title: t('notif_apps_empty'),
-                    sub: t('notif_apps_hint'),
                   ),
-                )
-              else ...[
-                const SizedBox(height: 4),
-                IosSubHeader(title: t('notif_apps_pick')),
-                IosGroup(rows: [
-                  for (final app in apps)
-                    _Row(
-                      title: app.name,
-                      letter: app.name.isEmpty ? '?' : app.name.characters.first,
-                      icon: app.icon,
-                      on: picked != null && picked.contains(app.pkg),
-                      onTap: () {
-                        final next = {...?picked};
-                        if (all) {
-                          NotifSources.setPicked(n, [app.pkg]);
-                          NotifCapture.pushConfig(ref.read(appProvider));
-                          return;
-                        }
-                        if (next.contains(app.pkg)) {
-                          next.remove(app.pkg);
-                        } else {
-                          next.add(app.pkg);
-                        }
-                        NotifSources.setPicked(n, next);
-                        NotifCapture.pushConfig(ref.read(appProvider));
-                      },
-                    ),
-                ]),
-              ],
-              const SizedBox(height: 4),
-              IosGroup(rows: [
-                IosRow(
-                  icon: CupertinoIcons.delete_left_fill,
-                  color: const Color(0xFFFF3B30),
-                  label: t('notif_wipe'),
-                  onTap: () async {
-                    await NotifBridge.clear();
-                    n.setRest(NotifSources.seenKey, const <String>[]);
-                    // (288) ونفس الزرار بيمسح قائمة رسائل البنك اللي مقدرناش نقراها.
-                    SmsUnread.clear(n);
-                    if (!context.mounted) return;
-                    toast(context, t('notif_wipe_done'));
-                  },
+                  const SizedBox(width: 10),
+                  IosSwitch(
+                    label: t('notif_on_t'),
+                    value: NotifCapture.isOn(d),
+                    haptic: false,
+                    onChanged: (v) => NotifCapture.setOn(n, v),
+                  ),
+                ],
+              ),
+            ),
+            IosGroup(rows: [
+              _Row(
+                title: t('notif_apps_all'),
+                letter: null,
+                icon: null,
+                on: all,
+                onTap: () {
+                  NotifSources.setAll(n);
+                  NotifCapture.pushConfig(ref.read(appProvider));
+                },
+              ),
+            ]),
+            // (307) نفس الحالة الفاضية الموحّدة
+            if (apps.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: Sp.x20),
+                child: EmptyState(
+                  a: a,
+                  icon: CupertinoIcons.bell,
+                  title: t('notif_apps_empty'),
+                  sub: t('notif_apps_hint'),
                 ),
+              )
+            else ...[
+              const SizedBox(height: 4),
+              IosSubHeader(title: t('notif_apps_pick')),
+              IosGroup(rows: [
+                for (final app in apps)
+                  _Row(
+                    title: app.name,
+                    letter: app.name.isEmpty ? '?' : app.name.characters.first,
+                    icon: app.icon,
+                    on: picked != null && picked.contains(app.pkg),
+                    onTap: () {
+                      final next = {...?picked};
+                      if (all) {
+                        NotifSources.setPicked(n, [app.pkg]);
+                        NotifCapture.pushConfig(ref.read(appProvider));
+                        return;
+                      }
+                      if (next.contains(app.pkg)) {
+                        next.remove(app.pkg);
+                      } else {
+                        next.add(app.pkg);
+                      }
+                      NotifSources.setPicked(n, next);
+                      NotifCapture.pushConfig(ref.read(appProvider));
+                    },
+                  ),
               ]),
             ],
-          ),
+            const SizedBox(height: 4),
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.delete_left_fill,
+                color: const Color(0xFFFF3B30),
+                label: t('notif_wipe'),
+                onTap: () async {
+                  await NotifBridge.clear();
+                  n.setRest(NotifSources.seenKey, const <String>[]);
+                  // (288) ونفس الزرار بيمسح قائمة رسائل البنك اللي مقدرناش نقراها.
+                  SmsUnread.clear(n);
+                  if (!context.mounted) return;
+                  toast(context, t('notif_wipe_done'));
+                },
+              ),
+            ]),
+          ],
         ),
       ),
     );
@@ -403,7 +403,7 @@ class _Row extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
             ),
             // (310) P2-09: نفس نوع المفتاح اللي فوق في الشاشة
-            IosSwitch(value: on, haptic: false, onChanged: (_) => onTap()),
+            IosSwitch(label: title, value: on, haptic: false, onChanged: (_) => onTap()),
           ],
         ),
       ),

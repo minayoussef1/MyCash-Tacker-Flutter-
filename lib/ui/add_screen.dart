@@ -995,7 +995,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   style: TextStyle(
                       fontSize: Fs.title,
                       fontWeight: FontWeight.w600,
-                      color: a.acc[0])),
+                      color: accentTextOn(a.pal, a.acc[0]))),
         );
 
     Widget headerRow() {
@@ -1210,10 +1210,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
         child: card([
           if (isT) ...[
-            iconRow(CupertinoIcons.arrow_right_arrow_left, const Color(0xFF8E8E93),
+            iconRow(CupertinoIcons.arrow_right_arrow_left, a.acc[0],
                 t('from'), val(_walletName(ws, _w)),
                 onTap: () => _pickWallet(ws, true)),
-            iconRow(CupertinoIcons.arrow_right_arrow_left, const Color(0xFF8E8E93),
+            iconRow(CupertinoIcons.arrow_right_arrow_left, a.acc[0],
                 t('to'), val(_walletName(ws, _w2)),
                 onTap: () => _pickWallet(ws, false)),
           ] else ...[
@@ -1286,7 +1286,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           if (_more && isMain)
             iconRow(
               CupertinoIcons.person,
-              const Color(0xFF8E8E93),
+              a.acc[0],
               t('payee'),
               _editRow == 'payee'
                   ? editField(_payee, t('payee'))
@@ -1296,7 +1296,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             ),
           iconRow(
             _more ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-            const Color(0xFF8E8E93),
+            a.acc[0],
             t('add_more'),
             const SizedBox.shrink(),
             onTap: () => setState(() => _more = !_more),
@@ -1354,7 +1354,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   '${t('type_${qkr.type}')} • ${catLabel(qkr.cat)} • ${fmtNum(qkr.amt)} $cur',
-                  style: TextStyle(fontSize: Fs.small, color: a.acc[0]),
+                  style: TextStyle(
+                      fontSize: Fs.small,
+                      color: accentTextOn(a.pal, a.acc[0])),
                 ),
               ),
             ),
@@ -1369,7 +1371,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           if (_more && !isDebt && _type != 'transfer')
             iconRow(
               CupertinoIcons.camera_fill,
-              const Color(0xFF8E8E93),
+              a.acc[0],
               t('att_camera'),
               val(_imgBusy ? t('img_busy') : (_img == null ? '—' : t('att_done')),
                   c: _img == null ? p.mut : a.acc[0]),
@@ -1379,7 +1381,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           if (_more && !isDebt && _type != 'transfer')
             iconRow(
               CupertinoIcons.photo_on_rectangle,
-              const Color(0xFF8E8E93),
+              a.acc[0],
               t('att_gallery'),
               val(_img == null ? '—' : t('att_done'), c: a.acc[0]),
               onTap: _imgBusy ? null : () => _pickImg(false),
@@ -1399,7 +1401,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           if (_more && !isT)
             iconRow(
               CupertinoIcons.bookmark,
-              const Color(0xFF8E8E93),
+              a.acc[0],
               t('tpl_save'),
               const SizedBox.shrink(),
               onTap: _saveTpl,

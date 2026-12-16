@@ -39,6 +39,37 @@ List<Color> accentPair(Settings s) {
   return [hexColor(p[0]), hexColor(p[1])];
 }
 
+/// (356) قرار المستخدم: النص الملوّن لازم يوصل ٤.٥:١ على سطحه. الدالة دي
+/// بتغمّق التمييز (أو بتفتّحه في الداكن) بالحد الأدنى اللي يوصل للنسبة،
+/// فالأيقونات والشيبان تفضل بلون التمييز الصريح زي ما هو.
+Color accentText(Color accent, Color surface) {
+  const target = 4.5;
+  double ratio(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  if (ratio(accent, surface) >= target) return accent;
+  final toward = surface.computeLuminance() > 0.5
+      ? const Color(0xFF000000)
+      : const Color(0xFFFFFFFF);
+  var lo = 0.0, hi = 1.0;
+  for (var i = 0; i < 14; i++) {
+    final mid = (lo + hi) / 2;
+    if (ratio(Color.lerp(accent, toward, mid)!, surface) >= target) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return Color.lerp(accent, toward, hi)!;
+}
+
+/// نفس الحاجة على سطح الكارت (أبيض في الفاتح، وكارت الثيم في الداكن).
+Color accentTextOn(Pal p, Color accent) =>
+    accentText(accent, p.brightness == Brightness.dark ? (p.card ?? p.inp) : const Color(0xFFFFFFFF));
+
 /// ألوان معنوية ثابتة
 class Sem {
   static const inc = Color(0xFF22C55E);

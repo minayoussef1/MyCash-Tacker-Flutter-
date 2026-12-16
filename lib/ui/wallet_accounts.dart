@@ -214,9 +214,9 @@ class AccountFace extends StatelessWidget {
                         fontSize: Fs.small,
                         fontStyle: FontStyle.italic))
               else if (expanded)
-                Text('✏️',
-                    style: TextStyle(
-                        fontSize: Fs.sub, color: Colors.white.withValues(alpha: .9))),
+                // (356) رمز Cupertino بدل إيموجي ✏️
+                Icon(CupertinoIcons.pencil,
+                    size: 16, color: Colors.white.withValues(alpha: .9)),
             ],
           ),
           FittedBox(

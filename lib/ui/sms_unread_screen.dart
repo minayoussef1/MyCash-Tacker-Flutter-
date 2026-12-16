@@ -10,6 +10,7 @@ import '../core/theme/tokens.dart';
 import 'add_screen.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'widgets.dart';
 
 /// (288) رسالة من مصدر متابع، والتطبيق مقدرش يقرا منها مبلغ.
@@ -28,67 +29,65 @@ class SmsUnreadScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: t('sms_unread_title')),
+        body: IosNavPage(
+          title: t('sms_unread_title'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            IosCard(
+              child: Text(t('sms_unread_sub'),
+                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+            ),
+            if (items.isEmpty)
               IosCard(
-                child: Text(t('sms_unread_sub'),
-                    style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
-              ),
-              if (items.isEmpty)
-                IosCard(
-                  child: Text(t('sms_unread_empty'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-                )
-              else
-                IosGroup(rows: [
-                  for (var i = 0; i < items.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text('${items[i]['s'] ?? ''}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13.5,
-                                        color: p.text)),
-                              ),
-                              Text(_when(items[i]['t'], a.tr.lang),
-                                  style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                            ],
-                          ),
-                          const SizedBox(height: Sp.x10),
-                          Row(
-                            children: [
-                              PressScale(
-                                onTap: () {
-                                  SmsUnread.drop(n, d, i);
-                                  toast(context, t('sms_unread_done'));
-                                },
-                                child: _pill(t('sms_unread_ignore'), p),
-                              ),
-                              const SizedBox(width: Sp.x8),
-                              PressScale(
-                                onTap: () => openAddScreen(context, focusAmount: true),
-                                child: _pill(t('sms_unread_add'), p),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                child: Text(t('sms_unread_empty'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              )
+            else
+              IosGroup(rows: [
+                for (var i = 0; i < items.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text('${items[i]['s'] ?? ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13.5,
+                                      color: p.text)),
+                            ),
+                            Text(_when(items[i]['t'], a.tr.lang),
+                                style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                          ],
+                        ),
+                        const SizedBox(height: Sp.x10),
+                        Row(
+                          children: [
+                            PressScale(
+                              onTap: () {
+                                SmsUnread.drop(n, d, i);
+                                toast(context, t('sms_unread_done'));
+                              },
+                              child: _pill(t('sms_unread_ignore'), p),
+                            ),
+                            const SizedBox(width: Sp.x8),
+                            PressScale(
+                              onTap: () => openAddScreen(context, focusAmount: true),
+                              child: _pill(t('sms_unread_add'), p),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                ]),
-            ],
-          ),
+                  ),
+              ]),
+          ],
         ),
       ),
     );

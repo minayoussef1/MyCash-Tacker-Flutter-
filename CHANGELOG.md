@@ -1,7 +1,380 @@
 # CHANGELOG
 
+## 374 - The delivery build: every control named, and the audit measured right
+
+1. The three unnamed controls on the appearance screen are the three home-style
+   previews. Each preview is now one node that announces what it is and whether
+   it is the current style: «شكل الرئيسية: هادي ومجمّع، ١ من ٣». Its inner tiles
+   are excluded, so a preview is one stop instead of a puzzle.
+2. The two colour slots inside the two-colour mix card announce themselves:
+   «اللون الأول» and «اللون التاني», with the selected one marked. The mix row
+   (label plus switch) is one node, which also names the switch that was the
+   unnamed 327x38 node.
+3. The profiles screen: the pencil says «إعادة التسمية» and the bin says
+   «حذف <name>», so a member card is not two anonymous buttons.
+4. card_colour was not a grid bug. The sixteen tiles already run right to left:
+   the default tile is the rightmost of the first row, then 1, 2, 3 to its
+   left. The audit was the thing that was wrong: its harness pumped the screen
+   inside a MaterialApp with no locale, so the semantics root was LTR and
+   Flutter's own default-order sort read the Wrap left to right. The harness
+   now sets the app's real locale (ar), the way main.dart does.
+5. That correction exposed a real defect it had been hiding: with the app's
+   real direction the back button was the LAST stop on every screen, not the
+   first. Its OrdinalSortKey(0) never applied because its sibling (the content
+   sliver) had no key, so the geometric sort decided, and in RTL Flutter's knot
+   sort puts the content before the pinned header. The nav bar is now one
+   semantics node carrying the same sort key, so the bar comes first in either
+   direction. Measured: back is stop 0 on all 25 screens that have one.
+6. The two home metrics that speak their value now say the currency with it:
+   «12,500 جنيه مصري» instead of a bare number, in the app's current language.
+7. Audit after all of the above: 26 screens, 160 tappable nodes, 160 named, 0
+   unnamed, back first on all 25, no invisible nodes except the known salary
+   semantics rect (0x31) that the parent settled as a pre-merge artifact.
+
+## 373 - The last labels, traced one by one
+
+1. IosSwitch takes a label, so a switch is never announced without the thing it
+   turns on. Labelled: the mobile-data backup switch (backup hub), the
+   notification capture switch and every per-app switch (notifications), the
+   salary switch, the glass-dock and no-animation switches (appearance).
+2. The delete button on each SMS source is a named button: «حذف <source>».
+3. Still unnamed and named here so they are not forgotten: 3 nodes on the
+   appearance screen, 2 on the colours screen (inside the two-colour mix card),
+   1 on the profiles screen. The audit's widget trace is inconclusive for these
+   because the hit test at their reported position lands on the nav bar surface
+   above them, so their position in the audit is wrong, not their existence.
+4. The audit itself was corrected: it now walks the semantics tree in
+   accessibility traversal order (debugListChildrenInOrder) instead of raw
+   child order, which is what produced the wrong "back button is last" reading
+   in the previous run. With the corrected walk the back button is the first
+   stop on all 25 screens that have one.
+
+## 372 - Colour names, spoken amounts, and two more audits
+
+1. 36 accent names, Arabic and English, keyed by the existing slug
+   (kAccNames). A swatch is announced as its name plus its place: «أزرق، ١ من
+   ٣٦». The six swatches inside the accent row say «١ من ٦» because that is the
+   group they are in. The card colour tiles have no names in the app, so they
+   announce their place: «لون الكارت، ٣ من ١٥»، and the default one says
+   «الافتراضي».
+2. spokenAmount in lib/core/util/spoken.dart: Latin digits, no thousands
+   separator, decimal point only when there is a fraction, then the currency's
+   spoken name - «1250 جنيه مصري». The OS turns that into words in whatever
+   language it is in. The visible string is untouched.
+   Wired into the transaction row (with the currency name) and the two home
+   metric tiles (digits only: those builders do not receive the currency yet).
+3. Segment items are labelled with their own text and selected state.
+4. The audit now also measures focus order (tree order against paint order),
+   reachable-but-invisible nodes (zero-size or under 2pt), and counts
+   GestureDetectors against tap nodes per screen.
+
+## 371 - Accessibility pass, first batch
+
+1. New `test/semantics_audit_371_test.dart`: walks the semantics tree of every
+   sub-screen and prints, per screen, how many tap targets exist, how many have
+   a name, and every unnamed one with its size. The numbers in the report come
+   from this, not from reading code.
+2. A tappable row is now one accessibility node: `PressHighlight` merges its
+   subtree, so the title, the subtitle and the value read as one element and
+   the chevron is excluded from semantics entirely.
+3. Switch rows are one node too (`_switchRow`), so a switch is never announced
+   without the name of the thing it turns on.
+4. The back button has a name: «رجوع» / "Back", button role.
+5. The nav bar title is a heading in both states (large and compact), so a
+   screen reader can jump to it and VoiceOver announces "heading".
+6. Still unnamed and left for the next batch: the accent swatches (20 on the
+   colours screen, 15 on the card colour screen). The app has no names for its
+   24 accents in any locale, and inventing Arabic colour names is a product
+   decision, not a fix.
+
+## 370 - The bar is a material again, and the password is shown once
+
+1. The bar surface is back to the iOS material values: 86% light, 80% dark
+   (was 98/92), with the blur at sigma 26. On a phone the content passing under
+   the bar is blurred and shows through, which is what iOS does. The harness
+   cannot render BackdropFilter, so a still from here shows a semi-transparent
+   surface with no blur under it: that is the harness, not the build.
+2. No golden asserts the bar any more. The notifications golden is captured
+   through a test-only crop that cuts the top 155pt (safe area 59 + compact 44
+   + large title 52), so both goldens now start below the bar and are 393x623
+   instead of 393x450. The drag in those tests moved up into the visible part.
+3. The Drive backup password is shown once, with a copy action and a required
+   acknowledgement that it was saved outside the phone, before the first
+   backup runs - on the manual path and on the auto-backup path. The dialog
+   cannot be dismissed from outside and has no skip: its only button stays
+   disabled until the box is ticked.
+4. The copy that said the password lives on this device now says what is true:
+   the backup lives in Drive and outlives the phone, and the password is the
+   one thing that does not.
+5. The transfer screen footer (bk_howto) now says the menu is inside the old
+   app: open the old app, then in it go to Settings, then Transfer between
+   devices, then "Show and copy my data". Same in Arabic. Those are the only
+   two locales that define the string; the other five fall back to English.
+
+## 369 - The bar on the other 26 screens
+
+1. `IosNavPage` is the one shared body for every sub-screen: a `CustomScrollView`
+   with the pinned `IosNavBar` sliver and one padded sliver list. The 26 screens
+   that used to open with `IosSubHeader` now use it, and so does the
+   notifications screen, so the bar is written once instead of 27 times.
+2. The `SafeArea` wrapper is gone from those bodies. The bar takes the top
+   inset from `MediaQuery` itself, and `IosNavPage` adds the bottom inset to the
+   scroll padding, so the list runs to the screen edge and its last row can
+   clear the home indicator - the way an iOS list behaves.
+3. Same geometry everywhere, measured per screen by the new test
+   `test/nav_bar_batch_369_test.dart`: minExtent = safeTop + 44 (103 at a 59pt
+   inset), maxExtent = safeTop + 44 + 52 (155), the surface is flush with the
+   top edge at 0, and the compact title sits in the middle. 27 screens, 27
+   passing checks, no drift between screens.
+4. Screens that put a grey line under the title (appearance, colours) keep it:
+   the title moved to the bar, the line stayed as the first row of content.
+5. `IosSubHeader` stays for the three places that use it as a section header
+   inside a list (crash log entries, the app picker, the environment card).
+6. The screen behind `set_transfer` is now called «نقل البيانات من النسخة
+   القديمة» / "Move data from the old version" in all seven locales, in the
+   settings row and in its own header. It is the old-app migration screen
+   (`TransferScreen`: copy as JSON, restore from text, Excel export), so the
+   name now says where the data comes from. `bk_file_err` points at the new
+   name; `bk_howto` and `help_q3` keep «التحويل بين الأجهزة» because they
+   describe the old app's menu. The comment on the profile backup row no
+   longer claims backup lives in one place: the Drive hub and this migration
+   door do different jobs.
+7. New `test/drive_roundtrip_369_test.dart`: the Drive payload path end to end
+   (exportFull -> encryptText -> decryptText -> parseFull -> restoreData) with
+   a populated state, asserting transactions, wallets, categories, bills,
+   budgets, recurring, subscriptions, goals, currency and language come back,
+   and that a wrong password or a truncated payload leaves the existing data
+   untouched. The http/GoogleSignIn layer is not in the test.
+
+## 368 - The navigation bar holds up without its blur
+
+1. The bar's surface is no longer a faint tint over a BackdropFilter. It is the
+   page surface at 98% (92% dark), ramped in over the first third of the
+   collapse, with the blur still underneath. In the harness the blur produced
+   no smear at all: at 86% the content behind stayed sharp and readable, which
+   is exactly the "blur unavailable" case, and it is now covered by the surface
+   alone.
+2. Measured on the scrolled state: the band between the compact title and the
+   hairline has no dark pixel; the first content pixel is below the bar, which
+   is content passing under and being clipped by the bar edge.
+3. Compact bar height is 44pt on top of the safe area, unchanged:
+   minExtent = safeTop + 44, maxExtent = safeTop + 44 + 52 (large title).
+   Printed by the test and asserted, so a later change cannot drift silently.
+
+## 367 - A real navigation bar on the notifications screen
+
+1. New shared widget `lib/ui/ios_nav_bar.dart`: a pinned sliver bar with the
+   large title at rest, collapsing into the compact centred title as the
+   content scrolls, over a blurred surface with a hairline bottom border. It
+   reads the safe-area top itself and mirrors for RTL, so the back chevron sits
+   on the leading edge and the title stays centred.
+2. The fade windows do not overlap: the large title is gone by 70% of the
+   collapse and the compact title starts after 62%, so there is no moment with
+   both visible.
+3. Applied to NotifDataScreen only (settings_screen.dart). Its ListView became
+   a CustomScrollView: `IosNavBar` then one SliverPadding + SliverList with the
+   same children and the same paddings, minus the old IosSubHeader row. The
+   screen's scroll-to-section on open still works.
+4. Tests: `test/ios_nav_bar_367_test.dart` asserts the large title is at full
+   opacity and the compact one at zero at rest, and the reverse after a scroll.
+   Two goldens added under `test/goldens/` (rest and scrolled) and both match.
+
+## 366 - Rows stop carrying two icons
+
+1. The transfer rows lost the emoji that was the old button's icon: `bk_copy`,
+   `bk_restore_text`, `bk_xlsx` and `bk_undo` no longer start with one, in
+   Arabic and English. `bk_undo` had a `replaceFirst` at its call site doing
+   this by hand; the string is clean now, so the hack is gone.
+2. Audited every string that still starts with an emoji against where it is
+   rendered. One more sat inside a row that draws a tile: `quick` («تسجيل
+   سريع») in the new-transaction sheet's bolt row. Cleaned in both languages.
+   The rest are notification titles, sheet buttons or the emoji-as-tile case in
+   the voice chooser, and are unchanged.
+3. The tile position needed no change: it is already at the leading edge, 14pt
+   from the card edge with the label beside it and the chevron alone at the
+   trailing edge, the same IosRow the categories screen uses. What made the row
+   read wrong in the 365 still was the emoji box sitting between the tile and
+   the label.
+
+## 365 - The transfer screen is a group of rows, not three blue bars
+
+1. TransferScreen (backup_screen.dart) was three 52pt full-width blocks stacked
+   in a card, the first one a filled accent bar with centred text. It is now an
+   inset group: one row per action (copy the backup, restore from text, share
+   Excel), label on the right, tinted icon on the left, trailing chevron, and
+   the row height comes from IosRow. The group title uses IosGroupHeader.
+2. The how-to paragraph moved out of the card and sits under the group as a
+   footer, same 12pt muted style the settings footers use.
+3. Removed the two helpers this screen alone used, `_bigBtn` and `_group`; no
+   other file referenced them.
+4. Nothing else changed: recent-errors already shows the spinner with
+   `log_loading` and the empty state with the shield, so it needed no code.
+
+## 364 - The categories subtitle stops advertising a picker that is gone
+
+1. `cat_manage_sub` no longer says «باسم وأيقونة ولون». The icon is automatic
+   now, so the line reads «زوّد تصنيف باسم ولون، أو عدّل اللي موجود. الرمز بيجي
+   من الاسم، والتصنيفات الجاهزة بتفضل زي ما هي». English follows the same
+   change. Nothing else in the build.
+
+## 363 - One symbol source for categories
+
+1. The categories list now draws the same Cupertino symbol the picker draws:
+   `builtinCategorySymbols` for every built-in id. The stored emoji is no longer
+   rendered anywhere, so a category he never gave an icon to stops showing the
+   default tag next to the ones that have one.
+2. Custom categories get their symbol from the name through a keyword table in
+   `category_symbols.dart` (marketing, travel, coffee, restaurants, fuel,
+   clothes, maintenance, subscriptions, tax, insurance, gifts, education, and
+   so on), falling back to `CupertinoIcons.tag_fill`. No emoji in any list:
+   mixing emoji and Cupertino glyphs in one column is what read as icon-less.
+3. The emoji row is gone from the category editor, along with the emoji in the
+   name field. The icon is automatic. `CatDef.icon` stays in the model and is
+   preserved on save, so existing data still parses.
+4. The categories screen layout is unchanged: same rows, same 3-column preset
+   grid, same capsule chips (`_presetChip`), which now carry the symbol inside
+   the existing capsule instead of an emoji prefix.
+
+## 362 - The week row opens the week, and the ring stops inventing a zero
+
+1. «ملخص الأسبوع» now opens Reports on the same seven-day window the row
+   computes (today-6 through today). ReportsScreen takes an optional
+   `initialRange` and starts on its custom range with that window, so both
+   «أرقام» rows carry a chevron and neither is a dead end. The chevron rule is
+   unchanged: a row shows one when it opens something.
+2. The hero ring shows «—» instead of «0%» when income is zero. There is no
+   denominator, so a zero reads as "you spent none of it" when the truth is
+   "there is nothing to divide by". With income the real percentage is
+   unchanged. The forecast block already worked this way.
+
+## 361 - Home is panel 1: one hero, month blocks, and a numbers list
+
+1. Home's body is now the layout Mina picked from the mock sheet (panel 1). The
+   two swipeable stat stacks and the "نظرة سريعة" list are gone from the default
+   Home. In their place: a 2x2 of month blocks (income, days left, the next
+   unpaid bill, end-of-month forecast) and a grouped "أرقام" list (debts and
+   loans, week summary).
+2. The arrangement lives in one place, `lib/ui/home_layout.dart`: `kHomeLayout`
+   is a list of sections, each either a `tiles` grid or `rows` group, with the
+   item keys in display order. Changing the order, or turning the blocks into
+   panel 3's widget tiles, is a change to that list or to `_MetricTile`, not to
+   the screen.
+3. Every number comes from real state (`sumsOf`, `daysLeftIn`, the unpaid bills
+   from `PlanData`, `forecast`, `weekSummary`, `openOf`). The forecast block
+   shows a dash with the reason as its caption when there is no income yet,
+   because "سجّل دخلك الشهر ده..." does not read at 172pt.
+4. Blocks use `iosSurfaceOf` and `cardRadiusOf`, so they follow the card tint,
+   the corner slider and dark mode instead of a fixed white.
+5. Blocks size to the tallest block in their row (`IntrinsicHeight`), so a
+   longer label or a bigger font grows the row instead of clipping it.
+6. Font sizes and paddings come from the tokens; `tokens_guard_test` is green.
+
+## 360 - The food preset stops depending on a font fallback
+
+1. `أكل` now uses U+1F374 (fork and knife) instead of U+1F37D + U+FE0F. U+1F37D
+   is a text-presentation-default codepoint: it needs the variation selector and
+   still loses to a monochrome face when the font stack resolves before the
+   system emoji font, which is why it rendered as a grey outlined plate. U+1F374
+   has Emoji_Presentation=Yes, so no fallback can pick a monochrome glyph.
+2. The rest of the presets were audited: every other one is already
+   Emoji_Presentation=Yes (U+1F68C, U+1F9FE, U+1F6D2, U+1F3AE, U+1F393, U+1F4BC,
+   U+1F4BB, U+1F381). The only two text-default codepoints left are U+2764 (the
+   heart) and U+21A9 (in the debt icon map), and both already carry U+FE0F.
+   U+22EF is the `أخرى` marker, not an emoji, and stays as text on purpose.
+
+## 359 - One card, one dim, exact sheet insets
+
+1. Home: the hero is one static card. The 1/3 badge, the vertical page stripes,
+   the swipe between the three cards and the outer glow are gone, so the card
+   sits flat on the page. The two half-width stat cards are a fixed two-column
+   row with no pager and no dots; each card keeps its tap and long-press menu.
+2. Sheets: the visible inset is now exactly 8pt on every side at any UI zoom.
+   The default is the padding model (8pt in from the sides and the bottom, 36pt
+   radius); the Apple transform model stays behind
+   `--dart-define=MYCASH_SHEET_SCALE=scale`. The frozen backdrop blur is
+   removed: iOS 26 dims the page, it does not blur it. The dim stays on the
+   route barrier so it covers the whole screen.
+3. Settings rows: the icon and the chevron now sit the same distance from the
+   card edges (14pt start, 10pt end, which puts the chevron's glyph at ~13.5pt
+   against the icon's 14pt), and the first group header has the same 20pt above
+   it as the other three.
+4. Settings search: the magnifier is on the leading (right) edge in Arabic with
+   the text to its left, instead of the mirror image.
+
+## 358 - Backup stamps carry the time
+
+1. `lastBackup` is now a full timestamp instead of a bare day. All four write
+   sites (`backup_screen`, `drive_backup_screen`, `drive_auto` twice) go through
+   one helper, `backupStampNow()`, so the shape stays identical everywhere.
+2. Migration is read-only: a value written before this build is `yyyy-mm-dd`
+   with no `T`, so it keeps parsing and shows the day without a time («امبارح»
+   or «1 ديسمبر»). Nothing is rewritten until the next real backup, which then
+   writes the full stamp.
+3. Display goes through `backupWhenLabel()`: «امبارح 9:40 م» / «النهارده 9:05 ص»
+   / «1 ديسمبر 1:00 م», with the local clock and the app's digit style, in both
+   Arabic and English. The profile screen, the settings account row and the
+   backup screen all use it, so the three can no longer drift apart.
+4. Eight tests cover the old value, the new value, the conversion, the two
+   language paths and the unparseable case.
+
+## 357 - The floating sheet, and the settings that fit
+
+1. Sheets float: every sheet now sits 8pt in from the sides and the bottom and
+   uses a 36pt radius on all four corners. The 8pt comes from Apple's own model,
+   a single transform of the sheet and its contents (`scale = 1 - 2*8/393 =
+   0.95929`), so the text inside is 4% smaller exactly as iOS does it. At full
+   height the sheet anchors back to the edges, its top radius grows to 38 and
+   its surface turns solid instead of glass. The padding variant is still
+   available for comparison with `--dart-define=MYCASH_SHEET_PAD=pad`.
+2. Settings main screen: five groups and twelve rows became four groups and six
+   rows. `المال` moved into the profile screen (same five rows, same actions),
+   and the backup row now exists in one place only. `عن التطبيق` opens the about
+   hub directly instead of scrolling a second screen to a section.
+3. `التنبيهات والبيانات`: thirteen rows became ten. `عن التطبيق` is gone (it
+   lives in `المزيد`), `النسخ الاحتياطي` moved to the profile screen, and
+   `ذاكرة الصوت` merged into `التطبيق يرد عليك بصوت` as a value on the same line
+   (`شغال · 12 كلمة`); its door moved into that row's sheet so nothing lost a way
+   in. The screen no longer scrolls on 393x852: 710pt of content in 759pt.
+
+## 356 - The pending redesigns land together
+
+1. Wallets: the chosen layout (A) is live. Large title, total above the stack,
+   then three labelled action rows (add, transfer, currencies) at 50pt instead
+   of the full-width blue button, the grey currency pill, the duplicated wallet
+   list and the two instruction lines. Card motion is untouched: 172pt face,
+   34pt strips, 280ms `easeOutCubic`, swipe threshold 250, tap a back card to
+   bring it forward, tap the front card to edit. The pencil is a Cupertino
+   icon. With one wallet the transfer row is inert and says why.
+2. Ledger search and filter: one door. The blue advanced-search button and the
+   round search button are gone; the lens sits inside the search bar at the
+   start, the filter next to the mic at the far left. The filter sheet has one
+   grabber, three groups (operation, period, amount), `تمام`/`مسح` in the
+   header, and the date wheel opens inline under `من`/`إلى` instead of pushing
+   a second sheet. All nine filter values and the time toggle are preserved.
+3. Reports date picker: tapping the period label opens one sheet with a
+   month/year wheel and a custom-range tab whose from/to wheels open inline.
+   Picking a month moves the report to that month.
+4. Home: the duplicated `خطط شهرك` heading above the tip card is gone (the
+   Quick Look row keeps the name), and Recent Operations starts 36pt below the
+   previous group instead of touching it.
+5. Contrast, as the user asked: every grey `#8E8E93` icon chip is now the
+   accent colour, and accent text is darkened (lightened in dark mode) until it
+   reaches 4.5:1 on its surface (`accentText` in `palette.dart`). Settings, Add
+   and Appearance use it for accent text.
+6. Category chips, sheet blur, Display Zoom and the report date board shipped
+   in the same tree; tests cover each behaviour above.
+
 All notable changes to My Cash Tracker. One entry per phase; the build number in
 `pubspec.yaml` follows the phase number.
+
+## Unreleased - Restore Display Zoom for readability
+
+- Restore Appearance → Size & font → Display zoom (85%-115%, default 100%).
+  It scales and reflows the whole interface, including safe area and keyboard
+  insets, as in 350. Text size remains an independent control. The two
+  controls serve different accessibility needs. The existing `uiZoom` value
+  is reused and Reset returns both size controls to 100%.
+- Sheet snapshots use the effective pixel ratio so Display Zoom stays sharp.
 
 ## 355 - The voice flow answers out loud and never loses an entry
 

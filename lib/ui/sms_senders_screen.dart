@@ -6,6 +6,7 @@ import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import 'ios_list.dart';
+import 'ios_nav_bar.dart';
 import 'field_dec.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
@@ -26,83 +27,86 @@ class SmsSendersScreen extends ConsumerWidget {
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-            children: [
-              IosSubHeader(title: t('sms_src_title')),
+        body: IosNavPage(
+          title: t('sms_src_title'),
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
+          children: [
+            IosCard(
+              child: Text(t('sms_src_hint'),
+                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+            ),
+            if (srcs.isEmpty)
               IosCard(
-                child: Text(t('sms_src_hint'),
-                    style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
-              ),
-              if (srcs.isEmpty)
-                IosCard(
-                  child: Text(t('sms_src_empty'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-                )
-              else
-                IosGroup(rows: [
-                  for (final s in srcs)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(s.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w600, color: p.text)),
+                child: Text(t('sms_src_empty'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              )
+            else
+              IosGroup(rows: [
+                for (final s in srcs)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(s.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w600, color: p.text)),
+                            ),
+                            // (373) زر الأيقونة بيتقرا بفعله وباسم اللي بيمسحه.
+                            Semantics(
+                              button: true,
+                              label: '${t('delete')} ${s.name}',
+                              child: PressScale(
+                              onTap: () => n.delSmsSource(s.name),
+                              child: Padding(
+                                // (311) P3-07: مساحة تمنع الأيقونة إنها تلزق في الطرف
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: Sp.x10, vertical: Sp.x6),
+                                child: Icon(CupertinoIcons.trash, size: 18, color: p.mut),
                               ),
-                              PressScale(
-                                onTap: () => n.delSmsSource(s.name),
-                                child: Padding(
-                                  // (311) P3-07: مساحة تمنع الأيقونة إنها تلزق في الطرف
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: Sp.x10, vertical: Sp.x6),
-                                  child: Icon(CupertinoIcons.trash, size: 18, color: p.mut),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: Sp.x8),
-                          // (311) P3-07: كلمة تقول إن الشرائح دي نوع المصدر
-                          Text(t('sms_type_label'),
-                              style: TextStyle(fontSize: Fs.cap, color: p.mut)),
-                          const SizedBox(height: Sp.x4),
-                          Seg<String>(
-                            value: s.type,
-                            onChanged: (v) => n.setSmsSourceType(s.name, v),
-                            items: [
-                              ('bank', t('sms_type_bank')),
-                              ('wallet', t('sms_type_wallet')),
-                              ('bills', t('sms_type_bills')),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Sp.x8),
+                        // (311) P3-07: كلمة تقول إن الشرائح دي نوع المصدر
+                        Text(t('sms_type_label'),
+                            style: TextStyle(fontSize: Fs.cap, color: p.mut)),
+                        const SizedBox(height: Sp.x4),
+                        Seg<String>(
+                          value: s.type,
+                          onChanged: (v) => n.setSmsSourceType(s.name, v),
+                          items: [
+                            ('bank', t('sms_type_bank')),
+                            ('wallet', t('sms_type_wallet')),
+                            ('bills', t('sms_type_bills')),
+                          ],
+                        ),
+                      ],
                     ),
-                ]),
-              GestureDetector(
-                onTap: () => addSmsSourceSheet(context, ref),
-                child: Container(
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: p.inp,
-                    borderRadius: BorderRadius.circular(Rd.xl),
-                    border: Border.all(color: p.line),
                   ),
-                  child: Text('➕ ${t('sms_src_add')}',
-                      style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+              ]),
+            GestureDetector(
+              onTap: () => addSmsSourceSheet(context, ref),
+              child: Container(
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.inp,
+                  borderRadius: BorderRadius.circular(Rd.xl),
+                  border: Border.all(color: p.line),
                 ),
+                child: Text('➕ ${t('sms_src_add')}',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
