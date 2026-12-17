@@ -11,6 +11,7 @@ import '../core/theme/palette.dart';
 import '../core/theme/app_scope.dart';
 import 'kit.dart';
 import '../core/theme/display_prefs.dart';
+import 'motion.dart';
 import '../core/theme/tokens.dart';
 
 /// مجموعة صفوف على طريقة iOS Settings: كارت أبيض مستدير، وفاصل بيبدأ بعد الأيقونة.
@@ -126,7 +127,7 @@ class IosRow extends StatelessWidget {
               width: 29,
               height: 29,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Rd.xs)),
               child: Icon(icon, size: 17, color: Colors.white),
             ),
             const SizedBox(width: 12),
@@ -248,10 +249,9 @@ class IosCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: iosSurfaceOf(p),
         borderRadius: BorderRadius.circular(cardRadiusOf(p)), // (321)
-        // (244) نفس حد IosGroup — كل كارت في الفاتح له حد 1px
-        border: p.text.computeLuminance() > 0.5
-            ? null
-            : Border.all(color: kCardLine, width: 1),
+        // (402) مفيش حد حوالين الكارت. آبل بتحط الشعرة بين الصفوف جوه الكارت،
+        // ومش بتحطها حوالين الكارت نفسه — الحد كان بيخلي الكارت يبان مرسوم.
+        // الحد لسه موجود لحالة «متحدد/مركّز» بس (شوف selectedBorder تحت).
       ),
       child: child,
     );
@@ -369,11 +369,14 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                         ? Duration.zero
                         : const Duration(milliseconds: 150),
                     child: Center(
-                      child: Text(widget.title,
-                          style: TextStyle(
-                              fontSize: Fs.title,
-                              fontWeight: FontWeight.w600,
-                              color: p.text)),
+                      child: Semantics(
+                        header: true,
+                        child: Text(widget.title,
+                            style: TextStyle(
+                                fontSize: Fs.title,
+                                fontWeight: FontWeight.w600,
+                                color: p.text)),
+                      ),
                     ),
                   ),
                 ),
@@ -428,11 +431,14 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(widget.title,
-                                      style: TextStyle(
-                                          fontSize: Fs.largeTitle,
-                                          fontWeight: FontWeight.w800,
-                                          color: p.text)),
+                                  Semantics(
+                                    header: true,
+                                    child: Text(widget.title,
+                                        style: TextStyle(
+                                            fontSize: Fs.largeTitle,
+                                            fontWeight: FontWeight.w800,
+                                            color: p.text)),
+                                  ),
                                   if (widget.underTitle != null) ...[
                                     const SizedBox(height: 6),
                                     widget.underTitle!,
@@ -452,11 +458,14 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                           children: [
                             SizedBox(
                               width: double.infinity,
-                              child: Text(widget.title,
-                                  style: TextStyle(
-                                      fontSize: Fs.largeTitle,
-                                      fontWeight: FontWeight.w800,
-                                      color: p.text)),
+                              child: Semantics(
+                                header: true,
+                                child: Text(widget.title,
+                                    style: TextStyle(
+                                        fontSize: Fs.largeTitle,
+                                        fontWeight: FontWeight.w800,
+                                        color: p.text)),
+                              ),
                             ),
                             if (widget.underTitle != null) ...[
                               const SizedBox(height: 6),
@@ -535,15 +544,17 @@ class FadeSlideIn extends StatefulWidget {
 
 class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
   AnimationController? _controller;
+  // (402) ٣٥٠ms — نفس توكن الحركة الواحد، مش ٤٢٠.
   AnimationController get _c => _controller ??= AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 420),
+    duration: Mot.dur,
   );
 
   @override
   void initState() {
     super.initState();
-    if (noAnim) return;
+    // (402) «تقليل الحركة» بتاع النظام بيمنع الدخول المتدرّج زي مفتاح التطبيق.
+    if (noAnim || motionOffNow()) return;
     final delay = Duration(milliseconds: (widget.index < 8 ? widget.index : 8) * 55);
     Future.delayed(delay, () {
       if (mounted) _c.forward();
@@ -558,8 +569,8 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    if (noAnim) return widget.child;
-    final curved = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+    if (noAnim || motionOff(context)) return widget.child;
+    final curved = CurvedAnimation(parent: _c, curve: Mot.curve);
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(
@@ -579,7 +590,7 @@ List<Widget> staggerList(List<Widget> items) => [
 /// بمنحنى ease-out. Stateful بجهاز تحكم خاص: بيعد أول ما الشاشة تتفتح أو لما
 /// القيمة تتغيّر فعلًا، ومش بيعيد العد مع أي rebuild. (TweenAnimationBuilder
 /// مش ينفع هنا: initState بتاعه بيساوي begin بـ end فمفيش عد من الصفر أصلًا.)
-class CountUp extends StatefulWidget {
+class CountUp extends StatelessWidget {
   final double value;
   final String Function(double) fmt;
   final TextStyle? style;
@@ -590,48 +601,16 @@ class CountUp extends StatefulWidget {
   const CountUp({super.key, required this.value, required this.fmt, this.style, this.spoken});
 
   @override
-  State<CountUp> createState() => _CountUpState();
-}
-
-class _CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
-  AnimationController get _c => _controller ??=
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-  double _from = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!noAnim) _c.forward();
-  }
-
-  @override
-  void didUpdateWidget(CountUp oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      _from = oldWidget.value;
-      if (!noAnim) _c.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    Widget wrap(Widget t) => widget.spoken == null
+    // (402) نفس قاعدة AnimNum: أول بناء بيوري النهائي، والتغيّر بيعّد من
+    // القيمة القديمة للجديدة. العدّ من الصفر عند فتح الشاشة اتشال — كان
+    // نفس العيب اللي AnimNum موجود عشان يمنعه.
+    Widget wrap(Widget t) => spoken == null
         ? t
-        : Semantics(label: widget.spoken, excludeSemantics: true, child: t);
-    // مفتاح إيقاف الحركة: الرقم النهائي على طول، من غير ما الكنترولر يشتغل
-    if (noAnim) return wrap(Text(widget.fmt(widget.value), style: widget.style));
-    final curved = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
-    return AnimatedBuilder(
-      animation: curved,
-      builder: (_, __) => wrap(
-          Text(widget.fmt(_from + (widget.value - _from) * curved.value), style: widget.style)),
+        : Semantics(label: spoken, excludeSemantics: true, child: t);
+    return AnimNum(
+      value: value,
+      builder: (c, v) => wrap(Text(fmt(v.toDouble()), style: style)),
     );
   }
 }
@@ -681,7 +660,6 @@ class GlassMenuPanel extends StatelessWidget {
         decoration: BoxDecoration(
           color: solid ?? p.panel,
           borderRadius: BorderRadius.circular(radius),
-          border: solidBorder ? Border.all(color: p.line) : null,
         ),
         clipBehavior: Clip.antiAlias,
         child: child,
@@ -1402,7 +1380,7 @@ class IosSegment<T> extends StatelessWidget {
                   // (243) زي المعتمد ٢٧: مسار غامق أغمق من الكارت في الداكن
                   // بحد رفيع، ومسار #E9E9EB في الفاتح.
                   color: dark ? const Color(0xFF1C1C1E) : const Color(0xFFE9E9EB),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(Rd.s),
                   border: dark
                       ? Border.all(color: const Color(0xFF3A3A3C), width: 1)
                       : null,
@@ -1420,7 +1398,7 @@ class IosSegment<T> extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: dark ? const Color(0xFF636366) : Colors.white,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(Rd.xs),
                   boxShadow: const [
                     BoxShadow(
                         color: Color(0x1F000000),

@@ -164,7 +164,7 @@ class _EntryCardState extends State<_EntryCard> {
                       const EdgeInsets.symmetric(horizontal: 7, vertical: Sp.x2),
                   decoration: BoxDecoration(
                     color: p.inp,
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(Rd.xs),
                   ),
                   child: Text(e.kind,
                       style: TextStyle(

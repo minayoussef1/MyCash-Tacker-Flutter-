@@ -699,7 +699,6 @@ class _PickList extends StatelessWidget {
               decoration: BoxDecoration(
                 color: p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: Border.all(color: p.line),
               ),
               child: Text('$prefix${it.$2}',
                   style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
@@ -737,7 +736,6 @@ class _HeroPartsSheet extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: Border.all(color: p.line),
               ),
               child: Row(
                 children: [
@@ -889,7 +887,6 @@ class _ColorPickSheetState extends State<ColorPickSheet> {
             decoration: BoxDecoration(
               color: p.inp,
               borderRadius: BorderRadius.circular(Rd.l),
-              border: Border.all(color: p.line),
             ),
             child: Text(t('default'),
                 style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),

@@ -10,6 +10,12 @@ class ChangeEntry {
 }
 
 const List<ChangeEntry> kChangelog = [
+  ChangeEntry('393', 'الكارت والكومبوزر والهيدر زي المرجع، تباين النص التاني صحّ، '
+      'وعناوين التابات لقارئ الشاشة. ملاحظة اتسجلت: شيل اسم السويتش في المرتب '
+      'خلّاه هدف من غير اسم، فرجّعناه',
+      'The card, composer and header as referenced, secondary text contrast fixed, '
+          'and tab headings for screen readers. Noted: dropping the salary switch label '
+          'made it an unnamed target, so it went back'),
   ChangeEntry('307', 'حالة فاضية واحدة في التطبيق كله، قايمة الرسائل بقت أسرع، '
       'ورفع/تنزيل درايف بيعيد المحاولة لوحده',
       'One empty state across the app, a faster message list, and Drive uploads retry on their own'),

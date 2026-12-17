@@ -86,7 +86,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         await _restore(f);
       } else {
         _toast(
-            _s('النسخة دي مش موجودة على درايف دلوقتي', 'That backup is not on Drive right now'));
+            AppScope.of(context).tr.t('dbk_that_backup_is_not'));
       }
       return;
     }
@@ -117,7 +117,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final l = await DriveSync.list();
       if (mounted) setState(() => _files = l);
     } catch (_) {
-      if (mounted) _toast(_s('تعذّر قراءة النسخ من درايف', 'Could not read backups from Drive'));
+      if (mounted) _toast(AppScope.of(context).tr.t('dbk_could_not_read_backups'));
     }
   }
 
@@ -130,8 +130,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       setState(() => _email = e);
       if (e != null) await _reload();
       if (e != null && DriveSync.lastSignInRetried && mounted) {
-        _toast(_s('نجح بعد محاولة تانية (كان خطأ 8 مؤقت)',
-            'Succeeded on the second attempt (transient 8)'));
+        _toast(AppScope.of(context).tr.t('dbk_succeeded_on_the_second'));
       }
     } on DriveAuthError catch (err) {
       if (!mounted) return;
@@ -139,7 +138,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       await _showAuthError(err);
     } catch (err) {
       if (mounted) {
-        _toast(_s('فشل تسجيل الدخول. تأكد من إعداد OAuth والـ SHA-1', 'Sign-in failed. Check OAuth client and SHA-1') +
+        _toast(AppScope.of(context).tr.t('dbk_sign_in_failed_check') +
             ' ($err)');
       }
     } finally {
@@ -151,17 +150,13 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   String _hint(int? status) {
     switch (status) {
       case 8:
-        return _s(
-            'خطأ داخلي مؤقت من خدمات جوجل. جرّب "حاول تاني"، ولو فضل شيل صلاحية التطبيق من حساب جوجل (myaccount.google.com/permissions) وجرّب تاني',
-            'Temporary internal error from Google Play services. Tap Try again; if it persists, remove the app from your Google account permissions and retry');
+        return AppScope.of(context).tr.t('dbk_temporary_internal_error_from');
       case 10:
-        return _s('إعداد الـ OAuth مش مطابق للتطبيق: نوع الـ client، اسم الحزمة، أو بصمة SHA-1',
-            'OAuth client mismatch: client type, package name, or SHA-1');
+        return AppScope.of(context).tr.t('dbk_oauth_client_mismatch_client');
       case 12500:
-        return _s('جوجل رفضت الطلب. راجع إعداد الـ OAuth',
-            'Google rejected the request. Check the OAuth setup');
+        return AppScope.of(context).tr.t('dbk_google_rejected_the_request');
       case 12501:
-        return _s('تسجيل الدخول اتلغى', 'Sign-in was cancelled');
+        return AppScope.of(context).tr.t('dbk_sign_in_was_cancelled');
       default:
         return '';
     }
@@ -178,7 +173,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     final retry = await showCupertinoDialog<bool>(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: Text(_s('فشل تسجيل الدخول', 'Sign-in failed'),
+        title: Text(AppScope.of(context).tr.t('dbk_sign_in_failed'),
             style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         content: Material(
           type: MaterialType.transparency,
@@ -199,14 +194,14 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: detail));
               if (ctx.mounted) Navigator.pop(ctx, false);
-              if (mounted) _toast(_s('التفاصيل اتنسخت', 'Details copied'));
+              if (mounted) _toast(AppScope.of(context).tr.t('dbk_details_copied'));
             },
-            child: Text(_s('نسخ', 'Copy')),
+            child: Text(AppScope.of(context).tr.t('dbk_copy')),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_s('حاول تاني', 'Try again')),
+            child: Text(AppScope.of(context).tr.t('dbk_try_again')),
           ),
           CupertinoDialogAction(
             onPressed: () => Navigator.pop(ctx, false),
@@ -247,7 +242,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     final r = await showCupertinoDialog<String>(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: Text(_s('كلمة سر النسخة', 'Backup password'),
+        title: Text(AppScope.of(context).tr.t('dbk_backup_password'),
             style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         content: Material(
           type: MaterialType.transparency,
@@ -264,13 +259,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: Sp.x10),
                 child: Text(
-                    _s('لو نسيتها مفيش طريقة ترجع بيها النسخة',
-                        'If you forget it, the backup cannot be recovered'),
+                    AppScope.of(context).tr.t('dbk_if_you_forget_it'),
                     style: TextStyle(color: a.pal.mut, fontSize: Fs.p12_5)),
               ),
             _PassField(
               controller: c1,
-              hint: _s('كلمة السر', 'Password'),
+              hint: AppScope.of(context).tr.t('dbk_password'),
               textColor: a.pal.text,
               iconColor: a.pal.mut,
               autofocus: true,
@@ -284,7 +278,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     Icon(CupertinoIcons.lightbulb, size: 15, color: a.pal.mut),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text('${_s('تلميحك', 'Your hint')}: $hint',
+                      child: Text('${AppScope.of(context).tr.t('dbk_your_hint')}: $hint',
                           style: TextStyle(
                               color: a.pal.mut, fontSize: Fs.p12_5, height: 1.4)),
                     ),
@@ -318,10 +312,10 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                             const SizedBox(width: 8),
                             Text(
                                 v == 1
-                                    ? _s('ضعيف', 'Weak')
+                                    ? AppScope.of(context).tr.t('dbk_weak')
                                     : v == 2
-                                        ? _s('متوسط', 'Medium')
-                                        : _s('قوي', 'Strong'),
+                                        ? AppScope.of(context).tr.t('dbk_medium')
+                                        : AppScope.of(context).tr.t('dbk_strong'),
                                 style: TextStyle(fontSize: Fs.small, color: a.pal.mut)),
                           ],
                         ),
@@ -331,7 +325,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               const SizedBox(height: 8),
               _PassField(
                 controller: c2,
-                hint: _s('أعد كتابتها', 'Repeat it'),
+                hint: AppScope.of(context).tr.t('dbk_repeat_it'),
                 textColor: a.pal.text,
                 iconColor: a.pal.mut,
                 focusNode: f2,
@@ -342,8 +336,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                 maxLength: 60,
                 style: TextStyle(color: a.pal.text),
                 decoration: InputDecoration(
-                  hintText: _s('تلميح اختياري — بيتحفظ على جهازك بس',
-                      'Optional hint - stored on this device only'),
+                  hintText: AppScope.of(context).tr.t('dbk_optional_hint_stored_on'),
                   counterText: '',
                 ),
               ),
@@ -381,7 +374,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
           padding: EdgeInsets.zero,
           minimumSize: Size.zero,
                 onPressed: () => _forgotInfo(ctx),
-                child: Text(_s('نسيت الباسورد؟', 'Forgot password?'),
+                child: Text(AppScope.of(context).tr.t('dbk_forgot_password'),
                     style: TextStyle(fontSize: Fs.sub, color: a.pal.mut)),
               ),
             ),
@@ -404,9 +397,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                 return;
               }
               if (issue == 'mismatch') {
-                err.value = _s(
-                    'الكلمتين مش متطابقين — صحّح خانة التأكيد',
-                    'The two passwords do not match - fix the repeat field');
+                err.value = AppScope.of(context).tr.t('dbk_the_two_passwords_do');
                 f2.requestFocus();
                 c2.selection =
                     TextSelection(baseOffset: 0, extentOffset: c2.text.length);
@@ -448,7 +439,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => CupertinoAlertDialog(
-        title: Text(_s('كلمة السر دي هتظهر مرة واحدة', 'This password is shown once'),
+        title: Text(AppScope.of(context).tr.t('dbk_this_password_is_shown'),
             style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -456,8 +447,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
           children: [
             const SizedBox(height: 8),
             Text(
-                _s('النسخة بتتحفظ على جوجل درايف وبتفضل موجودة لو الموبايل ضاع أو اتغيّر. كلمة السر هي الحاجة الوحيدة اللي مابتفضلش: لو ضاعت، مفيش حد يقدر يفتح النسخة — لا إحنا ولا جوجل',
-                    'The backup lives in Google Drive and survives a lost or replaced phone. The password is the one thing that does not: if it is lost, nobody can open the backup - not us, not Google'),
+                AppScope.of(context).tr.t('dbk_the_backup_lives_in'),
                 style: TextStyle(color: a.pal.mut, fontSize: Fs.sub, height: 1.6)),
             const SizedBox(height: 10),
             Container(
@@ -465,7 +455,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               decoration: BoxDecoration(
                 color: a.pal.inp,
                 borderRadius: BorderRadius.circular(Rd.s),
-                border: Border.all(color: a.pal.line),
               ),
               child: Row(
                 children: [
@@ -481,7 +470,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () async {
                       await Clipboard.setData(ClipboardData(text: pass));
-                      if (mounted) _toast(_s('اتنسخت', 'Copied'));
+                      if (mounted) _toast(AppScope.of(context).tr.t('dbk_copied'));
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(Sp.x6),
@@ -510,8 +499,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                        _s('حفظتها برّه الموبايل (ورقة أو مدير كلمات سر)',
-                            'I saved it outside the phone (paper or a password manager)'),
+                        AppScope.of(context).tr.t('dbk_i_saved_it_outside'),
                         style: TextStyle(fontSize: Fs.sub, color: a.pal.text, height: 1.4)),
                   ),
                 ],
@@ -525,7 +513,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
             builder: (c, v, _) => CupertinoDialogAction(
               isDefaultAction: v,
               onPressed: v ? () => Navigator.pop(ctx, true) : null,
-              child: Text(_s('تمام، اعمل النسخة', 'Done, make the backup')),
+              child: Text(AppScope.of(context).tr.t('dbk_done_make_the_backup')),
             ),
           ),
         ],
@@ -541,22 +529,21 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     final make = await showCupertinoDialog<bool>(
       context: passCtx,
       builder: (ctx) => CupertinoAlertDialog(
-        title: Text(_s('نسيت الباسورد؟', 'Forgot the password?'),
+        title: Text(AppScope.of(context).tr.t('dbk_forgot_the_password'),
             style: TextStyle(color: a.pal.text, fontSize: Fs.title)),
         content: Text(
-          _s('النسخة متشفّرة بكلمة السر دي، وكلمة السر بتعيش على جهازك بس. لو ضاعت مفيش أي طريقة تفتح بيها النسخ القديمة تاني — لاحنا ولا أي حد.\n\nاللي تقدر تعمله: اعمل نسخة جديدة بكلمة سر جديدة. النسخ القديمة هتفضل في القايمة، بس مش هتتفتح',
-              'The backup is encrypted with that password, and the password lives only on this device. If it is lost, there is no way to open the old backups again - not by us, not by anyone.\n\nWhat you can do: make a new backup with a new password. The old files will stay in the list, but they will not open'),
+          AppScope.of(context).tr.t('dbk_the_backup_is_encrypted'),
           style: TextStyle(color: a.pal.mut, fontSize: Fs.p13_5, height: 1.6),
         ),
         actions: [
           CupertinoDialogAction(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(_s('رجوع', 'Back')),
+            child: Text(AppScope.of(context).tr.t('dbk_back')),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_s('نسخة جديدة بكلمة جديدة', 'New backup, new password')),
+            child: Text(AppScope.of(context).tr.t('dbk_new_backup_new_password')),
           ),
         ],
       ),
@@ -592,9 +579,9 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       ref.read(appProvider.notifier).setRest('lastBackup', backupStampNow());
       await _reload();
       await _refreshPassFlag();
-      if (mounted) _toast(_s('اتحفظت النسخة على درايف', 'Backup saved to Drive'));
+      if (mounted) _toast(AppScope.of(context).tr.t('dbk_backup_saved_to_drive'));
     } catch (_) {
-      if (mounted) _toast(_s('فشل رفع النسخة', 'Backup upload failed'));
+      if (mounted) _toast(AppScope.of(context).tr.t('dbk_backup_upload_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -608,12 +595,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final env = await DriveSync.download(f.id);
       final plain = await DriveSync.decryptText(env, pass);
       if (plain == null) {
-        if (mounted) _toast(_s('كلمة السر غلط أو الملف تالف', 'Wrong password or damaged file'));
+        if (mounted) _toast(AppScope.of(context).tr.t('dbk_wrong_password_or_damaged'));
         return;
       }
       final data = await Backup.parseFull(plain);
       if (data == null) {
-        if (mounted) _toast(_s('النسخة مش صالحة', 'Invalid backup'));
+        if (mounted) _toast(AppScope.of(context).tr.t('dbk_invalid_backup'));
         return;
       }
       if (!mounted) return;
@@ -621,7 +608,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       await confirmAndRestore(context, ref, data,
           backupDate: DateTime.tryParse(f.modified));
     } catch (_) {
-      if (mounted) _toast(_s('فشل تحميل النسخة', 'Download failed'));
+      if (mounted) _toast(AppScope.of(context).tr.t('dbk_download_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -634,8 +621,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   Future<void> _fileActions(DriveFile f) async {
     final a = AppScope.of(context);
     final title = d2a('${_day(f.modified)} • ${(f.size / 1024).ceil()} KB');
-    final restoreL = _s('استرجاع النسخة دي', 'Restore this backup');
-    final deleteL = _s('حذف النسخة دي', 'Delete this backup');
+    final restoreL = AppScope.of(context).tr.t('dbk_restore_this_backup');
+    final deleteL = AppScope.of(context).tr.t('dbk_delete_this_backup');
     final cancelL = a.tr.t('cancel');
     // (225) الزجاج شغال = شيت أكشنز زجاجي بنفس لوح القوايم. مقفول = شيت
     // النظام القديم بالحرف زي ما كان.
@@ -677,9 +664,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   Future<void> _delete(DriveFile f) async {
     final pass = await _askPass(
       confirm: false,
-      note: _s(
-          'عشان نمسح النسخة دي، اكتب كلمة السر بتاعتها. لو الكلمة غلط مش هيتحذف أي حاجة',
-          'To delete this backup, enter its password. A wrong password deletes nothing'),
+      note: AppScope.of(context).tr.t('dbk_to_delete_this_backup'),
     );
     if (pass == null || !mounted) return;
     setState(() => _busy = true);
@@ -688,15 +673,15 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final plain = await DriveSync.decryptText(env, pass);
       if (plain == null) {
         if (mounted) {
-          _toast(_s('كلمة السر غلط — مفيش حذف', 'Wrong password - nothing deleted'));
+          _toast(AppScope.of(context).tr.t('dbk_wrong_password_nothing_deleted'));
         }
         return;
       }
       await DriveSync.remove(f.id);
       await _reload();
-      if (mounted) _toast(_s('النسخة اتمسحت من درايف', 'Backup deleted from Drive'));
+      if (mounted) _toast(AppScope.of(context).tr.t('dbk_backup_deleted_from_drive'));
     } catch (_) {
-      if (mounted) _toast(_s('فشل الحذف', 'Delete failed'));
+      if (mounted) _toast(AppScope.of(context).tr.t('dbk_delete_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -712,7 +697,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       decoration: BoxDecoration(
         color: a.pal.panel,
         borderRadius: BorderRadius.circular(Rd.l),
-        border: Border.all(color: p.line),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,9 +711,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _s(
-                      'النسخ في الخلفية ممكن يتأخر بسبب توفير البطارية. اسمح للتطبيق يشتغل في الخلفية عشان النسخة تيجي في معادها. في بعض الأجهزة (شاومي/هواوي/أوبو) محتاج كمان تفعّل «التشغيل التلقائي» من إعدادات التطبيق',
-                      'Background backups may be delayed by battery saving. Allow the app to run in the background so backups arrive on time. On some phones (Xiaomi/Huawei/OPPO) you also need to enable "Auto-launch" in the app settings'),
+                  AppScope.of(context).tr.t('dbk_background_backups_may_be'),
                   style: TextStyle(fontSize: Fs.p12_5, height: 1.6, color: p.text),
                 ),
                 const SizedBox(height: 8),
@@ -742,7 +724,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                         } catch (_) {}
                         await _checkBattery();
                       },
-                      child: Text(_s('اسمح بالخلفية', 'Allow background'),
+                      child: Text(AppScope.of(context).tr.t('dbk_allow_background'),
                           style: TextStyle(
                               fontSize: Fs.sub, fontWeight: FontWeight.w700, color: a.acc[0])),
                     ),
@@ -754,7 +736,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                         } catch (_) {}
                         await _checkBattery();
                       },
-                      child: Text(_s('إعدادات التطبيق', 'App settings'),
+                      child: Text(AppScope.of(context).tr.t('dbk_app_settings'),
                           style: TextStyle(
                               fontSize: Fs.sub, fontWeight: FontWeight.w700, color: a.acc[0])),
                     ),
@@ -791,7 +773,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : a.pal.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: primary ? null : Border.all(color: a.pal.line),
               ),
               child: Text(label,
                   style: TextStyle(
@@ -811,13 +792,13 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   String _freqLabel(String f) {
     switch (f) {
       case 'daily':
-        return _s('كل يوم', 'Daily');
+        return AppScope.of(context).tr.t('dbk_daily');
       case 'weekly':
-        return _s('كل أسبوع', 'Weekly');
+        return AppScope.of(context).tr.t('dbk_weekly');
       case 'monthly':
-        return _s('كل شهر', 'Monthly');
+        return AppScope.of(context).tr.t('dbk_monthly');
       default:
-        return _s('مقفول', 'Off');
+        return AppScope.of(context).tr.t('dbk_off');
     }
   }
 
@@ -867,7 +848,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       child: Row(
         children: [
           Expanded(
-            child: Text(_s('النسخ على بيانات الموبايل', 'Back up over mobile data'),
+            child: Text(AppScope.of(context).tr.t('dbk_back_up_over_mobile'),
                 style: TextStyle(
                     fontSize: Fs.p15_5, fontWeight: FontWeight.w600, color: p.text)),
           ),
@@ -887,10 +868,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         ref.read(appProvider.notifier), ref.read(appProvider), v);
     if (mounted) {
       _toast(v
-          ? _s('النسخ التلقائي هيشتغل على الواي فاي وبيانات الموبايل',
-              'Automatic backups will use Wi-Fi and mobile data')
-          : _s('النسخ التلقائي هيشتغل على الواي فاي بس',
-              'Automatic backups will use Wi-Fi only'));
+          ? AppScope.of(context).tr.t('dbk_automatic_backups_will_use')
+          : AppScope.of(context).tr.t('dbk_automatic_backups_will_use_2'));
     }
   }
 
@@ -910,7 +889,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
-            child: Text(_s('النسخ التلقائي', 'Automatic backup'),
+            child: Text(AppScope.of(context).tr.t('dbk_automatic_backup'),
                 style: TextStyle(
                     fontSize: Fs.title,
                     fontWeight: FontWeight.w800,
@@ -966,16 +945,14 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       await DriveAuto.syncSchedule(ref.read(appProvider));
       await _checkBattery();
       await _refreshPassFlag();
-      if (mounted) _toast(_s('النسخ التلقائي اتقفل', 'Automatic backup is off'));
+      if (mounted) _toast(AppScope.of(context).tr.t('dbk_automatic_backup_is_off'));
       return;
     }
     var pass = await DriveAuto.savedPass();
     if (pass == null || pass.length < _kBackupPassMin) {
       final p = await _askPass(
         confirm: true,
-        note: _s(
-            'كلمة السر دي هتتحفظ مشفّرة على الجهاز (Android Keystore) عشان النسخة تشتغل لوحدها. النسخة نفسها على درايف وبتعيش بعد الموبايل — كلمة السر هي اللي مابتعيشش معاه',
-            'This password is stored encrypted on the device (Android Keystore) so backups can run on their own. The backup itself is in Drive and outlives the phone - the password is what does not'),
+        note: AppScope.of(context).tr.t('dbk_this_password_is_stored'),
       );
       if (p == null || !mounted) return;
       // (370) نفس البوابة قبل ما تتحفظ وتشتغل لوحدها.
@@ -984,8 +961,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final ok = await DriveAuto.savePass(p);
       if (!ok) {
         if (mounted) {
-          _toast(_s('مش قادر أحفظ كلمة السر على الجهاز ده',
-              'Could not save the password on this device'));
+          _toast(AppScope.of(context).tr.t('dbk_could_not_save_the'));
         }
         return;
       }
@@ -995,14 +971,13 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     await DriveAuto.syncSchedule(ref.read(appProvider));
     await _checkBattery();
     await _refreshPassFlag();
-    if (mounted) _toast(_s('النسخ التلقائي اتفعّل', 'Automatic backup is on'));
+    if (mounted) _toast(AppScope.of(context).tr.t('dbk_automatic_backup_is_on'));
     setState(() => _busy = true);
     try {
       final err = await DriveAuto.run(ref.read(appProvider), n, force: true);
       await _reload();
       if (mounted && err == 'fail') {
-        _toast(_s('النسخة الأولى فشلت، هنجرب تاني بعدين',
-            'The first automatic backup failed, will retry later'));
+        _toast(AppScope.of(context).tr.t('dbk_the_first_automatic_backup'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1021,7 +996,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: IosNavPage(
-          title: _s('نسخة على جوجل درايف', 'Google Drive backup'),
+          title: AppScope.of(context).tr.t('dbk_google_drive_backup'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
           children: [
             ValueListenableBuilder<int>(
@@ -1029,7 +1004,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               builder: (context, n, _) => _CloudBadge(
                 uploading: n > 0,
                 uploadingText:
-                    _s('بيترفع نسخة على درايف...', 'Uploading backup to Drive...'),
+                    AppScope.of(context).tr.t('dbk_uploading_backup_to_drive'),
               ),
             ),
             if (_email != null) ...[
@@ -1037,8 +1012,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               Center(
                 child: Text(
                     newest == null
-                        ? _s('مفيش نسخة محفوظة لسه', 'No backup saved yet')
-                        : _s('نسختك محفوظة', 'Your backup is saved'),
+                        ? AppScope.of(context).tr.t('dbk_no_backup_saved_yet')
+                        : AppScope.of(context).tr.t('dbk_your_backup_is_saved'),
                     style: TextStyle(
                         fontSize: Fs.body,
                         fontWeight: FontWeight.w700,
@@ -1048,9 +1023,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               Center(
                 child: Text(
                     newest == null
-                        ? _s('اعمل نسخة تحمي بياناتك لو الجهاز ضاع أو اتبدّل',
-                            'Make a backup so your data survives a lost or new phone')
-                        : '${_s('آخر نسخة', 'Last backup')}: ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}',
+                        ? AppScope.of(context).tr.t('dbk_make_a_backup_so')
+                        : '${AppScope.of(context).tr.t('dbk_last_backup')}: ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}',
                     style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
               ),
               const SizedBox(height: 6),
@@ -1061,11 +1035,10 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                        _s('سجّل دخول بجوجل عشان ترفع نسخة مشفّرة بكلمة سر في مساحة مخفية خاصة بالتطبيق. التطبيق مبيشوفش أي ملف تاني في درايف',
-                            'Sign in with Google to upload a password-encrypted backup to a hidden app-only area. The app cannot see any other Drive file'),
+                        AppScope.of(context).tr.t('dbk_sign_in_with_google'),
                         style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
                     const SizedBox(height: 14),
-                    _btn(a, _s('تسجيل الدخول بجوجل', 'Sign in with Google'), _signIn,
+                    _btn(a, AppScope.of(context).tr.t('dbk_sign_in_with_google_2'), _signIn,
                         primary: true),
                   ],
                 ),
@@ -1074,21 +1047,18 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               IosCard(
                 child: Column(
                   children: [
-                    _settingRow(a, _s('النسخ السحابي', 'Cloud backup'),
-                        _s('مفعّل · جوجل', 'On · Google'), null),
-                    _underRow(a, _s('نسخة من بياناتك بتتخزّن في مساحة خاصة بالتطبيق على جوجل درايف',
-                        'A copy of your data, stored in a private app-only space on Google Drive')),
+                    _settingRow(a, AppScope.of(context).tr.t('dbk_cloud_backup'),
+                        AppScope.of(context).tr.t('dbk_on_google'), null),
+                    _underRow(a, AppScope.of(context).tr.t('dbk_a_copy_of_your')),
                     Divider(height: 1, color: p.line),
-                    _settingRow(a, _s('الحساب', 'Account'), _email ?? '', null),
+                    _settingRow(a, AppScope.of(context).tr.t('dbk_account'), _email ?? '', null),
                     Divider(height: 1, color: p.line),
-                    _settingRow(a, _s('النسخ التلقائي', 'Automatic backup'),
+                    _settingRow(a, AppScope.of(context).tr.t('dbk_automatic_backup_2'),
                         _freqLabel(freq), _pickFreq),
-                    _underRow(a, _s('بياخد نسخة لوحده بالتكرار اللي تختاره، حتى والتطبيق مقفول',
-                        'Takes a backup on the schedule you pick, even while the app is closed')),
+                    _underRow(a, AppScope.of(context).tr.t('dbk_takes_a_backup_on')),
                     Divider(height: 1, color: p.line),
                     _cellRow(a, d),
-                    _underRow(a, _s('لو مقفولة، النسخ التلقائي على الواي فاي بس',
-                        'Off means automatic backups use Wi-Fi only')),
+                    _underRow(a, AppScope.of(context).tr.t('dbk_off_means_automatic_backups')),
                   ],
                 ),
               ),
@@ -1099,10 +1069,10 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(_s('التشفير', 'Encryption'),
+                          child: Text(AppScope.of(context).tr.t('dbk_encryption'),
                               style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                         ),
-                        Text(_s('بكلمة سر من اختيارك', 'With a password you choose'),
+                        Text(AppScope.of(context).tr.t('dbk_with_a_password_you'),
                             style: TextStyle(
                                 fontWeight: FontWeight.w700, color: p.text)),
                       ],
@@ -1112,7 +1082,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(_s('آخر نسخة تلقائية', 'Last automatic'),
+                            child: Text(AppScope.of(context).tr.t('dbk_last_automatic'),
                                 style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                           ),
                           Text(_day(lastAuto.toIso8601String()),
@@ -1123,29 +1093,25 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     ],
                     const SizedBox(height: 12),
                     Text(
-                        _s('النسخة بتتشفّر على جهازك قبل ما تترفع، وجودل مش بيشوف المحتوى',
-                            'The backup is encrypted on your device before upload; Google cannot read it'),
+                        AppScope.of(context).tr.t('dbk_the_backup_is_encrypted_2'),
                         style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
                     const SizedBox(height: 6),
                     Text(
-                        _s('النسخة بتتحفظ على درايف وبتعيش بعد الموبايل. كلمة السر هي الحاجة الوحيدة اللي مابتعيشش: مع النسخ التلقائي البرنامج بيحفظها على الجهاز عشان يشتغل لوحده، ولو الموبايل ضاع أو اتغيّر مش هتكون موجودة — عشان كده لازم تكون محفوظة برّاه',
-                            'The backup lives in Drive and outlives the phone. The password is the one thing that does not: with automatic backup on, the app keeps it on this device so it can run on its own, and on a lost or replaced phone it will not be there - so keep a copy outside'),
+                        AppScope.of(context).tr.t('dbk_the_backup_lives_in_2'),
                         style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
                     if (_hasPass) ...[
                       const SizedBox(height: 6),
                       Text(
-                          _s('النسخة الجديدة هتتشفّر بالباسورد المحفوظة على جهازك',
-                              'The new backup will be encrypted with the password saved on this device'),
+                          AppScope.of(context).tr.t('dbk_the_new_backup_will'),
                           style: TextStyle(
                               fontSize: Fs.small, color: p.mut, height: 1.6)),
                     ],
                     const SizedBox(height: 6),
                     Text(
-                        _s('لو نسيت الباسورد، دوس "نسيت الباسورد؟" في ديايلوج الباسورد - والنسخ القديمة مش بتتفتح من غيرها',
-                            'Forgot it? The "Forgot password?" button in the password dialog explains it - old backups cannot be opened without it'),
+                        AppScope.of(context).tr.t('dbk_forgot_it_the_forgot'),
                         style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
                     const SizedBox(height: 12),
-                    _btn(a, _s('ارفع نسخة دلوقتي', 'Back up now'), _backup, primary: true),
+                    _btn(a, AppScope.of(context).tr.t('dbk_back_up_now'), _backup, primary: true),
                     if (_busy)
                       const Padding(
                         padding: EdgeInsets.only(bottom: Sp.x10),
@@ -1161,13 +1127,13 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x4, Sp.x4, Sp.x8),
-                child: Text(_s('النسخ على درايف', 'Copies on Drive'),
+                child: Text(AppScope.of(context).tr.t('dbk_copies_on_drive'),
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
               ),
               if (_files.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(Sp.x8),
-                  child: Text(_s('مفيش نسخ على درايف', 'No backups on Drive'),
+                  child: Text(AppScope.of(context).tr.t('dbk_no_backups_on_drive'),
                       textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
                 ),
               if (_files.isNotEmpty)
@@ -1191,7 +1157,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         minimumSize: Size.zero,
                     onPressed: _busy ? null : () => _setFreq('off'),
                     child: Text(
-                        _s('قفل النسخ التلقائي', 'Turn automatic backups off'),
+                        AppScope.of(context).tr.t('dbk_turn_automatic_backups_off'),
                         style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
                   ),
                 ),
@@ -1200,7 +1166,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         padding: EdgeInsets.zero,
         minimumSize: Size.zero,
                   onPressed: _busy ? null : _signOut,
-                  child: Text(_s('تسجيل الخروج', 'Sign out'),
+                  child: Text(AppScope.of(context).tr.t('dbk_sign_out'),
                       style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
                 ),
               ),

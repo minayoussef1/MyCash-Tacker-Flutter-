@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../core/models/cats.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/i18n/names.dart';
 import '../core/logic/commit_logic.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
 import 'ios_list.dart';
@@ -129,7 +131,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         if (ex != null) n.delRec('salary');
         final now = DateTime.now();
         final nx = day > now.day ? now : DateTime(now.year, now.month + 1, 1);
-        n.addRec(RecItem('salary', 'income', 'مرتب', t('salary_name'), amt, day, ymOf(nx)));
+        n.addRec(RecItem('salary', 'income', kCatSalary, t('salary_name'), amt, day, ymOf(nx)));
       }
     } else {
       final same = ex != null && freqOf(ex) == _freq;
@@ -154,7 +156,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         };
       }
       if (ex != null) n.delRec('salary');
-      n.addRec(RecItem('salary', 'income', 'مرتب', t('salary_name'), amt,
+      n.addRec(RecItem('salary', 'income', kCatSalary, t('salary_name'), amt,
           _freq == 'w' ? _wd : _first.weekday, ymOf(DateTime.now()),
           extra: extra));
     }
@@ -222,7 +224,6 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                 decoration: BoxDecoration(
                   color: cur == wd ? a.acc[0] : p.inp,
                   borderRadius: BorderRadius.circular(Rd.s),
-                  border: cur == wd ? null : Border.all(color: p.line),
                 ),
                 child: Text(names[wd - 1],
                     maxLines: 1,
@@ -305,8 +306,15 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 13),
         child: Row(
           children: [
-            Text(label,
-                style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
+            // (391) التسمية بتلين: على ٢٠٠٪ + تكبير ١٣٠٪ كانت بتزقّ السطر
+            // ٤٢px برّه الشاشة.
+            Flexible(
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: Fs.title,
+                      fontWeight: FontWeight.w500,
+                      color: p.text)),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Align(alignment: AlignmentDirectional.centerEnd, child: value),
@@ -373,6 +381,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         child: _kv(
           a,
           t('salary_enable'),
+          // (393) رجّعنا الاسم هنا: شيله خلّى السويتش هدف دوسة من غير اسم،
+          // وده أسوأ من العقدة الصغيرة اللي كان بيعملها. العقدة لسه مفتوحة.
           IosSwitch(
               label: t('salary_enable'),
               value: _on,
@@ -457,7 +467,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                         height: 52,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: a.acc[0],
+                          color: accentFill(a.acc[0]),
                           borderRadius: BorderRadius.circular(Rd.l),
                         ),
                         child: Text(t('save'),

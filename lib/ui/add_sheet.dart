@@ -5,6 +5,7 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'field_dec.dart';
 import 'widgets.dart';
@@ -133,7 +134,7 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                   height: 52,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: a.acc[0],
+                    color: accentFill(a.acc[0]),
                     borderRadius: BorderRadius.circular(Rd.l),
                   ),
                   child: Text(t('save'),

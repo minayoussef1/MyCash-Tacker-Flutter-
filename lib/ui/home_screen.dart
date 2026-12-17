@@ -3,11 +3,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/logic/commit_logic.dart';
-import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
+import '../core/logic/home_logic.dart';
 import '../core/logic/daily_questions.dart';
-import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
@@ -22,16 +20,23 @@ import 'kit.dart';
 import 'voice_memory_screen.dart';
 import 'add_screen.dart';
 import 'today_actions.dart';
+import 'tx_detail.dart';
 import 'today_card.dart';
 import 'reminders_screen.dart';
 import '../core/theme/tokens.dart';
 
 
 
-/// سحب لتحت للتحديث (178): البيانات محلية ومباشرة، فده بيورّي سبينر آيفون
-/// وبيستنى لحظة والبروفايدر بيعيد الرسم لوحده لو في جديد.
-Future<void> _homeRefresh() =>
-    Future<void>.delayed(const Duration(milliseconds: 600));
+/// سحب لتحت للتحديث (178 / 402). التطبيق مفيش وراه سيرفر، فالسحب مش بيجيب
+/// حاجة من الشبكة: [AppNotifier.pullRefresh] بيفلّش الكتابة المستنية، بيمسح
+/// الكاشات، وبيبعت الحالة من تاني فاللي بيتحسب من «دلوقتي» يتعاد. السبينر
+/// بيقعد أقل مدة آيفون عشان الإيماءة تتقري — والبيانات بتتحدّث في نفس اللحظة،
+/// مش بعد السبينر.
+Future<void> _homeRefresh(WidgetRef ref) async {
+  final work = ref.read(appProvider.notifier).pullRefresh();
+  await Future.wait<void>(
+      [work, Future<void>.delayed(Mot.refreshMin)]);
+}
 
 
 final _homePeriod = Memo<List<Tx>>();
@@ -60,17 +65,14 @@ class HomeScreen extends ConsumerWidget {
             if (x.date.compareTo(per.si) >= 0 && x.date.compareTo(per.ei) <= 0) x
         ]);
     final sm = sumsOf(L);
-    final plan = PlanData.from(d.rest);
-    final unpaid = [for (final b in plan.bills) if (!billPaid(b, L)) b];
-    final billsDue = unpaid.fold<num>(0, (v, b) => v + b.amt) +
-        gamDueNow(CommitData.from(d.rest).gams, d.tx, now);
-    final debtOut = sumRem(openOf('borrow', d.tx));
+    // (389) الالتزامات من تعريف واحد (committedOf) بيتنادي هنا وفي التوقع،
+    // فالمتاح وتوقع آخر الشهر على نفس الأساس.
     final left = daysLeftIn(per, now);
     // (379) الرصيد في الهيدر تحت التاريخ: رقم تاني غير «المتاح»، ومكانه هنا
     // زي الموك. بيحترم العين زي أي رقم.
     final total = totalBalance(d, sm);
     String money(num v) => '${fmtNum(v.round())} $cur'.trim();
-    final availNow = sm.bal - debtOut - billsDue;
+    final availNow = sm.bal - committedOf(d, L, per, now);
 
     // (242) البلوكات كل واحد widget لوحده، والجسم بيتجمّع منهم حسب الشكل المختار.
     // (mock) الهيدر: اتشالت صورة البروفايل وزرار التراجع بقرار مينا،
@@ -82,11 +84,14 @@ class HomeScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}${a.tr.isAr ? '، ' : ', '}'
-                '${s.name.isEmpty ? t('friend') : s.name}',
-                style: TextStyle(
-                    fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text),
+              Semantics(
+                header: true,
+                child: Text(
+                  '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}${a.tr.isAr ? '، ' : ', '}'
+                  '${s.name.isEmpty ? t('friend') : s.name}',
+                  style: TextStyle(
+                      fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text),
+                ),
               ),
               Text(longDate(now, s.lang),
                   style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
@@ -99,30 +104,29 @@ class HomeScreen extends ConsumerWidget {
                           fontSize: Fs.small,
                           fontWeight: FontWeight.w700,
                           color: p.text)),
-                  if (homeProposalPreview == 12) ...[
-                    const SizedBox(width: Sp.x4),
-                    chev(context, size: 12),
-                  ],
+
                 ],
               ),
-              if (homeProposalPreview == 10)
-                Padding(
-                  padding: const EdgeInsets.only(top: Sp.x2),
-                  child: Text(_walletsLine,
-                      maxLines: 1,
-                      style: TextStyle(fontSize: Fs.p10_5, color: p.mut)),
-                ),
             ],
           ),
         ),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          // (378) العين بقت في الهيدر جنب التحية زي الموك، مش جوّه الكارت.
-          _EyeCircle(
-              hidden: s.hide,
-              onTap: () => ref.read(appProvider.notifier).setHide(!s.hide)),
-          const SizedBox(width: 8),
-          const BellButton(),
-        ]),
+        // (392) كبسولة واحدة فيها الجرس والعين بينهم خط رفيع، زي المرجع.
+        Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x2),
+          decoration: BoxDecoration(
+            color: iosSurfaceOf(p),
+            borderRadius: BorderRadius.circular(Rd.xxl),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _EyeCircle(
+                bare: true,
+                hidden: s.hide,
+                onTap: () => ref.read(appProvider.notifier).setHide(!s.hide)),
+            Container(width: 1, height: 22, color: p.line),
+            const BellButton(bare: true),
+          ]),
+        ),
       ],
     );
 
@@ -152,7 +156,12 @@ class HomeScreen extends ConsumerWidget {
       available: availNow,
       cur: cur,
       hidden: s.hide,
-      runway: runwayDays(availNow, avgDailySpend(d.tx, now)),
+      // (389) نفس سرعة الصرف اللي التوقع بيستخدمها، بالقيمة الأساسية وعلى
+      // الأيام اللي عدّت — مش متوسط تالت على ٣٠ يوم.
+      runway: runwayDays(availNow, avgVarSpendPerDay(L, per, now)),
+      // (392) ميزانية الشهر جوه الكارت
+      monthSpent: sm.expense,
+      monthIncome: sm.income,
     );
     final entriesBlock = TodayEntries(
       entries: [
@@ -164,42 +173,14 @@ class HomeScreen extends ConsumerWidget {
                 : (x.payee.isNotEmpty ? x.payee : x.cat),
             time: hhmm(x.t),
             amount: baseOrNull(x) ?? x.amt,
+            type: x.type,
+            // (402) الشيفرون اتشال، بس الصف لسه بيفتح العملية.
+            onTap: () => openTxDetail(context, x, cur),
           )
       ],
       cur: cur,
       hidden: s.hide,
     );
-    final monthLine = sm.income <= 0
-        ? null
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(children: [
-                Text(t('today_month'),
-                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                const Spacer(),
-                Text(
-                    '${s.hide ? '••••' : fmtNum(sm.expense.round())} '
-                    '${t('today_of')} '
-                    '${s.hide ? '••••' : fmtNum(sm.income.round())}',
-                    style: TextStyle(
-                        fontSize: Fs.small,
-                        fontWeight: FontWeight.w600,
-                        color: p.text)),
-              ]),
-              const SizedBox(height: Sp.x6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: LinearProgressIndicator(
-                  value: (sm.expense / sm.income).clamp(0.0, 1.0).toDouble(),
-                  minHeight: 3,
-                  backgroundColor: p.line,
-                  valueColor: AlwaysStoppedAnimation<Color>(a.acc[0]),
-                ),
-              ),
-            ],
-          );
-
     // (276) البلوكات بتتبني كسولة واحدة واحدة مع السكرول، مش القايمة كلها مرة واحدة
     final blocks = _blocks(
       header: header,
@@ -217,47 +198,26 @@ class HomeScreen extends ConsumerWidget {
     // (384) كارت الشهر: رقم حقيقي — المتاح آخر الشهر، ونفس الرقم لو صرف
     // أقل بـ٢٠٪ (٢٠٪ من دخل الشهر، وهو اللي بيطلع أرقام الموك بالحرف:
     // ٤٩٨ + ٢٨٤ = ٧٨٢ على دخل ١٤٢٠). بيتشاف بس لو فيه دخل الشهر ده.
-    if (sm.income > 0 && availNow > 0) {
+    // (386) كارت الشهر ما يكررش رقم الكارت الأزرق: الرقم اللي فوق هو
+    // «المتاح»، فالكارت ده بيقول التوقع على سرعة الصرف الحالية — Forecast.end
+    // — وسطر الـ٢٠٪ محسوب على نفس الأساس عشان السطرين فكرة واحدة.
+    final fc = forecast(d, per, L, left, sm.bal, now);
+    if (fc.kind == 'ok' && fc.end > 0) {
       const pct = 20;
-      final alt = availNow + sm.income * pct / 100;
+      final alt = fc.end + sm.income * pct / 100;
       blocks.insert(
         d.wallets.isEmpty ? 3 : 4,
         _proposalCard(context, a, p,
             icon: CupertinoIcons.calendar,
-            title: t('month_left_title').replaceFirst(
-                '{left}', '${fmtNum(availNow.round())} $cur'),
+            // العنوان المركّب: تسمية معتمدة + الرقم. جملة fc_ok كاملة
+            // طويلة على سطر واحد في الكارت (كانت بتتقطع بـ«...»).
+            title:
+                '${t('fc_title')}: ${fmtNum(fc.end.round())} $cur',
             sub: t('month_left_sub')
                 .replaceFirst('{pct}', '$pct')
                 .replaceFirst('{alt}', '${fmtNum(alt.round())} $cur'),
             tap: false),
       );
-    }
-
-    // (379) معاينة الشكل المقترح: صفر = مفيش تغيير. ١ = سطر هادي تحت
-    // الحركات. ٢ = نفس السطر + كارت انتباه فوق الحركات. الهارنس بيظبطه
-    // عشان ياخد ستيلز للشكل قبل ما نوصّل أي حاجة.
-    if (homeProposalPreview > 0) {
-      final ei = blocks.indexOf(entriesBlock);
-      if (ei >= 0) {
-        if (homeProposalPreview == 2) {
-          blocks.insert(ei, _proposalCards(context, a, p, 6).first);
-        }
-        if (homeProposalPreview >= 5 && homeProposalPreview <= 6 ||
-            homeProposalPreview >= 20) {
-          final cards = _proposalCards(context, a, p, 5);
-          for (var k = cards.length - 1; k >= 0; k--) {
-            blocks.insert(ei + 1, cards[k]);
-          }
-        } else if (homeProposalPreview == 4) {
-          blocks.insert(ei + 1, _proposalFigure(a, p));
-        } else if (homeProposalPreview == 3) {
-          // ٣ = نفس السطر في وسط الفراغ، في الجزء العلوي منه.
-          blocks.insert(ei + 1, _proposalLine(a, p, centered: true));
-        } else if (homeProposalPreview <= 3) {
-          blocks.insert(homeProposalPreview > 1 ? ei + 2 : ei + 1,
-              _proposalLine(a, p));
-        }
-      }
     }
 
     // (375) الفيزياء بتيجي من IosScrollBehavior في main.dart — نفس اللي
@@ -266,7 +226,7 @@ class HomeScreen extends ConsumerWidget {
       children: [
         CustomScrollView(
           slivers: [
-            CupertinoSliverRefreshControl(onRefresh: _homeRefresh),
+            CupertinoSliverRefreshControl(onRefresh: () => _homeRefresh(ref)),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                   Sp.x16, Sp.x8, Sp.x16, dockBottomPad(context) + 104),
@@ -291,14 +251,9 @@ class HomeScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (monthLine != null) ...[
-                  monthLine,
-                  const SizedBox(height: Sp.x12),
-                ],
-                if (homeProposalPreview >= 20 && homeProposalPreview <= 22)
-                  _barVariant(context, a, p, homeProposalPreview)
-                else
-                  TodayActions(
+                // (392) الكومبوزر زي المرجع: كبسولة بيضا، دايرة زرقا بأيقونة
+                  // موجة في الطرف، حقل رمادي جواها، وطيّارة ورقة في الطرف التاني.
+                  _Composer(
                     onSpeak: () => openVoiceMemory(context),
                     onWrite: () => openAddScreen(context),
                   ),
@@ -453,7 +408,10 @@ class _DailyQCard extends ConsumerWidget {
 class _EyeCircle extends StatelessWidget {
   final bool hidden;
   final VoidCallback onTap;
-  const _EyeCircle({required this.hidden, required this.onTap});
+  /// (392) bare = من غير دايرته، جوه كبسولة الهيدر.
+  final bool bare;
+  const _EyeCircle(
+      {required this.hidden, required this.onTap, this.bare = false});
 
   @override
   Widget build(BuildContext context) {
@@ -472,13 +430,12 @@ class _EyeCircle extends StatelessWidget {
       child: TapScale(
         scale: .90,
         child: Container(
-          width: 40,
-          height: 40,
+          width: bare ? 44 : 40,
+          height: bare ? 44 : 40,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: bare ? null : BoxDecoration(
             color: iosSurfaceOf(p),
             shape: BoxShape.circle,
-            border: Border.all(color: p.line),
           ),
           child: MockEyeIcon(size: 17, color: p.text, closed: hidden),
         ),
@@ -489,39 +446,9 @@ class _EyeCircle extends StatelessWidget {
 }
 
 
-/// (379) معاينة: سطر واحد هادي — أصغر حاجة على الشاشة وفيها رقم له وفعل.
-int homeProposalPreview = 0;
-
-Widget _proposalLine(AppScope a, Pal p, {bool centered = false}) => Padding(
-      padding: EdgeInsets.only(top: centered ? 92 : Sp.x10),
-      child: Text(
-        'بمعدلك ده هتوصل لآخر الشهر وفاضل معاك ${fmtNum(498)} ج.م',
-        textAlign: centered ? TextAlign.center : TextAlign.start,
-        style: TextStyle(fontSize: Fs.sub, height: 1.3, color: p.mut),
-      ),
-    );
 
 /// (379) معاينة ٤: نفس الحقيقة في صورة «رقم + سطر» — الرقم بحجم مقروء
 /// (أصغر بكتير من ٥٦٠ اللي على الكارت) والسطر تحته، الاتنين في النص.
-Widget _proposalFigure(AppScope a, Pal p) => Padding(
-      padding: const EdgeInsets.only(top: 92),
-      child: Column(
-        children: [
-          Text('${fmtNum(498)} ج.م',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: Fs.p22,
-                  height: 1.1,
-                  fontWeight: FontWeight.w600,
-                  color: p.text)),
-          const SizedBox(height: Sp.x6),
-          Text('بمعدلك ده هتوصل لآخر الشهر وفاضل معاك',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: Fs.sub, height: 1.3, color: p.mut)),
-        ],
-      ),
-    );
-
 /// (379) معاينة: كارت انتباه بشكل iOS — مستطيل مدوّر على الخلفية المجمّعة،
 /// أيقونة في مربع صبغة عند حرف البداية، سطر عريض، سطر رمادي، وسهم لو
 /// الضغط بيعمل حاجة.
@@ -536,7 +463,9 @@ Widget _proposalCard(BuildContext c, AppScope a, Pal p,
       decoration: BoxDecoration(
         color: p.panel,
         borderRadius: BorderRadius.circular(Rd.l),
-        border: Border.all(color: p.line),
+        // (402) مربّع مستقل على الرئيسية، فبيرتفع بتوكن الظل الواحد.
+        // (الكروت المجمّعة جوه القوايم لأ — الفاصل هو اللي بيفصلها.)
+        boxShadow: cardShadowOf(p),
       ),
       child: Row(
         children: [
@@ -579,57 +508,20 @@ Widget _proposalCard(BuildContext c, AppScope a, Pal p,
       ),
     );
 
-List<Widget> _proposalCards(BuildContext c, AppScope a, Pal p, int mode) {
-  final all = <Widget>[
-    _proposalCard(c, a, p,
-        icon: CupertinoIcons.chat_bubble_text_fill,
-        title: 'رسالة من البنك: ١٨٠ ج.م اتخصمت',
-        sub: 'تتسجل عملية؟'),
-    _proposalCard(c, a, p,
-        icon: CupertinoIcons.calendar,
-        title: 'هيفضل معاك ٤٩٨ ج.م آخر الشهر',
-        sub: 'لو صرفت أقل بـ ٢٠٪ هيبقى معاك ٧٨٢ ج.م',
-        tap: false),
-    // (379) النصيحة شريط رفيع مش كارت: سطر واحد، من غير مربع أيقونة
-    // ومن غير سهم — أهدى من الكارتين بدرجة واضحة.
-    Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: Sp.x12),
-      padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x10),
-      decoration: BoxDecoration(
-        color: p.text.withValues(alpha: .04),
-        borderRadius: BorderRadius.circular(Rd.s),
-      ),
-      child: Text(
-        'القهوة: ٣٢٠ ج.م الشهر ده، وفر ١٦٠ لو نصها في البيت',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: Fs.sub, height: 1.3, color: p.mut),
-      ),
-    ),
-  ];
-  return mode == 6 ? [all.first] : all;
-}
-
-/// (379) معاينة ٤: نفس الحقيقة في صورة «رقم + سطر» — الرقم بحجم مقروء
-/// (أصغر بكتير من ٥٦٠ اللي على الكارت) والسطر تحته، الاتنين في النص.
-
-/// (379) معاينة: أرقام المحافظ في الموك — لازم تجمع ١٣٬٠٨٠ اللي فوق.
-const _walletsLine = 'بنك 9,000 · فودافون كاش 3,080 · كاش 1,000';
-
 /// (383) شرائح المحافظ بقت بيانات حقيقية بدل أرقام الموك: كل محفظة واسمها
 /// ورصيدها من walletBalance. لو مفيش محافظ الشرايط مش بتترسم خالص.
 Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
     Map<String, num> bal, String cur) {
   if (ws.isEmpty) return const SizedBox.shrink();
-  Widget chip(String name, String amount) => Expanded(
-        child: Container(
+  Widget chip(String name, String amount) => Container(
           margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
           padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x8),
           decoration: BoxDecoration(
             color: p.panel,
             borderRadius: BorderRadius.circular(Rd.s),
-            border: Border.all(color: p.line),
+            // (402) شريحة محفظة = مربّع مستقل على الصفحة، فبترتفع بتوكن
+            // الظل الواحد. الكارت الأزرق لأ — اتشال ظله عمدًا.
+            boxShadow: cardShadowOf(p),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -647,16 +539,29 @@ Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
                       color: p.text)),
             ],
           ),
-        ),
       );
+  // (384) لحد ٣ محافظ بيتقاسموا العرض بالتساوي زي الموك. أكتر من كده
+  // بيتزحلقوا أفقيًا بعرض ثابت بدل ما كل واحد يتعصر لنص اسمه.
+  final many = ws.length > 3;
+  final row = Row(
+    children: [
+      for (final w in ws)
+        many
+            ? SizedBox(
+                width: 104,
+                child: chip(
+                    w.name.isEmpty ? 'محفظة' : w.name, fmtNum(bal[w.id] ?? 0)))
+            : Expanded(
+                child: chip(
+                    w.name.isEmpty ? 'محفظة' : w.name, fmtNum(bal[w.id] ?? 0))),
+    ],
+  );
   return Padding(
     padding: const EdgeInsets.only(top: Sp.x12, bottom: Sp.x12),
-    child: Row(
-      children: [
-        for (final w in ws)
-          chip(w.name.isEmpty ? 'محفظة' : w.name, fmtNum(bal[w.id] ?? 0)),
-      ],
-    ),
+    child: many
+        ? SingleChildScrollView(
+            scrollDirection: Axis.horizontal, child: row)
+        : row,
   );
 }
 
@@ -672,7 +577,6 @@ class WalletSheetMock extends StatelessWidget {
           decoration: BoxDecoration(
             color: p.panel,
             borderRadius: BorderRadius.circular(Rd.l),
-            border: Border.all(color: p.line),
           ),
           child: Row(
             children: [
@@ -736,107 +640,87 @@ class WalletSheetMock extends StatelessWidget {
 }
 
 
-/// (379) معاينة: ثلاث صور لشريط الإجراءات السفلي بدل الزرارين.
-Widget _barVariant(BuildContext c, AppScope a, Pal p, int mode) {
-  // ١) حقل واحد فيه المايك في طرفه — زي Messages/Spotlight.
-  if (mode == 20) {
+/// (392) الكومبوزر زي المرجع اللي مينا بعته: كبسولة بيضا فيها دايرة زرقا
+/// بأيقونة موجة في الطرف، حقل رمادي مدوّر جواها فيه النص الإرشادي، وطيّارة
+/// ورقة في الطرف التاني. دايرة الصوت هدفها ٤٤ (٤٨ مع الهوامش)، والحقل
+/// والطيّارة بيفتحوا شاشة الإضافة — التقسيم زي ما هو مطلوب: نص وكتابة.
+class _Composer extends StatelessWidget {
+  final VoidCallback onSpeak, onWrite;
+  const _Composer({required this.onSpeak, required this.onWrite});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final t = a.tr.t;
     return Container(
-      height: 44,
-      padding: const EdgeInsetsDirectional.fromSTEB(Sp.x16, 0, Sp.x6, 0),
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x6),
       decoration: BoxDecoration(
-        color: p.panel,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: p.line),
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(28),
+        // (402) الكومبوزر مربّع مستقل على الصفحة، زي الشرائح.
+        boxShadow: cardShadowOf(p),
       ),
       child: Row(
         children: [
+          // (392) مفيش طيّارة ورقة: مفيش حاجة بتتبعت. الحقل بيفتح الإضافة
+          // والدايرة بتبدأ الصوت، والاتنين جوه الكبسولة.
           Expanded(
-            child: Text('اكتب أو اتكلم…',
-                style: TextStyle(fontSize: Fs.body, color: p.mut)),
+            child: Semantics(
+              button: true,
+              label: t('today_write'),
+              child: GestureDetector(
+                onTap: onWrite,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 44,
+                  padding:
+                      const EdgeInsetsDirectional.fromSTEB(Sp.x14, 0, Sp.x14, 0),
+                  decoration: BoxDecoration(
+                    color: p.inp,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(t('bar_hint'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: Fs.body, color: p.mut)),
+                  ),
+                ),
+              ),
+            ),
           ),
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: a.acc[0], shape: BoxShape.circle),
-            child: const Icon(CupertinoIcons.mic_fill,
-                size: 17, color: Colors.white),
+          // (402) ٢ بدل ٦: دايرة المايك كانت أبعد ٤ نقط عن ٣٩٢.
+          const SizedBox(width: Sp.x2),
+          Semantics(
+            button: true,
+            label: t('today_speak'),
+            child: GestureDetector(
+              onTap: onSpeak,
+              behavior: HitTestBehavior.opaque,
+              // (393) الدايره المرسومة ٤٤ زي المرجع، وهدف اللمس ٤٨: أندرويد
+              // بيطلب ٤٨dp، والكبسولة ٥٦ فالمساحة موجودة من غير ما الشكل يتغيّر.
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration:
+                        BoxDecoration(color: a.acc[0], shape: BoxShape.circle),
+                    child: const Icon(CupertinoIcons.waveform,
+                        size: 22, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
-  // ٢) فعل أساسي واحد + لينك نصي تحته.
-  if (mode == 21) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: a.acc[0],
-              borderRadius: BorderRadius.circular(Rd.l),
-            ),
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(CupertinoIcons.mic_fill,
-                      size: 17, color: Colors.white),
-                  const SizedBox(width: Sp.x8),
-                  Text('اتكلم',
-                      style: TextStyle(
-                          fontSize: Fs.body,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white)),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: Sp.x8),
-        Text('أو اكتب العملية',
-            style: TextStyle(fontSize: Fs.sub, color: a.acc[0])),
-      ],
-    );
-  }
-  // ٣) تولبار رفيع بأيقونتين صغيرتين.
-  return Container(
-    height: 40,
-    decoration: BoxDecoration(
-      color: p.panel,
-      borderRadius: BorderRadius.circular(Rd.m),
-      border: Border.all(color: p.line),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(CupertinoIcons.mic, size: 18, color: a.acc[0]),
-              const SizedBox(width: Sp.x6),
-              Text('اتكلم',
-                  style: TextStyle(fontSize: Fs.sub, color: p.text)),
-            ],
-          ),
-        ),
-        Container(width: 1, height: 20, color: p.line),
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(CupertinoIcons.pencil, size: 18, color: a.acc[0]),
-              const SizedBox(width: Sp.x6),
-              Text('اكتب',
-                  style: TextStyle(fontSize: Fs.sub, color: p.text)),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }

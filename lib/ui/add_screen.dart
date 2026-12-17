@@ -292,7 +292,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             decoration: BoxDecoration(
               color: a.pal.inp,
               borderRadius: BorderRadius.circular(Rd.xs),
-              border: Border.all(color: a.pal.line, width: .5),
             ),
             onSubmitted: (v) => Navigator.pop(ctx, v),
           ),
@@ -335,14 +334,22 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       _toast(AppScope.of(context).tr.t('need2'));
       return;
     }
+    // (389) التحويل بين محافظ بنفس العملة بس: المحفظة الأجنبية والجنيه
+    // بيتحاسبوا بأرقام مختلفة، فالسحب والإيداع بنفس المبلغ كان بيضيّع فرق
+    // السعر. التحويل بعملتين حاجة تانية، مش في الريليز ده.
+    if (v == 'transfer' && _sameCurPair(ws) == null) {
+      _toast(AppScope.of(context).tr.t('xfer_need_pair'));
+      return;
+    }
     setState(() {
       _type = v;
       _split = false;
       if (v == 'income') _cat = kIncomeCats.first.$2;
       if (v == 'expense') _cat = kExpenseCats.first.$2;
       if (v == 'transfer') {
-        _w = ws[0].id;
-        _w2 = ws[1].id;
+        final pair = _sameCurPair(ws)!;
+        _w = pair.$1;
+        _w2 = pair.$2;
       } else if (_w == null && ws.isNotEmpty) {
         _w = ws.first.id;
       }
@@ -364,7 +371,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             decoration: BoxDecoration(
               color: p.inp,
               borderRadius: BorderRadius.circular(Rd.l),
-              border: Border.all(color: p.line),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -767,12 +773,30 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     );
   }
 
+  /// (389) أول محفظتين بنفس العملة، أو null لو مفيش. التحويل بيخصم من
+  /// محفظة ويضيف للتانية بنفس المبلغ، فالاتنين لازم يكونوا بعملة واحدة.
+  (String, String)? _sameCurPair(List<Wallet> ws) {
+    for (final x in ws) {
+      for (final y in ws) {
+        if (x.id != y.id && x.cur == y.cur) return (x.id, y.id);
+      }
+    }
+    return null;
+  }
+
   /// (324) منتقي المحفظة — نفس الشيت، وللتحويل «من/إلى».
+  /// (389) في التحويل بنعرض المحافظ اللي بنفس عملة الطرف التاني بس، والسطر
+  /// اللي تحت بيقول ليه الباقي مش هنا.
   void _pickWallet(List<Wallet> ws, bool first) {
+    final other = first ? _w2 : _w;
+    final otherCur = walletCurOf(ref.read(appProvider), other);
+    final list = _type == 'transfer'
+        ? [for (final w in ws) if (w.cur == otherCur) w]
+        : ws;
     showAppSheet(
       context,
       WalletPickerSheet(
-        wallets: ws,
+        wallets: list,
         current: first ? _w : _w2,
         onPick: (v) {
           Navigator.pop(context);
@@ -982,7 +1006,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x8),
                   decoration: BoxDecoration(
-                    color: a.acc[0],
+                    color: accentFill(a.acc[0]),
                     borderRadius: BorderRadius.circular(Rd.m),
                   ),
                   child: Text(t('save'),
@@ -1216,6 +1240,13 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             iconRow(CupertinoIcons.arrow_right_arrow_left, a.acc[0],
                 t('to'), val(_walletName(ws, _w2)),
                 onTap: () => _pickWallet(ws, false)),
+            if (ws.any((w) => w.cur != walletCurOf(d, _w)))
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                    Sp.x14, Sp.x2, Sp.x14, Sp.x8),
+                child: Text(t('xfer_same_cur'),
+                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
+              ),
           ] else ...[
             iconRow(
               CupertinoIcons.cart_fill,
@@ -1550,7 +1581,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     decoration: BoxDecoration(
                       color: iosSurfaceOf(p),
                       borderRadius: BorderRadius.circular(Rd.l),
-                      border: Border.all(color: p.line),
                     ),
                     child: Text('⭐ ${x.name}',
                         style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
@@ -1564,7 +1594,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     decoration: BoxDecoration(
                       color: iosSurfaceOf(p),
                       borderRadius: BorderRadius.circular(Rd.l),
-                      border: Border.all(color: p.line),
                     ),
                     child: const Text('⚙️'),
                   ),
@@ -1634,7 +1663,6 @@ class _TplManager extends ConsumerWidget {
             decoration: BoxDecoration(
               color: p.inp,
               borderRadius: BorderRadius.circular(Rd.l),
-              border: Border.all(color: p.line),
             ),
             child: Row(
               children: [

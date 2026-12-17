@@ -38,7 +38,6 @@ Widget _btn(AppScope a, String label, VoidCallback f,
         decoration: BoxDecoration(
           color: primary ? (color ?? a.acc[0]) : a.pal.inp,
           borderRadius: BorderRadius.circular(Rd.l),
-          border: primary ? null : Border.all(color: a.pal.line),
         ),
         child: Text(label,
             style: TextStyle(
@@ -243,7 +242,7 @@ class SubsPage extends ConsumerWidget {
                       color: a.acc[0].withValues(alpha: .18),
                       borderRadius: BorderRadius.circular(Rd.m),
                     ),
-                    child: Text(s.cat == 'ترفيه' ? '📺' : catIcon(s.cat),
+                    child: Text(s.cat == kCatFun ? '📺' : catIcon(s.cat),
                         style: const TextStyle(fontSize: Fs.titleL)),
                   ),
                   const SizedBox(width: 12),
@@ -275,7 +274,6 @@ class SubsPage extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: p.inp,
                         borderRadius: BorderRadius.circular(Rd.m),
-                        border: Border.all(color: p.line),
                       ),
                       child: Text(t('sub_paid_btn'),
                           style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.text)),
@@ -308,7 +306,7 @@ class _SubFormState extends ConsumerState<SubForm> {
   late final _amt = TextEditingController(
       text: widget.sub == null ? '' : '${widget.sub!.amt == widget.sub!.amt.truncate() ? widget.sub!.amt.toInt() : widget.sub!.amt}');
   late String _cycle = widget.sub?.cycle ?? 'm';
-  late String _cat = widget.sub?.cat ?? 'ترفيه';
+  late String _cat = widget.sub?.cat ?? kCatFun;
   late DateTime _next = _parse(widget.sub?.next) ?? DateTime.now();
 
   static DateTime? _parse(String? s) {
@@ -508,7 +506,7 @@ Widget _wdChips(AppScope a, List<int> sel, void Function(int) onTap) => Wrap(
                 color: sel.contains(wd)
                     ? a.acc[0].withValues(alpha: .16)
                     : a.pal.inp,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(Rd.l),
                 border: Border.all(color: sel.contains(wd) ? a.acc[0] : a.pal.line),
               ),
               child: Text(wdNames(a.tr.lang, short: true)[wd - 1],

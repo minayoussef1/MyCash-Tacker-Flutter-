@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/display_prefs.dart';
+import 'motion.dart';
 
 /// (252) آخر عملية اتحفظت: السطر الجديد بيلحق يظهر في القايمة وهو لابس لون
 /// تصنيفه، واللون بيبهت في نص ثانية. القيمة بتتقري مرة واحدة وبعدين بتتفضى،
@@ -41,9 +42,11 @@ class _RowFlashState extends State<RowFlash>
   void _check() {
     if (!mounted || lastSavedTx.value != widget.txId) return;
     lastSavedTx.value = null;
+    // (402) «تقليل الحركة» بتاع النظام بيمنع اللمعة زي مفتاح التطبيق.
+    final off = noAnim || motionOffNow();
     setState(() {
       _on = true;
-      if (noAnim) {
+      if (off) {
         _c.value = 1;
       } else {
         _c.value = 0;

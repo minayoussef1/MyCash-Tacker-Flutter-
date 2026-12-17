@@ -3,6 +3,7 @@ import '../core/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/i18n/names.dart';
 import '../core/i18n/strings.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/state/app_state.dart';
@@ -90,7 +91,7 @@ Widget _switchRow(AppScope a, IconData icon, Color color, String label, bool val
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Rd.xs)),
             child: Icon(icon, size: 18, color: Colors.white),
           ),
           const SizedBox(width: 12),
@@ -133,51 +134,6 @@ Widget _cardLabel(AppScope a, String s) => Padding(
       child: Text(s, style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w600, color: a.pal.mut)),
     );
 
-/// (372) أسماء الألوان اللي قارئ الشاشة بيقولها — التدرّج بيتسمى ككل،
-/// مش نصه. الأسماء اللي مش في الخريطة بتترجع باسمها اللاتيني.
-const Map<String, (String ar, String en)> kAccNames = {
-  'blue': ('أزرق', 'Blue'),
-  'teal': ('تركوازي', 'Teal'),
-  'green': ('أخضر', 'Green'),
-  'purple': ('بنفسجي وردي', 'Purple pink'),
-  'pink': ('وردي', 'Pink'),
-  'red': ('أحمر برتقالي', 'Red orange'),
-  'orange': ('برتقالي', 'Orange'),
-  'sky': ('سماوي', 'Sky'),
-  'indigo': ('نيلي', 'Indigo'),
-  'violet': ('بنفسجي', 'Violet'),
-  'purple2': ('بنفسجي فاتح', 'Light purple'),
-  'pink2': ('وردي فاتح', 'Light pink'),
-  'rose': ('زهري', 'Rose'),
-  'red2': ('أحمر غامق', 'Deep red'),
-  'orange2': ('برتقالي فاتح', 'Light orange'),
-  'amber': ('عنبري', 'Amber'),
-  'lime': ('ليموني', 'Lime'),
-  'green2': ('أخضر غامق', 'Dark green'),
-  'emerald': ('زمردي', 'Emerald'),
-  'teal2': ('تركوازي غامق', 'Dark teal'),
-  'cyan': ('أزرق سماوي', 'Cyan'),
-  'slate': ('رمادي مزرق', 'Blue grey'),
-  'graphite': ('جرافيت', 'Graphite'),
-  'brown': ('بني', 'Brown'),
-  'sunset': ('غروب', 'Sunset'),
-  'ocean': ('محيط', 'Ocean'),
-  'aurora': ('شفق', 'Aurora'),
-  'berry': ('توتي', 'Berry'),
-  'mint': ('نعناعي', 'Mint'),
-  'flame': ('لهبي', 'Flame'),
-  'candy': ('كاندي', 'Candy'),
-  'gold': ('ذهبي', 'Gold'),
-  'midnight': ('ليلي', 'Midnight'),
-  'peach': ('خوخي', 'Peach'),
-  'lagoon': ('بحيرة', 'Lagoon'),
-  'cherry': ('كرزي', 'Cherry'),
-};
-
-/// (372) نص ثنائي اللغة للـsemantics جوه ملف مش بيستخدم `_s`.
-String _s2(AppScope a, String ar, String en) => a.tr.isAr ? ar : en;
-
-/// (372) اسم اللون من الخريطة، وباسمه اللاتيني لو مش موجود فيها.
 String _accLabel(String k, bool ar) {
   final n = kAccNames[k];
   return n == null ? k : (ar ? n.$1 : n.$2);
@@ -585,8 +541,7 @@ class AdvancedColorsScreen extends ConsumerWidget {
                   height: 26,
                   decoration: BoxDecoration(
                     color: cardTint == null ? iosSurfaceOf(p) : (p.card ?? cardTint),
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: p.line),
+                    borderRadius: BorderRadius.circular(Rd.xs),
                   ),
                 ),
                 onTap: () => _push(context, const CardColourScreen()),
@@ -1018,8 +973,8 @@ class CardColourScreen extends ConsumerWidget {
         selected: on,
         label: hex == null
             ? t('cust_card_default')
-            : '${_s2(a, 'لون الكارت', 'Card colour')}، ${d2a(pos)} '
-                '${a.tr.isAr ? 'من' : 'of'} ${d2a(CardColourScreen.tints.length)}',
+            : '${t('card_colour')}، ${d2a(pos)} '
+                '${t('of')} ${d2a(CardColourScreen.tints.length)}',
         child: GestureDetector(
         onTap: () {
           n.setRest('cardTint', hex ?? '');

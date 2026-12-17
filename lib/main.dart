@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
@@ -9,6 +10,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'core/i18n/strings.dart';
 import 'core/log/crash_log.dart';
+import 'core/log/fatal.dart';
 import 'core/util/format.dart';
 import 'core/theme/display_prefs.dart';
 import 'core/notify/reminders.dart';
@@ -86,13 +88,27 @@ class _SheetBackdrop extends StatelessWidget {
   }
 }
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  // سجل الأخطاء المحلي: بيتقفل على أخطاء Flutter والـasync قبل أول فريم
-  CrashLog.install();
-  // (276) أول فريم فورًا: شاشة بداية بسيطة، والتحميل بيحصل وراها بدل شاشة بيضا
-  // مستنية لحد ما كل حاجة (الملف، الخطوط، الشادر، الإشعارات، الويدجت) تخلص.
-  runApp(const _Boot());
+void main() {
+  // (402) شبكة أمان: أي خطأ مش متوقع — حتى واحد في المستقبلات اللي بتشتغل في
+  // الخلفية — بيتكتب في سجل الأخطاء وبيتعرض على الشاشة، بدل ما العملية تموت
+  // في صمت وتسيب المستخدم قدام تطبيق بيقفل من غير كلمة.
+  //
+  // runZonedGuarded بيمسك أخطاء الـzone الجذري (اللي مش بيمسكها FlutterError
+  // ولا PlatformDispatcher)، وCrashLog.install بيمسك التنين التانيين.
+  runZonedGuarded(() {
+    WidgetsFlutterBinding.ensureInitialized();
+    CrashLog.install();
+    // أي widget بيرمي في البناء بيتعرض كنص مقروء بدل المربع الرمادي.
+    ErrorWidget.builder = (details) => FatalSurface(
+          message: shortFatal(details.exception),
+          inline: true,
+        );
+    // (276) أول فريم فورًا: شاشة بداية بسيطة، والتحميل بيحصل وراها.
+    runApp(const _Boot());
+  }, (e, st) {
+    unawaited(CrashLog.add(e, st, kind: 'zone'));
+    fatalError.value = shortFatal(e);
+  });
 }
 
 /// اللي بيتحمّل قبل أول شاشة حقيقية: ملف البيانات + الحسابات + الخطوط.
@@ -165,6 +181,86 @@ class _BootState extends State<_Boot> {
 
 /// (284) شاشة فشل الإقلاع: رسالة قصيرة وزرار «جرّب تاني». من غير أي لمس
 /// لبيانات المستخدم — اللي حصل إن حاجة في التحميل وقعت، والملف زي ما هو.
+/// (402) سطح الخطأ الظاهر: بنقول للمستخدم إن حاجة وقعت، وبنوريه النص عشان
+/// يبعته، وبنعرضله زرار نسخ. بيشتغل في حالتين: بديل للودجت اللي وقع في البناء
+/// ([inline])، أو طبقة فوق الشجرة كلها لما خطأ يوصل من الـzone.
+class FatalSurface extends StatelessWidget {
+  final String message;
+  final bool inline;
+  const FatalSurface({super.key, required this.message, this.inline = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final fg = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
+    final bg = dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
+    final mut = dark ? const Color(0xFFB0B0B8) : const Color(0xFF6B6B72);
+    final panel = Container(
+      margin: const EdgeInsets.all(Sp.x20),
+      padding: const EdgeInsets.all(Sp.x16),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Rd.l),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('حصل خطأ والتطبيق مش قادر يكمل',
+              style: TextStyle(
+                  fontSize: Fs.bodyL, fontWeight: FontWeight.w700, color: fg)),
+          const SizedBox(height: Sp.x8),
+          Text(message,
+              maxLines: 6,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: Fs.small, color: mut, height: 1.5)),
+          const SizedBox(height: Sp.x12),
+          Row(
+            children: [
+              TextButton(
+                onPressed: () => Clipboard.setData(ClipboardData(text: message)),
+                child: const Text('انسخ الخطأ'),
+              ),
+            ],
+          ),
+          Text('ابعت النص ده وهنعرف السبب من غير تخمين',
+              style: TextStyle(fontSize: Fs.cap, color: mut)),
+        ],
+      ),
+    );
+    if (inline) return panel;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Material(
+        color: const Color(0x66000000),
+        child: Center(child: SingleChildScrollView(child: panel)),
+      ),
+    );
+  }
+}
+
+/// الطبقة اللي بترسم [fatalError] فوق كل حاجة.
+class FatalOverlay extends StatelessWidget {
+  final Widget child;
+  const FatalOverlay({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        child,
+        ValueListenableBuilder<String?>(
+          valueListenable: fatalError,
+          builder: (c, msg, _) => msg == null
+              ? const SizedBox.shrink()
+              : Positioned.fill(
+                  child: FatalSurface(message: msg)),
+        ),
+      ],
+    );
+  }
+}
+
 class _BootError extends StatelessWidget {
   final VoidCallback onRetry;
   const _BootError({required this.onRetry});
@@ -511,7 +607,9 @@ class MyCashApp extends ConsumerWidget {
           },
         );
       },
-      home: LockGate(child: const OnboardingGate(child: Shell())),
+      // (402) أي خطأ قاتل بيطلع طبقة فوق الشجرة بدل تطبيق بيختفي.
+      home: FatalOverlay(
+          child: LockGate(child: const OnboardingGate(child: Shell()))),
     );
   }
 }

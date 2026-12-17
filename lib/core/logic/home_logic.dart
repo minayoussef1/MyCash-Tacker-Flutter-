@@ -2,7 +2,6 @@ import '../i18n/strings.dart';
 import '../models/cats.dart';
 import '../models/models.dart';
 import '../util/format.dart';
-import 'commit_logic.dart';
 import 'debt_logic.dart';
 import 'finance.dart';
 import 'plan_logic.dart';
@@ -20,8 +19,7 @@ class Forecast {
 
 Forecast forecast(AppData d, Period p, List<Tx> L, int left, num hero, DateTime now) {
   final td = isoDay(now);
-  final dim = (p.e.difference(p.s).inHours / 24).round() + 1;
-  final el = dim - left + 1 < 1 ? 1 : dim - left + 1;
+  final el = elapsedDaysIn(p, now);
   final varTx = [
     for (final t in L)
       if (t.type == 'expense' && t.bill == null && t.extra['rec'] == null && t.extra['sub'] == null) t
@@ -32,15 +30,9 @@ Forecast forecast(AppData d, Period p, List<Tx> L, int left, num hero, DateTime 
   final todaySp =
       varTx.where((t) => t.date == td).fold<num>(0, (a, t) => a + t.base);
   final avg = varSo / el;
-  final plan = PlanData.from(d.rest);
-  final c = CommitData.from(d.rest);
-  final bd = plan.bills.where((b) => !L.any((t) => t.bill == b.id)).fold<num>(0, (a, b) => a + b.amt);
-  final pm = p.ei.substring(0, 7);
-  final rc = c.recs
-      .where((r) => r.type == 'expense' && !L.any((t) => t.extra['rec'] == r.id) && r.start.compareTo(pm) <= 0)
-      .fold<num>(0, (a, r) => a + r.amt);
-  final sb = c.subs.where((s) => s.next.compareTo(p.ei) <= 0).fold<num>(0, (a, s) => a + s.amt);
-  final fixed = bd + rc + sb;
+  // (389) نفس تعريف الالتزامات اللي كارت اليوم بيستخدمه: واحد للاتنين.
+  final committed = committedOf(d, L, p, now);
+  final fixed = committed;
   final futureVar = avg * (left - 1 > 0 ? left - 1 : 0) + (avg - todaySp > 0 ? avg - todaySp : 0);
   final end = hero - fixed - futureVar;
   final safe = (hero - fixed) / left;

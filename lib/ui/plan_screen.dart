@@ -372,7 +372,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               decoration: BoxDecoration(
                 color: iosSurfaceOf(p),
                 borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
-                border: Border.all(color: p.line),
               ),
               child: Row(
                 children: [
@@ -433,7 +432,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   decoration: BoxDecoration(
                     color: iosSurfaceOf(p),
                     borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
-                    border: Border.all(color: p.line),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,10 +518,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   children: [
                     PressScale(onTap: () => _sub.isEmpty ? Navigator.of(context).pop() : setState(() => _sub = ''), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: BackChevron(color: AppScope.of(context).acc[0]))),
                     Expanded(
-                      child: Text(title,
-                          // (323) ٣٤ زي iOS
-                          style: TextStyle(
-                              fontSize: Fs.largeTitle, fontWeight: FontWeight.w800, color: p.text)),
+                      // (393) عنوان الشاشة عقدة عنوان لقارئ الشاشة.
+                      child: Semantics(
+                        header: true,
+                        child: Text(title,
+                            // (323) ٣٤ زي iOS
+                            style: TextStyle(
+                                fontSize: Fs.largeTitle,
+                                fontWeight: FontWeight.w800,
+                                color: p.text)),
+                      ),
                     ),
                   ],
                 ),
@@ -592,7 +596,6 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
       decoration: BoxDecoration(
         color: iosSurfaceOf(p),
         borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
-        border: Border.all(color: p.line),
       ),
       child: Row(
         children: [
@@ -778,7 +781,6 @@ class PlanCards extends ConsumerWidget {
             decoration: BoxDecoration(
               color: iosSurfaceOf(p),
               borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
-              border: Border.all(color: p.line),
             ),
             child: child,
           ),
@@ -990,7 +992,7 @@ class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
         _btn(a, t('pay_now'), () {
           final n = ref.read(appProvider.notifier);
           n.payBill(bill, img: _img);
-          final w = budgetWarning(ref.read(appProvider), a.tr, 'expense', 'فواتير');
+          final w = budgetWarning(ref.read(appProvider), a.tr, 'expense', kCatBills);
           Navigator.pop(context);
           _toast(context, w ?? t('paid_toast'));
         }),

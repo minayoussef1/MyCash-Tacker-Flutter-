@@ -23,7 +23,6 @@ class ConsentBody extends StatefulWidget {
 class _ConsentBodyState extends State<ConsentBody> {
   late bool _ok = widget.initial;
 
-  String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
 
   void _toggle() {
     HapticFeedback.selectionClick();
@@ -75,13 +74,12 @@ class _ConsentBodyState extends State<ConsentBody> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(_s('الخصوصية والشروط', 'Privacy and terms'),
+        Text(AppScope.of(context).tr.t('consent_title'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: Fs.p26, fontWeight: FontWeight.w800, color: p.text)),
         const SizedBox(height: 10),
         Text(
-            _s('قبل ما تبدأ، دي أهم حاجات لازم تعرفها عن بياناتك',
-                'Before you start, here is what matters about your data'),
+            AppScope.of(context).tr.t('consent_lead'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: Fs.p14_5, height: 1.6, color: p.mut)),
         const SizedBox(height: 20),
@@ -95,14 +93,10 @@ class _ConsentBodyState extends State<ConsentBody> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              bullet(_s('بياناتك بتتخزن على جهازك، ومفيش سيرفر بتاعنا',
-                  'Your data stays on your device. There is no server of ours')),
-              bullet(_s('النسخة على درايف اختيارية ومشفّرة بكلمة سرك انت',
-                  'Drive backup is optional and encrypted with your own password')),
-              bullet(_s('الرسائل والصور والصوت بتتعالج على الجهاز بس',
-                  'Messages, photos and voice are handled on the device only')),
-              bullet(_s('مفيش إعلانات، ومفيش بيع أو مشاركة لبياناتك',
-                  'No ads, and your data is never sold or shared')),
+              bullet(AppScope.of(context).tr.t('consent_b1')),
+              bullet(AppScope.of(context).tr.t('consent_b2')),
+              bullet(AppScope.of(context).tr.t('consent_b3')),
+              bullet(AppScope.of(context).tr.t('consent_b4')),
             ],
           ),
         ),
@@ -135,7 +129,7 @@ class _ConsentBodyState extends State<ConsentBody> {
                 height: 24,
                 decoration: BoxDecoration(
                   color: _ok ? acc : Colors.transparent,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(Rd.xs),
                   border: Border.all(color: _ok ? acc : p.mut, width: 1.6),
                 ),
                 child: _ok
@@ -145,8 +139,7 @@ class _ConsentBodyState extends State<ConsentBody> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                    _s('أوافقت على شروط الاستخدام وسياسة الخصوصية',
-                        'I agree to the Terms of Use and the Privacy Policy'),
+                    AppScope.of(context).tr.t('consent_agree'),
                     style: TextStyle(fontSize: Fs.bodyS, height: 1.5, color: p.text)),
               ),
             ],
@@ -203,7 +196,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                         color: _ok ? acc : p.mut.withValues(alpha: .35),
                         borderRadius: BorderRadius.circular(26),
                       ),
-                      child: Text(a.tr.isAr ? 'أوافق' : 'I agree',
+                      child: Text(a.tr.t('i_agree'),
                           style: TextStyle(
                               fontSize: Fs.title,
                               fontWeight: FontWeight.w700,

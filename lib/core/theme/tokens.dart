@@ -7,6 +7,8 @@
 /// اللي كان قبل الملف ده: ٢٩ حافة مختلفة، ٣٦ حجم خط، ١٧ مسافة.
 library;
 
+import 'package:flutter/material.dart';
+
 /// مسافات (٤ خطوة أساس، والقيم الفعلية اللي في الشاشات).
 class Sp {
   static const double x2 = 2;
@@ -134,4 +136,35 @@ class Fs {
   static const double p44 = 44;
   /// 62 نقطة (حجم مستخدم في الشجرة قبل التوكنز).
   static const double p62 = 62;
+}
+
+/// (402) ظل واحد للكروت: قيمة واحدة، مش ظل لكل widget.
+class Sh {
+  // (402) ظل واحد في التطبيق، في مدى آبل: ٤–٨٪ أسود، وضباب طويل (٢٤) عشان
+  // التلاشي يطابق المرجع (حوالي ٣٤ سطر في الموك)، ودفعة صغيرة (٤).
+  // اللي بيفصل كارت عن الصفحة هو السطح الأول، والظل بيكمّله.
+  static const double blur = 24;
+  static const double dy = 4;
+  static const double spread = 0;
+
+  /// ٦٪ أسود في الفاتح — جوه المدى. في الغامق ٢٥٪ عشان يبان على الأسود.
+  static const Color light = Color(0x0F000000);
+  static const Color dark = Color(0x40000000);
+}
+
+/// (402) حركة واحدة للتطبيق: زنبرك خفيف زي آبل، ٣٥٠ms.
+class Mot {
+  static const Duration dur = Duration(milliseconds: 350);
+
+  /// أقرب منحنى غير مرتد لزنبرك آبل: بيبطّأ في الآخر من غير ما يرتد.
+  static const Curve curve = Curves.easeOutCubic;
+
+  /// (402) رقم بيكتب نفسه: ٧٠٠ms — في نص المدى اللي اتطلب (٦٠٠–٨٠٠).
+  static const Duration num = Duration(milliseconds: 700);
+
+  /// (402) سطر جديد بيفتح مكانه: ٣٢٠ms — في نص المدى (٢٥٠–٣٥٠).
+  static const Duration row = Duration(milliseconds: 320);
+
+  /// (402) أقل مدة بيقعدها سبينر السحب-لتحت عشان الإيماءة تتقري.
+  static const Duration refreshMin = Duration(milliseconds: 350);
 }

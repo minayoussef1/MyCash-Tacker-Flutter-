@@ -87,7 +87,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   static const _steps = 4;
 
-  String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
+  /// (402) النصوص بقت مفاتيح.
+  String t(String k) => AppScope.of(context).tr.t(k);
 
   Future<void> _next() async {
     if (_step == 1) {
@@ -167,8 +168,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         children: [
           badge(CupertinoIcons.textformat_abc, const Color(0xFF007AFF)),
           const SizedBox(height: 14),
-          title(_s('اللغة والبلد', 'Language and country')),
-          sub(_s('تقدر تغيّرهم في أي وقت من الإعدادات', 'You can change both later in settings')),
+          title(t('ob_lang_title')),
+          sub(t('ob_lang_sub')),
           const SizedBox(height: 18),
           IosGroup(rows: [
             for (final l in Tr.langs)
@@ -208,28 +209,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         children: [
           badge(CupertinoIcons.paintbrush_fill, const Color(0xFF5856D6)),
           const SizedBox(height: 14),
-          title(_s('شكل التطبيق', 'App appearance')),
-          sub(_s('الشكل التلقائي بيتبع إعداد جهازك', "Automatic follows your device setting")),
+          title(t('ob_look_title')),
+          sub(t('ob_look_sub')),
           const SizedBox(height: 18),
           IosGroup(rows: [
             _OptRow(
               icon: CupertinoIcons.sun_max_fill,
               color: const Color(0xFFFF9500),
-              label: _s('فاتح', 'Light'),
+              label: t('ob_light'),
               on: th == 'glasslight',
               onTap: () => ref.read(appProvider.notifier).setMode('light'),
             ),
             _OptRow(
               icon: CupertinoIcons.moon_fill,
               color: const Color(0xFF5856D6),
-              label: _s('داكن', 'Dark'),
+              label: t('ob_dark'),
               on: th == 'glass' || th == 'dark',
               onTap: () => ref.read(appProvider.notifier).setMode('dark'),
             ),
             _OptRow(
               icon: CupertinoIcons.sun_max_fill,
               color: a.acc[0],
-              label: _s('تلقائي', 'Automatic'),
+              label: t('ob_auto'),
               on: th == 'auto',
               onTap: () => ref.read(appProvider.notifier).setMode('auto'),
             ),
@@ -242,34 +243,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     Widget reelStep() => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            title(_s('إيه اللي التطبيق بيعمله', 'What the app does')),
+            title(t('ob_what_title')),
             const SizedBox(height: 16),
             _FeatureReel(
               items: [
                 (
                   CupertinoIcons.creditcard_fill,
                   acc,
-                  _s('سجّل مصروفك في ثانية', 'Log an expense in a second'),
-                  _s('اكتب المبلغ وخلاص، والباقي التطبيق بيحسبه', 'Type the amount; the app does the rest'),
+                  t('ob_what_1_t'),
+                  t('ob_what_1_l'),
                 ),
                 (
                   CupertinoIcons.mic_fill,
                   const Color(0xFF34C759),
-                  _s('أو اتكلم وهيتسجل', 'Or just say it'),
-                  _s('الإدخال بالصوت بيحوّل كلامك لعملية', 'Voice entry turns what you say into an entry'),
+                  t('ob_what_2_t'),
+                  t('ob_what_2_l'),
                 ),
                 (
                   CupertinoIcons.chat_bubble_fill,
                   const Color(0xFF007AFF),
-                  _s('رسائل البنك بتقترح عليك', 'Bank messages suggest entries'),
-                  _s('الاقتراحات بتظهرلك، ومفيش حاجة بتتسجل من غير موافقتك',
-                      'Suggestions appear for you; nothing is saved without your OK'),
+                  t('ob_what_3_t'),
+                  t('ob_what_3_l'),
                 ),
                 (
                   CupertinoIcons.arrow_up_doc,
                   const Color(0xFF5856D6),
-                  _s('نسخة مشفّرة على درايف', 'Encrypted backup on Drive'),
-                  _s('بكلمة سرك انت، وتقدر ترجّعها في أي وقت', 'With your own password, restorable any time'),
+                  t('ob_what_4_t'),
+                  t('ob_what_4_l'),
                 ),
               ],
             ),
@@ -301,9 +301,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
 
     final String btn = switch (_step) {
-      1 => _s('أوافق وأكمل', 'Agree and continue'),
-      4 => _s('يلا نبدأ', "Let's start"),
-      _ => _s('التالي', 'Next'),
+      1 => t('ob_agree'),
+      4 => t('ob_start2'),
+      _ => t('ob_next'),
     };
     final bool canNext = !(_step == 1 && !_agree);
 
@@ -558,7 +558,7 @@ class _OptRowState extends State<_OptRow> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: widget.color,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(Rd.xs),
               ),
               child: Icon(widget.icon, size: 18, color: Colors.white),
             ),

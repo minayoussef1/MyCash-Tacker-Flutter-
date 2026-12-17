@@ -349,7 +349,6 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             decoration: BoxDecoration(
               color: _listening ? a.acc[0] : p.inp,
               borderRadius: BorderRadius.circular(Rd.l),
-              border: Border.all(color: p.line),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -381,7 +380,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: a.acc[0],
+              color: accentFill(a.acc[0]),
               borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('sms_save'),
@@ -447,7 +446,7 @@ class SmsBillSheet extends ConsumerWidget {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: a.acc[0],
+              color: accentFill(a.acc[0]),
               borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('sms_bill_add'),

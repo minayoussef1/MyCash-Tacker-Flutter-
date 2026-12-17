@@ -31,7 +31,6 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
   bool _loading = true;
   List<DriveFile> _files = const [];
 
-  String _s(String ar, String en) => AppScope.of(context).tr.lang == 'en' ? en : ar;
 
   @override
   void initState() {
@@ -75,10 +74,10 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
   }
 
   String _freqLabel(String f) => switch (f) {
-        'daily' => _s('كل يوم', 'Daily'),
-        'weekly' => _s('كل أسبوع', 'Weekly'),
-        'monthly' => _s('كل شهر', 'Monthly'),
-        _ => _s('مقفول', 'Off'),
+        'daily' => AppScope.of(context).tr.t('bh_daily'),
+        'weekly' => AppScope.of(context).tr.t('bh_weekly'),
+        'monthly' => AppScope.of(context).tr.t('bh_monthly'),
+        _ => AppScope.of(context).tr.t('bh_off'),
       };
 
   Widget _sec(BuildContext c, String title) => Padding(
@@ -150,7 +149,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: IosNavPage(
-          title: _s('النسخ الاحتياطي', 'Backup'),
+          title: AppScope.of(context).tr.t('bh_backup'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
           children: [
 
@@ -181,10 +180,10 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                           children: [
                             Text(
                               _loading
-                                  ? _s('بنتأكد من آخر نسخة...', 'Checking your latest backup...')
+                                  ? AppScope.of(context).tr.t('bh_checking_your_latest_backup')
                                   : (hasBackup
-                                      ? _s('نسختك محفوظة', 'Your backup is safe')
-                                      : _s('مفيش نسخة محفوظة لسه', 'No backup yet')),
+                                      ? AppScope.of(context).tr.t('bh_your_backup_is_safe')
+                                      : AppScope.of(context).tr.t('bh_no_backup_yet')),
                               style: TextStyle(
                                   fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text),
                             ),
@@ -193,9 +192,8 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                               _loading
                                   ? ' '
                                   : (hasBackup
-                                      ? '${_s('آخر نسخة:', 'Latest:')} ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}'
-                                      : _s('لو الموبايل ضاع أو اتفرمت، نسخة على درايف بترجّع كل حاجة',
-                                          'If your phone is lost or reset, a Drive backup brings everything back')),
+                                      ? '${AppScope.of(context).tr.t('bh_latest')} ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}'
+                                      : AppScope.of(context).tr.t('bh_if_your_phone_is')),
                               style: TextStyle(fontSize: Fs.p12_5, height: 1.4, color: p.mut),
                             ),
                           ],
@@ -220,10 +218,16 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                         children: [
                           const Icon(CupertinoIcons.arrow_up, size: 18, color: Colors.white),
                           const SizedBox(width: 8),
-                          Text(
-                            _s('اعمل نسخة دلوقتي', 'Back up now'),
-                            style: const TextStyle(
-                                fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: Colors.white),
+                          // (400) النص بيلين: على ٢٠٠٪ + تكبير ١٣٠٪ كان بيزقّ
+                          // الزرار ٤٣px برّه.
+                          Flexible(
+                            child: Text(
+                              AppScope.of(context).tr.t('bh_back_up_now'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: Colors.white),
+                            ),
                           ),
                         ],
                       ),
@@ -233,16 +237,15 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
               ),
             ),
 
-            _sec(context, _s('مكان النسخة', 'Backup location')),
+            _sec(context, AppScope.of(context).tr.t('bh_backup_location')),
             IosCard(
               child: Column(
                 children: [
                   _tileRow(
                     icon: CupertinoIcons.cloud_fill,
                     tileColor: _blue,
-                    title: _s('جوجل درايف', 'Google Drive'),
-                    sub: _s('نسخة مشفّرة بكلمة سر في مساحة خاصة بالتطبيق على حسابك',
-                        'A password-encrypted backup in a private app space on your account'),
+                    title: AppScope.of(context).tr.t('bh_google_drive'),
+                    sub: AppScope.of(context).tr.t('bh_a_password_encrypted_backup'),
                     onTap: () async {
                       await openDriveBackup(context);
                       _load();
@@ -252,9 +255,8 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                   _tileRow(
                     icon: CupertinoIcons.device_phone_portrait,
                     tileColor: _grey,
-                    title: _s('الجهاز', 'This device'),
-                    sub: _s('ملف على الموبايل تسترجع منه في أي وقت',
-                        'A file on your phone you can restore from anytime'),
+                    title: AppScope.of(context).tr.t('bh_this_device'),
+                    sub: AppScope.of(context).tr.t('bh_a_file_on_your'),
                     onTap: () async {
                       await Navigator.of(context)
                           .push(MaterialPageRoute<void>(builder: (_) => const BackupScreen()));
@@ -265,18 +267,18 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
               ),
             ),
 
-            _sec(context, _s('النسخ السابقة', 'Previous backups')),
+            _sec(context, AppScope.of(context).tr.t('bh_previous_backups')),
             IosCard(
               child: _loading
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: Sp.x12),
-                      child: Text(_s('بنجيب النسخ…', 'Loading your backups…'),
+                      child: Text(AppScope.of(context).tr.t('bh_loading_your_backups'),
                           style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                     )
                   : _files.isEmpty
                       ? Padding(
                           padding: const EdgeInsets.symmetric(vertical: Sp.x12),
-                          child: Text(_s('مفيش نسخ سابقة', 'No previous backups'),
+                          child: Text(AppScope.of(context).tr.t('bh_no_previous_backups'),
                               style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                         )
                       : Column(
@@ -299,23 +301,35 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                         ),
             ),
 
-            _sec(context, _s('النسخ التلقائي', 'Auto backup')),
+            _sec(context, AppScope.of(context).tr.t('bh_auto_backup')),
             IosCard(
               child: Column(
                 children: [
                   _tileRow(
                     icon: CupertinoIcons.repeat,
                     tileColor: _green,
-                    title: _s('التكرار', 'Frequency'),
-                    sub: _s('بياخد نسخة لوحده بالتكرار اللي تختاره، حتى والتطبيق مقفول',
-                        'Takes a backup on the schedule you pick, even while the app is closed'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_freqLabel(freq), style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
-                        const SizedBox(width: 2),
-                        chev(context, size: 18),
-                      ],
+                    title: AppScope.of(context).tr.t('bh_frequency'),
+                    sub: AppScope.of(context).tr.t('bh_takes_a_backup_on'),
+                    // (391) الـtrailing ليه سقف: على ٢٠٠٪ + تكبير كان بيزقّ
+                    // السطر ٤٣px برّه. النص بيقصر بـ«…» بدل ما يكبّر السطر.
+                    // (400) السقف نسبة من عرض السطر مش مضروب في حجم النص:
+                    // لما كان 96×٢ على ٢٠٠٪ كان بيسحب ١٩٢pt ويزقّ السطر.
+                    trailing: ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * .32),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(_freqLabel(freq),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
+                          ),
+                          const SizedBox(width: 2),
+                          chev(context, size: 18),
+                        ],
+                      ),
                     ),
                     onTap: () async {
                       await openDriveBackup(context);
@@ -327,12 +341,11 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                   MergeSemantics(child: _tileRow(
                     icon: CupertinoIcons.wifi,
                     tileColor: _grey,
-                    title: _s('النسخ على بيانات الموبايل', 'Back up on mobile data'),
-                    sub: _s('لو مقفولة، النسخ التلقائي على الواي فاي بس',
-                        'Off means automatic backups use Wi-Fi only'),
+                    title: AppScope.of(context).tr.t('bh_back_up_on_mobile'),
+                    sub: AppScope.of(context).tr.t('bh_off_means_automatic_backups'),
                     // (221) نفس مفتاح التطبيق: بيتحول زجاج مع «الزجاج السائل».
                     trailing: IosSwitch(
-                      label: _s('النسخ على بيانات الموبايل', 'Back up on mobile data'),
+                      label: AppScope.of(context).tr.t('bh_back_up_on_mobile_2'),
                       value: DriveAuto.cellOk(d),
                       onChanged: (v) =>
                           DriveAuto.setCellAllowed(ref.read(appProvider.notifier), d, v),

@@ -28,18 +28,17 @@ import 'stack_menu.dart';
 import '../core/i18n/names.dart';
 import '../core/theme/display_prefs.dart';
 import 'tx_actions.dart';
+import 'tx_detail.dart';
+import 'row_drop.dart';
+import 'motion.dart';
 import '../core/theme/tokens.dart';
 
 Color _logExpenseInk(Pal p) => p.brightness == Brightness.dark
     ? const Color(0xFFF08E8D)
     : const Color(0xFF953F42);
 
-List<BoxShadow>? _logSurfaceShadow(Pal p) => p.brightness == Brightness.light
-    ? const [
-        BoxShadow(
-            color: Color(0x140E1830), blurRadius: 10, offset: Offset(0, 3))
-      ]
-    : null;
+/// (402) سطح السجل زيه زي أي كارت محتوى: بيفصل بالسطح، من غير ظل.
+List<BoxShadow>? _logSurfaceShadow(Pal p) => null;
 
 // Small layered glyph rather than relying on a particular OS emoji font.
 const _logBurgerArt =
@@ -373,8 +372,15 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   /// سحب لتحت للتحديث (178): البيانات محلية ومباشرة، فالتحديث بيعيد رسم الصفحة.
+  /// (402) نفس سحب الرئيسية: مفيش سيرفر. فلاش للكتابة، مسح الكاشات، والحالة
+  /// بتتبعت من تاني فالفلتر والأرقام بيتعاد حسابهم. السبينر بيقعد أقل مدة
+  /// آيفون بس، والبيانات مش مستنية.
   Future<void> _refresh() async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    final work = ref.read(appProvider.notifier).pullRefresh();
+    await Future.wait<void>([
+      work,
+      Future<void>.delayed(Mot.refreshMin),
+    ]);
     if (mounted) setState(() {});
   }
 
@@ -483,14 +489,19 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(t('nav_log'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: Fs.big,
-                              height: 1,
-                              color: p.text,
-                              fontWeight: FontWeight.w800)),
+                      // (393) عنوان التاب عقدة عنوان: نفس تسمية التاب، فما
+                      // يقدروش يفترقوا.
+                      Semantics(
+                        header: true,
+                        child: Text(t('nav_log'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: Fs.big,
+                                height: 1,
+                                color: p.text,
+                                fontWeight: FontWeight.w800)),
+                      ),
                       const SizedBox(height: Sp.x8),
                       SizedBox(
                           height: 16,
@@ -512,8 +523,6 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                         decoration: BoxDecoration(
                           color: iosSurfaceOf(p),
                           borderRadius: BorderRadius.circular(Rd.pill),
-                          border:
-                              Border.all(color: p.line.withValues(alpha: .65)),
                           boxShadow: _logSurfaceShadow(p),
                         ),
                         child: Row(
@@ -718,16 +727,17 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     );
   }
 
+  // (402) صيغ الجمع بقت مفاتيح زي أي نص تاني.
   String _moreRowsLabel(AppScope a, int count) {
     final n = d2a(count);
-    if (!a.tr.isAr) return 'Show $n more (+$n)';
-    final words = switch (count) {
-      1 => 'عملية إضافية',
-      2 => 'عمليتين إضافيتين',
-      >= 3 && <= 10 => '$n عمليات إضافية',
-      _ => '$n عملية إضافية',
-    };
-    return 'عرض $words (‎+$n‎)';
+    final key = count == 1
+        ? 'log_more_1'
+        : count == 2
+            ? 'log_more_2'
+            : (count >= 3 && count <= 10)
+                ? 'log_more_few'
+                : 'log_more_many';
+    return a.tr.t(key).replaceFirst('{n}', n);
   }
 
   Widget _quickFilter(AppScope a) {
@@ -1159,14 +1169,18 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             Padding(
                 padding:
                     const EdgeInsetsDirectional.only(start: Sp.x10, top: Sp.x3),
-                child: Text('$sign${fmtNum(v.round())} $cur',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: Fs.small,
-                        height: 1,
-                        fontWeight: FontWeight.w700,
-                        color: ink))),
+                // (402) الرقم بيكتب نفسه لما يتغيّر، مش مع كل rebuild.
+                child: AnimNum(
+                    value: v,
+                    builder: (c, av) => Text(
+                        '${signedNum(av.round(), sign == '-' ? -1 : 1)} $cur',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: Fs.small,
+                            height: 1,
+                            fontWeight: FontWeight.w700,
+                            color: ink)))),
           ],
         );
     return Container(
@@ -1369,13 +1383,22 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     for (final k in order) {
       final g = groups[k]!;
       if (g.length < 2) {
-        units.add(_row(a, g.first, cur));
+        // (402) السطر الجديد بيفتح مكانه وينزل فيه؛ المفتاح بالمعرّف عشان
+        // حالة الحركة تفضل مع السطر نفسه.
+        units.add(RowDrop(
+          key: ValueKey('log|${g.first.id}'),
+          txId: g.first.id,
+          child: _row(a, g.first, cur),
+        ));
         continue;
       }
       final f = g.first;
       final sign = signOf(f.type);
       final sum = netOf(g);
-      units.add(_TxGroupRow(
+      units.add(RowDrop(
+        key: ValueKey('log|${f.id}'),
+        txId: f.id,
+        child: _TxGroupRow(
         key: ValueKey('$day|$k'),
         icon: catIcon(f.cat),
         color: typeColor(f.type),
@@ -1383,10 +1406,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         sub:
             '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${a.tr.isAr ? arCount(g.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') : t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
         badge: 'x${d2a(g.length)}',
-        amount: '${sign > 0 ? '+' : '-'}${fmtNum(sum)} $cur',
+        amount: '${signedNum(sum, sign)} $cur',
         amountColor: sign > 0 ? incText(p) : expText(p),
         children: [for (final x in g) _row(a, x, cur)],
-      ));
+      )));
     }
     // (330) الصفوف بترجع من غير أي صدفة: كارت اليوم هو اللي بيملك الكارت
     // والفواصل وصف «عرض N كمان».
@@ -1426,8 +1449,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final p = a.pal;
     final sign = signOf(x.type);
     final col = switch (x.cat) {
-      'أكل' => const Color(0xFFF2A33D),
-      'مواصلات' => const Color(0xFF398AD6),
+      kCatFood => const Color(0xFFF2A33D),
+      kCatTransport => const Color(0xFF398AD6),
       _ => x.type == 'transfer' ? const Color(0xFF26AEB7) : typeColor(x.type),
     };
     final title = x.type == 'transfer'
@@ -1464,9 +1487,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                         CupertinoIcons.arrow_right_arrow_left,
                         size: 18,
                         color: col),
-                    (_, 'مواصلات') =>
+                    (_, kCatTransport) =>
                       Icon(CupertinoIcons.bus, size: 19, color: col),
-                    (_, 'أكل') =>
+                    (_, kCatFood) =>
                       const AppIcon.raw(_logBurgerArt, size: 21, filled: true),
                     _ => Text(catIcon(x.cat),
                         style: const TextStyle(fontSize: Fs.title, height: 1)),
@@ -1531,7 +1554,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${sign > 0 ? '+' : '-'}${_logAmount(x.amt)} ${x.cur.isEmpty ? cur : x.cur}',
+                          // (402) الإشارة والأرقام في جزيرة واحدة؛ الشكل
+                          // (‎.00) زي ما هو من _logAmount.
+                          '${d2a('\u200E${sign > 0 ? '+' : '-'}${_logAmount(x.amt)}')} '
+                          '${x.cur.isEmpty ? cur : x.cur}',
+                          textDirection: TextDirection.ltr,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1548,9 +1575,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                         ],
                       ],
                     )),
-                const SizedBox(width: Sp.x4),
-                Icon(chevIconOf(context, start: false),
-                    size: 15, color: p.mut.withValues(alpha: .45)),
+                // (402) مفيش شيفرون على صف عملية: صف الرئيسية بيفتح نفس
+                // التفاصيل ومن غير شيفرون، والقاعدة واحدة في الشاشتين.
+                // الشيفرون لسه على الصفوف اللي بتفتح شاشة (الضبط والتقارير).
               ],
             ),
           ),
@@ -1560,6 +1587,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final child = Builder(
       builder: (rowCtx) => GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // (402) الدوس بيفتح تفاصيل العملية، والضغط المطوّل بيسيب القايمة.
+        onTap: () => openTxDetail(rowCtx, x, cur),
         onLongPress: () {
           final rb = rowCtx.findRenderObject();
           final rect =
@@ -2317,14 +2346,17 @@ class _DayCardState extends State<_DayCard> {
                               color: p.text)),
                     ),
                     const SizedBox(width: Sp.x8),
-                    Text('${fmtNum(widget.net)} ${widget.cur}',
-                        style: TextStyle(
-                            fontSize: Fs.small,
-                            height: 1,
-                            fontWeight: FontWeight.w700,
-                            color: widget.net >= 0
-                                ? incText(p)
-                                : _logExpenseInk(p))),
+                    AnimNum(
+                        value: widget.net,
+                        builder: (c, av) => Text(
+                            '${fmtNum(av.round())} ${widget.cur}',
+                            style: TextStyle(
+                                fontSize: Fs.small,
+                                height: 1,
+                                fontWeight: FontWeight.w700,
+                                color: widget.net >= 0
+                                    ? incText(p)
+                                    : _logExpenseInk(p)))),
                   ],
                 ),
               ),
@@ -2790,7 +2822,7 @@ class _TxGroupRowState extends State<_TxGroupRow> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: widget.color.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(Rd.s),
               ),
               child: Text(widget.icon, style: const TextStyle(fontSize: Fs.p18)),
             ),
@@ -2815,7 +2847,7 @@ class _TxGroupRowState extends State<_TxGroupRow> {
                           horizontal: 7, vertical: 1),
                       decoration: BoxDecoration(
                         color: a.acc[0].withValues(alpha: .14),
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(Rd.s),
                       ),
                       child: Text(widget.badge,
                           style: TextStyle(

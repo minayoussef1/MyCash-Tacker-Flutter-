@@ -120,7 +120,10 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   /// كروت متراكبة: اللي مختار قدام بالكامل، وتحته لحد 3 شرايط من اللي بعده
   /// (كل كروت الحسابات بتتفرد بالسحب يمين وشمال، فالعدد مش بيكبّر الستاك).
   Widget _stack(List<Wallet> ws, Map<String, num> bal, String cur) {
-    const cardH = 172.0;
+    // (391) الكارت بيكبر مع حجم النص بدل ما يقصّه: على ٢٠٠٪ كان بيطلع
+    // ٥٧px برّه الكارت في كل تكبير شاشة. ١٧٢ + ٨٠ عند ٢٠٠٪.
+    final sc = MediaQuery.textScalerOf(context).scale(1.0);
+    final cardH = 172.0 + (sc - 1.0).clamp(0.0, 1.5) * 80.0;
     const step = 34.0;
     final n = ws.length;
     final sel = _sel >= n ? 0 : _sel;
@@ -293,11 +296,14 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               ),
               // (356) التصميم (أ): العنوان الكبير في سطر لوحده، والإجمالي فوق
               // الكروت، والإجراءات في مجموعة تحتها.
-              Text(t('wal_title'),
+              Semantics(
+                header: true,
+                child: Text(t('wal_title'),
                   style: TextStyle(
                       fontSize: Fs.largeTitle,
                       fontWeight: FontWeight.w800,
                       color: p.text)),
+              ),
               const SizedBox(height: Sp.x24),
               Text(t('wal_total'),
                   style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),

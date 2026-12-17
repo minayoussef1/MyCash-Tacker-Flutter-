@@ -44,6 +44,19 @@ AppData _data({int extra = 0, bool empty = false, bool thin = false}) {
             date: d(0),
             t: 1000,
             w: 'w1'),
+      // (386) عملية تالتة متغيرة قبل النهارده: التوقع محتاج ٣ عمليات
+      // متغيرة على الأقل و٢ يوم على الأقل، ومن غيرها كارت الشهر مش بيظهر
+      // أصلاً (kind = need).
+      if (!empty)
+        Tx(
+            id: 'a0',
+            type: 'expense',
+            cat: 'أكل',
+            amt: 240,
+            note: 'غدا',
+            date: d(5),
+            t: 800,
+            w: 'w1'),
       if (extra > 0)
         Tx(
             id: 'zz',
@@ -81,8 +94,8 @@ AppData _data({int extra = 0, bool empty = false, bool thin = false}) {
             w: 'w2'),
     ],
     wallets: const [
-      Wallet(id: 'w1', name: 'كاش', open: 1000),
-      Wallet(id: 'w2', name: 'بنك', open: 5000)
+      Wallet(id: 'w1', name: 'كاش', ico: '💵', open: 1000),
+      Wallet(id: 'w2', name: 'بنك', ico: '🏦', open: 5000)
     ],
     rest: {
       'tourDone': true,
@@ -128,10 +141,17 @@ void main() {
     }
     await loader.load();
     try {
-      final ci = FontLoader('CupertinoIcons')
-        ..addFont(rootBundle
-            .load('packages/cupertino_icons/assets/CupertinoIcons.ttf'));
-      await ci.load();
+      // (384) الأيقونات بتتحل من اسم الحزمة كامل: IconData.fontPackage =
+      // cupertino_icons، فالعيلة المطلوبة هي packages/cupertino_icons/CupertinoIcons.
+      final data = await rootBundle
+          .load('packages/cupertino_icons/assets/CupertinoIcons.ttf');
+      for (final fam in [
+        'CupertinoIcons',
+        'packages/cupertino_icons/CupertinoIcons',
+      ]) {
+        final ci = FontLoader(fam)..addFont(Future.value(data));
+        await ci.load();
+      }
     } catch (e) {
       // ignore: avoid_print
       print('NOICONS|$e');

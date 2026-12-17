@@ -264,7 +264,7 @@ class ReceiptsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${signOf(x.type) > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
+                    '${moneyLabel(x, cur)}',
                     style: TextStyle(
                         fontSize: Fs.body,
                         fontWeight: FontWeight.w700,
@@ -286,7 +286,7 @@ class ReceiptsScreen extends ConsumerWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: Sem.exp.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(13),
+                          borderRadius: BorderRadius.circular(Rd.l),
                         ),
                         child: Text(t('rc_del'),
                             style: const TextStyle(
@@ -305,7 +305,7 @@ class ReceiptsScreen extends ConsumerWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: p.text.withValues(alpha: .07),
-                          borderRadius: BorderRadius.circular(13),
+                          borderRadius: BorderRadius.circular(Rd.l),
                         ),
                         child: Text(t('close'),
                             style: TextStyle(

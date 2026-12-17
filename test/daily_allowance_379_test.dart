@@ -52,18 +52,30 @@ void main() {
     expect(runwayDays(-40, 100), isNull);
   });
 
-  test('379 متوسط الصرف: مصروف آخر ٣٠ يوم بس، من غير الدخل', () {
+  // (389) القاعدة اتغيّرت بقرار مينا: المتوسط بقى على الأيام اللي عدّت،
+  // بالقيمة الأساسية، وللمصروف المتغير بس (من غير فواتير/متكرر/اشتراكات).
+  test('389 متوسط الصرف: متغير، بأساس العملة، على الأيام اللي عدّت', () {
+    final per = Period(DateTime(2026, 12, 1), DateTime(2026, 12, 31),
+        '2026-12-01', '2026-12-31');
     final now = DateTime(2026, 12, 16);
-    String d(int back) =>
-        '${now.subtract(Duration(days: back)).toIso8601String().substring(0, 10)}';
-    Tx e(int amt, int back) =>
-        Tx(id: 'x$back', type: 'expense', cat: 'أكل', amt: amt, note: '', date: d(back), t: 600);
-    final tx = [
-      e(300, 0),
-      e(600, 10),
-      e(9000, 45), // برّه النافذة
-      Tx(id: 'inc', type: 'income', cat: 'مرتب', amt: 8500, note: '', date: d(1), t: 600),
+    Tx e(String id, num amt, String date, {num? base, String extraKey = ''}) => Tx(
+        id: id,
+        type: 'expense',
+        cat: 'أكل',
+        amt: amt,
+        note: '',
+        date: date,
+        t: 600,
+        amtBase: base,
+        cur: base == null ? '' : 'USD',
+        extra: extraKey.isEmpty ? const {} : {'rec': extraKey});
+    final L = [
+      e('a', 300, '2026-12-16'),
+      e('b', 600, '2026-12-06'),
+      e('c', 100, '2026-12-05', base: 5000), // دولار: أساسه ٥٠٠٠
+      e('d', 900, '2026-12-04', extraKey: 'r1'), // متكرر: بره المتوسط
     ];
-    expect(avgDailySpend(tx, now), closeTo((300 + 600) / 30, .001));
+    // ١٦ يوم عدّوا (١ → ١٦) = ٩٥٠٠ / ١٦
+    expect(avgVarSpendPerDay(L, per, now), closeTo((300 + 600 + 5000) / 16, .001));
   });
 }

@@ -57,6 +57,21 @@ String accIcon(String kind) {
   return '👛';
 }
 
+/// (401) جليف من أيقونة المحفظة المخزّنة (kAccKinds): البنك مبنى، المحفظة
+/// موبايل، الكاش والفيزا كارت. Cupertino ماعندهاش ورقة فلوس، ورموزه المالية
+/// بعملة واحدة، فالكاش بياخد كارت محايد بدل ما يقول عملة غلط.
+/// محفوظ هنا جنب kAccKinds للاستخدام في أول موك بيطلب أيقونات.
+IconData walletGlyph(String ico) {
+  switch (ico) {
+    case '🏦':
+      return CupertinoIcons.building_2_fill;
+    case '📱':
+      return CupertinoIcons.device_phone_portrait;
+    default:
+      return CupertinoIcons.creditcard;
+  }
+}
+
 String accKindName(String kind, String Function(String) t) {
   for (final k in kAccKinds) {
     if (k.$1 == kind) return t(k.$3);
@@ -603,7 +618,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: a.acc[0],
+              color: accentFill(a.acc[0]),
               borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(edit == null ? t('acc_add') : t('save'),

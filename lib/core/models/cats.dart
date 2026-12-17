@@ -3,6 +3,19 @@ import 'package:flutter/material.dart';
 import '../theme/palette.dart';
 
 /// الفئات الافتراضية (نفس CATS في نسخة HTML). الاسم هو اللي بيتخزن في المعاملة.
+// (402) أسماء الفئات المدمجة كنصوص ثابتة: أي كود بيقارن أو بيبدأ بفئة
+// مدمجة بياخد الاسم من هنا، مش بيكتبه تاني في الشاشة.
+const String kCatFood = 'أكل';
+const String kCatTransport = 'مواصلات';
+const String kCatBills = 'فواتير';
+const String kCatShopping = 'تسوق';
+const String kCatHealth = 'صحة';
+const String kCatFun = 'ترفيه';
+const String kCatEdu = 'تعليم';
+const String kCatOther = 'أخرى';
+const String kCatSalary = 'مرتب';
+const String kCatDebts = 'الديون';
+
 const List<(String, String)> kExpenseCats = [
   ('🍴', 'أكل'), ('🚌', 'مواصلات'), ('🧾', 'فواتير'), ('🛒', 'تسوق'),
   ('❤️', 'صحة'), ('🎮', 'ترفيه'), ('🎓', 'تعليم'), ('⋯', 'أخرى'),
@@ -13,6 +26,19 @@ const List<(String, String)> kIncomeCats = [
 
 const Map<String, String> _extraIcons = {
   'الديون': '🤝', 'سلفة': '🤝', 'استرداد': '↩️',
+};
+
+/// (398) ألوان الفئات: مصدر واحد للرئيسية والتقارير.
+const Map<String, int> kCatColors = {
+  'الديون': 0xFF8B5CF6,
+  'أكل': 0xFF22C55E,
+  'مواصلات': 0xFF818CF8,
+  'فواتير': 0xFFF59E0B,
+  'تسوق': 0xFFEC4899,
+  'صحة': 0xFFEF4444,
+  'ترفيه': 0xFF06B6D4,
+  'تعليم': 0xFFA3E635,
+  'أخرى': 0xFF94A3B8,
 };
 
 /// (19) فئة من عند المستخدم: اسم + أيقونة + لون + النوع.

@@ -123,7 +123,6 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
           decoration: BoxDecoration(
             color: p.panel,
             borderRadius: BorderRadius.circular(Rd.l),
-            border: Border.all(color: p.line),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -285,7 +284,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: chipFill,
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(Rd.s),
                   ),
                   child: Text(it.icon, style: const TextStyle(fontSize: Fs.p18)),
                 );

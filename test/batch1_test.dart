@@ -130,13 +130,14 @@ void main() {
   group('283 money labels', () {
     test('a foreign row shows its own currency and the converted value', () {
       final t = _tx('u', amt: 100, cur: 'USD', amtBase: 4800);
-      expect(moneyLabel(t, 'ج.م'), '100 USD');
+      // (402) moneyLabel بقت بتحمل إشارة العملية من الفورماتر نفسه.
+      expect(moneyLabel(t, 'ج.م'), '${signedNum(100, -1)} USD');
       expect(baseLabel(t, 'ج.م'), '4,800 ج.م');
     });
 
     test('a base-currency row has no second label', () {
       final t = _tx('a', amt: 100);
-      expect(moneyLabel(t, 'ج.م'), '100 ج.م');
+      expect(moneyLabel(t, 'ج.م'), '${signedNum(100, -1)} ج.م');
       expect(baseLabel(t, 'ج.م'), isNull);
     });
 

@@ -1,10 +1,11 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../core/logic/finance.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
+import 'motion.dart';
 
 /// (379) كارت الرئيسية: الرقم اليومي — اللي يقدر يصرفه النهارده.
 ///
@@ -29,6 +30,9 @@ class TodayCard extends StatelessWidget {
   final String cur;
   final bool hidden;
 
+  /// (392) ميزانية الشهر جوه الكارت: اللي اتصرف واللي دخل.
+  final num monthSpent, monthIncome;
+
   /// (379) «يكفي كام يوم» — بيتحسب في الشاشة من المتاح ومتوسط الصرف،
   /// وبيظهر بس لما المدة تبقى قصيرة. مفيش رقم = مفيش كلام.
   final int? runway;
@@ -42,6 +46,8 @@ class TodayCard extends StatelessWidget {
     required this.cur,
     this.hidden = false,
     this.runway,
+    this.monthSpent = 0,
+    this.monthIncome = 0,
   });
 
   /// تحت كده المدة قصيرة: أسبوع. فوق كده الرقم بيتكلم لوحده.
@@ -49,47 +55,65 @@ class TodayCard extends StatelessWidget {
 
   String _n(num v) => hidden ? '••••' : fmtNum(v.round());
 
-  /// سطر المتاح: رقم، ولو المدة قصيرة نفس السطر بيقول كام يوم تكفي.
-  /// مفيش عنصر جديد ولا لون جديد — السطر بيقول الحقيقة بدل الرقم بس.
-  String _availableLine(String Function(String) t, AppScope a) {
-    final base = '${t('today_available')} ${_n(available)} $cur';
-    final r = runway;
-    if (hidden || r == null || r > shortRunwayDays || r < 0) return base;
-    // المثنى في العربي مابياخدش رقم قبله: «يومين» مش «٢ يومين».
-    final n = a.tr.isAr
-        ? (r == 2 ? 'يومين' : arCount(r, 'يوم', 'يومين', 'أيام', 'يوم'))
-        : '$r ${r == 1 ? 'day' : 'days'}';
-    return '$base · ${t('today_runway').replaceFirst('{n}', n)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final over = state == DailyState.ok && spentToday > daily;
-    final overBy = over ? spentToday - daily : 0;
 
-    // على أزرق مسطّح النص الأحمر مش مقروء، فالتعدّي بِل أحمر مصمت بنص أبيض
-    // جنب الرقم — نفس الفصل اللوني اللي كان على التدرّج، بس بالشكل ده.
-    final pill = over
-        ? Container(
-            padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x3),
-            decoration: BoxDecoration(
-              color: Sem.exp,
-              borderRadius: BorderRadius.circular(Rd.s),
+    // (385) الرقم الكبير = اللي فاضل له فعلًا يصرفه النهارده. كمية واحدة
+    // وأربع تسميات، عشان الكارت ما يقولش حاجة ويناقضها بسطر تحته:
+    //   عادي:        الميزانية اليومية − اللي اتصرف النهارده
+    //   تعدّي:       نفس الرقم، سالب
+    //   صفر بالظبط:  صفر
+    //   شهر بعجز:    المتاح بتاع الشهر، سالب، تحت «المتاح»
+    // البِل الأحمر (+218) اتشال: كان بيقول الحقيقة اللي المفروض يقولها
+    // الرقم نفسه، وكان بيخلي الكارت يتناقض مع نفسه.
+    final num remainingToday = daily - spentToday;
+    final bool monthDeficit = state == DailyState.short;
+    final num big = monthDeficit ? available : remainingToday;
+    final bool over = !monthDeficit && remainingToday < 0;
+    final bool done = !monthDeficit && remainingToday == 0;
+
+    final label = hidden
+        ? t('today_neutral')
+        : monthDeficit
+            ? t('today_short')
+            : state == DailyState.lastDay
+                ? t('today_last_day')
+                : over
+                    ? t('today_over')
+                    : done
+                        ? t('today_done')
+                        : t('today_can_spend');
+
+    // (402) الرقم في الخانة بيكتب نفسه لما يتغيّر؛ التسمية ثابتة حواليه.
+    Widget cell(IconData icon, String label, num value) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: const Color(0xE6FFFFFF)),
+            const SizedBox(width: 6),
+            Flexible(
+              child: AnimNum(
+                value: value,
+                builder: (c, v) => Text('$label: ${_n(v)} $cur',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: Fs.p12_5, color: Color(0xF2FFFFFF))),
+              ),
             ),
-            child: Text('+${_n(overBy)}',
-                // الأرقام لاتينية الاتجاه، فعلامة + تتكتب على الشمال
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(
-                    fontSize: Fs.small,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white)),
-          )
-        : null;
+          ],
+        );
 
+    final pctMonth = monthIncome > 0
+        ? (monthSpent / monthIncome).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+
+    // (392) كارت اليوم زي المرجع اللي مينا بعته بالحرف: تسمية فوق يمين،
+    // شيبان «المتبقي لليوم» فوق شمال، الرقم، صندوق شفاف فيه خانتين،
+    // وسطر ميزانية الشهر مع شريط جواه الكارت.
     return Container(
-      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x14, Sp.x16, Sp.x12),
+      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x12, Sp.x16, Sp.x12),
       decoration: BoxDecoration(
         color: a.acc[0],
         borderRadius: BorderRadius.circular(Rd.xxl),
@@ -98,61 +122,119 @@ class TodayCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            state == DailyState.short
-                ? t('today_short')
-                : state == DailyState.lastDay
-                    ? t('today_last_day')
-                    : t('today_can_spend'),
-            style: const TextStyle(fontSize: Fs.p12_5, color: Color(0xD9FFFFFF)),
+          Row(
+            children: [
+              // (392) التسمية بتلين عشان الشيبان يفضل في مكانه على أي عرض.
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: Fs.p12_5, color: Color(0xD9FFFFFF))),
+              ),
+              const SizedBox(width: Sp.x8),
+              Flexible(
+                child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Sp.x8, vertical: 3),
+                // (402) رجع ٣٩٢: الشيبان فوق سطح ملوّن دايمًا أفتح منه —
+                // طبقة أبيض شفافة، مش سودة. الغامق بيتقري «مضغوط» أو «مقفول».
+                // (393) كان غمّقه عشان التباين؛ القرار هنا إن الشكل الصح
+                // أهم، والتباين مذكور في التقرير.
+                decoration: BoxDecoration(
+                  color: const Color(0x2EFFFFFF),
+                  borderRadius: BorderRadius.circular(Rd.pill),
+                ),
+                child: Text(t('today_remaining'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // (402) وزن أثقل خطوة: النص أبيض على تعبئة فاتحة
+                    // (3.38:1)، فالوزن بيساعد القراية من غير ما نغمّق الشيبان.
+                    style: const TextStyle(
+                        fontSize: Fs.p10_5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xF2FFFFFF))),
+              ),
+              ),
+            ],
           ),
           const SizedBox(height: 2),
-          if (state == DailyState.nothing)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Sp.x4),
-              child: Text(t('today_nothing'),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  // (402) الرقم الكبير بيكتب نفسه من القديم للجديد في ٧٠٠ms.
+                  // أول بناء: النهائي على طول، من غير عدّ من صفر.
+                  child: AnimNum(
+                      value: big,
+                      builder: (c, v) => Text(_n(v),
+                          textDirection: v < 0 ? TextDirection.ltr : null,
+                          maxLines: 1,
+                          style: const TextStyle(
+                              fontSize: Fs.p44,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1.0))),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(cur,
                   style: const TextStyle(
-                      fontSize: Fs.p26,
-                      fontWeight: FontWeight.w800,
+                      fontSize: Fs.title,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white)),
-            )
-          else
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+            ],
+          ),
+          const SizedBox(height: Sp.x8),
+          Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: Sp.x12, vertical: Sp.x8),
+            decoration: BoxDecoration(
+              color: const Color(0x1FFFFFFF),
+              borderRadius: BorderRadius.circular(Rd.l),
+            ),
+            child: Row(
               children: [
-                Text(state == DailyState.short ? _n(available) : _n(daily),
-                    // السالب بيتقري من الشمال: ‎-650 مش 650-
-                    textDirection: state == DailyState.short
-                        ? TextDirection.ltr
-                        : null,
-                    style: const TextStyle(
-                        fontSize: Fs.p44,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        height: 1.0)),
-                const SizedBox(width: 6),
-                Text(cur,
-                    style: const TextStyle(
-                        fontSize: Fs.title,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white)),
-                if (pill != null) ...[const SizedBox(width: 10), pill],
+                Expanded(
+                  child: cell(CupertinoIcons.smallcircle_fill_circle,
+                      t('today_spent'), spentToday),
+                ),
+                const SizedBox(width: Sp.x8),
+                Expanded(
+                  child: cell(
+                      CupertinoIcons.creditcard, t('today_available'), available),
+                ),
               ],
             ),
-          const SizedBox(height: 6),
-          // الأوضح الأول: اللي اتصرف النهارده.
-          Text('${t('today_spent')} ${_n(spentToday)} $cur',
-              style: const TextStyle(
-                  fontSize: Fs.sub,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white)),
-          if (state != DailyState.short) ...[
-            const SizedBox(height: 1),
-            Text(_availableLine(t, a),
+          ),
+          if (monthIncome > 0) ...[
+            const SizedBox(height: Sp.x8),
+            Text(
+                t('card_month_budget')
+                    .replaceFirst('{a}', '${_n(monthSpent)} $cur')
+                    .replaceFirst('{b}', '${_n(monthIncome)} $cur'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style:
-                    const TextStyle(fontSize: Fs.small, color: Color(0xB3FFFFFF))),
+                    const TextStyle(fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(Rd.pill),
+              child: Stack(
+                children: [
+                  Container(height: 3, color: const Color(0x33FFFFFF)),
+                  FractionallySizedBox(
+                    widthFactor: pctMonth,
+                    child: Container(height: 3, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
           ],
         ],
       ),

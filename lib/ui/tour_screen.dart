@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart';
 
@@ -124,7 +125,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
                       width: double.infinity,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: a.acc[0],
+                        color: accentFill(a.acc[0]),
                         borderRadius: BorderRadius.circular(Rd.xl),
                       ),
                       child: Text(

@@ -96,7 +96,6 @@ class RoundBtn extends StatelessWidget {
           color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white),
           shape: circle ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: circle ? null : BorderRadius.circular(Rd.xl),
-          border: Border.all(color: p.line),
         ),
         child: child,
       ),

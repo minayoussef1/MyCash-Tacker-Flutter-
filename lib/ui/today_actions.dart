@@ -1,90 +1,28 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
-import 'ios_list.dart' show iosSurfaceOf;
 import '../core/util/format.dart';
-
-/// (379) إجراءين متساويين فوق الدوك: «اتكلم» و«اكتب».
-///
-/// نفس الطول ونفس العرض ونفس الوزن. الفرق الوحيد هو التعبئة: الصوت بلون
-/// الأكسنت، والكتابة كارت أبيض بحد رفيع. الكتابة مش المسار الأقل شأنًا،
-/// وحد ما يقدرش يتكلم في اللحظة دي مايتحسّش بيها.
-class TodayActions extends StatelessWidget {
-  final VoidCallback onSpeak, onWrite;
-  const TodayActions(
-      {super.key, required this.onSpeak, required this.onWrite});
-
-  @override
-  Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-
-    Widget btn({
-      required String label,
-      required String icon,
-      required bool primary,
-      required VoidCallback onTap,
-    }) =>
-        Expanded(
-          child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              height: 52,
-              decoration: BoxDecoration(
-                color: primary ? a.acc[0] : iosSurfaceOf(p),
-                borderRadius: BorderRadius.circular(Rd.l),
-                border: primary ? null : Border.all(color: p.line),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppIcon(icon,
-                      size: 19,
-                      color: primary ? Colors.white : p.text,
-                      stroke: 2.0),
-                  const SizedBox(width: 8),
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: Fs.body,
-                          fontWeight: FontWeight.w700,
-                          color: primary ? Colors.white : p.text)),
-                ],
-              ),
-            ),
-          ),
-        );
-
-    return Row(
-      children: [
-        btn(
-            label: t('today_speak'),
-            icon: 'mic',
-            primary: true,
-            onTap: onSpeak),
-        const SizedBox(width: Sp.x12),
-        btn(
-            label: t('today_write'),
-            icon: 'edit',
-            primary: false,
-            onTap: onWrite),
-      ],
-    );
-  }
-}
+import 'row_drop.dart';
 
 /// سطر في قايمة النهارده.
 class TodayEntry {
   final String id, title, time;
   final num amount;
+
+  /// (401) نوع الحركة: بيحدد الإشارة على المبلغ. فاضي = من غير إشارة.
+  final String type;
+
+  /// (402) الدوس على السطر بيفتح تفاصيل العملية. السطر اللي مش وراه عملية
+  /// بييجي من غير onTap، فمابيبانش قابل للدوس.
+  final VoidCallback? onTap;
   const TodayEntry(
       {required this.id,
       required this.title,
       required this.time,
-      required this.amount});
+      required this.amount,
+      this.type = '',
+      this.onTap});
 }
 
 /// (379) حركات النهارده: خط زمني، سطر لكل حركة، بالترتيب الزمني.
@@ -120,64 +58,81 @@ class TodayEntries extends StatelessWidget {
     return Column(
       children: [
         for (var i = 0; i < entries.length; i++)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 22,
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 9,
-                        height: 9,
-                        margin: const EdgeInsets.only(top: Sp.x6),
-                        decoration: BoxDecoration(
-                            color: a.acc[0], shape: BoxShape.circle),
-                      ),
-                      if (i != entries.length - 1)
-                        Expanded(
-                            child: Container(width: 1.5, color: p.line)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: Sp.x10),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: Sp.x10),
-                    child: Row(
+          // (402) السطر الجديد بيفتح مكانه وينزل فيه؛ اللي تحته بيتزحلق لوحده.
+          // المفتاح بالمعرّف عشان حالة الحركة تفضل مع السطر نفسه مش مع مكانه.
+          RowDrop(
+            key: ValueKey('today|${entries[i].id}'),
+            txId: entries[i].id,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: entries[i].onTap,
+              child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 22,
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(entries[i].title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: Fs.body,
-                                      fontWeight: FontWeight.w500,
-                                      color: p.text)),
-                              Text(entries[i].time,
-                                  style: TextStyle(
-                                      fontSize: Fs.small, color: p.mut)),
-                            ],
-                          ),
+                        Container(
+                          width: 9,
+                          height: 9,
+                          margin: const EdgeInsets.only(top: Sp.x6),
+                          decoration: BoxDecoration(
+                              color: a.acc[0], shape: BoxShape.circle),
                         ),
-                        Text(
-                            hidden
-                                ? '••••'
-                                : '${fmtNum(entries[i].amount.round())} $cur',
-                            style: TextStyle(
-                                fontSize: Fs.body,
-                                fontWeight: FontWeight.w600,
-                                color: p.text)),
+                        if (i != entries.length - 1)
+                          Expanded(child: Container(width: 1.5, color: p.line)),
                       ],
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: Sp.x10),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: Sp.x10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(entries[i].title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: Fs.body,
+                                        fontWeight: FontWeight.w500,
+                                        color: p.text)),
+                                Text(entries[i].time,
+                                    style: TextStyle(
+                                        fontSize: Fs.small, color: p.mut)),
+                              ],
+                            ),
+                          ),
+                          Text(
+                              // (402) اتجاه LTR للنص المالي: بيدي الإشارة
+                              // مكانها شمال الأرقام بشكل حتمي، بدل ما نعتمد
+                              // على قرار الـbidi في نص عربي.
+                              textDirection: TextDirection.ltr,
+                              hidden
+                                  ? '••••'
+                                  // (401) علامة واحدة: المصروف بسالب، والدخل
+                                  // بموجب. ده تصحيح عيب، مش نسخة من الموك.
+                                  // (402) الإشارة جوه تنسيق الرقم، مش ملزوقة
+                                  // قبله، عشان ما تقفزش لآخر الرقم في العربي.
+                                  : '${signedNum(entries[i].amount.round(), entries[i].type == 'expense' ? -1 : (entries[i].type == 'income' ? 1 : 0))} $cur',
+                              style: TextStyle(
+                                  fontSize: Fs.body,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
           ),
       ],
     );

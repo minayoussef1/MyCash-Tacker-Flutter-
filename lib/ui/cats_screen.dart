@@ -173,8 +173,9 @@ class CatsScreen extends ConsumerWidget {
         t('cat_usage').replaceAll(
             '{n}',
             AppScope.of(_ctx).tr.isAr
-                ? arCount(n, 'حركة', 'حركتين', 'حركات', 'حركة')
-                : '${d2a(n)} ${n == 1 ? 'transaction' : 'transactions'}'),
+                ? arCount(n, t('u_tx_one'), t('u_tx_two'), t('u_tx_few'),
+                    t('u_tx_many'))
+                : '${d2a(n)} ${n == 1 ? t('u_tx_one') : t('u_tx_few')}'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: Fs.small, color: p.mut),
       ),
@@ -307,7 +308,7 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
               height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: a.acc[0],
+                color: accentFill(a.acc[0]),
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('save'),

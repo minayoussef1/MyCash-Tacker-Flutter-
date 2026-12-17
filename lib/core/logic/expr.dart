@@ -5,6 +5,8 @@
 /// - الأرقام العربية (٠-٩) والعلامة العشرية العربية (٫) والفاصلة بتتقري زي
 ///   ما [parseAmount] بيقراها، فالمستخدم بيكتب بنفس الطريقة في كل حتة.
 /// - سالب في الأول مسموح (مش بنستخدمه في المبلغ بس بنحسبه صح).
+/// - (388) النسبة: رقم وراه ٪ أو % = الرقم على ١٠٠، فـ«٥٠٠*٢٠٪» = ١٠٠.
+///   ٪ لوحدها من غير رقم = null، زي أي تعبير ناقص.
 /// - أي حاجة مش سليمة بترجع null: حرف غريب، علامة في الآخر، قسمة على صفر.
 library;
 
@@ -26,6 +28,12 @@ String normalizeExpr(String raw) {
     if (ch == ',' || ch == '٬') {
       // (287) الفاصلة بتفضل فاصلة لحد ما نعرف هي آلاف ولا عشرية
       b.write(',');
+      continue;
+    }
+    // (388) النسبة: ٪ عربية أو % إنجليزية، بتتحول لعلامة واحدة والقراءة
+    // في [evalExpr]: الرقم اللي وراها على ١٠٠.
+    if (ch == '٪' || ch == '%' || ch == '\u066a' || ch == '\uFE6A') {
+      b.write('%');
       continue;
     }
     if (ch == '×' || ch == 'x' || ch == 'X' || ch == '·') {
@@ -58,7 +66,7 @@ bool isExpr(String raw) {
   if (s.isEmpty) return false;
   for (var i = 0; i < s.length; i++) {
     final c = s[i];
-    if (c == '+' || c == '*' || c == '/') return true;
+    if (c == '+' || c == '*' || c == '/' || c == '%') return true;
     if (c == '-' && i > 0) return true;
   }
   return false;
@@ -91,8 +99,14 @@ num? evalExpr(String raw) {
         i++;
       }
       if (i == st) return null;
-      final v = num.tryParse(s.substring(st, i));
+      var v = num.tryParse(s.substring(st, i));
       if (v == null) return null;
+      // (388) «٢٠٪» = ٠٫٢: النسبة رقم على ١٠٠، فـ«٥٠٠*٢٠٪» = ١٠٠
+      // و«٥٠٠+٢٠٪» = ٥٠٠٫٢ — نفس القاعدة، مش معنى تاني للجمع.
+      if (i < s.length && s[i] == '%') {
+        v = v / 100;
+        i++;
+      }
       nums.add(neg ? -v : v);
       expectNum = false;
     } else {

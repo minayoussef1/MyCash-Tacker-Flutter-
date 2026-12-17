@@ -172,7 +172,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                           fontSize: Fs.small, color: p.mut)),
                                   const Spacer(),
                                   Text(
-                                      '${sign > 0 ? '+' : '-'}${moneyLabel(x, widget.cur)}',
+                                      '${moneyLabel(x, widget.cur)}',
                                       style: TextStyle(
                                           fontSize: Fs.p22,
                                           fontWeight: FontWeight.w800,

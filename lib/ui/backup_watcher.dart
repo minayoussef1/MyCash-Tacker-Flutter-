@@ -52,18 +52,14 @@ class _BackupWatcherState extends ConsumerState<BackupWatcher>
       final d = ref.read(appProvider);
       final err = await DriveAuto.run(d, ref.read(appProvider.notifier));
       if (err != null && err != 'auth' && mounted) {
-        final ar = AppScope.of(context).tr.isAr;
+        // (402) النصوص بقت مفاتيح زي باقي التطبيق، بدل تيرناري عربي/إنجليزي
+        // مكتوب في الودجت. ده تنبيه بيقراه المستخدم، فمكانه في strings.
+        final tr = AppScope.of(context).tr;
         final msg = err == 'pass'
-            ? (ar
-                ? 'النسخ التلقائي محتاج كلمة السر من جديد (اتفتح شاشة النسخ الاحتياطي)'
-                : 'Automatic backup needs the password again (open the backup screen)')
+            ? tr.t('bw_need_pass')
             : err == 'offline'
-                ? (ar
-                    ? 'مفيش نت — النسخة هتشتغل أول ما الشبكة ترجع'
-                    : 'No connection - the backup will run when you are back online')
-                : (ar
-                    ? 'النسخة التلقائية فشلت — هنجرب تاني بعدين'
-                    : 'Automatic backup failed - will retry later');
+                ? tr.t('bw_offline')
+                : tr.t('bw_failed');
         toast(context, msg, duration: const Duration(seconds: 4));
       }
     } catch (_) {}
@@ -85,20 +81,21 @@ class _BackupWatcherState extends ConsumerState<BackupWatcher>
       final newest = files.first;
       final dt = DateTime.tryParse(newest.modified)?.toLocal();
       final day = dt == null ? newest.modified : isoDay(dt);
-      final ar = AppScope.of(context).tr.isAr;
+      final tr = AppScope.of(context).tr;
       final pal0 = AppScope.of(context).pal;
       final yes = await showIosAlert<bool>(
         context,
-        title: Text(ar ? 'فيه نسخ احتياطية على درايف' : 'Backups found on Drive',
+        title: Text(tr.t('bw_found_title'),
             style: TextStyle(color: pal0.text, fontSize: Fs.title)),
         content: Text(
-            ar
-                ? 'لقينا ${d2a(files.length)} نسخة مشفّرة على جوجل درايف، أحدثها ${d2a(day)}. الجهاز ده فاضي - تحب تسترجعها دلوقتي؟'
-                : 'Found ${files.length} encrypted backups on Google Drive, newest from $day. This device is empty - restore them now?',
+            tr
+                .t('bw_found_body')
+                .replaceFirst('{n}', d2a(files.length))
+                .replaceFirst('{day}', d2a(day)),
             style: TextStyle(color: pal0.text, height: 1.6)),
         actions: [
-          IosAlertAction(ar ? 'لاحقًا' : 'Later', null),
-          IosAlertAction(ar ? 'استرجاع' : 'Restore', true, bold: true),
+          IosAlertAction(tr.t('bw_later'), null),
+          IosAlertAction(tr.t('bw_restore'), true, bold: true),
         ],
       );
       // الموافقة بتفتح شاشة درايف - نفس مسار القايمة وفك التشفير والتأكيد الموجود.

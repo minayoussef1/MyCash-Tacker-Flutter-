@@ -93,3 +93,46 @@ String monthYearIn(int month, Object year, String lang) {
   if (lang == 'zh' || lang == 'ja') return d2a('${year}年${m}月');
   return d2a('${monthNames(lang)[m - 1]} $year');
 }
+
+/// (372) أسماء الألوان اللي قارئ الشاشة بيقولها — التدرّج بيتسمى ككل،
+/// مش نصه. الأسماء اللي مش في الخريطة بتترجع باسمها اللاتيني.
+const Map<String, (String ar, String en)> kAccNames = {
+  'blue': ('أزرق', 'Blue'),
+  'teal': ('تركوازي', 'Teal'),
+  'green': ('أخضر', 'Green'),
+  'purple': ('بنفسجي وردي', 'Purple pink'),
+  'pink': ('وردي', 'Pink'),
+  'red': ('أحمر برتقالي', 'Red orange'),
+  'orange': ('برتقالي', 'Orange'),
+  'sky': ('سماوي', 'Sky'),
+  'indigo': ('نيلي', 'Indigo'),
+  'violet': ('بنفسجي', 'Violet'),
+  'purple2': ('بنفسجي فاتح', 'Light purple'),
+  'pink2': ('وردي فاتح', 'Light pink'),
+  'rose': ('زهري', 'Rose'),
+  'red2': ('أحمر غامق', 'Deep red'),
+  'orange2': ('برتقالي فاتح', 'Light orange'),
+  'amber': ('عنبري', 'Amber'),
+  'lime': ('ليموني', 'Lime'),
+  'green2': ('أخضر غامق', 'Dark green'),
+  'emerald': ('زمردي', 'Emerald'),
+  'teal2': ('تركوازي غامق', 'Dark teal'),
+  'cyan': ('أزرق سماوي', 'Cyan'),
+  'slate': ('رمادي مزرق', 'Blue grey'),
+  'graphite': ('جرافيت', 'Graphite'),
+  'brown': ('بني', 'Brown'),
+  'sunset': ('غروب', 'Sunset'),
+  'ocean': ('محيط', 'Ocean'),
+  'aurora': ('شفق', 'Aurora'),
+  'berry': ('توتي', 'Berry'),
+  'mint': ('نعناعي', 'Mint'),
+  'flame': ('لهبي', 'Flame'),
+  'candy': ('كاندي', 'Candy'),
+  'gold': ('ذهبي', 'Gold'),
+  'midnight': ('ليلي', 'Midnight'),
+  'peach': ('خوخي', 'Peach'),
+  'lagoon': ('بحيرة', 'Lagoon'),
+  'cherry': ('كرزي', 'Cherry'),
+};
+
+/// (372) اسم اللون من الخريطة، وباسمه اللاتيني لو مش موجود فيها.

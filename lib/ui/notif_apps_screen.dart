@@ -10,6 +10,7 @@ import '../core/notif/notif_capture.dart';
 import '../core/notif/notif_sources.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
@@ -206,8 +207,7 @@ class _NotifDisclosure extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: p.inp,
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: p.line),
+                      borderRadius: BorderRadius.circular(Rd.l),
                     ),
                     child: Text(t('cancel'),
                         style: TextStyle(
@@ -227,8 +227,8 @@ class _NotifDisclosure extends StatelessWidget {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: a.acc[0],
-                      borderRadius: BorderRadius.circular(13),
+                      color: accentFill(a.acc[0]),
+                      borderRadius: BorderRadius.circular(Rd.l),
                     ),
                     child: Text(t('notif_disc_ok'),
                         style: const TextStyle(
@@ -330,7 +330,7 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
                 height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: a.acc[0],
+                  color: accentFill(a.acc[0]),
                   borderRadius: BorderRadius.circular(Rd.m),
                 ),
                 child: Text(t('notif_need_b'),
@@ -368,7 +368,7 @@ class _Row extends StatelessWidget {
     if (icon != null && icon!.isNotEmpty) {
       try {
         lead = ClipRRect(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(Rd.s),
           child: Image.memory(base64Decode(icon!), width: 34, height: 34),
         );
       } catch (_) {
@@ -383,7 +383,7 @@ class _Row extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: a.acc[0].withValues(alpha: .15),
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(Rd.s),
         ),
         child: Icon(CupertinoIcons.square_stack_3d_up, size: 18, color: a.acc[0]),
       );
@@ -418,8 +418,7 @@ class _Row extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: p.inp,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(Rd.s),
       ),
       child: Text(letter ?? '?',
           style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),

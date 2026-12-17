@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'backup_screen.dart';
 import 'ios_list.dart';
@@ -57,7 +58,7 @@ class BackupNudge extends ConsumerWidget {
                     height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: a.acc[0],
+                      color: accentFill(a.acc[0]),
                       borderRadius: BorderRadius.circular(Rd.m),
                     ),
                     child: Text(t('bak_nudge_b'),
@@ -77,7 +78,6 @@ class BackupNudge extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: p.inp,
                     borderRadius: BorderRadius.circular(Rd.m),
-                    border: Border.all(color: p.line),
                   ),
                   child: Text(t('bak_nudge_later'),
                       style: TextStyle(

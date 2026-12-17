@@ -99,7 +99,7 @@ class _TxRowState extends State<TxRow> {
           label: spokenAmount(x.base, widget.cur, ar: AppScope.of(context).tr.isAr),
           excludeSemantics: true,
           child: Text(
-          '${sign > 0 ? '+' : '-'}${moneyLabel(x, widget.cur)}',
+          '${moneyLabel(x, widget.cur)}',
           style: TextStyle(
               fontWeight: widget.amountWeight ?? FontWeight.w800,
               color: sign > 0 ? incText(p) : expText(p)),
@@ -120,7 +120,6 @@ class _TxRowState extends State<TxRow> {
                   ? Colors.white.withValues(alpha: .08)
                   : Colors.white),
               borderRadius: BorderRadius.circular(Rd.xl),
-              border: Border.all(color: p.line),
             ),
             child: row,
           );
@@ -171,14 +170,8 @@ class _TxRowState extends State<TxRow> {
             duration: Duration(milliseconds: noAnim ? 0 : 120),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(Rd.xl),
-              boxShadow: _down
-                  ? [
-                      BoxShadow(
-                          color: Colors.black.withValues(alpha: .14),
-                          blurRadius: 18,
-                          offset: const Offset(0, 7))
-                    ]
-                  : const [],
+              // (402) الصف المسحوب هو اللي بيعوم فعلًا، فبياخد ظل التوكن.
+              boxShadow: _down ? cardShadowOf(p) : const [],
             ),
             child: body,
           ),

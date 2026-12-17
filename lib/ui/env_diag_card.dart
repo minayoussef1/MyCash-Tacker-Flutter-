@@ -70,33 +70,29 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    final ar = a.tr.isAr;
+    final t = a.tr.t;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 18),
-        IosSubHeader(title: ar ? 'تشخيص البيئة' : 'Environment diagnosis'),
+        IosSubHeader(title: t('ed_title')),
         IosCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                  ar
-                      ? 'بيعرض اسم الحزمة وبصمة توقيع الـ APK المثبّت فعلاً، ومعاه حالة الزجاج والشادر والتمويه وعدّاد السحب. من غير تسجيل دخول'
-                      : 'Shows the package name and the signing fingerprint of the installed APK, plus the glass, shader, blur and drag state. No sign-in',
+                  t('ed_body1'),
                   style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
               const SizedBox(height: 8),
               Text(
-                  ar
-                      ? 'اسحب القطرة بين التابات كام مرة الأول، وبعدين اضغط الزرار — سطر «drag» بيورّي هل السحب وصل فعلًا'
-                      : 'Drag the drop between tabs a few times first, then tap the button — the drag line shows whether the drags actually arrived',
+                  t('ed_body2'),
                   style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
               const SizedBox(height: 10),
               CupertinoButton(
           padding: EdgeInsets.zero,
           minimumSize: Size.zero,
                 onPressed: _busy ? null : _run,
-                child: Text(ar ? 'اعرض المعلومات' : 'Show info'),
+                child: Text(t('ed_show')),
               ),
               if (_out.isNotEmpty) ...[
                 SelectableText(_out, style: TextStyle(fontSize: Fs.p11_5, color: p.text, height: 1.5)),
@@ -106,10 +102,10 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: _out));
                     if (context.mounted) {
-                      toast(context, ar ? 'اتنسخت' : 'Copied');
+                      toast(context, t('ed_copied'));
                     }
                   },
-                  child: Text(ar ? 'نسخ' : 'Copy'),
+                  child: Text(t('ed_copy')),
                 ),
               ],
             ],

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/i18n/strings.dart';
 import '../core/models/models.dart';
 import '../core/storage/profiles.dart';
 import '../core/state/app_state.dart';
@@ -224,7 +225,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
-    final ar = a.tr.isAr;
     final d = ref.watch(appProvider);
     final autoOn = d.rest['autoBak'] == true;
     final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
@@ -235,7 +235,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: IosNavPage(
-          title: ar ? 'نسخ واسترجاع من الجهاز' : 'Back up or restore from device',
+          title: t('bk_page_title'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
           children: [
             _iosHdr(a, t('bk_section_data')),
@@ -366,7 +366,7 @@ class _SwitchRow extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0xFF34C759), borderRadius: BorderRadius.circular(7)),
+            decoration: BoxDecoration(color: const Color(0xFF34C759), borderRadius: BorderRadius.circular(Rd.xs)),
             child: const Icon(CupertinoIcons.arrow_2_circlepath, size: 18, color: Colors.white),
           ),
           const SizedBox(width: 12),
@@ -491,7 +491,6 @@ class _PasteSheetState extends State<_PasteSheet> {
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(l,
                   style: TextStyle(
@@ -595,7 +594,7 @@ List<String> _restoreDiff(
 }
 
 String _langName(String c) => switch (c) {
-      'ar' => 'العربي',
+      'ar' => Tr.langs.firstWhere((l) => l.$1 == 'ar').$2,
       'en' => 'English',
       'fr' => 'Français',
       'de' => 'Deutsch',

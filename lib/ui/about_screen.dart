@@ -8,6 +8,7 @@ import '../core/util/changelog.dart';
 import 'env_diag_card.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
@@ -108,7 +109,7 @@ class AboutScreen extends StatelessWidget {
                 alignment: Alignment.center,
                 // (310) P2-14: لون واحد مسطح زي أيقونة التطبيق في الضبط
                 decoration: BoxDecoration(
-                  color: a.acc[0],
+                  color: accentFill(a.acc[0]),
                   borderRadius: BorderRadius.circular(28),
                 ),
                 child: const AppIcon('wallet', size: 46, color: Colors.white),

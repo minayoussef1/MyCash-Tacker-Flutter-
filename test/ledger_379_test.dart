@@ -66,9 +66,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('379 السالب: العلامة في الأول دايماً', () {
-    expect(fmtNum(-500), '\u200E-500');
+    // (402) الميكانيزم اتغيّر من LRM لجزيرة LTR (U+2066…U+2069) لأن LRM
+    // مش كفاية مع الأرقام العربية-الهندية. القاعدة زي ما هي: العلامة الأول.
+    expect(fmtNum(-500), '\u2066-500\u2069');
     expect(fmtNum(500), '500');
-    expect(fmtNum(-1234.5), '\u200E-1,234.50');
+    expect(fmtNum(-1234.5), '\u2066-1,234.50\u2069');
   });
 
   testWidgets('379 منتقي شهر السجل هو منتقي التقارير نفسه', (t) async {

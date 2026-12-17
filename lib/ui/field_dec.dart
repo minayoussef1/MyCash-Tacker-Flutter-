@@ -30,11 +30,14 @@ InputDecoration fieldDec(
   EdgeInsetsGeometry? contentPadding,
 }) {
   final hasLabel = label.trim().isNotEmpty;
+  // (402) الحد للحالة المتحددة بس: حقل مركّز عليه حد بلون التمييز، وغير
+  // المركّز مالوش حد خالص — بيفصل بالتعبئة زي حقول iOS. الحد الرمادي حوالين
+  // الحقل كان نفس عيب الحد حوالين الكارت.
   OutlineInputBorder ob({required bool focused}) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(Rd.l),
         borderSide: focused
             ? BorderSide(color: a.acc[0], width: 1.5)
-            : (bordered ? BorderSide(color: a.pal.line) : BorderSide.none),
+            : BorderSide.none,
       );
 
   return InputDecoration(

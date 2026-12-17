@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/util/format.dart';
 
 import '../core/theme/display_prefs.dart';
 
@@ -83,7 +84,8 @@ class _RollColumnState extends State<_RollColumn>
   /// عرض العمود = عرض رقم واحد بنفس الخط، عشان الأعمدة ما تتزحلقش
   double _colW() {
     final tp = TextPainter(
-        text: TextSpan(text: '٠', style: widget.style),
+        // (402) الصفر من نفس دالة الأرقام بدل حرف عربي مكتوب في اليد.
+              text: TextSpan(text: d2a('0'), style: widget.style),
         textDirection: TextDirection.ltr)
       ..layout();
     return tp.width;

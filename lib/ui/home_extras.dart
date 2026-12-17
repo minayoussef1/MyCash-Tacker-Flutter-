@@ -594,12 +594,6 @@ class HomeQuickRows extends ConsumerWidget {
             decoration: BoxDecoration(
               color: a.pal.card ?? Colors.white,
               borderRadius: BorderRadius.circular(Rd.l),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: .05),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4)),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,12 +651,6 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
       decoration: BoxDecoration(
         color: pal.card ?? Colors.white,
         borderRadius: BorderRadius.circular(Rd.l),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: .05),
-              blurRadius: 12,
-              offset: const Offset(0, 4)),
-        ],
       ),
       child: Column(
         children: [
@@ -684,7 +672,7 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
                 ),
                 const SizedBox(width: Sp.x12),
                 Expanded(
-                  child: Text('الجاي قريب',
+                  child: Text(AppScope.of(context).tr.t('coming_soon'),
                       style: TextStyle(
                           fontSize: Fs.bodyS,
                           fontWeight: FontWeight.w600,
@@ -695,7 +683,7 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 7, vertical: Sp.x2),
                     decoration: BoxDecoration(
-                        color: pal.line, borderRadius: BorderRadius.circular(9)),
+                        color: pal.line, borderRadius: BorderRadius.circular(Rd.s)),
                     child: Text('$n',
                         style: TextStyle(
                             fontSize: Fs.small,
@@ -748,9 +736,16 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
                 child: Text(
                     () {
                       final d = first.at.difference(DateTime.now()).inDays;
+                      final tr = AppScope.of(context).tr;
                       final when = d <= 0
-                          ? 'النهاردة'
-                          : (d == 1 ? 'بعد يوم' : (d == 2 ? 'بعد يومين' : 'بعد $d أيام'));
+                          ? tr.t('when_today')
+                          : (d == 1
+                              ? tr.t('when_d1')
+                              : (d == 2
+                                  ? tr.t('when_d2')
+                                  : tr
+                                      .t('when_dn')
+                                      .replaceFirst('{n}', d2a('$d'))));
                       return '${first.title} · $when';
                     }(),
                     maxLines: 1,

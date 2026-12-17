@@ -85,7 +85,7 @@ class _StackGroupState extends State<StackGroup> {
     if (widget.rows.length == 1) {
       return widget.bare
           ? widget.rows.first
-          : _card(surface, dark, low, widget.rows.first, bottomGap: widget.bottomGap);
+          : _card(surface, dark, low, widget.rows.first, bottomGap: widget.bottomGap, p: AppScope.of(context).pal);
     }
 
     // خيار المظهر: الكومات مفتوحة دايمًا، قايمة عادية من غير شريط ولا سهم
@@ -102,7 +102,7 @@ class _StackGroupState extends State<StackGroup> {
 
     final front = widget.bare
         ? widget.rows.first
-        : _card(surface, dark, low, widget.rows.first, bottomGap: 0);
+        : _card(surface, dark, low, widget.rows.first, bottomGap: 0, p: AppScope.of(context).pal);
 
     final collapsed = GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -193,7 +193,8 @@ class _StackGroupState extends State<StackGroup> {
   }
 
   /// كارت الصف الأمامي (نفس سطح IosGroup)
-  Widget _card(Color surface, bool dark, bool low, Widget child, {required double bottomGap}) {
+  Widget _card(Color surface, bool dark, bool low, Widget child,
+      {required double bottomGap, required Pal p}) {
     const r = BorderRadius.all(Radius.circular(Rd.l));
     return Padding(
       padding: EdgeInsets.only(bottom: bottomGap),
@@ -201,17 +202,8 @@ class _StackGroupState extends State<StackGroup> {
         decoration: BoxDecoration(
           color: surface,
           borderRadius: r,
-          // (244) حد 1px في الفاتح زي باقي الكروت
-          border: dark ? null : Border.all(color: kCardLine, width: 1),
-          boxShadow: low
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? .30 : .07),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+          // (402) مفيش حد حوالين الكارت، والظل من التوكن الواحد.
+          boxShadow: low ? null : cardShadowOf(p),
         ),
         child: child,
       ),

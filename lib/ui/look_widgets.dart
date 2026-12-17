@@ -131,7 +131,7 @@ class DigitsPicker extends StatelessWidget {
           Row(children: [
             opt('western', '123', t('digits_western')),
             const SizedBox(width: 10),
-            opt('arabic', '١٢٣', t('digits_arabic')),
+            opt('arabic', d2a('123'), t('digits_arabic')),
           ]),
         ],
       ),
@@ -172,7 +172,7 @@ class ScaleRow extends StatelessWidget {
             height: 30,
             alignment: Alignment.center,
             decoration:
-                BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+                BoxDecoration(color: color, borderRadius: BorderRadius.circular(Rd.xs)),
             child: Icon(icon, size: 18, color: Colors.white),
           ),
           const SizedBox(width: 12),
@@ -187,7 +187,7 @@ class ScaleRow extends StatelessWidget {
                           style: TextStyle(
                               fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
                     ),
-                    Text(d2a('$pct%'), style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
+                    Text(pctNum(pct), style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
                   ],
                 ),
                 SizedBox(

@@ -121,17 +121,15 @@ void main() {
     expect(hdr.maxExtent, closeTo(top + 44 + IosNavBar.largeTitleHeight, .01));
   });
 
-  testWidgets('367 golden: واقف ومع السكرول (من غير شريط البار)', (t) async {
+  // (402) جولدن واحد بس. كان فيه اتنين، «واقف» و«مع السكرول»، وطلعوا متطابقين
+  // بايت ببايت على كل ارتفاع: المنطقة اللي بيتصورها الجولدن هي المحتوى تحت
+  // البار (البار نفسه مقصوص عمدًا لأنه مش بيترندر في الهارنس)، والمحتوى
+  // ما بيتغيّرش لما البار يطوي. فالتاني كان ديكور بيدّعي إنه بيحرس حاجة.
+  // اللي بيحرس الطيّ فعلًا هو تست الأوباسيتي فوق (nav-large-title /
+  // nav-compact-title)، وده اللي بيتشغّل على ارتفاع ٩٠٠.
+  testWidgets('367 golden: المحتوى تحت البار (من غير شريط البار)', (t) async {
     await pumpScreen(t);
     await expectLater(find.byKey(const ValueKey('bar-free')),
         matchesGoldenFile('goldens/notif_367_rest.png'));
-    await t.dragFrom(const Offset(196, 300), const Offset(0, -260));
-    await t.pump();
-    for (var i = 0; i < 20; i++) {
-      await t.pump(const Duration(milliseconds: 60));
-    }
-    await t.pumpAndSettle();
-    await expectLater(find.byKey(const ValueKey('bar-free')),
-        matchesGoldenFile('goldens/notif_367_scrolled.png'));
   });
 }

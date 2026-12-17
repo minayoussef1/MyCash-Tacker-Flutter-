@@ -105,7 +105,6 @@ class MonthReportSheet extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(
@@ -141,7 +140,6 @@ class MonthReportSheet extends ConsumerWidget {
           decoration: BoxDecoration(
             color: p.inp,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.line),
           ),
           child: Column(
             children: [

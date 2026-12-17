@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/display_prefs.dart';
+import '../core/theme/tokens.dart';
+import 'motion.dart';
 import 'row_flash.dart';
 
 /// (256) السطر الجديد بيفتح مكانه في القايمة وينزل فيه من فوق.
@@ -28,17 +30,19 @@ class _RowDropState extends State<RowDrop>
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+    // (402) ٣٢٠ms زي باقي حركة السطر، مش ٣٨٠.
+    _c = AnimationController(vsync: this, duration: Mot.row, value: 1);
     lastSavedTx.addListener(_check);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
 
   void _check() {
     if (!mounted || lastSavedTx.value != widget.txId) return;
+    // (402) «تقليل الحركة» بتاع النظام بيمنع الحركة زي مفتاح التطبيق.
+    final off = noAnim || motionOffNow();
     setState(() {
       _on = true;
-      if (noAnim) {
+      if (off) {
         _c.value = 1;
       } else {
         _c.value = 0;
@@ -56,11 +60,11 @@ class _RowDropState extends State<RowDrop>
 
   @override
   Widget build(BuildContext context) {
-    if (!_on || noAnim) return widget.child;
+    if (!_on || noAnim || motionOff(context)) return widget.child;
     return AnimatedBuilder(
       animation: _c,
       builder: (ctx, ch) {
-        final t = Curves.easeOutCubic.transform(_c.value);
+        final t = Mot.curve.transform(_c.value);
         final f = Curves.easeOut.transform(
             ((_c.value - .25) / .75).clamp(0.0, 1.0));
         return ClipRect(

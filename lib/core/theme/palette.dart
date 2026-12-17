@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
+import 'tokens.dart';
 
 Color hexColor(String h) {
   var x = h.replaceFirst('#', '');
@@ -10,7 +11,9 @@ Color hexColor(String h) {
 
 /// ألوان التمييز (نفس ACC في نسخة HTML)
 const Map<String, List<String>> kAccents = {
-  'blue': ['#4f7cff', '#7c5cff'], 'teal': ['#06b6d4', '#3b82f6'],
+  // (402) systemBlue من CupertinoColors: #007AFF في الفاتح و#0A84FF في الغامق.
+  // كان #4f7cff، أخف وبيلمّ للبنفسجي.
+  'blue': ['#007AFF', '#0A84FF'], 'teal': ['#06b6d4', '#3b82f6'],
   'green': ['#22c55e', '#14b8a6'], 'purple': ['#8b5cf6', '#d946ef'],
   'pink': ['#ec4899', '#f43f5e'], 'red': ['#ef4444', '#f97316'],
   'orange': ['#f59e0b', '#ef4444'], 'sky': ['#0ea5e9', '#38bdf8'],
@@ -37,6 +40,29 @@ List<Color> accentPair(Settings s) {
   }
   final p = kAccents[s.accent] ?? kAccents['blue']!;
   return [hexColor(p[0]), hexColor(p[1])];
+}
+
+/// (393) تعبئة التمييز اللي النص الأبيض فوقها يعدّي ٣:١ (حد النص الكبير
+/// والأيقونات).
+///
+/// القاعدة بقرار مينا: اللي بيعدّي ٣ أصلًا (الأزرق والأحمر) بيترجع زي ما هو —
+/// أبل نفسها بتحط أبيض على systemBlue بحوالي ٤:١، وتغميق كل زرار في التطبيق
+/// عشان ٤٫٥ كان هيبقى أتقل من iOS اللي التطبيق بيقلده. الحالات الشاذة هي
+/// الكهرماني والأخضر والتركواز (٢٫١٥ و٢٫٢٨ و٢٫٤٣) — دي اللي بتتغمّق.
+Color accentFill(Color accent) {
+  const target = 3.0;
+  double vsWhite(Color c) => (1.0 + 0.05) / (c.computeLuminance() + 0.05);
+  if (vsWhite(accent) >= target) return accent;
+  var lo = 0.0, hi = 1.0;
+  for (var i = 0; i < 14; i++) {
+    final mid = (lo + hi) / 2;
+    if (vsWhite(Color.lerp(accent, const Color(0xFF000000), mid)!) >= target) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return Color.lerp(accent, const Color(0xFF000000), hi)!;
 }
 
 /// (356) قرار المستخدم: النص الملوّن لازم يوصل ٤.٥:١ على سطحه. الدالة دي
@@ -81,6 +107,15 @@ class Sem {
 // (244) الخيار أ (اتقبل): حد الكارت وفاصل الصفوف في الفاتح.
 // الحد ثابت مش p.line — في ثيم الزجاج p.line أبيض شفاف مش يصلح كحد.
 const Color kCardLine = Color(0xFFE5E5EA); // حد الكارت 1px
+
+/// (402) ظل الكارت: قيمة واحدة من [Sh]، بتتستخدم في أي حاجة بترتفع عن الصفحة.
+List<BoxShadow> cardShadowOf(Pal p) => [
+      BoxShadow(
+        color: p.brightness == Brightness.dark ? Sh.dark : Sh.light,
+        blurRadius: Sh.blur,
+        offset: const Offset(0, Sh.dy),
+      ),
+    ];
 const Color kSepLine = Color(0xFFD8D8DE); // فاصل الصفوف جوه الكارت (أغمق خطوة)
 
 /// (244) لون الرقم المعنوي: نفس أحمر/أخضر المعنى بس أغمق في الفاتح.
@@ -219,9 +254,12 @@ class Pal {
     brightness: Brightness.light,
     glassy: true,
     text: Color(0xFF000000),
-    // (289) الرمادي القديم #8E8E93 كان 2.8:1 على الصفحة و3.3:1 على الأبيض،
-    // وهو مستعمل في 11-13px. #6B6B70 بيوصل ~4.6:1 على الصفحة و~5.4:1 على الأبيض.
-    mut: Color(0x993C3C43),
+    // (391) الرمادي التاني بيتقرا في 11-13px، فلازم يوصل 4.5:1.
+    // المقاس على #F2F2F7 (الصفحة) وعلى الأبيض (الكارت):
+    //   0x99 (60%) = 3.30 و3.44 — تحت الحد، وكان مكتوب فوقه 4.6 و5.4 بالغلط.
+    //   0xB9 (73%) = 4.54 و4.72 — دي القيمة اللي بتعدّي.
+    // أي تغيير هنا لازم يتقاس، مش يتخمّن.
+    mut: Color(0xB93C3C43),
     glass: Color(0x80FFFFFF),
     line: Color(0x4A3C3C43),
     panel: Color(0xFFFFFFFF),
@@ -261,9 +299,12 @@ class Pal {
     brightness: Brightness.light,
     glassy: false,
     text: Color(0xFF000000),
-    // (289) الرمادي القديم #8E8E93 كان 2.8:1 على الصفحة و3.3:1 على الأبيض،
-    // وهو مستعمل في 11-13px. #6B6B70 بيوصل ~4.6:1 على الصفحة و~5.4:1 على الأبيض.
-    mut: Color(0x993C3C43),
+    // (391) الرمادي التاني بيتقرا في 11-13px، فلازم يوصل 4.5:1.
+    // المقاس على #F2F2F7 (الصفحة) وعلى الأبيض (الكارت):
+    //   0x99 (60%) = 3.30 و3.44 — تحت الحد، وكان مكتوب فوقه 4.6 و5.4 بالغلط.
+    //   0xB9 (73%) = 4.54 و4.72 — دي القيمة اللي بتعدّي.
+    // أي تغيير هنا لازم يتقاس، مش يتخمّن.
+    mut: Color(0xB93C3C43),
     glass: Color(0xFFFFFFFF),
     line: Color(0x4A3C3C43),
     panel: Color(0xFFFFFFFF),

@@ -210,18 +210,26 @@ int? runwayDays(num available, num avgDailySpend) {
   return (available / avgDailySpend).floor();
 }
 
-/// متوسط الصرف اليومي على آخر [days] يوم (المصروف بس، من غير الدخل).
-num avgDailySpend(Iterable<Tx> tx, DateTime now, {int days = 30}) {
-  final from = DateTime(now.year, now.month, now.day)
-      .subtract(Duration(days: days - 1));
+/// (389) الأيام اللي عدّت من أول الشهر المالي لحد النهارده، ١ على الأقل.
+int elapsedDaysIn(Period p, DateTime now) {
+  final dim = (p.e.difference(p.s).inHours / 24).round() + 1;
+  final el = dim - daysLeftIn(p, now) + 1;
+  return el < 1 ? 1 : el;
+}
+
+/// (389) متوسط الصرف المتغير في اليوم — نفس المجموعة اللي التوقع بيستخدمها:
+/// مصروف من غير فواتير ولا مصاريف متكررة ولا اشتراكات، بالقيمة الأساسية
+/// (مش بالمبلغ الخام لعملة أجنبية)، ومقسوم على الأيام اللي عدّت مش على ٣٠
+/// ثابتة. قبل كده كان تالت تعريف للسرعة على نفس الشاشة.
+num avgVarSpendPerDay(List<Tx> L, Period p, DateTime now) {
+  final el = elapsedDaysIn(p, now);
   var sum = 0.0;
-  for (final t in tx) {
-    if (t.type != 'expense') continue;
-    final d = DateTime.tryParse(t.date);
-    if (d == null || d.isBefore(from)) continue;
-    sum += t.amt;
+  for (final t in L) {
+    if (t.type != 'expense' || t.bill != null) continue;
+    if (t.extra['rec'] != null || t.extra['sub'] != null) continue;
+    sum += t.base;
   }
-  return sum / days;
+  return sum / el;
 }
 
 /// الرقم اليومي في الرئيسية: المتاح ÷ الأيام الفاضلة.
@@ -237,8 +245,36 @@ num avgDailySpend(Iterable<Tx> tx, DateTime now, {int days = 30}) {
   return (available / daysLeft, DailyState.ok);
 }
 
-/// (379) «المتاح» بنفس حساب الرئيسية بالظبط: رصيد الشهر − الديون − الفواتير
-/// الجاية. أي حساب تاني هنا كان هيخلي الكارت والتنبيه يتكلموا بأرقام مختلفة.
+/// (389) كل اللي محجوز من الشهر ولسه ما اتدفعش: فواتير + أقساط الجمعيات +
+/// مصاريف متكررة + اشتراكات + ديون مستحقة.
+///
+/// تعريف واحد بيتنادي من كارت اليوم ومن توقع آخر الشهر. قبل كده كل واحد كان
+/// بيجمع مجموعة مختلفة، فالشاشة كان فيها رقمين على أساسين مختلفين.
+num committedOf(AppData d, List<Tx> L, Period p, DateTime now) {
+  final plan = PlanData.from(d.rest);
+  final c = CommitData.from(d.rest);
+  final bills = plan.bills
+      .where((b) => !billPaid(b, L))
+      .fold<num>(0, (v, b) => v + b.amt);
+  final gams = gamDueNow(c.gams, d.tx, now);
+  final pm = p.ei.substring(0, 7);
+  final recs = c.recs
+      .where((r) =>
+          r.type == 'expense' &&
+          r.start.compareTo(pm) <= 0 &&
+          !L.any((t) => t.extra['rec'] == r.id))
+      .fold<num>(0, (v, r) => v + r.amt);
+  // (389) الاشتراك اللي اتسجل مصروف الشهر ده ما بيتخصمش تاني.
+  final subs = c.subs
+      .where((s) =>
+          s.next.compareTo(p.ei) <= 0 && !L.any((t) => t.extra['sub'] == s.id))
+      .fold<num>(0, (v, s) => v + s.amt);
+  final debts = sumRem(openOf('borrow', d.tx));
+  return bills + gams + recs + subs + debts;
+}
+
+/// (379) «المتاح» بنفس حساب الرئيسية بالظبط: رصيد الشهر − كل الالتزامات اللي
+/// لسه ما اتدفعتش (شوف [committedOf]).
 num availableNow(AppData d, DateTime now) {
   final per = periodOf(d.settings.startDay, now);
   final L = [
@@ -246,10 +282,5 @@ num availableNow(AppData d, DateTime now) {
       if (x.date.compareTo(per.si) >= 0 && x.date.compareTo(per.ei) <= 0) x
   ];
   final sm = sumsOf(L);
-  final plan = PlanData.from(d.rest);
-  final unpaid = [for (final b in plan.bills) if (!billPaid(b, L)) b];
-  final billsDue = unpaid.fold<num>(0, (v, b) => v + b.amt) +
-      gamDueNow(CommitData.from(d.rest).gams, d.tx, now);
-  final debtOut = sumRem(openOf('borrow', d.tx));
-  return sm.bal - debtOut - billsDue;
+  return sm.bal - committedOf(d, L, per, now);
 }

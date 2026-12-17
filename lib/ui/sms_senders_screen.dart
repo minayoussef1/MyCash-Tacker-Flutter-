@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'field_dec.dart';
@@ -100,7 +101,6 @@ class SmsSendersScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: p.inp,
                   borderRadius: BorderRadius.circular(Rd.xl),
-                  border: Border.all(color: p.line),
                 ),
                 child: Text('➕ ${t('sms_src_add')}',
                     style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
@@ -161,7 +161,7 @@ void addSmsSourceSheet(BuildContext context, WidgetRef ref) {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: a.acc[0],
+                color: accentFill(a.acc[0]),
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('save'),

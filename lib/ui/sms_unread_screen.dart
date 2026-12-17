@@ -97,7 +97,7 @@ class SmsUnreadScreen extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x6),
         decoration: BoxDecoration(
           color: p.inp,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(Rd.s),
         ),
         child: Text(label,
             style: TextStyle(

@@ -462,7 +462,6 @@ Widget primaryBtn(AppScope a, String label, VoidCallback? f, {bool primary = tru
           decoration: BoxDecoration(
             color: primary ? a.acc[0] : a.pal.inp,
             borderRadius: BorderRadius.circular(Rd.l),
-            border: primary ? null : Border.all(color: a.pal.line),
           ),
           child: Text(label,
               style: TextStyle(
@@ -565,7 +564,6 @@ Widget _shareAction(AppScope a, IconData icon, String label, Future<void> Functi
           decoration: BoxDecoration(
             color: a.pal.inp,
             borderRadius: BorderRadius.circular(Rd.xl),
-            border: Border.all(color: a.pal.line),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

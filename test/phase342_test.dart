@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,7 +160,7 @@ void main() {
     expect(after, lessThan(before));
   });
 
-  testWidgets('379 يوم تعدّي: بِل أحمر، ومفيش نص أحمر على الكارت',
+  testWidgets('385 يوم تعدّي: الرقم سالب، ومفيش بِل ومفيش نص أحمر',
       (tester) async {
     final extra = Tx(
         id: 'zz',
@@ -173,11 +174,13 @@ void main() {
     await pumpTall(tester, extra: extra);
     final card = tester.widget<TodayCard>(find.byType(TodayCard));
     expect(card.spentToday, greaterThan(card.daily), reason: 'اليوم لازم يعدّي');
-    // البِل موجود
+    // (385) البِل الأحمر اتشال: مفيش أي علامة + جوه الكارت، والتسمية
+    // بتقول إنه عدّى والرقم هو الفاضل بالسالب.
     expect(
         find.descendant(
             of: find.byType(TodayCard), matching: find.textContaining('+')),
-        findsOneWidget);
+        findsNothing);
+    expect(find.text(const Tr('ar').t('today_over')), findsOneWidget);
     // ومفيش ولا Text جوه الكارت بلون الأحمر
     for (final w in tester.widgetList<Text>(
         find.descendant(of: find.byType(TodayCard), matching: find.byType(Text)))) {
@@ -195,20 +198,29 @@ void main() {
       rest: d.rest,
     )));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text(const Tr('ar').t('today_month')), findsNothing);
-    // الكارت والإجراءين فاضلين
+    // (392) سطر الشهر بقى جوه الكارت، ومابيظهرش من غير دخل.
+    expect(find.textContaining(const Tr('ar').t('card_month_budget').split(':').first),
+        findsNothing);
     expect(find.byType(TodayCard), findsOneWidget);
-    expect(find.byType(TodayActions), findsOneWidget);
   });
 
-  testWidgets('379 الإجراءين موجودين وبنفس المقاس', (tester) async {
+  // (392) الزرارين بقوا كومبوزر واحد: حقل ودايرة صوت، والاتنين هدفين
+  // لمس منفصلين بأسماء مقروءة — القاعدة اتغيّرت بقرار، والتست بيقيس القاعدة.
+  testWidgets('392 الكومبوزر فيه ناحيتين باسمين', (tester) async {
     await pumpTall(tester);
     final tr = const Tr('ar');
-    expect(find.text(tr.t('today_speak')), findsOneWidget);
-    expect(find.text(tr.t('today_write')), findsOneWidget);
-    final a = tester.getRect(find.text(tr.t('today_speak')));
-    final b = tester.getRect(find.text(tr.t('today_write')));
-    expect(a.height, closeTo(b.height, .5));
+    final sem = tester.ensureSemantics();
+    expect(find.text(tr.t('bar_hint')), findsOneWidget);
+    final micIcon = find.byIcon(CupertinoIcons.waveform);
+    expect(tester.getSemantics(micIcon).label, tr.t('today_speak'));
+    expect(tester.getSemantics(find.text(tr.t('bar_hint'))).label,
+        contains(tr.t('today_write')));
+    // (393) هدف اللمس ٤٨ والدايرة المرسومة ٤٤: أندرويد بيطلب ٤٨dp.
+    final target = tester.getRect(
+        find.ancestor(of: micIcon, matching: find.byType(SizedBox)).first);
+    expect(target.width, greaterThanOrEqualTo(48));
+    expect(target.height, greaterThanOrEqualTo(48));
+    sem.dispose();
   });
 
   testWidgets('379 يوم فاضي: سطر «لسه مسجّلتش» بدل القايمة', (tester) async {

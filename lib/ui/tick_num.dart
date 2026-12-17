@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
+import 'motion.dart';
 
 /// (258) رقم بيعّد لوحده من قيمته القديمة للجديدة — رصيد المحفظة بعد التحويل.
 /// مع reduce motion بيظهر على طول بالقيمة النهائية.
+///
+/// (402) بقى على [AnimNum]: نفس السلوك، ومعاه احترام «تقليل الحركة» بتاع
+/// النظام مش بس مفتاح التطبيق.
 class TickNum extends StatelessWidget {
   final num value;
   final String cur;
@@ -18,15 +21,9 @@ class TickNum extends StatelessWidget {
       this.duration = const Duration(milliseconds: 700)});
 
   @override
-  Widget build(BuildContext context) {
-    final s = style;
-    if (noAnim) return Text('${fmtNum(value.round())} $cur'.trim(), style: s);
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: value.toDouble()),
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      builder: (c, v, _) =>
-          Text('${fmtNum(v.round())} $cur'.trim(), style: s),
-    );
-  }
+  Widget build(BuildContext context) => AnimNum(
+        value: value,
+        duration: duration,
+        builder: (c, v) => Text('${fmtNum(v.round())} $cur'.trim(), style: style),
+      );
 }

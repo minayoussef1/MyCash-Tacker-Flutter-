@@ -115,7 +115,7 @@ void showAddChooser(BuildContext context) {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: ic0,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(Rd.xs),
                 ),
                 child: Icon(ic, size: 18, color: Colors.white),
               ),
@@ -1492,7 +1492,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: on ? a.acc[0] : Colors.transparent,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(Rd.xs),
                 border: Border.all(color: on ? a.acc[0] : p.line, width: 1.4),
               ),
               child: on
@@ -1888,7 +1888,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             decoration: BoxDecoration(
               color: card,
               borderRadius: BorderRadius.circular(Rd.l),
-              border: Border.all(color: kCardLine, width: .6),
+              // (402) مفيش حد حوالين الكارت.
             ),
             child: Column(
               children: [
@@ -1934,7 +1934,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: a.acc[0].withValues(alpha: .13),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(Rd.s),
             ),
             child: Text(catIcon(it.cat), style: const TextStyle(fontSize: Fs.title)),
           ),
@@ -1992,7 +1992,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             ),
           const SizedBox(width: 6),
           Text(
-            '${signOf(it.type) > 0 ? '+' : '-'}${fmtNum(it.amt)} $cur'.trim(),
+            '${signedNum(it.amt, signOf(it.type))} $cur'.trim(),
             style: TextStyle(
                 fontSize: Fs.p15_5,
                 fontWeight: FontWeight.w800,
@@ -2214,7 +2214,7 @@ class _NumEditState extends State<_NumEdit> {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: a.acc[0],
+              color: accentFill(a.acc[0]),
               borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('ok'),
@@ -2281,7 +2281,7 @@ class _ItemEditState extends State<_ItemEdit> {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: a.acc[0],
+              color: accentFill(a.acc[0]),
               borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('ok'),

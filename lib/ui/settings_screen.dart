@@ -75,6 +75,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
+    final p = a.pal;
     final d = ref.watch(appProvider);
     final n = ref.read(appProvider.notifier);
     final s = d.settings;
@@ -147,7 +148,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: CupertinoIcons.paintbrush,
           color: const Color(0xFFAF52DE),
           label: t('set_look'),
-          value: '${t('mode_$mode')}، $langName',
+          value: '${t('mode_$mode')}${t('sep_comma')}$langName',
           onTap: () => push(const AppearanceScreen()),
         )),
       ]),
@@ -258,7 +259,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
     ];
 
-    return LargeTitlePage(
+    // (402) الضبط بيرسم خلفية صفحته زي السجل والتقارير. قبل كده كان معتمد
+    // على اللي وراه، فكان بيبان من غير صفحة لما يتصور لوحده (ومعاه اختفت
+    // المجموعات لأن الكارت الأبيض محتاج صفحة وراه).
+    return ColoredBox(
+      color: p.page,
+      child: LargeTitlePage(
       title: t('nav_settings'),
       body: ListView(
         padding: EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x16, dockBottomPad(context)),
@@ -283,6 +289,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ...shown,
         ],
       ),
+    ),
     );
   }
 }
@@ -337,8 +344,7 @@ class _WipeSheetState extends ConsumerState<_WipeSheet> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: p.inp,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: p.line),
+                borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('wipe_backup_first'),
                   style: TextStyle(
@@ -358,7 +364,7 @@ class _WipeSheetState extends ConsumerState<_WipeSheet> {
               filled: true,
               fillColor: p.inp,
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(Rd.l),
                   borderSide: BorderSide.none),
             ),
           ),
@@ -376,7 +382,7 @@ class _WipeSheetState extends ConsumerState<_WipeSheet> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: ok ? Sem.exp : p.inp,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('wipe_do'),
                   style: TextStyle(
@@ -489,7 +495,7 @@ class LockSettingsScreen extends ConsumerWidget {
                 width: 30,
                 height: 30,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(7)),
+                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(Rd.xs)),
                 child: i,
               ),
               const SizedBox(width: 12),
@@ -629,7 +635,7 @@ class SettingsRow extends StatelessWidget {
               width: 29,
               height: 29,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Rd.xs)),
               child: Icon(icon, size: 17, color: Colors.white),
             ),
             const SizedBox(width: 12),
@@ -689,7 +695,7 @@ class _CToggle extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Rd.xs)),
             child: Icon(icon, size: 18, color: Colors.white),
           ),
           const SizedBox(width: 12),
@@ -755,7 +761,7 @@ class _AboutHubScreen extends StatelessWidget {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: a.acc[0],
+                  color: accentFill(a.acc[0]),
                   borderRadius: BorderRadius.circular(Rd.l),
                 ),
                 child: const AppIcon('wallet', size: 26, color: Colors.white),

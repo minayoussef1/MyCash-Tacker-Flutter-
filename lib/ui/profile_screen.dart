@@ -8,6 +8,7 @@ import '../core/storage/profiles.dart';
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
 import '../core/models/cats.dart';
+import '../core/i18n/strings.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -28,9 +29,6 @@ import '../core/theme/tokens.dart';
 /// الملف الشخصي: هيرو + إحصائيات + بياناتك + تحليل شخصي محسوب من العمليات الحقيقية
 class ProfileSettingsScreen extends ConsumerWidget {
   const ProfileSettingsScreen({super.key});
-
-  String _s(BuildContext c, String ar, String en) =>
-      AppScope.of(c).tr.lang == 'en' ? en : ar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,7 +61,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
     // شهور الاستخدام من أول عملية
     final months = _monthsUsed(d);
     final heroLine = d.tx.isEmpty
-        ? _s(context, 'لسه في أول الطريق', 'Just getting started')
+        ? t('pf_start')
         : _sinceLine(context, months);
 
     // الإحصائيات من الداتا الحقيقية
@@ -100,7 +98,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                       color: a.acc[0].withValues(alpha: .12),
                     ),
                     child: Text(
-                      name.trim().isEmpty ? '؟' : name.trim()[0],
+                      name.trim().isEmpty ? t('pf_initial_q') : name.trim()[0],
                       style: TextStyle(
                           fontSize: Fs.big, fontWeight: FontWeight.w700, color: a.acc[0]),
                     ),
@@ -128,13 +126,13 @@ class ProfileSettingsScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   _stat(context, d2a(d.tx.length),
-                      _s(context, 'عملية', 'transactions')),
+                      t('pf_ops')),
                   _vline(p),
                   _stat(context, '${fmtNum(totalExp)} ${s.cur}',
-                      _s(context, 'إجمالي المصروف', 'Total spent')),
+                      t('pf_total')),
                   _vline(p),
                   _stat(context, '${fmtNum(avgMonth.round())} ${s.cur}',
-                      _s(context, 'متوسط الشهر', 'Monthly avg')),
+                      t('pf_avg')),
                 ],
               ),
             ),
@@ -212,7 +210,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
             ]),
 
             // 4) التحليل الشخصي: أقوى 3 ملاحظات من الداتا، أو كارت هادي لو البيانات قليلة
-            _sec(context, _s(context, 'تحليل شخصي', 'Personal insights')),
+            _sec(context, t('pf_insights')),
             if (insights.isEmpty)
               IosCard(
                 child: _insightRow(
@@ -225,11 +223,8 @@ class ProfileSettingsScreen extends ConsumerWidget {
                     stake: 0,
                   ),
                   titleOverride:
-                      _s(context, 'التحليل محتاج بيانات أكتر', 'Not enough data yet'),
-                  lineOverride: _s(
-                      context,
-                      'سجّل عملياتك يوم بيوم — بعد أول شهرين هتلاقي هنا ملاحظات عن عاداتك',
-                      'Log your transactions daily — after your first two months you will see insights about your habits here'),
+                      t('pf_need_data'),
+                  lineOverride: t('pf_need_data_line'),
                 ),
               )
             else
@@ -312,13 +307,17 @@ class ProfileSettingsScreen extends ConsumerWidget {
     return (now.year - f.year) * 12 + (now.month - f.month) + 1;
   }
 
+  // (402) أربع صيغ جمع عربية = أربع مفاتيح، والإنجليزي صيغتين.
   String _sinceLine(BuildContext c, int months) {
-    final en = AppScope.of(c).tr.lang == 'en';
-    if (en) return 'Using the app for ${months == 1 ? '1 month' : '$months months'}';
-    if (months <= 1) return 'بتستخدم التطبيق من شهر';
-    if (months == 2) return 'بتستخدم التطبيق من شهرين';
-    if (months <= 10) return 'بتستخدم التطبيق من ${d2a(months)} شهور';
-    return 'بتستخدم التطبيق من ${d2a(months)} شهر';
+    final tr = AppScope.of(c).tr;
+    final key = months <= 1
+        ? 'pf_since_1'
+        : months == 2
+            ? 'pf_since_2'
+            : months <= 10
+                ? 'pf_since_few'
+                : 'pf_since_many';
+    return tr.t(key).replaceFirst('{n}', d2a(months));
   }
 
   void _editField(BuildContext context, String title, String label, String value,
@@ -385,7 +384,8 @@ class _Insight {
 /// محرك الملاحظات: بيحسب من العمليات الحقيقية ويرتّب حسب الفلوس اللي على المحك.
 /// أي قاعدة مش قادرة تحسب رقم حقيقي بترجع null وما بتتعرضش.
 List<_Insight> _insights(AppData d, String lang) {
-  final en = lang == 'en';
+  final tr = Tr(lang);
+  final t = tr.t;
   final cur = d.settings.cur;
   final now = DateTime.now();
   final curP = periodOf(d.settings.startDay, now, 0);
@@ -428,16 +428,16 @@ List<_Insight> _insights(AppData d, String lang) {
       out.add(_Insight(
         icon: CupertinoIcons.flame_fill,
         color: const Color(0xFFFF9500),
-        title: growth != null && growth >= 25
-            ? (en
-                ? '${top.key} - you spent $growth% more than last month'
-                : '${top.key} — مصاريفك عليه زادت ${d2a('$growth%')} عن الشهر اللي فات')
-            : (en
-                ? '${top.key} - the category you spend most on this month'
-                : '${top.key} — أكتر بند بتصرف عليه الشهر ده'),
-        line: en
-            ? '${(share * 100).round()}% of this month\'s spending went to it - cut it by a quarter and save about ${fmtNum(save)} $cur'
-            : '${d2a('${(share * 100).round()}%')} من مصاريفك الشهر ده رايحة لبند ${top.key} · لو قللته الربع توفر حوالي ${fmtNum(save)} $cur',
+        title: (growth != null && growth >= 25
+                ? t('pf_ins_cat_up')
+                    .replaceFirst('{cat}', top.key)
+                    .replaceFirst('{pct}', pctNum(growth))
+                : t('pf_ins_cat_top').replaceFirst('{cat}', top.key)),
+        line: t('pf_ins_cat_share')
+            .replaceFirst('{pct}', pctNum((share * 100).round()))
+            .replaceFirst('{cat}', top.key)
+            .replaceFirst('{save}', fmtNum(save))
+            .replaceFirst('{cur}', cur),
         stake: top.value,
       ));
     }
@@ -471,12 +471,8 @@ List<_Insight> _insights(AppData d, String lang) {
         out.add(_Insight(
           icon: CupertinoIcons.calendar_today,
           color: const Color(0xFF007AFF),
-          title: en
-              ? '$dayName - the day you spend most'
-              : '$dayName — أغلى يوم بتصرف فيه',
-          line: en
-              ? 'You spend about ${m}x what a normal day costs you - try a cap for that day'
-              : 'بتصرف فيه حوالي ${d2a('$m×')} قد اليوم العادي عندك · جرّب تحط سقف لليوم ده',
+          title: t('pf_ins_day').replaceFirst('{day}', dayName),
+          line: t('pf_ins_day_line').replaceFirst('{m}', d2a('$m×')),
           stake: byDay[topDay.key]!.fold<num>(0, (v, x) => v + x),
         ));
       }
@@ -494,20 +490,14 @@ List<_Insight> _insights(AppData d, String lang) {
         out.add(_Insight(
           icon: CupertinoIcons.arrow_up_right_circle_fill,
           color: const Color(0xFF34C759),
-          title: en
-              ? 'You saved ${rate.round()}% of your income this month'
-              : 'وفرت ${d2a('${rate.round()}%')} من دخلك الشهر ده',
+          title: t('pf_ins_saved').replaceFirst('{pct}', pctNum(rate.round())),
           line: prevRate == null
-              ? (en
-                  ? 'Your first month where income covered spending with some left over - keep going'
-                  : 'أول شهر دخلك يغطّي مصاريفك ويفضل منه فلوس · كمّل كده')
+              ? t('pf_ins_first')
               : (rate >= prevRate
-                  ? (en
-                      ? 'Better than last month, when you saved ${prevRate.round()}% - keep going'
-                      : 'أحسن من الشهر اللي فات (وفرت فيه ${d2a('${prevRate.round()}%')} من دخلك) · كمّل كده')
-                  : (en
-                      ? 'Less than last month, when you saved ${prevRate.round()}%'
-                      : 'أقل من الشهر اللي فات (وفرت فيه ${d2a('${prevRate.round()}%')} من دخلك)')),
+                  ? t('pf_ins_better')
+                      .replaceFirst('{pct}', pctNum(prevRate.round()))
+                  : t('pf_ins_worse')
+                      .replaceFirst('{pct}', pctNum(prevRate.round()))),
           stake: inc - curExp,
         ));
       } else {
@@ -515,10 +505,10 @@ List<_Insight> _insights(AppData d, String lang) {
         out.add(_Insight(
           icon: CupertinoIcons.arrow_down_right_circle_fill,
           color: const Color(0xFFFF3B30),
-          title: en ? 'You spent more than you earned' : 'صرفت أكتر من دخلك الشهر ده',
-          line: en
-              ? 'By ${fmtNum(diff)} $cur - check your top category above'
-              : 'بفرق ${fmtNum(diff)} $cur · راجع أكبر بند فوق',
+          title: t('pf_ins_over'),
+          line: t('pf_ins_over_line')
+              .replaceFirst('{amt}', fmtNum(diff))
+              .replaceFirst('{cur}', cur),
           stake: diff,
         ));
       }
@@ -536,16 +526,19 @@ List<_Insight> _insights(AppData d, String lang) {
       final dt = DateTime.tryParse(mx.date);
       final when = dt == null
           ? ''
-          : (en
-              ? ' on ${dt.day} ${monthNames('en', short: true)[dt.month - 1]}'
-              : ' يوم ${d2a(dt.day)} ${monthNames('ar', short: true)[dt.month - 1]}');
+          : t('pf_ins_when')
+              .replaceFirst('{d}', d2a(dt.day))
+              .replaceFirst('{mon}',
+                  monthNames(tr.lang, short: true)[dt.month - 1]);
       out.add(_Insight(
         icon: CupertinoIcons.tag_fill,
         color: const Color(0xFFFF3B30),
-        title: en
-            ? 'Biggest single expense: ${fmtNum(mx.amt)} $cur'
-            : 'أكبر مصروف لوحده: ${fmtNum(mx.amt)} $cur',
-        line: (en ? 'went to ${mx.cat}$when' : 'راح على بند ${mx.cat}$when'),
+        title: t('pf_ins_big')
+            .replaceFirst('{amt}', fmtNum(mx.amt))
+            .replaceFirst('{cur}', cur),
+        line: t('pf_ins_big_line')
+            .replaceFirst('{cat}', mx.cat)
+            .replaceFirst('{when}', when),
         stake: mx.amt,
       ));
     }
@@ -568,12 +561,12 @@ List<_Insight> _insights(AppData d, String lang) {
       out.add(_Insight(
         icon: CupertinoIcons.chart_pie_fill,
         color: const Color(0xFF30B0C7),
-        title: en
-            ? '${best.key} - you spent much less on it this month'
-            : '${best.key} — مصاريفك عليه قلّت كتير الشهر ده',
-        line: en
-            ? 'From ${fmtNum(best.value)} down to ${fmtNum(now0)} $cur - that is ${fmtNum(saved)} $cur saved'
-            : 'من ${fmtNum(best.value)} لـ ${fmtNum(now0)} $cur · يعني وفّرت ${fmtNum(saved)} $cur',
+        title: t('pf_ins_less').replaceFirst('{cat}', best.key),
+        line: t('pf_ins_less_line')
+            .replaceFirst('{from}', fmtNum(best.value))
+            .replaceFirst('{to}', fmtNum(now0))
+            .replaceFirst('{cur}', cur)
+            .replaceFirst('{saved}', fmtNum(saved)),
         stake: saved,
       ));
     }
@@ -703,7 +696,7 @@ class TitheSheetState extends State<TitheSheet> {
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(Sp.x2),
-          decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(9)),
+          decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(Rd.s)),
           child: Row(
             children: [
               for (final e in seg)
@@ -716,7 +709,7 @@ class TitheSheetState extends State<TitheSheet> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: _k == e.$1 ? p.panel.withValues(alpha: 1) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(7),
+                        borderRadius: BorderRadius.circular(Rd.xs),
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,

@@ -145,12 +145,6 @@ class _MetricTile extends StatelessWidget {
           // والوضع الداكن، بدل أبيض ثابت.
           color: iosSurfaceOf(p),
           borderRadius: BorderRadius.circular(cardRadiusOf(p)),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: .05),
-                blurRadius: 12,
-                offset: const Offset(0, 4)),
-          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

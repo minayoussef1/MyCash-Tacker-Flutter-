@@ -24,7 +24,9 @@ void openReminders(BuildContext c) => Navigator.of(c)
 
 /// جرس الإشعارات في الرئيسية: بيظهر لما التذكيرات مفعّلة
 class BellButton extends ConsumerWidget {
-  const BellButton({super.key});
+  /// (392) bare = من غير دايرته: بيتحط جوه كبسولة الهيدر بدل ما يبقى دايرة لوحده.
+  final bool bare;
+  const BellButton({super.key, this.bare = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,14 +44,15 @@ class BellButton extends ConsumerWidget {
         clipBehavior: Clip.none,
         children: [
           Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: iosSurfaceOf(p),
-              shape: BoxShape.circle,
-              border: Border.all(color: p.line),
-              boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 8, offset: const Offset(0, 2))],
-            ),
+            width: bare ? 44 : 48,
+            height: bare ? 44 : 48,
+            decoration: bare
+                ? null
+                : BoxDecoration(
+                    color: iosSurfaceOf(p),
+                    shape: BoxShape.circle,
+
+                  ),
             child: Center(child: PngIcon('bell', size: 24, color: p.text)),
           ),
           if (near > 0)
@@ -114,7 +117,6 @@ class _BellSheet extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: Border.all(color: p.line),
               ),
               child: Row(
                 children: [
@@ -184,7 +186,6 @@ class RemindersScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: Border.all(color: p.line),
               ),
               child: Text(l,
                   style: TextStyle(
@@ -355,7 +356,7 @@ class _NotifHelp extends StatelessWidget {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: a.acc[0],
+                color: accentFill(a.acc[0]),
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('rem_open_set'),

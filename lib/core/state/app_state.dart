@@ -20,6 +20,7 @@ import '../sms/bank_sms.dart';
 import '../sms/bill_sms.dart';
 import '../sms/sms_inbox.dart';
 import '../util/format.dart';
+import '../util/memo.dart';
 import '../storage/store.dart';
 
 final appProvider = StateNotifierProvider<AppNotifier, AppData>(
@@ -136,6 +137,20 @@ class AppNotifier extends StateNotifier<AppData> {
   /// النمط (فاتح/داكن/تلقائي) — دايماً على نسخة الزجاج بعد ما شيلنا مستويات الأداء
   /// استبدال كل البيانات (تبديل الحساب)
   void replaceAll(AppData x) => _set(x);
+
+  /// (402) سحب-لتحت. التطبيق مفيش وراه سيرفر، فالإيماءة مش بتجيب حاجة من
+  /// برّه — ومش المفروض نتخيّل حاجة تجيب. اللي بتعمله بجد:
+  ///  ١. بتفلّش الكتابة المستنية على الديسك (عشان مفيش شغل معلّق).
+  ///  ٢. بتمسح الكاشات المحسوبة.
+  ///  ٣. بتبعت الحالة من تاني، فاللي بيتحسب من «دلوقتي» (تاريخ اليوم،
+  ///     ميزانية اليوم، الأيام الباقية في الشهر) يتعاد.
+  /// مفيش قراءة من الملف هنا بالعمد: القراءة بتستبدل الذاكرة، وملف تالف أو
+  /// قديم كان ممكن يمسح شغل لسه في الذاكرة.
+  Future<void> pullRefresh() async {
+    await Store.flushPending();
+    clearAllMemo();
+    _set(state.copyWith());
+  }
 
   void setMode(String m) {
     // مفيش مستويات أداء خلاص: النمط دايماً بياخد نسخة الزجاج (سلوك High)

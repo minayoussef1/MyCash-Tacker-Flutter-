@@ -317,7 +317,6 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(
@@ -710,7 +709,6 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: primary ? null : Border.all(color: p.line),
               ),
               child: Text(label,
                   style: TextStyle(

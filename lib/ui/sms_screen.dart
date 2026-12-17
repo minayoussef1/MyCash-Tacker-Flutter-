@@ -212,7 +212,6 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : a.pal.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
-                border: primary ? null : Border.all(color: a.pal.line),
               ),
               child: Text(label,
                   style: TextStyle(
@@ -443,7 +442,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                           color: const Color(0xFF34C759),
-                          borderRadius: BorderRadius.circular(7)),
+                          borderRadius: BorderRadius.circular(Rd.xs)),
                       child: const Icon(CupertinoIcons.chat_bubble_text_fill,
                           size: 17, color: Colors.white),
                     ),

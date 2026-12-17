@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
-import '../core/logic/report_logic.dart';
 import '../core/models/cats.dart';
+import '../core/logic/report_logic.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/state/log_focus.dart';
@@ -24,18 +24,8 @@ import 'ios_list.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
 
-const _catColors = <String, int>{
-  'الديون': 0xFF8B5CF6,
-  'أكل': 0xFF22C55E,
-  'مواصلات': 0xFF818CF8,
-  'فواتير': 0xFFF59E0B,
-  'تسوق': 0xFFEC4899,
-  'صحة': 0xFFEF4444,
-  'ترفيه': 0xFF06B6D4,
-  'تعليم': 0xFFA3E635,
-  'أخرى': 0xFF94A3B8,
-};
-Color _catColor(String c) => Color(_catColors[c] ?? 0xFF94A3B8);
+/// (398) لون الفئة من جدول cats، والمخصصة اللي مالهاش لون بتاخد الرمادي.
+Color _catColorOf(String c) => Color(kCatColors[c] ?? 0xFF94A3B8);
 
 /// (335) مقطع معزول من الشمال لليمين: النسبة والمبلغ الموقّع بيتقروا 65% و-288
 /// زي المرجع، بدل ما الـbidi ينقل العلامة على الشمال.
@@ -356,8 +346,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
       ),
     );
-    final pageColor =
-        p.brightness == Brightness.light ? const Color(0xFFF1F2F4) : p.page;
+    // (402) صفحة التقارير بقت نفس صفحة التطبيق بالظبط (كانت #F1F2F4، لون
+    // تالت ما بيطابقش لا الصفحة ولا الكارت).
+    final pageColor = p.page;
     if (_sub.isNotEmpty)
       return ColoredBox(
           color: pageColor,
@@ -405,13 +396,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     decoration: BoxDecoration(
                       color: p.panel,
                       borderRadius: BorderRadius.circular(Rd.pill),
-                      border: Border.all(color: p.line),
-                      boxShadow: [
-                        BoxShadow(
-                            color: p.shadowColor,
-                            blurRadius: 8,
-                            offset: const Offset(0, 2))
-                      ],
+
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -563,7 +548,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final shown = byCat.take(5).toList();
     final rest = byCat.skip(5).fold<num>(0, (x, e) => x + e.value);
     final parts = <(Color, double)>[
-      for (final e in shown) (_catColor(e.key), e.value.toDouble()),
+      for (final e in shown) (_catColorOf(e.key), e.value.toDouble()),
       if (rest > 0) (const Color(0xFF94A3B8), rest.toDouble()),
     ];
     final total = parts.fold<double>(0, (s, e) => s + e.$2);
@@ -675,10 +660,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         fontWeight: FontWeight.w600,
         color: dark ? const Color(0xFFBCBCC3) : const Color(0xFF48484E));
     Widget row(MapEntry<String, num> e) {
-      final c = _catColor(e.key);
+      final c = _catColorOf(e.key);
       final f = total <= 0 ? 0.0 : (e.value / total).clamp(0.0, 1.0);
       final glyph = switch (e.key) {
-        'أكل' => const AppIcon.raw(
+        kCatFood => const AppIcon.raw(
             r'<path d="M3 9a9 7 0 0 1 18 0v1H3zm-1 3h20v2H2zm1 4h18v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/>',
             size: 24,
             color: Colors.white,
@@ -686,13 +671,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         final category => Icon(
             switch (category) {
-              'مواصلات' => CupertinoIcons.car_fill,
-              'فواتير' => CupertinoIcons.bolt_fill,
-              'تسوق' => CupertinoIcons.cart_fill,
-              'صحة' => CupertinoIcons.heart_fill,
-              'ترفيه' => CupertinoIcons.game_controller_solid,
-              'تعليم' => CupertinoIcons.book_fill,
-              'الديون' => CupertinoIcons.creditcard_fill,
+              kCatTransport => CupertinoIcons.car_fill,
+              kCatBills => CupertinoIcons.bolt_fill,
+              kCatShopping => CupertinoIcons.cart_fill,
+              kCatHealth => CupertinoIcons.heart_fill,
+              kCatFun => CupertinoIcons.game_controller_solid,
+              kCatEdu => CupertinoIcons.book_fill,
+              kCatDebts => CupertinoIcons.creditcard_fill,
               _ => CupertinoIcons.tag_fill,
             },
             size: 24,
@@ -876,7 +861,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   height: 32,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                      color: col, borderRadius: BorderRadius.circular(9)),
+                      color: col, borderRadius: BorderRadius.circular(Rd.s)),
                   child: Icon(icon, size: 17, color: Colors.white),
                 ),
                 const SizedBox(width: Sp.x10),
@@ -936,7 +921,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         icon: CupertinoIcons.arrow_left_right,
         col: const Color(0xFF5856D6),
         title: t('rep_cmp'),
-        sub: '${cm.label} VS ${pm.label}${pctTxt == null ? '' : ' ($pctTxt)'}',
+        sub: '${cm.label} ${t('rep_vs')} ${pm.label}${pctTxt == null ? '' : ' ($pctTxt)'}',
         trailing:
             pill('↗ ${cm.label.split(' ').first}', const Color(0xFF34C759)),
         onTap: () => setState(() => _sub = 'cmp'),
@@ -978,7 +963,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             child: _DonutTap(
               parts: [
                 for (final e in ent)
-                  (_catColor(e.key), (e.value / total).toDouble())
+                  (_catColorOf(e.key), (e.value / total).toDouble())
               ],
               values: [for (final e in ent) e.value],
               labels: [for (final e in ent) catLabel(e.key)],
@@ -1004,7 +989,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                           width: 10,
                           height: 10,
                           decoration: BoxDecoration(
-                              color: _catColor(e.key), shape: BoxShape.circle),
+                              color: _catColorOf(e.key), shape: BoxShape.circle),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1363,7 +1348,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// كروت «الشهر عامل إزاي»: بتوصّف سلوك الشهر مش مجرد إجماليات.
   List<Widget> _perfCards(AppData d, DateTime now, String cur) {
     final a = AppScope.of(context);
-    final en = !a.tr.isAr;
+    final t = a.tr.t;
     final s = d.settings;
     final out = <Widget>[];
     final cur0 = reportRange('m', 0, s.startDay, now, s.lang);
@@ -1408,20 +1393,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ? CupertinoIcons.arrow_down_right
                 : CupertinoIcons.arrow_up_right,
             color: light ? const Color(0xFF34C759) : const Color(0xFFFF9500),
-            title: light
-                ? (en
-                    ? 'This month is lighter than your usual'
-                    : 'الشهر ده أخف من عادتك')
-                : (en
-                    ? 'This month is heavier than your usual'
-                    : 'الشهر ده أتقل من عادتك'),
-            line: light
-                ? (en
-                    ? 'You have spent ${fmtNum(curExp)} $cur so far - about $pct% below your monthly average'
-                    : 'مصاريفك ${fmtNum(curExp)} $cur لحد النهارده، أقل من متوسطك الشهري بحوالي ${d2a('$pct%')}')
-                : (en
-                    ? 'You have spent ${fmtNum(curExp)} $cur so far - about $pct% above your monthly average'
-                    : 'مصاريفك ${fmtNum(curExp)} $cur لحد النهارده، أعلى من متوسطك الشهري بحوالي ${d2a('$pct%')}'),
+            title: t(light ? 'rp_lighter' : 'rp_heavier'),
+            line: t(light ? 'rp_line_below' : 'rp_line_above')
+                .replaceFirst('{amt}', fmtNum(curExp))
+                .replaceFirst('{cur}', cur)
+                .replaceFirst('{pct}', pctNum(pct)),
           ));
         }
       }
@@ -1430,13 +1406,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     // ب) فواتير ناقصة: كان بيسجلها في الشهرين اللي فاتوا والشهر ده لسه
     if (elapsed >= 5) {
       final hasNow = inRange(d.tx, cur0)
-          .any((x) => x.type == 'expense' && x.cat == 'فواتير');
+          .any((x) => x.type == 'expense' && x.cat == kCatBills);
       if (!hasNow) {
         var prevHad = 0;
         for (var k = 1; k <= 2; k++) {
           final pr = reportRange('m', -k, s.startDay, now, s.lang);
           if (inRange(d.tx, pr)
-              .any((x) => x.type == 'expense' && x.cat == 'فواتير')) {
+              .any((x) => x.type == 'expense' && x.cat == kCatBills)) {
             prevHad++;
           }
         }
@@ -1444,12 +1420,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           out.add(_perfRow(
             icon: CupertinoIcons.bell_fill,
             color: const Color(0xFF30B0C7),
-            title: en
-                ? 'No bills added this month yet'
-                : 'لسه مضفتش فواتير الشهر ده',
-            line: en
-                ? 'You logged bills in each of the last two months - if they are just late, no action needed'
-                : 'بتسجلها كل شهر قبل كده، لو اتأجلت متعملش حاجة',
+            title: t('rp_no_bills_t'),
+            line: t('rp_no_bills_l'),
           ));
         }
       }
@@ -1965,8 +1937,7 @@ class _Card extends StatelessWidget {
       decoration: BoxDecoration(
         color: dark ? Colors.white.withValues(alpha: .08) : Colors.white,
         borderRadius: BorderRadius.circular(Rd.l),
-        // (244) حد 1px في الفاتح زي باقي الكروت
-        border: dark ? null : Border.all(color: kCardLine, width: 1),
+        // (402) مفيش حد حوالين الكارت — الشعرة بين الصفوف بس.
       ),
       child: child,
     );
@@ -2118,7 +2089,7 @@ class _ReportSegments extends StatelessWidget {
               child: DecoratedBox(
                   decoration: BoxDecoration(
                 color: dark ? const Color(0xFF505055) : Colors.white,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(Rd.xs),
                 boxShadow: const [
                   BoxShadow(
                       color: Color(0x1F000000),

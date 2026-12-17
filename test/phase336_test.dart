@@ -16,7 +16,6 @@ import 'package:mycash/ui/settings_screen.dart';
 import 'package:mycash/ui/home_screen.dart';
 import 'package:mycash/ui/stack_carousel.dart';
 import 'package:mycash/ui/ios_list.dart';
-import 'package:mycash/ui/today_actions.dart';
 import 'package:mycash/ui/today_card.dart';
 
 // (336) الخطوط جوه الريبو ومُقروءة نسبيًا من جذر المشروع، عشان نفس الملف
@@ -123,46 +122,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const ValueKey('glass-dock-switch')), findsOneWidget);
     await t.pump(const Duration(seconds: 1)); // سوّي أي تايمر معلّق
-  });
-
-  // (361) الستاكس مبقاش في الرئيسية الافتراضية (لوحة ١: هيرو + قايمة مجمّعة)،
-  // فالتست بيشغّله على الشكل ٢١ اللي لسه بيرندره.
-  // (378) الستاك اللي كان بيتقلّب بالدوس اتشال من الرئيسية: الشكل الواحد
-  // فيه هيرو ثابت وصفوف. التست ده كان بيحرس إن الرقم ليه هدف دوسة لوحده،
-  // والصفوف هي اللي بتحمله دلوقتي.
-  // (379) الرئيسية بقت كارت النهارده + إجراءين فوق الدوك. الصفوف اللي كان
-  // ليها أهداف دوسة اتشالت، فالتست بقى يحرس أهداف الدوسة اللي فضلت: الإجراءين
-  // نفس المقاس، وكل واحد بيرد على دوسه لوحده.
-  testWidgets('378 today actions keep their own tap targets', (t) async {
-    var speak = 0, write = 0;
-    await t.pumpWidget(_app(
-        _data(),
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: TodayActions(
-                onSpeak: () => speak++, onWrite: () => write++),
-          ),
-        )));
-    await t.pump(const Duration(milliseconds: 200));
-
-    final boxes = t
-        .widgetList<Container>(find.descendant(
-            of: find.byType(TodayActions), matching: find.byType(Container)))
-        .toList();
-    expect(boxes.length, 2, reason: 'إجرائين بس');
-    final r = boxes.map((c) => t.getRect(find.byWidget(c))).toList();
-    expect(r[0].height, greaterThanOrEqualTo(48),
-        reason: 'هدف الدوسة أصغر من 48');
-    expect(r[1].height, greaterThanOrEqualTo(48));
-    expect((r[0].width - r[1].width).abs(), lessThan(1),
-        reason: 'الاتنين بنفس العرض');
-    expect(r[0].overlaps(r[1]), isFalse, reason: 'هدفين منفصلين');
-
-    await t.tap(find.byType(TodayActions).first, warnIfMissed: false);
-    await t.tap(find.text('اكتب'), warnIfMissed: false);
-    await t.pump(const Duration(milliseconds: 100));
-    expect(speak + write, greaterThan(0), reason: 'الدوسة بتوصل');
   });
 
   testWidgets('336 StackCarousel.cycle advances the front card', (t) async {

@@ -13,6 +13,19 @@ double _lin(double v) =>
 double _lum(Color c) =>
     0.2126 * _lin(c.r) + 0.7152 * _lin(c.g) + 0.0722 * _lin(c.b);
 
+/// (391) النسبة الحقيقية: اللون الشفاف بيتحسب مركّب على الخلفية، مش خام.
+/// قبل كده كان بيقيس 0x3C3C43 من غير ألفا، فكان بيعدّي 9:1 وهو على الشاشة
+/// 3.3:1 — تست بيقيس حاجة تانية غير اللي المستخدم شايفها.
+Color _over(Color fg, Color bg) {
+  final a = fg.a;
+  return Color.from(
+    alpha: 1,
+    red: fg.r * a + bg.r * (1 - a),
+    green: fg.g * a + bg.g * (1 - a),
+    blue: fg.b * a + bg.b * (1 - a),
+  );
+}
+
 double _ratio(Color a, Color b) {
   final la = _lum(a), lb = _lum(b);
   final hi = math.max(la, lb), lo = math.min(la, lb);
@@ -45,8 +58,9 @@ void main() {
   group('289 secondary text contrast', () {
     test('the light greys clear 4.5:1 on the page and on white', () {
       for (final pal in [Pal.light, Pal.glassLight]) {
-        final onPage = _ratio(pal.mut, pal.page);
-        final onWhite = _ratio(pal.mut, const Color(0xFFFFFFFF));
+        final onPage = _ratio(_over(pal.mut, pal.page), pal.page);
+        final onWhite =
+            _ratio(_over(pal.mut, const Color(0xFFFFFFFF)), const Color(0xFFFFFFFF));
         expect(onPage, greaterThanOrEqualTo(4.5),
             reason: 'mut on the page colour: ${onPage.toStringAsFixed(2)}:1');
         expect(onWhite, greaterThanOrEqualTo(4.5),
@@ -59,9 +73,20 @@ void main() {
     // 0xEBEBF599 (colors.dart:396). ملاحظة صريحة: على #F2F2F7 النسبة
     // الفعلية للنص الثانوي الفاتح حوالي 3.3:1 لأن اللون شفاف، ودي نسبة أبل
     // نفسها مش غلطة في التست — التست بيقيس اللون المجرّد من غير ألفا.
-    test('the dark palette carries Apple secondaryLabel', () {
-      expect(Pal.dark.mut, const Color(0x99EBEBF5));
-      expect(Pal.glassLight.mut, const Color(0x993C3C43));
+    // (391) القاعدة مش البايت: نسبة النص الثانوي على خلفيته لازم تعدّي 4.5،
+    // في الثيمين. أبل بتحط 60٪ شفافية، وده على #F2F2F7 بيطلع 3.3:1 — عشان
+    // كده عندنا 73٪ في الفاتح. الرقم المسموح هو النسبة، مش اللون.
+    test('secondary text clears 4.5:1 in both themes', () {
+      final pairs = <(Pal, Color)>[
+        (Pal.light, const Color(0xFFFFFFFF)),
+        (Pal.glassLight, const Color(0xFFFFFFFF)),
+        (Pal.dark, Pal.dark.panel),
+      ];
+      for (final (pal, surface) in pairs) {
+        final r = _ratio(_over(pal.mut, surface), surface);
+        expect(r, greaterThanOrEqualTo(4.5),
+            reason: 'mut على السطح: ${r.toStringAsFixed(2)}:1');
+      }
     });
   });
 

@@ -72,7 +72,7 @@ class SmsHomeBanner extends ConsumerWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                     color: a.acc[0].withValues(alpha: .15),
-                    borderRadius: BorderRadius.circular(9)),
+                    borderRadius: BorderRadius.circular(Rd.s)),
                 child: Icon(CupertinoIcons.chat_bubble_text_fill,
                     size: 18, color: a.acc[0]),
               ),
@@ -144,8 +144,7 @@ class SmsHomeBanner extends ConsumerWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: dup ? p.inp : a.acc[0],
-                      borderRadius: BorderRadius.circular(13),
-                      border: dup ? Border.all(color: p.line) : null,
+                      borderRadius: BorderRadius.circular(Rd.l),
                     ),
                     child: Text(t('confirm'),
                         style: TextStyle(
@@ -165,8 +164,7 @@ class SmsHomeBanner extends ConsumerWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: dup ? a.acc[0] : p.inp,
-                      borderRadius: BorderRadius.circular(13),
-                      border: dup ? null : Border.all(color: p.line),
+                      borderRadius: BorderRadius.circular(Rd.l),
                     ),
                     child: Text(t('edit'),
                         style: TextStyle(

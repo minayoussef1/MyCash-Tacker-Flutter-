@@ -75,7 +75,6 @@ class ProfilesScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               color: a.pal.inp,
               borderRadius: BorderRadius.circular(Rd.xs),
-              border: Border.all(color: a.pal.line, width: .5),
             ),
             onSubmitted: (v) => Navigator.pop(ctx, v),
           ),
@@ -380,7 +379,7 @@ class ProfilesScreen extends ConsumerWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: const Color(0xFFD63028),
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(Rd.xs),
                 ),
                 child:
                     const Icon(CupertinoIcons.doc_richtext, size: 18, color: Colors.white),

@@ -8,6 +8,7 @@ import '../core/state/app_state.dart';
 
 import '../core/notify/reminders.dart';
 import '../core/notify/widget_sync.dart';
+import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import 'debts_screen.dart';
 import 'add_screen.dart';
@@ -169,7 +170,7 @@ class _ShellState extends ConsumerState<Shell>
             preAmt: x.amt,
             preW: x.w,
             prePayee: x.payee,
-            preTags: x.tags.join('، '));
+            preTags: x.tags.join(AppScope.of(context).tr.t('sep_comma_space')));
         return;
       }
     }

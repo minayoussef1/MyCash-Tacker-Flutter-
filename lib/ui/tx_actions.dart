@@ -6,6 +6,7 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
@@ -173,7 +174,6 @@ class _TxEditState extends ConsumerState<_TxEdit> {
           decoration: BoxDecoration(
             color: p.inp,
             borderRadius: BorderRadius.circular(Rd.m),
-            border: Border.all(color: p.line),
           ),
           child: TextField(
             controller: c,
@@ -203,7 +203,6 @@ class _TxEditState extends ConsumerState<_TxEdit> {
           decoration: BoxDecoration(
             color: p.inp,
             borderRadius: BorderRadius.circular(Rd.m),
-            border: Border.all(color: p.line),
           ),
           child: Stack(
             alignment: Alignment.centerRight,
@@ -276,7 +275,6 @@ class _TxEditState extends ConsumerState<_TxEdit> {
             decoration: BoxDecoration(
               color: p.inp,
               borderRadius: BorderRadius.circular(Rd.m),
-              border: Border.all(color: p.line),
             ),
             child: Text(d2a(isoDay(_date)),
                 style: TextStyle(color: p.text, fontSize: Fs.body)),
@@ -289,7 +287,7 @@ class _TxEditState extends ConsumerState<_TxEdit> {
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: a.acc[0],
+              color: accentFill(a.acc[0]),
               borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(t('save'),

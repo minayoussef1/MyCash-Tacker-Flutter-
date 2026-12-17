@@ -7,13 +7,14 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
-const _defWants = ['تسوق', 'ترفيه', 'أخرى'];
+const _defWants = [kCatShopping, kCatFun, kCatOther];
 
 /// قاعدة تقسيم الدخل 50/30/20: احتياجات / رغبات / ادخار،
 /// وبتقدر تحوّلها لميزانيات البنود بضغطة.
@@ -260,7 +261,7 @@ class _RulePageState extends ConsumerState<RulePage> {
             padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
             decoration: BoxDecoration(
               color: on ? a.acc[0].withValues(alpha: .16) : p.inp,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(Rd.l),
               border: Border.all(color: on ? a.acc[0] : p.line),
             ),
             child: Text(label,
@@ -279,7 +280,6 @@ class _RulePageState extends ConsumerState<RulePage> {
           decoration: BoxDecoration(
             color: iosSurfaceOf(p),
             borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
-            border: Border.all(color: p.line),
           ),
           child: Row(
             children: [
@@ -374,7 +374,7 @@ class _RulePageState extends ConsumerState<RulePage> {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: a.acc[0],
+                color: accentFill(a.acc[0]),
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text('🎯 ${t('rule_apply')}',

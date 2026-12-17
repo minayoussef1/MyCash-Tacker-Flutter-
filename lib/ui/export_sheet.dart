@@ -106,7 +106,7 @@ class _ExportSheetState extends State<_ExportSheet> {
               margin: const EdgeInsets.all(Sp.x10),
               decoration: BoxDecoration(
                 color: AppScope.of(context).acc[0],
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(Rd.xs),
               ),
             ),
             for (var i = 0; i < 3; i++)

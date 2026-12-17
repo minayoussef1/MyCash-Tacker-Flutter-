@@ -162,7 +162,7 @@ class TxDetailPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('${sign > 0 ? '+' : '-'}${moneyLabel(x, cur)}',
+                  Text('${moneyLabel(x, cur)}',
                       style: TextStyle(
                           fontSize: Fs.big,
                           fontWeight: FontWeight.w800,
