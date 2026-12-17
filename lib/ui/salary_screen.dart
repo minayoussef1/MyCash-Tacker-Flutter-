@@ -13,7 +13,6 @@ import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
 void openSalary(BuildContext c) => Navigator.of(c)
@@ -104,6 +103,18 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     super.dispose();
   }
 
+  /// (417) زرار الحفظ بيتقفل لو المبلغ أو يوم الشهر ناقص، والسبب تحت الزرار.
+  bool get _canSave {
+    if (!_on) return true;
+    final amt = parseAmount(_amt.text);
+    if (amt == null || amt <= 0) return false;
+    if (_freq == 'm') {
+      final day = parseAmount(_day.text)?.toInt() ?? 0;
+      return day >= 1 && day <= 31;
+    }
+    return true;
+  }
+
   void _save() {
     final a = AppScope.of(context);
     final t = a.tr.t;
@@ -115,16 +126,11 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       return;
     }
     final amt = parseAmount(_amt.text);
-    if (amt == null || amt <= 0) {
-      toast(context, t('fill_all'));
-      return;
-    }
+    // (417) الزر متعطّل أصلًا؛ شبكة أمان.
+    if (amt == null || amt <= 0) return;
     if (_freq == 'm') {
       final day = parseAmount(_day.text)?.toInt() ?? 0;
-      if (day < 1 || day > 31) {
-        toast(context, t('fill_all'));
-        return;
-      }
+      if (day < 1 || day > 31) return;
       if (ex != null && freqOf(ex) == 'm') {
         n.updateRec('salary', amt, day, false);
       } else {
@@ -161,7 +167,6 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           extra: extra));
     }
     Navigator.of(context).pop();
-    toast(context, t('salary_saved'));
   }
 
   Widget _freqSwitch(AppScope a) {
@@ -432,7 +437,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         ? ''
         : _freq == 'm'
             ? t('sal_m_note')
-            : '${amt > 0 ? '${t('sal_equiv').replaceFirst('{a}', '${fmtNum((amt * (_freq == 'w' ? 52 : 26) / 12).round())} $cur'.trim())}. ' : ''}${t('sal_rule')}';
+            : '${amt > 0 ? '${t('sal_equiv').replaceFirst('{a}', amtText((amt * (_freq == 'w' ? 52 : 26) / 12).round(), cur).trim())}. ' : ''}${t('sal_rule')}';
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -462,12 +467,14 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
                     child: GestureDetector(
-                      onTap: _save,
+                      onTap: _canSave ? _save : null,
                       child: Container(
                         height: 52,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: accentFill(a.acc[0]),
+                          color: _canSave
+                              ? accentFill(a.acc[0])
+                              : accentFill(a.acc[0]).withValues(alpha: .35),
                           borderRadius: BorderRadius.circular(Rd.l),
                         ),
                         child: Text(t('save'),
@@ -478,6 +485,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                       ),
                     ),
                   ),
+                  if (!_canSave)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x8, Sp.x4, 0),
+                      child: Text(t('fill_all'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                    ),
                   const SizedBox(height: Sp.x8),
                 ],
               ),

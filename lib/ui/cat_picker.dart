@@ -8,6 +8,7 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import 'app_icons.dart';
 import 'flight.dart';
 import '../core/theme/tokens.dart';
 
@@ -286,7 +287,8 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                     color: chipFill,
                     borderRadius: BorderRadius.circular(Rd.s),
                   ),
-                  child: Text(it.icon, style: const TextStyle(fontSize: Fs.p18)),
+                  child: Icon(iconOfEmojiOr(it.icon, CupertinoIcons.tag_fill),
+                      size: 18, color: Colors.white),
                 );
               })),
             ),

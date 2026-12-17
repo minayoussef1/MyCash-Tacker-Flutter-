@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import 'widgets.dart';
+import 'ios_list.dart' show PressHighlight;
 import 'dock.dart' show dockClearance;
 import '../core/theme/tokens.dart';
 
@@ -149,8 +150,9 @@ class ListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    // (411) نفس رد الفعل بتاع IosRow: تظليل 8% عند الدوس + هابتيك اختيار.
+    // ده اللي آبل بتعمله في صفوف القوايم، مش تكبير/تصغير للصف كله.
+    return PressHighlight(
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: tile ? 13 : Sp.x16),

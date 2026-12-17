@@ -539,7 +539,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     // (335) وسوم الهيرو: الدخل بعلامة + والمصروف بعلامة - من غير كسور،
     // والسلف من غير علامة — زي ما الصورة بتعرضهم.
     String pillMoney(num v, int sign) => sign == 0
-        ? '${fmtNum(v.abs())} $cur'.trim()
+        ? amtText(v.abs(), cur).trim()
         : '${_ltr('${sign > 0 ? '+' : '-'}${fmtNum(v.abs())}')} $cur'.trim();
     // (331) الحلقة = المصروفات مقسّمة على البنود بألوان البنود نفسها، بنفس
     // ترتيب كارت «المصروفات حسب البند» تحتها. آخر البنود بتتلم في شريحة رمادية
@@ -722,7 +722,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         Flexible(
-                            child: Text('${fmtNum(e.value.round())} $cur',
+                            child: Text(amtText(e.value.round(), cur),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: metaStyle)),
@@ -1067,7 +1067,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text('${fmtNum(e.value)} $cur',
+                      Text(amtText(e.value, cur),
                           style: TextStyle(
                               fontSize: Fs.p14_5,
                               fontWeight: FontWeight.w800,
@@ -1186,13 +1186,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Text('${fmtNum(inc)} $cur',
+              Text(amtText(inc, cur),
                   style: const TextStyle(
                       fontSize: Fs.bodyS,
                       fontWeight: FontWeight.w800,
                       color: green)),
               const Spacer(),
-              Text('${fmtNum(exp)} $cur',
+              Text(amtText(exp, cur),
                   style: const TextStyle(
                       fontSize: Fs.bodyS,
                       fontWeight: FontWeight.w800,

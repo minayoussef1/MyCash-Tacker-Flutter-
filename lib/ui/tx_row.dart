@@ -8,6 +8,7 @@ import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import '../core/util/spoken.dart';
+import 'app_icons.dart';
 import 'dup_peel.dart';
 import 'tx_actions_menu.dart';
 import 'tx_detail.dart';
@@ -76,7 +77,7 @@ class _TxRowState extends State<TxRow> {
             color: col.withValues(alpha: .16),
             borderRadius: BorderRadius.circular(Rd.m),
           ),
-          child: Text(catIcon(x.cat), style: const TextStyle(fontSize: Fs.titleL)),
+          child: CatMark(x.cat, size: Fs.titleL, color: Colors.white),
         ),
         const SizedBox(width: 12),
         Expanded(

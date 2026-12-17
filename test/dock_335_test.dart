@@ -21,7 +21,6 @@ Widget _dock({
   int index = 0,
   String lang = 'en',
   ValueChanged<int>? onTap,
-  VoidCallback? onFab,
   Pal pal = Pal.light,
   TextDirection dir = TextDirection.ltr,
   Perf perf = Perf.high,
@@ -41,7 +40,6 @@ Widget _dock({
         bottomNavigationBar: AppDock(
           index: index,
           onTap: onTap ?? (_) {},
-          onFab: onFab ?? () {},
         ),
       ),
     );
@@ -98,38 +96,25 @@ void main() {
     expect(log.center.dx, greaterThan(settings.center.dx));
   });
 
-  testWidgets('339 the plus is its own circle outside the bar in the margin',
-      (tester) async {
+  // (406) قرار مينا: مفيش زرار + في الدوك. الكومبوزر هو الباب، والزرار كان
+  // باب تالت لنفس الاوضة. الاختبارات دي كانت بتحرس مكان الزرار ومقاسه؛
+  // بقت بتحرس الغياب: مفيش زرار، والشريط واخد العرض كله.
+  testWidgets('406 the plus is gone from the dock', (tester) async {
+    await tester.pumpWidget(_dock());
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Add transaction'), findsNothing);
+    expect(find.bySemanticsLabel('add_tx'), findsNothing);
+  });
+
+  testWidgets('406 the bar takes the whole width now', (tester) async {
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
     final bar = tester.getRect(_bar);
-    final add = tester.getRect(find.bySemanticsLabel('Add transaction'));
-    // بره الشريط، على طرفه، وفي نفس ارتفاعه
-    expect(add.left, greaterThan(bar.right - 1));
-    expect(add.center.dy, closeTo(bar.center.dy, .5));
-    expect(add.width, closeTo(58, .5));
-    expect(add.height, closeTo(58, .5));
-  });
-
-  testWidgets('339 the plus is not one of the tabs and has no label of its own',
-      (tester) async {
-    await tester.pumpWidget(_dock());
-    await tester.pumpAndSettle();
-    // مالوش اسم مكتوب تحته زي 335
-    expect(find.text('Add'), findsNothing);
-    // ومش جوه الشريط، فمش بياخد خانة من الأربعة
-    final bar = tester.getRect(_bar);
-    final add = tester.getRect(find.bySemanticsLabel('Add transaction'));
-    expect(bar.contains(add.center), isFalse);
-  });
-
-  testWidgets('339 tapping the plus still opens the add chooser',
-      (tester) async {
-    var adds = 0;
-    await tester.pumpWidget(_dock(onFab: () => adds++));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Add transaction'));
-    expect(adds, 1);
+    final dock = tester.getRect(find.byType(AppDock));
+    // قبل كده الشريط كان ناقص ٥٨ + ١٠ من العرض. دلوقتي هو العرض كله
+    // بعد حشو الجنب بس.
+    expect(bar.width, greaterThan(dock.width * 0.9));
+    expect(bar.right, lessThanOrEqualTo(dock.right));
   });
 
   testWidgets('339 the selection follows the index it is given',

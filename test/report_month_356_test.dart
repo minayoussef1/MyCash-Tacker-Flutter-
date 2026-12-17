@@ -35,7 +35,7 @@ void main() {
         home: Scaffold(
             body: ReportsScreen(onGo: (_) {}),
             bottomNavigationBar:
-                AppDock(index: 1, onTap: (_) {}, onFab: () {})),
+                AppDock(index: 1, onTap: (_) {})),
       ),
     ));
     await t.pumpAndSettle();

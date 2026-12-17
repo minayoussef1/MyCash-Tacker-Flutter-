@@ -258,7 +258,7 @@ class _TxEditState extends ConsumerState<_TxEdit> {
                         border: Border.all(
                             color: _cat == c.$2 ? a.acc[0] : p.line),
                       ),
-                      child: Text('${catIcon(c.$2)} ${catLabel(c.$2)}',
+                      child: Text(catLabel(c.$2),
                           style: TextStyle(fontSize: Fs.sub, color: p.text)),
                     ),
                   ),

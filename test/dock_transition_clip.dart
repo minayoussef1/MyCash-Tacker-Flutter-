@@ -50,7 +50,6 @@ Widget _app(bool dark, GlobalKey key, ValueNotifier<int> idx) => RepaintBoundary
               // بالتاب الجديد. من غير ده الكبسولة بتتحرك واللون بيفضل على
               // التاب القديم.
               onTap: (n) => idx.value = n,
-              onFab: () {},
             ),
           ),
         ),

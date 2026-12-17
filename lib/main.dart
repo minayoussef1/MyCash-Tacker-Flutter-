@@ -538,18 +538,13 @@ class MyCashApp extends ConsumerWidget {
                         child: BackupWatcher(child: StatusOverlays(child: child!)))),
               ),
             ),
-            // شريط 24 على الطرف الشمال للسحب-للرجعاء (EdgeBack) — جوه الزوم فالضغط
-            // يتترجم صح عند أي نسبة، وبيتخبى على الرئيسية
-            // (285) الشريط على طرف البداية: شمال في الإنجليزي، يمين في العربي —
-            // سحب الرجوع في RTL من اليمين زي النظام.
-            Positioned.directional(
-              textDirection: Directionality.of(context),
-              start: 0,
-              top: 0,
-              bottom: 0,
-              width: 24,
-              child: const EdgeBack(),
-            ),
+            // (412) شريط EdgeBack اتشال: آبل بتوفر سحب الرجوع التفاعلي جوه
+            // الراوت نفسه (CupertinoRouteTransitionMixin.buildPageTransitions
+            // بتحط _CupertinoBackGestureDetector)، وإحنا أصلاً على
+            // CupertinoPageTransitionsBuilder في الثيم. الشريط بتاعنا كان
+            // بيستنى 64px وبعدين يعمل pop — مش بيتبع الصباع. النسخة اللي
+            // في الفريمورك بتتبع الصباع وتتقدر تتلغي في النص، وهي اللي
+            // بيستخدمها iOS.
           ],
         )));
         // نفس الشجرة عند 100% وباقي المقاسات عشان تغيير الزوم ما يعيدش بناء الصفحات.

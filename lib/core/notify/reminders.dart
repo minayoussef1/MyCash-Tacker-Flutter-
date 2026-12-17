@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -8,6 +10,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../i18n/strings.dart';
 import '../logic/commit_logic.dart';
+import '../logic/daily_questions.dart';
+import '../logic/dq_answers.dart';
 import '../logic/debt_logic.dart';
 import '../logic/plan_logic.dart';
 import '../models/models.dart';
@@ -181,7 +185,14 @@ class Reminders {
       tz.setLocalLocation(tz.getLocation('UTC'));
       await _plugin.initialize(
         const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
-        onDidReceiveNotificationResponse: (r) => _route(r.payload),
+        onDidReceiveNotificationResponse: (r) {
+          if ((r.actionId ?? '').startsWith('dq_')) {
+            handleDqAction(r);
+            return;
+          }
+          _route(r.payload);
+        },
+        onDidReceiveBackgroundNotificationResponse: dqActionBackground,
       );
       final d = await _plugin.getNotificationAppLaunchDetails();
       if (d?.didNotificationLaunchApp ?? false) {
@@ -221,6 +232,40 @@ class Reminders {
 
   static AndroidFlutterLocalNotificationsPlugin? get _impl => _plugin
       .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  /// (439) وضع الجدولة: بالظبط لو الإذن ممنوح، وإلا setAndAllowWhileIdle.
+  /// من غير كده تذكير 21:00 بيوصل 21:20، ونفس الغلط بتاع سؤال الساعة 8.
+  static bool exactOk = false;
+
+  static Future<void> refreshExact() async {
+    try {
+      exactOk = (await _impl?.canScheduleExactNotifications()) ?? false;
+    } catch (_) {
+      exactOk = false;
+    }
+  }
+
+  static AndroidScheduleMode get mode => exactOk
+      ? AndroidScheduleMode.exactAllowWhileIdle
+      : AndroidScheduleMode.inexactAllowWhileIdle;
+
+  /// (439) زرار واحد يفتح صفحة إذن التنبيهات بالظبط للتطبيق.
+  static Future<void> askExact() async {
+    try {
+      await ph.Permission.scheduleExactAlarm.request();
+    } catch (_) {}
+    await refreshExact();
+  }
+
+  /// (439) معرّف ثابت لسؤال: نفس دالة التجزئة بتاعة التذكيرات، بمفتاح مختلف.
+  static int dqId(String qid) {
+    var h = 0x811C9DC5;
+    for (final c in 'dq|$qid'.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    return h & 0x7FFFFFFF;
+  }
 
   /// اختبار حقيقي: بيتأكد من الإذن والقناة، يبعت الإشعار، ويتأكد إنه ظهر فعلاً.
   static Future<NotifTest> test(String title, String body) async {
@@ -272,6 +317,75 @@ class Reminders {
     } catch (_) {}
   }
 
+  /// (439) لمسة على «أيوه» أو «لأ» في إشعار السؤال. التطبيق ممكن يكون مقفول،
+  /// فالكتابة بتروح لملف الإجابات الصغير (كتابة ذرية) والتطبيق بيدمجها لما
+  /// يقوم. وبعدها الإشعار نفسه بيتحول لتأكيد قبل ما يختفي — اللمسة ما ينفعش
+  /// تبقى ساكتة.
+  static Future<void> handleDqAction(NotificationResponse r) async {
+    final action = r.actionId ?? '';
+    if (action != 'dq_yes' && action != 'dq_no') return;
+    final payload = r.payload ?? '';
+    if (!payload.startsWith('dq|')) return;
+    Map<String, dynamic> m;
+    try {
+      m = Map<String, dynamic>.from(jsonDecode(payload.substring(3)) as Map);
+    } catch (_) {
+      return;
+    }
+    final qid = '${m['qid'] ?? ''}';
+    if (qid.isEmpty) return;
+    final now = DateTime.now();
+    final yes = action == 'dq_yes';
+    final a = DqAnswer(
+      id: '${now.millisecondsSinceEpoch}-$qid',
+      qid: qid,
+      date: isoDay(now),
+      amt: yes
+          ? (m['amt'] is num
+              ? m['amt'] as num
+              : num.tryParse('${m['amt']}') ?? 0)
+          : 0,
+      cat: '${m['cat'] ?? ''}',
+      q: '${m['q'] ?? ''}',
+      type: yes ? 'expense' : 'no',
+    );
+    final ok = await appendDqAnswer(a);
+    await _confirmDq(r.id, ok, yes, a, '${m['lang'] ?? 'ar'}');
+  }
+
+  static Future<void> _confirmDq(
+      int? id, bool saved, bool yes, DqAnswer a, String lang) async {
+    try {
+      final tr = Tr(lang);
+      final title = !saved
+          ? tr.t('dq_save_failed')
+          : (yes ? tr.t('dq_saved') : tr.t('dq_skipped'));
+      final body = (saved && yes)
+          ? '${fmtNum(a.amt)} · ${a.cat}'
+          : '';
+      final plugin = FlutterLocalNotificationsPlugin();
+      await plugin.initialize(const InitializationSettings(
+          android:
+              AndroidInitializationSettings('@mipmap/ic_launcher')));
+      await plugin.show(
+        id ?? 9001,
+        title,
+        body.isEmpty ? null : body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'mycash_reminders',
+            'Reminders',
+            channelDescription: 'My Cash reminders',
+            importance: Importance.high,
+            priority: Priority.high,
+            onlyAlertOnce: true,
+          ),
+        ),
+        payload: 'add|',
+      );
+    } catch (_) {}
+  }
+
   static void syncSoon(AppData d) {
     _t?.cancel();
     _t = Timer(const Duration(seconds: 3), () => sync(d));
@@ -279,6 +393,7 @@ class Reminders {
 
   static Future<void> sync(AppData d) async {
     if (!_ready) return;
+    await refreshExact();
     try {
       // بنلغي التذكيرات المجدولة بس (مش كل الإشعارات) عشان تنبيهات الميزانية تفضل
       for (final p in await _plugin.pendingNotificationRequests()) {
@@ -294,10 +409,75 @@ class Reminders {
           i.body,
           tz.TZDateTime.utc(u.year, u.month, u.day, u.hour, u.minute),
           _details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: mode,
           payload: '${i.to}|${i.ref}',
         );
       }
+      await _scheduleQuestions(d);
     } catch (_) {}
   }
+
+  /// (439) سؤال لكل إشعار: وقت السؤال، وبزرارين جوّه الإشعار.
+  static Future<void> _scheduleQuestions(AppData d) async {
+    final prefs = RemPrefs.from(d.rest);
+    final tr = Tr(d.settings.lang);
+    final today = isoDay(DateTime.now());
+    for (final q in dailyQuestions(d)) {
+      final id = dqId(q.id);
+      await _plugin.cancel(id);
+      if (!prefs.on || !q.on) continue;
+      final t = q.timeOr(prefs.time).split(':');
+      final hh = int.tryParse(t[0]) ?? 21;
+      final mm = int.tryParse(t.length > 1 ? t[1] : '') ?? 0;
+      // اتجاوب النهارده؟ الإشعار الجاي بكرة.
+      final next = DateTime.now().copyWith(
+              hour: hh, minute: mm, second: 0, millisecond: 0);
+      final at = (q.lastDone == today && !next.isAfter(DateTime.now()))
+          ? next.add(const Duration(days: 1))
+          : (next.isAfter(DateTime.now())
+              ? next
+              : next.add(const Duration(days: 1)));
+      await _plugin.zonedSchedule(
+        id,
+        tr.t('app_name'),
+        q.q,
+        tz.TZDateTime.from(at, tz.local),
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'mycash_reminders',
+            'Reminders',
+            channelDescription: 'My Cash reminders',
+            importance: Importance.high,
+            priority: Priority.high,
+            actions: [
+              AndroidNotificationAction('dq_yes', tr.t('dq_yes'),
+                  showsUserInterface: false, cancelNotification: false),
+              AndroidNotificationAction('dq_no', tr.t('dq_no'),
+                  showsUserInterface: false, cancelNotification: false),
+            ],
+          ),
+        ),
+        androidScheduleMode: mode,
+        matchDateTimeComponents: DateTimeComponents.time,
+        payload: 'dq|${jsonEncode({
+          'qid': q.id,
+          'amt': q.amt,
+          'cat': q.cat,
+          'type': 'expense',
+          'q': q.q,
+          'lang': d.settings.lang,
+        })}',
+      );
+    }
+  }
+}
+
+/// (439) نقطة الدخول بتاعة اللمس والتطبيق مقفول: لازم top-level ومعلّمة
+/// بـvm:entry-point عشان تتنادى في isolate تاني.
+@pragma('vm:entry-point')
+Future<void> dqActionBackground(NotificationResponse r) async {
+  try {
+    DartPluginRegistrant.ensureInitialized();
+  } catch (_) {}
+  await Reminders.handleDqAction(r);
 }

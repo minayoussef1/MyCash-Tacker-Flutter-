@@ -289,7 +289,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             _cat = v;
             _catErr = false;
           }),
-          items: [for (final c in cats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
+          items: [for (final c in cats) (c.$2, catLabel(c.$2))],
         ),
         if (_catErr) ...[
           const SizedBox(height: 6),
@@ -307,7 +307,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
             placeholder: t('sms_pick_wallet'),
             items: [
               for (final w in d.wallets)
-                IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
+                IosSelectItem(w.id, walletLabel(w.name)),
             ],
             current: _w,
             onChanged: (v) => setState(() => _w = v),
@@ -429,7 +429,7 @@ class SmsBillSheet extends ConsumerWidget {
               style: TextStyle(fontSize: Fs.sub, color: p.mut)),
         ),
         Center(
-          child: Text('${fmtNum(b.amount)} $cur',
+          child: Text(amtText(b.amount, cur),
               style: TextStyle(fontSize: Fs.p26, fontWeight: FontWeight.w800, color: p.text)),
         ),
         Center(

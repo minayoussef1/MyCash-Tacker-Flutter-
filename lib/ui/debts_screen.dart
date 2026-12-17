@@ -85,7 +85,8 @@ class _OpenRow extends StatelessWidget {
                 color: col.withValues(alpha: .22),
                 borderRadius: BorderRadius.circular(Rd.m),
               ),
-              child: Text(debt ? '💳' : '🤝', style: const TextStyle(fontSize: Fs.titleL)),
+              child: Icon(debt ? CupertinoIcons.creditcard : CupertinoIcons.hand_raised,
+                  size: 20, color: col),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -111,7 +112,7 @@ class _OpenRow extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('${fmtNum(it.rem)} $cur'.trim(),
+                Text(amtText(it.rem, cur).trim(),
                     style: TextStyle(fontWeight: FontWeight.w800, color: col)),
                 Text(t(debt ? 'tap_settle' : 'tap_collect'),
                     style: TextStyle(fontSize: Fs.p10, color: p.mut)),
@@ -220,7 +221,7 @@ class _PersonRow extends StatelessWidget {
                 ],
               ),
             ),
-            Text('${fmtNum(person.rem.round())} $cur'.trim(),
+            Text(amtText(person.rem.round(), cur).trim(),
                 style: TextStyle(fontWeight: FontWeight.w800, color: col)),
             const SizedBox(width: 6),
             chev(context, size: 16),
@@ -305,7 +306,7 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
         if (it.tx.note.trim() == widget.name) it
     ];
     final shown = widget.name.isEmpty ? t('friend') : widget.name;
-    final total = '${fmtNum(sumRem(items).round())} $cur'.trim();
+    final total = amtText(sumRem(items).round(), cur).trim();
 
     Widget btn(String label, VoidCallback f, {bool primary = false}) => Padding(
           padding: const EdgeInsets.only(top: Sp.x8),
@@ -367,11 +368,10 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: Fs.sub, color: p.mut)),
           btn(t('confirm'), () {
-            final sm = Overlay.of(context, rootOverlay: true);
             ref.read(appProvider.notifier).addRepayMany(
                 [for (final it in items) it.tx], [for (final it in items) it.rem]);
             Navigator.pop(context);
-            toastOv(sm, t(debt ? 'settled_toast' : 'repaid_toast'));
+            // (410) نجاح من غير رسالة.
           }, primary: true),
           btn(t('cancel'), () => setState(() => _ask = false)),
         ],
@@ -474,7 +474,7 @@ class DebtsScreen extends ConsumerWidget {
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('${fmtNum(v.round())} $cur'.trim(),
+                  child: Text(amtText(v.round(), cur).trim(),
                       style: TextStyle(
                           fontSize: Fs.titleL, fontWeight: FontWeight.w800, color: c)),
                 ),
@@ -646,7 +646,6 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
   Future<void> _waRemind(num rem) async {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final sm = Overlay.of(context, rootOverlay: true);
     final d = ref.read(appProvider);
     final cur = d.settings.cur;
     final l = widget.loan;
@@ -654,7 +653,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
     final due = l.extra['due'] is String ? '${l.extra['due']}' : '';
     final msg = t('wa_msg')
         .replaceFirst('{n}', name.isEmpty ? t('friend') : name)
-        .replaceFirst('{r}', '${fmtNum(rem)} $cur'.trim())
+        .replaceFirst('{r}', amtText(rem, cur).trim())
         .replaceFirst('{d}', l.date)
         .replaceFirst('{due}',
             due.isEmpty ? '' : t('wa_due').replaceFirst('{d}', due));
@@ -667,22 +666,20 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
     }
     if (!ok) {
       await Clipboard.setData(ClipboardData(text: msg));
-      toastOv(sm, t('wa_copied'));
     }
   }
 
+  /// (417) المبلغ الجزئي لازم أكبر من صفر ومش أكتر من المتبقي.
+  bool _partOk(num rem) {
+    final amt = parseAmount(_amt.text) ?? 0;
+    return amt > 0 && amt <= rem + 0.001;
+  }
+
   void _do(num amt, num rem) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final sm = Overlay.of(context, rootOverlay: true);
-    if (amt <= 0 || amt > rem + 0.001) {
-      toastOv(sm, t('bad_amount'));
-      return;
-    }
-    final debt = widget.loan.type == 'borrow';
+    // (417) زر التأكيد بيتقفل؛ شبكة أمان.
+    if (amt <= 0 || amt > rem + 0.001) return;
     ref.read(appProvider.notifier).addRepay(widget.loan, amt);
     Navigator.pop(context);
-    toastOv(sm, t(debt ? 'settled_toast' : 'repaid_toast'));
     widget.onDone?.call();
   }
 
@@ -699,7 +696,8 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
     final initial = l.note.trim().isEmpty ? '?' : l.note.trim().substring(0, 1).toUpperCase();
     final k = debt ? 'debt' : 'loan';
 
-    Widget btn(String label, VoidCallback f, {bool primary = false}) => Padding(
+    Widget btn(String label, VoidCallback? f,
+            {bool primary = false, IconData? icon}) => Padding(
           padding: const EdgeInsets.only(bottom: Sp.x8),
           child: GestureDetector(
             onTap: f,
@@ -707,14 +705,35 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: primary ? a.acc[0] : p.inp,
+                color: primary
+                    ? (f == null ? a.acc[0].withValues(alpha: .35) : a.acc[0])
+                    : p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
-              child: Text(label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: Fs.bodyL,
-                      color: primary ? Colors.white : p.text)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon,
+                        size: 17,
+                        color: primary
+                            ? (f == null ? Colors.white.withValues(alpha: .7) : Colors.white)
+                            : (f == null ? p.mut : p.text)),
+                    const SizedBox(width: 7),
+                  ],
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: Fs.bodyL,
+                            color: primary
+                                ? (f == null ? Colors.white.withValues(alpha: .7) : Colors.white)
+                                : (f == null ? p.mut : p.text))),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -747,32 +766,42 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
         Center(
           child: Text(
             t('remaining_of')
-                .replaceFirst('{r}', '${fmtNum(rem)} $cur'.trim())
+                .replaceFirst('{r}', amtText(rem, cur).trim())
                 .replaceFirst('{a}', fmtNum(l.amt))
                 .replaceFirst('{d}', l.date),
             style: TextStyle(fontSize: Fs.small, color: p.mut),
           ),
         ),
         const SizedBox(height: 14),
-        btn('${t('repay_full_$k')} (${fmtNum(rem)})', () => _do(rem, rem), primary: true),
+        btn('${t('repay_full_$k')} (${fmtNum(rem)})', () => _do(rem, rem),
+            primary: true, icon: CupertinoIcons.checkmark_circle_fill),
         if (!_part)
-          btn(t('repay_part_$k'), () => setState(() => _part = true))
+          btn(t('repay_part_$k'), () => setState(() => _part = true),
+              icon: CupertinoIcons.minus_circle)
         else ...[
           IosField(
             controller: _amt,
             autofocus: true,
+            onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
             decoration: fieldDec(a, t('part_amt_$k')),
           ),
           const SizedBox(height: 8),
-          btn(t('confirm'), () => _do(parseAmount(_amt.text) ?? 0, rem)),
+          btn(t('confirm'), _partOk(rem) ? () => _do(parseAmount(_amt.text) ?? 0, rem) : null),
+          if (!_partOk(rem))
+            Padding(
+              padding: const EdgeInsets.only(bottom: Sp.x8),
+              child: Text(t('bad_amount'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: Fs.small, color: p.mut)),
+            ),
         ],
-        if (!debt) btn('📲 ${t('wa_remind')}', () => _waRemind(rem)),
+        if (!debt)
+          btn(t('wa_remind'), () => _waRemind(rem),
+              icon: CupertinoIcons.chat_bubble_text_fill),
         btn(t('repay_not_yet'), () {
-          final sm = Overlay.of(context, rootOverlay: true);
           Navigator.pop(context);
-          toastOv(sm, t('not_yet_toast'));
         }),
       ],
     );

@@ -19,7 +19,6 @@ Widget _dock({
   int index = 0,
   String lang = 'en',
   ValueChanged<int>? onTap,
-  VoidCallback? onFab,
   Pal pal = Pal.light,
   TextDirection dir = TextDirection.ltr,
   Perf perf = Perf.high,
@@ -39,7 +38,6 @@ Widget _dock({
         bottomNavigationBar: AppDock(
           index: index,
           onTap: onTap ?? (_) {},
-          onFab: onFab ?? () {},
         ),
       ),
     );
@@ -75,40 +73,26 @@ void main() {
     expect(find.text('Add'), findsNothing);
   });
 
-  testWidgets('338 the plus is its own circle at the end of the bar',
-      (tester) async {
-    await tester.pumpWidget(_dock());
-    await tester.pumpAndSettle();
-    final bar = tester.getRect(_bar);
-    final add = tester.getRect(find.bySemanticsLabel('Add transaction'));
-    // LTR: الدايرة على يمين الشريط، وبره الشريط نفسه (الفراغ بينهم 10)
-    expect(add.left, greaterThan(bar.right - 1));
-    expect(add.width, closeTo(58, .5));
-    expect(add.height, closeTo(58, .5));
-    // ومتمركزة عموديًا على الشريط
-    expect(add.center.dy, closeTo(bar.center.dy, .5));
-  });
-
-  testWidgets('338 in Arabic the plus moves to the other end',
+  // (406) قرار مينا: الزرار + اتشال والشريط واخد العرض كله. النيّة اللي
+  // فضلت من الاختبارين دول هي ترتيب التابات وانعكاسه في العربي.
+  testWidgets('338 in Arabic the tab order is mirrored and the bar is full width',
       (tester) async {
     await tester.pumpWidget(_dock(lang: 'ar', dir: TextDirection.rtl));
     await tester.pumpAndSettle();
     final bar = tester.getRect(_bar);
-    final add = tester.getRect(find.bySemanticsLabel('إضافة عملية'));
+    final dock = tester.getRect(find.byType(AppDock));
     final home = tester.getRect(find.text('الرئيسية'));
     final settings = tester.getRect(find.text('الإعدادات'));
-    expect(add.right, lessThan(bar.left + 1));
     expect(home.center.dx, greaterThan(settings.center.dx));
+    expect(find.bySemanticsLabel('إضافة عملية'), findsNothing);
+    expect(bar.width, greaterThan(dock.width * 0.9));
   });
 
-  testWidgets('338 the plus and the tabs still report their taps',
-      (tester) async {
-    var adds = 0;
+  // (406) الزرار + اتشال، فالنيّة اللي فضلت هي إن التابات بتبلّغ عن الدوس.
+  testWidgets('338 the tabs still report their taps', (tester) async {
     var tapped = -1;
-    await tester.pumpWidget(_dock(onTap: (i) => tapped = i, onFab: () => adds++));
+    await tester.pumpWidget(_dock(onTap: (i) => tapped = i));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Add transaction'));
-    expect(adds, 1);
     await tester.tap(find.text('Log'));
     expect(tapped, 2);
   });

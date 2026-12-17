@@ -28,29 +28,57 @@ import 'kit.dart';
 void openPlan(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const PlanScreen()));
 
-void _toast(BuildContext c, String m) =>
-    toast(c, m);
-
 InputDecoration _dec(AppScope a, String label, {String? hint}) =>
     fieldDec(a, label, hint: hint, dense: true);
 
-Widget _btn(AppScope a, String label, VoidCallback f, {bool primary = true, Color? border}) =>
+/// (417) `null` يعني الزرار متعطّل: باهت ومش بيتداس.
+Widget _btn(AppScope a, String label, VoidCallback? f,
+        {bool primary = true, Color? border, IconData? icon}) =>
     GestureDetector(
       onTap: f,
       child: Container(
         height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: primary ? a.acc[0] : a.pal.inp,
+          color: primary
+              ? (f == null ? a.acc[0].withValues(alpha: .35) : a.acc[0])
+              : a.pal.inp,
           borderRadius: BorderRadius.circular(Rd.l),
           border: primary ? null : Border.all(color: border ?? a.pal.line),
         ),
-        child: Text(label,
-            style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: Fs.bodyL,
-                color: primary ? Colors.white : (border ?? a.pal.text))),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon,
+                  size: 17,
+                  color: f == null
+                      ? a.pal.mut
+                      : (primary ? Colors.white : (border ?? a.pal.text))),
+              const SizedBox(width: 7),
+            ],
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: Fs.bodyL,
+                      color: f == null
+                          ? a.pal.mut
+                          : (primary ? Colors.white : (border ?? a.pal.text)))),
+            ),
+          ],
+        ),
       ),
+    );
+
+/// (417) سطر السبب تحت الزرار المتعطّل.
+Widget _whyLine(AppScope a, String text) => Padding(
+      padding: const EdgeInsets.only(top: Sp.x8),
+      child: Text(text,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: Fs.small, color: a.pal.mut)),
     );
 
 // (253) لون شريط الميزانية بقى تدرّج مستمر مش قفزات: أخضر لحد ٣٥٪، أصفر عند
@@ -198,9 +226,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final n = TextEditingController(), m = TextEditingController(), dd = TextEditingController();
+    bool ok() {
+      final amt = parseAmount(m.text);
+      final day = parseAmount(dd.text)?.toInt() ?? 0;
+      return n.text.trim().isNotEmpty && amt != null && amt > 0 && day >= 1 && day <= 31;
+    }
     await showAppSheet(
       context,
-      Column(
+      StatefulBuilder(builder: (context, setSB) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
@@ -211,6 +244,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           IosField(
             controller: n,
             autofocus: true,
+            onChanged: (_) => setSB(() {}),
             style: TextStyle(color: a.pal.text),
             decoration: _dec(a, t('bill_name')),
           ),
@@ -220,6 +254,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               Expanded(
                 child: IosField(
                   controller: m,
+                  onChanged: (_) => setSB(() {}),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(color: a.pal.text),
                   decoration: _dec(a, t('amount')),
@@ -229,6 +264,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               Expanded(
                 child: IosField(
                   controller: dd,
+                  onChanged: (_) => setSB(() {}),
                   keyboardType: TextInputType.number,
                   style: TextStyle(color: a.pal.text),
                   decoration: _dec(a, t('bill_day')),
@@ -237,20 +273,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          _btn(a, t('save'), () {
-            final name = n.text.trim();
-            final amt = parseAmount(m.text);
-            final day = int.tryParse('${parseAmount(dd.text)?.toInt() ?? 0}') ?? 0;
-            if (name.isEmpty || amt == null || amt <= 0 || day < 1 || day > 31) {
-              _toast(context, t('fill_all'));
-              return;
-            }
-            Navigator.pop(context);
-            ref.read(appProvider.notifier).addBill(
-                Bill('${DateTime.now().millisecondsSinceEpoch}', name, amt, day));
-          }),
+          _btn(a, t('save'), ok()
+              ? () {
+                  final name = n.text.trim();
+                  final amt = parseAmount(m.text)!;
+                  final day = parseAmount(dd.text)!.toInt();
+                  Navigator.pop(context);
+                  ref.read(appProvider.notifier).addBill(
+                      Bill('${DateTime.now().millisecondsSinceEpoch}', name, amt, day));
+                }
+              : null),
+          if (!ok()) _whyLine(a, t('fill_all')),
         ],
-      ),
+      )),
     );
     n.dispose();
     m.dispose();
@@ -278,9 +313,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final n = TextEditingController(), m = TextEditingController();
+    bool ok() {
+      final amt = parseAmount(m.text);
+      return n.text.trim().isNotEmpty && amt != null && amt > 0;
+    }
     await showAppSheet(
       context,
-      Column(
+      StatefulBuilder(builder: (context, setSB) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
@@ -291,30 +330,31 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           IosField(
             controller: n,
             autofocus: true,
+            onChanged: (_) => setSB(() {}),
             style: TextStyle(color: a.pal.text),
             decoration: _dec(a, t('goal_name')),
           ),
           const SizedBox(height: 10),
           IosField(
             controller: m,
+            onChanged: (_) => setSB(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: a.pal.text),
             decoration: _dec(a, t('goal_target')),
           ),
           const SizedBox(height: 14),
-          _btn(a, t('save'), () {
-            final name = n.text.trim();
-            final amt = parseAmount(m.text);
-            if (name.isEmpty || amt == null || amt <= 0) {
-              _toast(context, t('goal_fill'));
-              return;
-            }
-            Navigator.pop(context);
-            ref.read(appProvider.notifier).addGoal(
-                Goal('${DateTime.now().millisecondsSinceEpoch}', name, amt));
-          }),
+          _btn(a, t('save'), ok()
+              ? () {
+                  final name = n.text.trim();
+                  final amt = parseAmount(m.text)!;
+                  Navigator.pop(context);
+                  ref.read(appProvider.notifier).addGoal(
+                      Goal('${DateTime.now().millisecondsSinceEpoch}', name, amt));
+                }
+              : null),
+          if (!ok()) _whyLine(a, t('goal_fill')),
         ],
-      ),
+      )),
     );
     n.dispose();
     m.dispose();
@@ -375,7 +415,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ),
               child: Row(
                 children: [
-                  const Text('🧾', style: TextStyle(fontSize: Fs.p22)),
+                  Icon(CupertinoIcons.doc_text, size: 22, color: p.text),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -388,14 +428,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       ],
                     ),
                   ),
-                  Text('${fmtNum(b.amt)} $cur'.trim(),
+                  Text(amtText(b.amt, cur).trim(),
                       style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
                   PressScale(onTap: () => _delBill(b), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: Icon(CupertinoIcons.trash, color: p.mut, size: 20))),
                 ],
               ),
             ),
           const SizedBox(height: 6),
-          _btn(a, '➕ ${t('add_bill')}', _addBill, primary: false),
+          _btn(a, t('add_bill'), _addBill,
+              primary: false, icon: CupertinoIcons.add),
         ],
       );
     } else if (_sub == 'subs') {
@@ -438,7 +479,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     children: [
                       Row(
                         children: [
-                          const Text('🎯', style: TextStyle(fontSize: Fs.p22)),
+                          Icon(CupertinoIcons.scope, size: 22, color: p.text),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(g.name,
@@ -459,7 +500,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               );
             }(),
           const SizedBox(height: 6),
-          _btn(a, '➕ ${t('add_goal')}', _addGoal, primary: false),
+          _btn(a, t('add_goal'), _addGoal,
+              primary: false, icon: CupertinoIcons.add),
         ],
       );
     } else {
@@ -672,22 +714,30 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
         text: '${g.target == g.target.truncate() ? g.target.toInt() : g.target}');
     final n = ref.read(appProvider.notifier);
 
+    // (417) مبلغ الإيداع لازم أكبر من صفر، والسحب ما يعدّيش المسحوب.
+    bool moveOk(bool dep) {
+      final v = parseAmount(_amt.text);
+      return v != null && v > 0 && (dep || v <= sv + 0.001);
+    }
+
+    bool goalOk() {
+      final tv = parseAmount(_tgt!.text);
+      return _name!.text.trim().isNotEmpty && tv != null && tv > 0;
+    }
+
     void move(bool dep) {
       final v = parseAmount(_amt.text);
-      if (v == null || v <= 0 || (!dep && v > sv + 0.001)) {
-        _toast(context, t('bad_amount'));
-        return;
-      }
+      // (417) الأزرار متعطّلة أصلًا؛ شبكة أمان.
+      if (v == null || v <= 0 || (!dep && v > sv + 0.001)) return;
       n.goalMove(g, v, dep);
       Navigator.pop(context);
-      _toast(context, dep && sv + v >= g.target ? t('goal_reached') : t('updated'));
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Text('🎯 ${g.name}',
+          child: Text(g.name,
               style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 6),
@@ -699,43 +749,45 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
         const SizedBox(height: 12),
         IosField(
           controller: _amt,
+          onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontSize: Fs.p18, fontWeight: FontWeight.w800),
           decoration: _dec(a, t('amount')),
         ),
         const SizedBox(height: 10),
-        _btn(a, t('goal_deposit'), () => move(true)),
+        _btn(a, t('goal_deposit'), moveOk(true) ? () => move(true) : null,
+            icon: CupertinoIcons.plus),
         const SizedBox(height: 8),
-        _btn(a, t('goal_withdraw'), () => move(false), primary: false),
+        _btn(a, t('goal_withdraw'), moveOk(false) ? () => move(false) : null,
+            primary: false, icon: CupertinoIcons.minus),
+        if (!moveOk(false)) _whyLine(a, t('bad_amount')),
         const SizedBox(height: 16),
         Text(t('goal_edit'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
         const SizedBox(height: 8),
         IosField(
           controller: _name,
+          onChanged: (_) => setState(() {}),
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('goal_name')),
         ),
         const SizedBox(height: 8),
         IosField(
           controller: _tgt,
+          onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('goal_target')),
         ),
         const SizedBox(height: 10),
-        _btn(a, t('save'), () {
-          final nm = _name!.text.trim();
-          final tv = parseAmount(_tgt!.text);
-          if (nm.isEmpty || tv == null || tv <= 0) {
-            _toast(context, t('goal_fill'));
-            return;
-          }
-          n.updateGoal(g.id, nm, tv);
-          Navigator.pop(context);
-          _toast(context, t('updated'));
-        }),
+        _btn(a, t('save'), goalOk()
+            ? () {
+                n.updateGoal(g.id, _name!.text.trim(), parseAmount(_tgt!.text)!);
+                Navigator.pop(context);
+              }
+            : null),
+        if (!goalOk()) _whyLine(a, t('goal_fill')),
         const SizedBox(height: 8),
-        _btn(a, '🗑 ${t('delete')}', () async {
+        _btn(a, t('delete'), icon: CupertinoIcons.trash, () async {
           final ok = await showDialog<bool>(
             context: context,
             builder: (ctx) => CupertinoAlertDialog(
@@ -795,7 +847,7 @@ class PlanCards extends ConsumerWidget {
       return card(
         Row(
           children: [
-            const Text('🎯', style: TextStyle(fontSize: Fs.big)),
+            Icon(CupertinoIcons.scope, size: Fs.big, color: p.text),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -831,7 +883,9 @@ class PlanCards extends ConsumerWidget {
               return card(
                 Row(
                   children: [
-                    Text(paid ? '✅' : '🧾', style: const TextStyle(fontSize: Fs.p22)),
+                    Icon(paid ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.doc_text,
+                        size: 22,
+                        color: paid ? Sem.inc : p.text),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -853,7 +907,7 @@ class PlanCards extends ConsumerWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('${fmtNum(b.amt)} $cur'.trim(),
+                        Text(amtText(b.amt, cur).trim(),
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: paid ? incText(p) : expText(p))),
@@ -888,7 +942,7 @@ class PlanCards extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('${catIcon(e.key)} ${catLabel(e.key)}',
+                              Text(catLabel(e.key),
                                   style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
                               Text('${fmtNum(sp)} / ${fmtNum(e.value)}',
                                   style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
@@ -909,8 +963,16 @@ class PlanCards extends ConsumerWidget {
             onTap: () => openPlan(context),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: Sp.x8),
-              child: Text(t('manage_plan'),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(CupertinoIcons.gear_alt_fill, size: 15, color: a.acc[0]),
+                  const SizedBox(width: 6),
+                  Text(t('manage_plan'),
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, color: a.acc[0])),
+                ],
+              ),
             ),
           ),
         ),
@@ -939,7 +1001,14 @@ class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
       final path = await ReceiptImage.pick(camera: camera);
       if (path != null && mounted) setState(() => _img = path);
     } catch (_) {
-      if (mounted) _toast(context, t('att_img_fail'));
+      if (mounted) {
+        // (417) فشل الصورة: تنبيه واحد، والزرار اللي جرب تاني هو نفسه.
+        showFailureAlert(context,
+            title: t('att_img_fail'),
+            message: t('att_img_fail'),
+            actionLabel: t('ok'),
+            onAction: () {});
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -955,7 +1024,8 @@ class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: Text('🧾', style: TextStyle(fontSize: Fs.largeTitle))),
+        Center(
+            child: Icon(CupertinoIcons.doc_text, size: Fs.largeTitle, color: p.text)),
         const SizedBox(height: 6),
         Center(
           child: Text(bill.name,
@@ -965,7 +1035,7 @@ class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
         Center(child: Text(t('pay_now_q'), style: TextStyle(color: p.mut))),
         const SizedBox(height: 4),
         Center(
-          child: Text('${fmtNum(bill.amt)} $cur'.trim(),
+          child: Text(amtText(bill.amt, cur).trim(),
               style: TextStyle(fontSize: Fs.p22, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 10),
@@ -976,15 +1046,17 @@ class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
                   a,
                   _busy
                       ? t('img_busy')
-                      : (_img == null ? '📷 ${t('att_camera')}' : '✅ ${t('bill_photo')}'),
+                      : (_img == null ? t('att_camera') : t('bill_photo')),
                   () => _pick(true),
-                  primary: false),
+                  primary: false,
+                  icon: _img == null ? CupertinoIcons.camera_fill : CupertinoIcons.checkmark_circle_fill),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _btn(a, '🖼️ ${t('att_gallery')}',
+              child: _btn(a, t('att_gallery'),
                   () => _pick(false),
-                  primary: false),
+                  primary: false,
+                  icon: CupertinoIcons.photo_fill),
             ),
           ],
         ),
@@ -992,10 +1064,8 @@ class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
         _btn(a, t('pay_now'), () {
           final n = ref.read(appProvider.notifier);
           n.payBill(bill, img: _img);
-          final w = budgetWarning(ref.read(appProvider), a.tr, 'expense', kCatBills);
           Navigator.pop(context);
-          _toast(context, w ?? t('paid_toast'));
-        }),
+        }, icon: CupertinoIcons.checkmark_circle_fill),
         const SizedBox(height: 8),
         _btn(a, t('cancel'), () => Navigator.pop(context), primary: false),
       ],
@@ -1024,10 +1094,16 @@ class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
       final path = await ReceiptImage.pick(camera: camera);
       if (path == null || !mounted) return;
       ref.read(appProvider.notifier).setTxImg(widget.tx.id, path);
-      _toast(context, t('photo_saved'));
       Navigator.pop(context);
     } catch (_) {
-      if (mounted) _toast(context, t('att_img_fail'));
+      if (mounted) {
+        // (417) فشل الصورة: تنبيه واحد، والزرار اللي جرب تاني هو نفسه.
+        showFailureAlert(context,
+            title: t('att_img_fail'),
+            message: t('att_img_fail'),
+            actionLabel: t('ok'),
+            onAction: () {});
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1044,7 +1120,9 @@ class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: Text('✅', style: TextStyle(fontSize: Fs.huge))),
+        Center(
+            child: Icon(CupertinoIcons.checkmark_circle_fill,
+                size: Fs.huge, color: Sem.inc)),
         const SizedBox(height: 6),
         Center(
           child: Text(bill.name,
@@ -1052,7 +1130,7 @@ class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
         ),
         const SizedBox(height: 4),
         Center(
-          child: Text('${fmtNum(bill.amt)} $cur'.trim(),
+          child: Text(amtText(bill.amt, cur).trim(),
               style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.mut)),
         ),
         const SizedBox(height: 12),
@@ -1064,15 +1142,17 @@ class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
         Row(
           children: [
             Expanded(
-              child: _btn(a, '📷 ${t('att_camera')}',
+              child: _btn(a, t('att_camera'),
                   () => _pick(true),
-                  primary: false),
+                  primary: false,
+                  icon: CupertinoIcons.camera_fill),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _btn(a, '🖼️ ${t('att_gallery')}',
+              child: _btn(a, t('att_gallery'),
                   () => _pick(false),
-                  primary: false),
+                  primary: false,
+                  icon: CupertinoIcons.photo),
             ),
           ],
         ),

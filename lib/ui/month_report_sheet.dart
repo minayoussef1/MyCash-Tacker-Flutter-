@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -95,7 +96,8 @@ class MonthReportSheet extends ConsumerWidget {
           ),
         );
 
-    Widget btn(String label, VoidCallback f, {bool primary = true}) => Padding(
+    Widget btn(String label, VoidCallback f,
+            {bool primary = true, IconData? icon}) => Padding(
           padding: const EdgeInsets.only(top: Sp.x8),
           child: GestureDetector(
             onTap: f,
@@ -106,11 +108,22 @@ class MonthReportSheet extends ConsumerWidget {
                 color: primary ? a.acc[0] : p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
-              child: Text(label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: Fs.bodyL,
-                      color: primary ? Colors.white : p.text)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon,
+                        size: 17,
+                        color: primary ? Colors.white : p.text),
+                    const SizedBox(width: 7),
+                  ],
+                  Text(label,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: Fs.bodyL,
+                          color: primary ? Colors.white : p.text)),
+                ],
+              ),
             ),
           ),
         );
@@ -126,9 +139,17 @@ class MonthReportSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Text('📊 ${t('mr_title')}',
-              style: TextStyle(
-                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.chart_bar_alt_fill,
+                  size: Fs.p18, color: p.text),
+              const SizedBox(width: 7),
+              Text(t('mr_title'),
+                  style: TextStyle(
+                      fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
+            ],
+          ),
         ),
         const SizedBox(height: 2),
         Center(
@@ -150,16 +171,16 @@ class MonthReportSheet extends ConsumerWidget {
                       style: TextStyle(color: p.mut, fontSize: Fs.bodyS)),
                 )
               else ...[
-                row(t('mr_income'), '${fmtNum(s.income)} $cur'.trim(), color: incText(p)),
+                row(t('mr_income'), amtText(s.income, cur).trim(), color: incText(p)),
                 Divider(height: 1, thickness: .5, color: p.line),
-                row(t('mr_expense'), '${fmtNum(s.expense)} $cur'.trim(), color: expText(p)),
+                row(t('mr_expense'), amtText(s.expense, cur).trim(), color: expText(p)),
                 Divider(height: 1, thickness: .5, color: p.line),
-                row(t('mr_left'), '${fmtNum(s.bal)} $cur'.trim(),
+                row(t('mr_left'), amtText(s.bal, cur).trim(),
                     color: s.bal >= 0 ? p.text : expText(p), bold: true),
                 if (topCat.isNotEmpty) ...[
                   Divider(height: 1, thickness: .5, color: p.line),
-                  row('${catIcon(topCat)} ${catLabel(topCat)}',
-                      '${fmtNum(topVal)} $cur'.trim()),
+                  row(catLabel(topCat),
+                      amtText(topVal, cur).trim()),
                 ],
               ],
             ],
@@ -178,7 +199,7 @@ class MonthReportSheet extends ConsumerWidget {
                   color: ch > 0 ? Sem.exp : Sem.inc),
             ),
           ),
-        if (L.isNotEmpty) btn('📤 ${t('mr_export')}', exportMonth),
+        if (L.isNotEmpty) btn(t('mr_export'), exportMonth, icon: CupertinoIcons.share),
         // (310) P2-17: «إغلاق» زرار نصي رفيع تحت زرار التصدير، مش زرارين عريضين
         Padding(
           padding: const EdgeInsets.only(top: Sp.x4),

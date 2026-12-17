@@ -8,7 +8,6 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'add_screen.dart';
-import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'widgets.dart';
@@ -72,7 +71,6 @@ class SmsUnreadScreen extends ConsumerWidget {
                             PressScale(
                               onTap: () {
                                 SmsUnread.drop(n, d, i);
-                                toast(context, t('sms_unread_done'));
                               },
                               child: _pill(t('sms_unread_ignore'), p),
                             ),

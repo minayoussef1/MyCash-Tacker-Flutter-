@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +6,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
+import 'app_icons.dart';
 import 'ios_list.dart';
 
 /// جولة أول مرة: ٤ خطوات زي النسخة القديمة. بتتفتح لوحدها أول مرة،
@@ -86,7 +88,8 @@ class _TourScreenState extends ConsumerState<TourScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(step.$1, style: const TextStyle(fontSize: Fs.p62)),
+                  Icon(iconOfEmojiOr(step.$1, CupertinoIcons.sparkles),
+                      size: Fs.p62, color: a.acc[0]),
                   const SizedBox(height: 10),
                   Text(
                     t(step.$2),

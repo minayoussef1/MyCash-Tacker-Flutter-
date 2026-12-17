@@ -20,7 +20,6 @@ import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'kit.dart';
 import 'widgets.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
 Future<void> openDriveBackup(BuildContext c, {bool autoBackup = false, DriveFile? restore}) =>
@@ -85,8 +84,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       if (f != null) {
         await _restore(f);
       } else {
-        _toast(
-            AppScope.of(context).tr.t('dbk_that_backup_is_not'));
       }
       return;
     }
@@ -109,15 +106,24 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
 
   String _s(String ar, String en) => AppScope.of(context).tr.isAr ? ar : en;
 
-  void _toast(String m) =>
-      toast(context, m);
+  /// (417) فشل في النسخ على درايف: أليرت بزر واحد. مفيش «إعادة المحاولة»
+  /// إلا حيث فيه مسار إعادة محاولة حقيقي من نفس النقطة، وإلا الزر بيكدب.
+  void _alert(String m) {
+    final pal = AppScope.of(context).pal;
+    showIosAlert<void>(
+      context,
+      title: Text(m, style: TextStyle(color: pal.text)),
+      content: const SizedBox.shrink(),
+      actions: [IosAlertAction(AppScope.of(context).tr.t('ok'), null, bold: true)],
+    );
+  }
 
   Future<void> _reload() async {
     try {
       final l = await DriveSync.list();
       if (mounted) setState(() => _files = l);
     } catch (_) {
-      if (mounted) _toast(AppScope.of(context).tr.t('dbk_could_not_read_backups'));
+      if (mounted) _alert(AppScope.of(context).tr.t('dbk_could_not_read_backups'));
     }
   }
 
@@ -130,7 +136,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       setState(() => _email = e);
       if (e != null) await _reload();
       if (e != null && DriveSync.lastSignInRetried && mounted) {
-        _toast(AppScope.of(context).tr.t('dbk_succeeded_on_the_second'));
       }
     } on DriveAuthError catch (err) {
       if (!mounted) return;
@@ -138,7 +143,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       await _showAuthError(err);
     } catch (err) {
       if (mounted) {
-        _toast(AppScope.of(context).tr.t('dbk_sign_in_failed_check') +
+        _alert(AppScope.of(context).tr.t('dbk_sign_in_failed_check') +
             ' ($err)');
       }
     } finally {
@@ -194,7 +199,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: detail));
               if (ctx.mounted) Navigator.pop(ctx, false);
-              if (mounted) _toast(AppScope.of(context).tr.t('dbk_details_copied'));
             },
             child: Text(AppScope.of(context).tr.t('dbk_copy')),
           ),
@@ -470,7 +474,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () async {
                       await Clipboard.setData(ClipboardData(text: pass));
-                      if (mounted) _toast(AppScope.of(context).tr.t('dbk_copied'));
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(Sp.x6),
@@ -579,9 +582,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       ref.read(appProvider.notifier).setRest('lastBackup', backupStampNow());
       await _reload();
       await _refreshPassFlag();
-      if (mounted) _toast(AppScope.of(context).tr.t('dbk_backup_saved_to_drive'));
     } catch (_) {
-      if (mounted) _toast(AppScope.of(context).tr.t('dbk_backup_upload_failed'));
+      if (mounted) _alert(AppScope.of(context).tr.t('dbk_backup_upload_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -595,12 +597,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final env = await DriveSync.download(f.id);
       final plain = await DriveSync.decryptText(env, pass);
       if (plain == null) {
-        if (mounted) _toast(AppScope.of(context).tr.t('dbk_wrong_password_or_damaged'));
+        if (mounted) _alert(AppScope.of(context).tr.t('dbk_wrong_password_or_damaged'));
         return;
       }
       final data = await Backup.parseFull(plain);
       if (data == null) {
-        if (mounted) _toast(AppScope.of(context).tr.t('dbk_invalid_backup'));
+        if (mounted) _alert(AppScope.of(context).tr.t('dbk_invalid_backup'));
         return;
       }
       if (!mounted) return;
@@ -608,7 +610,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       await confirmAndRestore(context, ref, data,
           backupDate: DateTime.tryParse(f.modified));
     } catch (_) {
-      if (mounted) _toast(AppScope.of(context).tr.t('dbk_download_failed'));
+      if (mounted) _alert(AppScope.of(context).tr.t('dbk_download_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -673,15 +675,15 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final plain = await DriveSync.decryptText(env, pass);
       if (plain == null) {
         if (mounted) {
-          _toast(AppScope.of(context).tr.t('dbk_wrong_password_nothing_deleted'));
+          _alert(AppScope.of(context).tr.t('dbk_wrong_password_nothing_deleted'));
         }
         return;
       }
       await DriveSync.remove(f.id);
       await _reload();
-      if (mounted) _toast(AppScope.of(context).tr.t('dbk_backup_deleted_from_drive'));
+      // (410) نجاح من غير رسالة.
     } catch (_) {
-      if (mounted) _toast(AppScope.of(context).tr.t('dbk_delete_failed'));
+      if (mounted) _alert(AppScope.of(context).tr.t('dbk_delete_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -867,9 +869,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     await DriveAuto.setCellAllowed(
         ref.read(appProvider.notifier), ref.read(appProvider), v);
     if (mounted) {
-      _toast(v
-          ? AppScope.of(context).tr.t('dbk_automatic_backups_will_use')
-          : AppScope.of(context).tr.t('dbk_automatic_backups_will_use_2'));
     }
   }
 
@@ -945,7 +944,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       await DriveAuto.syncSchedule(ref.read(appProvider));
       await _checkBattery();
       await _refreshPassFlag();
-      if (mounted) _toast(AppScope.of(context).tr.t('dbk_automatic_backup_is_off'));
       return;
     }
     var pass = await DriveAuto.savedPass();
@@ -961,7 +959,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final ok = await DriveAuto.savePass(p);
       if (!ok) {
         if (mounted) {
-          _toast(AppScope.of(context).tr.t('dbk_could_not_save_the'));
+          _alert(AppScope.of(context).tr.t('dbk_could_not_save_the'));
         }
         return;
       }
@@ -971,13 +969,11 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     await DriveAuto.syncSchedule(ref.read(appProvider));
     await _checkBattery();
     await _refreshPassFlag();
-    if (mounted) _toast(AppScope.of(context).tr.t('dbk_automatic_backup_is_on'));
     setState(() => _busy = true);
     try {
       final err = await DriveAuto.run(ref.read(appProvider), n, force: true);
       await _reload();
       if (mounted && err == 'fail') {
-        _toast(AppScope.of(context).tr.t('dbk_the_first_automatic_backup'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

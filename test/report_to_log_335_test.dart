@@ -223,6 +223,6 @@ class _HarnessState extends State<_Harness> {
           const SizedBox.shrink(),
         ]),
         bottomNavigationBar: AppDock(
-            index: _i, onTap: (i) => setState(() => _i = i), onFab: () {}),
+            index: _i, onTap: (i) => setState(() => _i = i)),
       );
 }

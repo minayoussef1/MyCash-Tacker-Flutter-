@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +12,6 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
 const _defWants = [kCatShopping, kCatFun, kCatOther];
@@ -100,11 +100,8 @@ class _RulePageState extends ConsumerState<RulePage> {
   Future<void> _apply(num base) async {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final sm = Overlay.of(context, rootOverlay: true);
-    if (base <= 0) {
-      toastOv(sm, t('rule_no_income'));
-      return;
-    }
+    // (417) الزر متعطّل والسطر التحتاني بيقول ليه؛ شبكة أمان.
+    if (base <= 0) return;
     final ok = await showIosAlert<bool>(
       context,
       title: Text(t('rule_apply'), style: TextStyle(color: a.pal.text)),
@@ -150,7 +147,6 @@ class _RulePageState extends ConsumerState<RulePage> {
     final all = [for (final c in kExpenseCats) c.$2];
     grp([for (final c in all) if (!_wants.contains(c)) c], base * _n / 100);
     grp([for (final c in all) if (_wants.contains(c)) c], base * _w / 100);
-    toastOv(sm, t('rule_applied'));
   }
 
   @override
@@ -287,9 +283,17 @@ class _RulePageState extends ConsumerState<RulePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('🎯 ${t('rule_title')}',
-                        style: TextStyle(
-                            fontSize: Fs.body, fontWeight: FontWeight.w800, color: p.text)),
+                    Row(
+                      children: [
+                        Icon(CupertinoIcons.scope, size: Fs.body, color: p.text),
+                        const SizedBox(width: 6),
+                        Text(t('rule_title'),
+                            style: TextStyle(
+                                fontSize: Fs.body,
+                                fontWeight: FontWeight.w800,
+                                color: p.text)),
+                      ],
+                    ),
                     Text(t('rule_sub'),
                         style: TextStyle(fontSize: Fs.cap, color: p.mut)),
                   ],
@@ -318,9 +322,9 @@ class _RulePageState extends ConsumerState<RulePage> {
             Text('${t('rule_base')}: ${fmtNum(base.round())} $cur'.trim(),
                 style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
             const SizedBox(height: 10),
-            barBlock('🏠 ${t('rule_needs')}', needsSp, _n.toDouble(), false),
-            barBlock('🎉 ${t('rule_wants')}', wantsSp, _w.toDouble(), false),
-            barBlock('💰 ${t('rule_save')}', sv, _s.toDouble(), true),
+            barBlock(t('rule_needs'), needsSp, _n.toDouble(), false),
+            barBlock(t('rule_wants'), wantsSp, _w.toDouble(), false),
+            barBlock(t('rule_save'), sv, _s.toDouble(), true),
           ] else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: Sp.x14),
@@ -355,7 +359,7 @@ class _RulePageState extends ConsumerState<RulePage> {
             runSpacing: 8,
             children: [
               for (final c in kExpenseCats)
-                chip('${c.$1} ${catLabel(c.$2)}', _wants.contains(c.$2), () {
+                chip(catLabel(c.$2), _wants.contains(c.$2), () {
                   setState(() {
                     if (_wants.contains(c.$2)) {
                       _wants = [for (final x in _wants) if (x != c.$2) x];
@@ -369,17 +373,33 @@ class _RulePageState extends ConsumerState<RulePage> {
           ),
           const SizedBox(height: 16),
           GestureDetector(
-            onTap: () => _apply(base),
+            // (417) مفيش دخل ⇒ الزرار باهت ومش بيتداس.
+            onTap: base > 0 ? () => _apply(base) : null,
             child: Container(
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: accentFill(a.acc[0]),
+                color: base > 0
+                    ? accentFill(a.acc[0])
+                    : accentFill(a.acc[0]).withValues(alpha: .35),
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
-              child: Text('🎯 ${t('rule_apply')}',
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800, fontSize: Fs.bodyL)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(CupertinoIcons.scope,
+                      size: 17,
+                      color: base > 0 ? Colors.white : Colors.white.withValues(alpha: .7)),
+                  const SizedBox(width: 7),
+                  Text(t('rule_apply'),
+                      style: TextStyle(
+                          color: base > 0
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: .7),
+                          fontWeight: FontWeight.w800,
+                          fontSize: Fs.bodyL)),
+                ],
+              ),
             ),
           ),
         ],

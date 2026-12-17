@@ -83,10 +83,11 @@ void main() {
 
     // سيبها: الشيت بيقفل
     await tester.tapAt(const Offset(200, 8));
-    await tester.pump(const Duration(milliseconds: 400));
+    // (414) مدة الشيت بقت 420ms، فالاختبار بيستنى الحركة تخلص بدل ما
+    // يفترض رقم. القاعدة: الشرط، مش البكسل ولا المدة.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('سيبها'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
     expect(find.byType(AddScreen), findsNothing);
   });
 
@@ -100,8 +101,7 @@ void main() {
     expect(find.byType(AddScreen), findsOneWidget);
 
     await tester.tapAt(const Offset(200, 8));
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
     expect(find.text('تسيب العملية دي؟'), findsNothing);
     expect(find.byType(AddScreen), findsNothing);
   });

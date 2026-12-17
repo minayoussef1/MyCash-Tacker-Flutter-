@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +10,7 @@ import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'dup_peel.dart';
+import 'app_icons.dart';
 import 'tx_actions.dart';
 import '../core/theme/tokens.dart';
 
@@ -137,8 +139,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                       color: col.withValues(alpha: .16),
                                       borderRadius: BorderRadius.circular(11),
                                     ),
-                                    child: Text(catIcon(x.cat),
-                                        style: const TextStyle(fontSize: Fs.p18)),
+                                    child: Icon(catGlyph(x.cat) ?? CupertinoIcons.tag_fill, size: Fs.p18),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(

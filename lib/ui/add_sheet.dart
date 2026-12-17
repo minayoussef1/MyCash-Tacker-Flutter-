@@ -118,7 +118,7 @@ class _AddSheetState extends ConsumerState<AddSheet> {
               Seg<String>(
                 value: _cat,
                 onChanged: (v) => setState(() => _cat = v),
-                items: [for (final c in cats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
+                items: [for (final c in cats) (c.$2, catLabel(c.$2))],
               ),
               const SizedBox(height: 14),
               IosField(

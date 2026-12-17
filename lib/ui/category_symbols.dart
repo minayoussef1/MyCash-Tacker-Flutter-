@@ -1,7 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Colors;
+import '../core/models/cats.dart';
+import 'app_icons.dart';
 
-import '../core/theme/tokens.dart';
 
 const categoryChipSize = 29.0;
 const categoryChipRadius = 7.0;
@@ -115,10 +116,12 @@ class CategoryChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(categoryChipRadius),
           ),
           child: Center(
-            child: symbol != null
-                ? Icon(symbol, size: 16, color: Colors.white)
-                : Text(emoji,
-                    maxLines: 1, style: const TextStyle(fontSize: Fs.title)),
+            child: emoji == '🍴'
+                ? const CatMark(kCatFood, size: 16, color: Colors.white)
+                : symbol != null
+                    ? Icon(symbol, size: 16, color: Colors.white)
+                    : Icon(iconOfEmojiOr(emoji, CupertinoIcons.tag_fill),
+                        size: 16, color: Colors.white),
           ),
         ),
       );

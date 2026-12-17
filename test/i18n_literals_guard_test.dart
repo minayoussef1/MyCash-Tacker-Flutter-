@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 const Map<String, (int, String)> ceilings = {
   'category_symbols.dart': (35, 'مفاتيح بيانات: اسم الفئة المخزّن هو المفتاح (قرار i18n) — مش نص عرض'),
   'cat_picker.dart': (9, 'أسماء فئات مدمجة = مفاتيح بيانات، بتتحوّل بـcatLabel وقت العرض'),
-  'voice_sheet.dart': (9, 'مفردات التعرف على الكلام وقواعد الجمع العربي — بيانات، مش نص عرض'),
   'wallet_accounts.dart': (9, 'أسماء أنواع حسابات = مفاتيح بيانات مخزّنة'),
   'home_screen.dart': (7, 'أسماء/نصوص مش معاينات'),
   'appearance_screens.dart': (6, 'باقي أسماء معاينات'),

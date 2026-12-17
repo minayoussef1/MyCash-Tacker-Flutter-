@@ -8,6 +8,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'cat_picker.dart';
+import 'app_icons.dart';
 import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
 
@@ -200,8 +201,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                           if (_cats[i].isEmpty)
                             Icon(CupertinoIcons.plus, size: 18, color: p.mut)
                           else
-                            Text(catIcon(_cats[i]),
-                                style: const TextStyle(fontSize: Fs.bodyL)),
+                            Icon(catGlyph(_cats[i]) ?? CupertinoIcons.tag_fill, size: Fs.bodyL, color: Colors.white),
                           const SizedBox(width: 6),
                           Text(
                               _cats[i].isEmpty
@@ -300,7 +300,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                     Text(t('split_total'),
                         style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
                     const Spacer(),
-                    Text('${fmtNum(sum)} $cur',
+                    Text(amtText(sum, cur),
                         style: TextStyle(
                             fontSize: Fs.bodyL,
                             fontWeight: FontWeight.w800,
@@ -315,7 +315,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                         Text(t('split_left'),
                             style: TextStyle(fontSize: Fs.sub, color: p.mut)),
                         const Spacer(),
-                        Text('${fmtNum(left)} $cur',
+                        Text(amtText(left, cur),
                             style: TextStyle(
                                 fontSize: Fs.bodyS,
                                 fontWeight: FontWeight.w700,

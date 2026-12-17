@@ -11,7 +11,6 @@ import '../core/theme/palette.dart';
 import 'tick_num.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 import 'field_dec.dart';
 import 'ios_select.dart';
@@ -199,7 +198,7 @@ class AccountFace extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(w.ico, style: const TextStyle(fontSize: Fs.big)),
+              Icon(walletGlyph(w.ico), size: Fs.big, color: Colors.white),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -371,7 +370,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             runSpacing: 8,
             children: [
               for (final w in others)
-                _chip(a, '${w.ico} ${walletLabel(w.name)}', false, () => go(w.id)),
+                _chip(a, walletLabel(w.name), false, () => go(w.id)),
             ],
           ),
           const SizedBox(height: 10),
@@ -414,10 +413,14 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     }
   }
 
+  /// (417) اسم محفظة مكرر: زر الإضافة بيتعطّل، والسبب تحت الخانة.
+  bool get _canSave {
+    final name = _name.text.trim().isEmpty ? _defName() : _name.text.trim();
+    if (widget.edit != null) return true;
+    return !ref.read(appProvider).wallets.any((w) => w.name == name);
+  }
+
   void _save() {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final sm = Overlay.of(context, rootOverlay: true);
     final n = ref.read(appProvider.notifier);
     final label = _label.text.trim();
     // التعديل ما يغيّرش اسم الحساب القديم غير لو كتب اسم مخصص
@@ -454,10 +457,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     }
 
     if (widget.edit == null) {
-      if (ref.read(appProvider).wallets.any((w) => w.name == name)) {
-        toastOv(sm, t('wal_exists'));
-        return;
-      }
+      // (417) الزر متعطّل أصلًا؛ شبكة أمان.
+      if (ref.read(appProvider).wallets.any((w) => w.name == name)) return;
       n.addWallet(Wallet(
         id: 'w${DateTime.now().millisecondsSinceEpoch}',
         name: name,
@@ -514,7 +515,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           alignment: WrapAlignment.center,
           children: [
             for (final k in kAccKinds)
-              _chip(a, '${k.$2} ${t(k.$3)}', _kind == k.$1,
+              _chip(a, t(k.$3), _kind == k.$1,
                   () => setState(() => _kind = k.$1)),
           ],
         ),
@@ -601,9 +602,17 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         ],
         IosField(
           controller: _label,
+          onChanged: (_) => setState(() {}),
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('acc_label')),
         ),
+        // (417) الاسم مكرر: السطر ده بيقول ليه زرار الإضافة باهت.
+        if (widget.edit == null && !_canSave)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(Sp.x4, Sp.x6, Sp.x4, 0),
+            child: Text(t('wal_exists'),
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
+          ),
         const SizedBox(height: 10),
         IosField(
           controller: _balC,
@@ -613,12 +622,15 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         ),
         const SizedBox(height: 16),
         GestureDetector(
-          onTap: _save,
+          // (417) معطّل: باهت ومش بيتداس.
+          onTap: _canSave ? _save : null,
           child: Container(
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: accentFill(a.acc[0]),
+              color: _canSave
+                  ? accentFill(a.acc[0])
+                  : accentFill(a.acc[0]).withValues(alpha: .35),
               borderRadius: BorderRadius.circular(Rd.l),
             ),
             child: Text(edit == null ? t('acc_add') : t('save'),
@@ -667,9 +679,16 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
                   borderRadius: BorderRadius.circular(Rd.l),
                   border: Border.all(color: Sem.exp),
                 ),
-                child: Text('🗑 ${t('wal_delete')}',
-                    style: const TextStyle(
-                        color: Sem.exp, fontWeight: FontWeight.w700)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(CupertinoIcons.trash, size: 17, color: Sem.exp),
+                    const SizedBox(width: 7),
+                    Text(t('wal_delete'),
+                        style: const TextStyle(
+                            color: Sem.exp, fontWeight: FontWeight.w700)),
+                  ],
+                ),
               ),
             )
           else

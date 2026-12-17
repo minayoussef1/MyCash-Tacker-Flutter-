@@ -4,7 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show MissingPluginException, PlatformException;
+import 'package:flutter/services.dart'
+    show HapticFeedback, MissingPluginException, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -24,11 +25,11 @@ import '../core/util/format.dart';
 import '../core/sms/sms_inbox.dart';
 import 'add_screen.dart';
 import 'ios_list.dart';
+import 'app_icons.dart';
 import 'kit.dart';
 import 'sms_screen.dart' show openBankSms;
 import 'stack_menu.dart';
 import 'widgets.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
 /// اختيار طريقة الإضافة: صوتي/يدوي + كرر آخر عملية + الأكتر استخدامًا + اختصارات
@@ -42,7 +43,7 @@ void showAddChooser(BuildContext context) {
   // فالكروت بلون مجموعة iOS صريح بيفرق عن خلفية الشيت في الفاتح والداكن.
   final dark = Theme.of(context).brightness == Brightness.dark;
   final card = dark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
-  Widget tile(String icon, String label, VoidCallback f) => Expanded(
+  Widget tile(IconData icon, String label, VoidCallback f) => Expanded(
         child: GestureDetector(
           onTap: f,
           child: Container(
@@ -54,7 +55,7 @@ void showAddChooser(BuildContext context) {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(icon, style: const TextStyle(fontSize: Fs.p32)),
+                Icon(icon, size: Fs.p32, color: p.text),
                 const SizedBox(height: 6),
                 Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
               ],
@@ -101,7 +102,8 @@ void showAddChooser(BuildContext context) {
         preW: x.w);
   }
 
-  Widget row(IconData ic, Color ic0, String label, VoidCallback f,
+  /// (417) `null` يعني الصف متعطّل: باهت، من غير سهم، ومش بيتداس.
+  Widget row(IconData ic, Color ic0, String label, VoidCallback? f,
           {String sub = '', String badge = ''}) =>
       PressHighlight(
         onTap: f,
@@ -110,14 +112,14 @@ void showAddChooser(BuildContext context) {
           child: Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: Ic.tile,
+                height: Ic.tile,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: ic0,
+                  color: f == null ? ic0.withValues(alpha: .35) : ic0,
                   borderRadius: BorderRadius.circular(Rd.xs),
                 ),
-                child: Icon(ic, size: 18, color: Colors.white),
+                child: Icon(ic, size: Ic.glyph, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -128,7 +130,9 @@ void showAddChooser(BuildContext context) {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
+                            fontSize: Fs.title,
+                            fontWeight: FontWeight.w500,
+                            color: f == null ? p.mut : p.text)),
                     if (sub.isNotEmpty)
                       Text(sub,
                           maxLines: 1,
@@ -148,7 +152,7 @@ void showAddChooser(BuildContext context) {
                       style: const TextStyle(
                           color: Colors.white, fontSize: Fs.small, fontWeight: FontWeight.w800)),
                 ),
-              chev(context, size: 18),
+              if (f != null) chev(context, size: 18),
             ],
           ),
         ),
@@ -169,14 +173,16 @@ void showAddChooser(BuildContext context) {
 
   final smsPend = SmsInbox.pending(d).length;
   final rows = <Widget>[
-    row(CupertinoIcons.arrow_right_arrow_left, const Color(0xFF5E5CE6), t('chooser_transfer'), () {
-      if (d.wallets.length < 2) {
-        toast(context, t('need2'));
-        return;
-      }
-      Navigator.pop(context);
-      openAddScreen(context, openTypes: true);
-    }),
+    row(
+        CupertinoIcons.arrow_right_arrow_left,
+        const Color(0xFF5E5CE6),
+        t('chooser_transfer'),
+        d.wallets.length < 2
+            ? null
+            : () {
+                Navigator.pop(context);
+                openAddScreen(context, openTypes: true);
+              }),
     row(CupertinoIcons.person_2_fill, const Color(0xFF34C759), t('chooser_debt'), () {
       Navigator.pop(context);
       openAddScreen(context, openTypes: true);
@@ -201,12 +207,12 @@ void showAddChooser(BuildContext context) {
         const SizedBox(height: 14),
         Row(
           children: [
-            tile('🎙️', t('chooser_voice'), () {
+            tile(CupertinoIcons.mic_fill, t('chooser_voice'), () {
               Navigator.pop(context);
               showAppSheet(context, const VoiceSheet());
             }),
             const SizedBox(width: 12),
-            tile('✍️', t('chooser_manual'), () {
+            tile(CupertinoIcons.pencil, t('chooser_manual'), () {
               Navigator.pop(context);
               openAddScreen(context);
             }),
@@ -269,6 +275,13 @@ void showAddChooser(BuildContext context) {
           const SizedBox(height: 14),
         ],
         group(rows),
+        if (d.wallets.length < 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x8, Sp.x4, 0),
+            child: Text(t('wal_transfer_need2'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
+          ),
       ],
     ),
   );
@@ -279,6 +292,11 @@ void showAddChooser(BuildContext context) {
 /// مفيش حفظ من غير الجواب.
 class VoiceSheet extends ConsumerStatefulWidget {
   const VoiceSheet({super.key});
+
+  /// (430) ستيلز بس: مستويات الموجة والساعة اللي الشريط يعرضهم من غير ما
+  /// المايك يفتح. التطبيق عمره ما بيحط فيها حاجة.
+  @visibleForTesting
+  static ({List<double> wave, String clock})? debugRec;
 
   @override
   ConsumerState<VoiceSheet> createState() => _VoiceSheetState();
@@ -431,6 +449,14 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
   @override
   void initState() {
     super.initState();
+    // (430) خطّاف للستيلز بس: بيحقن مستويات الموجة والساعة عشان الشريط
+    // يتصوّر وهو شغال من غير ما المايك يفتح.
+    final dbg = VoiceSheet.debugRec;
+    if (dbg != null) {
+      _wave.value = List<double>.of(dbg.wave);
+      _clock.value = dbg.clock;
+      _listening = true;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _start();
     });
@@ -600,6 +626,9 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           _diag = '';
         });
       }
+      // (410) هابتيك بدء التسجيل: بيتنطق بعد ما listen ترجع فعلًا، مش لما
+      // الشيت يتفتح، عشان يبقى معناه «المايك شغال» بجد.
+      HapticFeedback.lightImpact();
       await _stt.listen(
         onResult: (SpeechRecognitionResult r) {
           if (!mounted) return;
@@ -643,6 +672,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       // (260) مش بنبلع السبب: recognizerNotAvailable / multipleRequests / فشل
       // listen كلهم كانوا بيوصلوا هنا ونفس الرسالة العامة.
       debugPrint('voice start failed: $e');
+      // (410) وهابتيك فشل لما التسجيل ما يبدأش.
+      HapticFeedback.heavyImpact();
       if (mounted) {
         setState(() {
           _listening = false;
@@ -1087,17 +1118,29 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     final r = _res;
     if (r == null || r.items.isEmpty) return;
     final d = ref.read(appProvider);
-    final sm = Overlay.of(context, rootOverlay: true);
     if (r.items.any((x) => x.needsPerson)) {
-      toastOv(sm, t('voice_need_person'));
+      // (416) الحفظ ما حصلش: أليرت بيقول الناقص، مش توست بيختفي.
+      final pal = AppScope.of(context).pal;
+      showIosAlert<void>(
+        context,
+        title: Text(t('voice_need_person'), style: TextStyle(color: pal.text)),
+        content: const SizedBox.shrink(),
+        actions: [IosAlertAction(t('ok'), null, bold: true)],
+      );
       return;
     }
     _commitItems(r);
+    // (411) نفس هابتيك الحفظ الناجح.
+    HapticFeedback.lightImpact();
     String? warn;
     for (final x in r.items) {
       warn ??= budgetWarning(ref.read(appProvider), a.tr, x.type, x.cat);
     }
-    if (warn != null) toastOv(sm, warn);
+    // (417) تحذير الميزانية فلوس: أليرت، مش رسالة بتختفي.
+    if (warn != null) {
+      showFailureAlert(context,
+          title: warn, message: warn, actionLabel: t('ok'), onAction: () {});
+    }
     // أول حفظ: الشيت بيكمل محادثة باللي اتسجل (٢٤٩).
     setState(() {
       _thread.add(_Msg.words(_lastWords.isNotEmpty ? _lastWords : _tc.text.trim()));
@@ -1122,14 +1165,10 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     try {
       _stt.cancel();
     } catch (_) {}
-    final n = _savedTotal;
-    final t = AppScope.of(context).tr.t;
-    final spoken = _spoke
-        ? ' · ${t('tts_spoke')}'
-        : (_ttsWhy != null ? ' · ${t('tts_no')}' : '');
+    // (415) التشخيص كان بيتحط في نص التوست؛ بقى في اللوج.
+    debugPrint('voice finish: spoke=$_spoke ttsWhy=$_ttsWhy');
     Navigator.pop(context);
-    toastOv(Overlay.of(context, rootOverlay: true),
-        '${t('voice_saved').replaceFirst('{n}', d2a(n))}$spoken');
+    // (415) مفيش تأكيد حفظ: الشيت بيقفل والمعاملة بتبان في السجل.
   }
 
   // (265) ونافذة النظام هي المتاحة، الشكل بيبقى المحادثة من أول لحظة:
@@ -1501,7 +1540,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                   : null,
             ),
             const SizedBox(width: 9),
-            Text(catIcon(it.cat), style: const TextStyle(fontSize: Fs.p12_5)),
+            Icon(catGlyph(it.cat) ?? CupertinoIcons.tag_fill, size: Fs.p12_5, color: Colors.white),
             const SizedBox(width: 5),
             Expanded(
               child: Text(
@@ -1515,7 +1554,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               ),
             ),
             const SizedBox(width: 8),
-            Text('${fmtNum(it.amt)} $cur',
+            Text(amtText(it.amt, cur),
                 style: TextStyle(
                     fontSize: Fs.sub,
                     fontWeight: FontWeight.w700,
@@ -1526,12 +1565,42 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     );
   }
 
-  Widget _head(String Function(String) t, Pal p) {
+  /// (430) زرار الشريط: مساحة لمس 48×48 والدايرة المرسومة جوّاها. المساحة
+  /// هي اللي بتخلّي الزرار في طرف الشريط، والقص على الموجة هو اللي بيمنع
+  /// أي عمود إنه يرسم فوقه.
+  Widget _recBtn({
+    required VoidCallback onTap,
+    required Color fill,
+    required IconData icon,
+    required Color color,
+  }) {
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+            child: Icon(icon, size: 17, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _head(String Function(String) t, Pal p, {bool actions = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
+        // (430) شريط التسجيل عنده ✕ و✓ في الطرفين، فالهيدر بيسيب دوره هنا:
+        // كان فيه زوجين لنفس الوظيفتين على شاشة واحدة.
+        if (actions) Row(
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -1579,9 +1648,9 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
+    final sw = MediaQuery.of(context).size.width;
     final d = ref.watch(appProvider);
     final cur = d.settings.cur;
-    final sw = MediaQuery.of(context).size.width;
     final live = _live.trim();
     final unclear = _listening && _heard && _quiet > 1.2;
     // (263) ونافذة النظام شغالة، التلميح بيقول دوس على المايك (مفيش تسجيل مباشر).
@@ -1635,7 +1704,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 valueListenable: _wave,
                 builder: (c, lv, __) => CustomPaint(
                   size: Size(sw, 22),
-                  painter: _WavePainter(lv, a.acc[0], slim: true),
+                  painter: VoiceWavePainter(lv, a.acc[0], slim: true),
                 ),
               ),
             ),
@@ -1744,12 +1813,11 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
     String? wname;
     if (curW != null) {
       for (final w in d.wallets) {
-        if (w.id == curW) wname = '${w.ico} ${walletLabel(w.name)}';
+        if (w.id == curW) wname = walletLabel(w.name);
       }
     }
     final dark = Theme.of(context).brightness == Brightness.dark;
     final card = dark ? const Color(0xFF2C2C2E) : Colors.white;
-    final sw = MediaQuery.of(context).size.width;
 
     if (_threadMode) return _threadView();
 
@@ -1757,7 +1825,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _head(t, p),
+        _head(t, p, actions: _noEngine),
         const SizedBox(height: 8),
         if (!_asking && _turn?.ask != null) _askRow(a),
         if (!_asking && _turn?.ask == null && _turn?.filledFrom != null)
@@ -1817,69 +1885,91 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           ),
           const SizedBox(height: 18),
         ] else ...[
-        // الشريط بعرض الشاشة كله، بره حواف الشيت.
-        SizedBox(
-          height: 118,
-          child: OverflowBox(
-            maxWidth: sw,
-            minWidth: sw,
-            child: SizedBox(
-              width: sw,
-              height: 118,
-              child: ColoredBox(
-                color: p.inp,
-                child: ValueListenableBuilder<List<double>>(
-                  valueListenable: _wave,
-                  builder: (c, lv, __) => CustomPaint(
-                    size: Size(sw, 118),
-                    painter: _WavePainter(lv, a.acc[0]),
+        // (427) شريط التسجيل بقى شريط واحد زي اللي اتختار: إلغاء بالأحمر
+        // في طرف، الموجة الحقيقية والوقت في النص، وحفظ بالأزرق في الطرف
+        // التاني. نفس الأزرار اللي كانت شغالة (_cancel و_finish): الشكل
+        // اتغيّر، الوظيفة لأ.
+        // (430) ثلاث حاجات في الفيديو: الموجة كانت 120 عمود في Row من غير
+        // قص فبتطلع بره الشريط وتغطّي زرار الإلغاء؛ والإلغاء كان دايرة 32
+        // وسط الموجة مش زرار في الطرف؛ والموجة مالهاش حشو متساوي. دلوقتي
+        // الشريط: [✕ 48] [حشو] [موجة مقصوصة جوه صندوقها] [الوقت] [حشو] [✓ 48].
+        Container(
+          height: 56,
+          margin: const EdgeInsets.symmetric(horizontal: Sp.x14),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x6),
+          decoration: BoxDecoration(
+            color: p.inp,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Row(
+            children: [
+              _recBtn(
+                onTap: _cancel,
+                fill: const Color(0xFFFF3B30).withValues(alpha: .14),
+                icon: CupertinoIcons.xmark,
+                color: const Color(0xFFFF3B30),
+              ),
+              const SizedBox(width: Sp.x6),
+              // الموجة: صندوق بعرض اللي فاضل، مقصوص، عدد الأعمدة محسوب من
+              // العرض عشان ما يفيضش أبدًا.
+              Expanded(
+                child: ClipRect(
+                  child: SizedBox(
+                    height: 34,
+                    child: ValueListenableBuilder<List<double>>(
+                      valueListenable: _wave,
+                      builder: (c, lv, __) => LayoutBuilder(
+                        builder: (c, cs) {
+                          const slot = 5.5;
+                          final n = math.max(1, (cs.maxWidth / slot).floor());
+                          final from = math.max(0, lv.length - n);
+                          return Row(
+                            children: [
+                              for (var i = from; i < lv.length; i++)
+                                Container(
+                                  width: 2.5,
+                                  height: 6 + (lv[i].clamp(0.0, 1.0) * 22),
+                                  margin: const EdgeInsets.symmetric(
+                                      horizontal: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: a.acc[0],
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 7),
-        LayoutBuilder(
-          builder: (c, cs) => ValueListenableBuilder<double>(
-            valueListenable: _drain,
-            builder: (c, v, __) => Stack(
-              children: [
-                Container(height: 3, width: cs.maxWidth, color: p.line),
-                Container(
-                    height: 3,
-                    width: cs.maxWidth * v.toDouble(),
-                    color: a.acc[0]),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            ValueListenableBuilder<String>(
-              valueListenable: _clock,
-              builder: (c, s, __) => Text(s,
-                  style: TextStyle(
-                    fontSize: Fs.p40,
-                    fontWeight: FontWeight.w600,
-                    height: 1.05,
-                    color: p.text,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  )),
-            ),
-            Positioned(
-              right: 0,
-              child: ValueListenableBuilder<int>(
+              const SizedBox(width: Sp.x6),
+              ValueListenableBuilder<String>(
+                valueListenable: _clock,
+                builder: (c, str, __) => Text(str,
+                    style: TextStyle(
+                        fontSize: Fs.small,
+                        fontWeight: FontWeight.w700,
+                        color: p.mut,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+              ValueListenableBuilder<int>(
                 valueListenable: _left,
                 builder: (c, v, __) => v > 0
-                    ? Text(t('voice_secs_left').replaceFirst('{n}', d2a(v)),
-                        style: TextStyle(fontSize: Fs.p12_5, color: p.mut))
+                    ? Text(' · ${d2a(v)}',
+                        style: TextStyle(fontSize: Fs.small, color: p.mut))
                     : const SizedBox.shrink(),
               ),
-            ),
-          ],
+              const SizedBox(width: Sp.x6),
+              _recBtn(
+                onTap: _finish,
+                fill: a.acc[0],
+                icon: CupertinoIcons.checkmark,
+                color: Colors.white,
+              ),
+            ],
+          ),
         ),
         ],
         if (shown > 0) ...[
@@ -1936,7 +2026,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               color: a.acc[0].withValues(alpha: .13),
               borderRadius: BorderRadius.circular(Rd.s),
             ),
-            child: Text(catIcon(it.cat), style: const TextStyle(fontSize: Fs.title)),
+            child: Icon(catGlyph(it.cat) ?? CupertinoIcons.tag_fill, size: Fs.title, color: Colors.white),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -2015,8 +2105,8 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
 
 /// شريط الصوت: أعمدة ١dp على مسافة ٤dp، متطابقة حوالين خط النص، والسكون
 /// بيتحول لنقط صغيرة. البلايهيد ثابت في نص الشاشة والأعمدة بتتحرك تحته.
-class _WavePainter extends CustomPainter {
-  _WavePainter(this.levels, this.color, {this.slim = false});
+class VoiceWavePainter extends CustomPainter {
+  VoiceWavePainter(this.levels, this.color, {this.slim = false});
 
   final List<double> levels;
   final Color color;
@@ -2057,7 +2147,7 @@ class _WavePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WavePainter old) =>
+  bool shouldRepaint(covariant VoiceWavePainter old) =>
       old.levels != levels || old.color != color;
 }
 
@@ -2193,7 +2283,7 @@ class _NumEditState extends State<_NumEdit> {
                           : p.inp,
                       borderRadius: BorderRadius.circular(Rd.m),
                     ),
-                    child: Text('${w.ico} ${walletLabel(w.name)}',
+                    child: Text(walletLabel(w.name),
                         style: TextStyle(
                             fontSize: Fs.p13_5,
                             fontWeight: FontWeight.w700,
@@ -2269,7 +2359,7 @@ class _ItemEditState extends State<_ItemEdit> {
         Seg<String>(
           value: _cat,
           onChanged: (v) => setState(() => _cat = v),
-          items: [for (final c in cats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
+          items: [for (final c in cats) (c.$2, catLabel(c.$2))],
         ),
         const SizedBox(height: 16),
         GestureDetector(
@@ -2352,7 +2442,7 @@ class _Bubble extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(catIcon(it.cat), style: const TextStyle(fontSize: Fs.small)),
+                    Icon(catGlyph(it.cat) ?? CupertinoIcons.tag_fill, size: Fs.small, color: Colors.white),
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
@@ -2363,7 +2453,7 @@ class _Bubble extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text('${fmtNum(it.amt)} $cur',
+                    Text(amtText(it.amt, cur),
                         style: TextStyle(
                             fontSize: Fs.small,
                             fontWeight: FontWeight.w700,

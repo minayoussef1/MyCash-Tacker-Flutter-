@@ -21,30 +21,60 @@ import 'stack_menu.dart';
 import 'stack_group.dart';
 import 'widgets.dart';
 import '../core/i18n/names.dart';
+import 'app_icons.dart';
 import 'ios_feedback.dart';
-
-void _toast(BuildContext c, String m) =>
-    toast(c, m);
 
 InputDecoration _dec(AppScope a, String label) => fieldDec(a, label, dense: true);
 
-Widget _btn(AppScope a, String label, VoidCallback f,
-        {bool primary = true, Color? color, Color? fg}) =>
+/// (417) `null` يعني الزرار متعطّل: باهت ومش بيتداس.
+Widget _btn(AppScope a, String label, VoidCallback? f,
+        {bool primary = true, Color? color, Color? fg, IconData? icon}) =>
     GestureDetector(
       onTap: f,
       child: Container(
         height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: primary ? (color ?? a.acc[0]) : a.pal.inp,
+          color: primary
+              ? (f == null
+                  ? (color ?? a.acc[0]).withValues(alpha: .35)
+                  : (color ?? a.acc[0]))
+              : a.pal.inp,
           borderRadius: BorderRadius.circular(Rd.l),
         ),
-        child: Text(label,
-            style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: Fs.bodyL,
-                color: fg ?? (primary ? Colors.white : a.pal.text))),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon,
+                  size: 17,
+                  color: f == null
+                      ? (primary ? Colors.white.withValues(alpha: .7) : a.pal.mut)
+                      : (fg ?? (primary ? Colors.white : a.pal.text))),
+              const SizedBox(width: 7),
+            ],
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: Fs.bodyL,
+                      color: f == null
+                          ? (primary ? Colors.white.withValues(alpha: .7) : a.pal.mut)
+                          : (fg ?? (primary ? Colors.white : a.pal.text)))),
+            ),
+          ],
+        ),
       ),
+    );
+
+/// (417) سطر السبب تحت الزرار المتعطّل.
+Widget _whyLine(AppScope a, String text) => Padding(
+      padding: const EdgeInsets.only(top: Sp.x8),
+      child: Text(text,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: Fs.small, color: a.pal.mut)),
     );
 
 Widget _title(AppScope a, String s) => Center(
@@ -87,7 +117,7 @@ Widget _walletDrop(AppScope a, List<Wallet> ws, String? v, ValueChanged<String> 
       decoration: _dec(a, label),
       title: label,
       items: [
-        for (final w in ws) IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
+        for (final w in ws) IosSelectItem(w.id, walletLabel(w.name)),
       ],
       current: ws.any((w) => w.id == v) ? v : (ws.isEmpty ? null : ws.first.id),
       onChanged: f,
@@ -132,7 +162,7 @@ class FixedCard extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${fmtNum(s.total.round())} $cur'.trim(),
+                  Text(amtText(s.total.round(), cur).trim(),
                       style: TextStyle(fontSize: Fs.big, fontWeight: FontWeight.w800, color: p.text)),
                   if (s.pct != null)
                     // s.pct property عامة فمش بتتضيق تلقائي — الـ if فوق ضامن إنها موجودة
@@ -154,7 +184,7 @@ class FixedCard extends ConsumerWidget {
                             style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                       ),
                       // (311) P3-01: العملة على كل بند زي الإجمالي
-                      Text('${fmtNum(x.amt.round())} $cur'.trim(),
+                      Text(amtText(x.amt.round(), cur).trim(),
                           style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
                     ],
                   ),
@@ -200,7 +230,7 @@ class SubsPage extends ConsumerWidget {
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('${fmtNum(v.round())} $cur'.trim(),
+                  child: Text(amtText(v.round(), cur).trim(),
                       style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
                 ),
               ],
@@ -242,8 +272,12 @@ class SubsPage extends ConsumerWidget {
                       color: a.acc[0].withValues(alpha: .18),
                       borderRadius: BorderRadius.circular(Rd.m),
                     ),
-                    child: Text(s.cat == kCatFun ? '📺' : catIcon(s.cat),
-                        style: const TextStyle(fontSize: Fs.titleL)),
+                    child: Icon(
+                        s.cat == kCatFun
+                            ? CupertinoIcons.tv_fill
+                            : iconOfEmojiOr(catIcon(s.cat), CupertinoIcons.tag_fill),
+                        size: 20,
+                        color: a.acc[0]),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -266,8 +300,17 @@ class SubsPage extends ConsumerWidget {
                   GestureDetector(
                     onTap: () {
                       ref.read(appProvider.notifier).subPay(s);
+                      // (415) تحذير الميزانية أليرت، مش توست: ده مال.
                       final w = budgetWarning(ref.read(appProvider), a.tr, 'expense', s.cat);
-                      _toast(context, w ?? t('paid_toast'));
+                      if (w != null && context.mounted) {
+                        showIosAlert<void>(
+                          context,
+                          title: Text(a.tr.t('paid_toast'),
+                              style: TextStyle(color: a.pal.text)),
+                          content: Text(w, style: TextStyle(color: a.pal.mut)),
+                          actions: [IosAlertAction(a.tr.t('ok'), null, bold: true)],
+                        );
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x8),
@@ -287,7 +330,8 @@ class SubsPage extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 6),
-        _btn(a, '➕ ${t('sub_add')}', () => showAppSheet(context, const SubForm()), primary: false),
+        _btn(a, t('sub_add'), () => showAppSheet(context, const SubForm()),
+            primary: false, icon: CupertinoIcons.add),
       ],
     );
   }
@@ -321,15 +365,17 @@ class _SubFormState extends ConsumerState<SubForm> {
     super.dispose();
   }
 
+  /// (417) الاسم والمبلغ شرط الحفظ.
+  bool get _canSave {
+    final amt = parseAmount(_amt.text);
+    return _name.text.trim().isNotEmpty && amt != null && amt > 0;
+  }
+
   void _save() {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
     final name = _name.text.trim();
     final amt = parseAmount(_amt.text);
-    if (name.isEmpty || amt == null || amt <= 0) {
-      _toast(context, t('sub_fill'));
-      return;
-    }
+    // (417) الزر متعطّل أصلًا؛ شبكة أمان.
+    if (name.isEmpty || amt == null || amt <= 0) return;
     final n = ref.read(appProvider.notifier);
     final next = _dateStr(_next);
     final s = Sub(widget.sub?.id ?? 's${DateTime.now().millisecondsSinceEpoch}', name, amt,
@@ -337,7 +383,6 @@ class _SubFormState extends ConsumerState<SubForm> {
         extra: widget.sub?.extra ?? const {});
     widget.sub == null ? n.addSub(s) : n.updateSub(s);
     Navigator.pop(context);
-    _toast(context, t('updated'));
   }
 
   @override
@@ -352,12 +397,14 @@ class _SubFormState extends ConsumerState<SubForm> {
         const SizedBox(height: 12),
         IosField(
           controller: _name,
+          onChanged: (_) => setState(() {}),
           style: TextStyle(color: p.text),
           decoration: _dec(a, t('sub_name')),
         ),
         const SizedBox(height: 10),
         IosField(
           controller: _amt,
+          onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
           decoration: _dec(a, t('amount')),
@@ -388,13 +435,14 @@ class _SubFormState extends ConsumerState<SubForm> {
         Seg<String>(
           value: _cat,
           onChanged: (v) => setState(() => _cat = v),
-          items: [for (final c in kExpenseCats) (c.$2, '${c.$1} ${catLabel(c.$2)}')],
+          items: [for (final c in kExpenseCats) (c.$2, catLabel(c.$2))],
         ),
         const SizedBox(height: 14),
-        _btn(a, t('save'), _save),
+        _btn(a, t('save'), _canSave ? _save : null),
+        if (!_canSave) _whyLine(a, t('sub_fill')),
         if (widget.sub != null) ...[
           const SizedBox(height: 8),
-          _btn(a, '🗑 ${t('sub_del')}', () async {
+          _btn(a, t('sub_del'), icon: CupertinoIcons.trash, () async {
             final ok = await _confirm(context, t('sub_del_q'));
             if (ok && mounted) {
               ref.read(appProvider.notifier).delSub(widget.sub!.id);
@@ -440,7 +488,8 @@ class SubsAlert extends ConsumerWidget {
                       color: const Color(0x38F59E0B),
                       borderRadius: BorderRadius.circular(Rd.m),
                     ),
-                    child: const Text('🔔', style: TextStyle(fontSize: Fs.p18)),
+                    child: const Icon(CupertinoIcons.bell_fill,
+                        size: 18, color: Color(0xFFF59E0B)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -462,7 +511,7 @@ class SubsAlert extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Text('${fmtNum(o.$1.amt)} $cur'.trim(),
+                  Text(amtText(o.$1.amt, cur).trim(),
                       style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
                 ],
               ),
@@ -542,7 +591,12 @@ class RecPage extends ConsumerWidget {
             a,
             Row(
               children: [
-                Text(r.type == 'income' ? '💰' : '🔁', style: const TextStyle(fontSize: Fs.p22)),
+                Icon(
+                    r.type == 'income'
+                        ? CupertinoIcons.money_dollar_circle
+                        : CupertinoIcons.arrow_2_circlepath,
+                    size: 22,
+                    color: a.pal.text),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -559,7 +613,7 @@ class RecPage extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Text('${fmtNum(r.amt)} $cur'.trim(),
+                Text(amtText(r.amt, cur).trim(),
                     style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: r.type == 'income' ? incText(p) : expText(p))),
@@ -568,7 +622,8 @@ class RecPage extends ConsumerWidget {
             onTap: () => showAppSheet(context, _RecEdit(rec: r)),
           ),
         const SizedBox(height: 6),
-        _btn(a, '➕ ${t('rec_add')}', () => showAppSheet(context, const _RecAdd()), primary: false),
+        _btn(a, t('rec_add'), () => showAppSheet(context, const _RecAdd()),
+            primary: false, icon: CupertinoIcons.add),
       ],
     );
   }
@@ -595,23 +650,23 @@ class _RecAddState extends ConsumerState<_RecAdd> {
     super.dispose();
   }
 
-  void _save() {
-    final a = AppScope.of(context);
+  /// (417) سبب تعطيل زرار الحفظ، أو null لو كل حاجة تمام.
+  String? _why(AppScope a) {
     final t = a.tr.t;
     final amt = parseAmount(_amt.text);
+    if (amt == null || amt <= 0) return t('fill_all');
+    if (_week) return _days.isEmpty ? t('rec_days_err') : null;
     final day = parseAmount(_day.text)?.toInt() ?? 0;
-    if (amt == null || amt <= 0) {
-      _toast(context, t('fill_all'));
-      return;
-    }
-    if (_week && _days.isEmpty) {
-      _toast(context, t('rec_days_err'));
-      return;
-    }
-    if (!_week && (day < 1 || day > 31)) {
-      _toast(context, t('fill_all'));
-      return;
-    }
+    return (day < 1 || day > 31) ? t('fill_all') : null;
+  }
+
+  void _save() {
+    final amt = parseAmount(_amt.text);
+    final day = parseAmount(_day.text)?.toInt() ?? 0;
+    // (417) الزر متعطّل أصلًا؛ شبكة أمان.
+    if (amt == null || amt <= 0) return;
+    if (_week && _days.isEmpty) return;
+    if (!_week && (day < 1 || day > 31)) return;
     final parts = _key.split('|');
     final ty = parts[0], cat = parts[1];
     final now = DateTime.now();
@@ -641,8 +696,9 @@ class _RecAddState extends ConsumerState<_RecAdd> {
           value: _key,
           onChanged: (v) => setState(() => _key = v),
           items: [
-            for (final c in kExpenseCats) ('expense|${c.$2}', '${c.$1} ${catLabel(c.$2)}'),
-            for (final c in kIncomeCats) ('income|${c.$2}', '${c.$1} ${catLabel(c.$2)} (${t('type_income')})'),
+            for (final c in kExpenseCats) ('expense|${c.$2}', catLabel(c.$2)),
+            for (final c in kIncomeCats)
+              ('income|${c.$2}', '${catLabel(c.$2)} (${t('type_income')})'),
           ],
         ),
         const SizedBox(height: 12),
@@ -663,6 +719,7 @@ class _RecAddState extends ConsumerState<_RecAdd> {
             Expanded(
               child: IosField(
                 controller: _amt,
+                onChanged: (_) => setState(() {}),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
                 decoration: _dec(a, t('amount')),
@@ -673,6 +730,7 @@ class _RecAddState extends ConsumerState<_RecAdd> {
               Expanded(
                 child: IosField(
                   controller: _day,
+                  onChanged: (_) => setState(() {}),
                   keyboardType: TextInputType.number,
                   style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
                   decoration: _dec(a, t('rec_day')),
@@ -697,7 +755,8 @@ class _RecAddState extends ConsumerState<_RecAdd> {
           }),
         ],
         const SizedBox(height: 14),
-        _btn(a, t('save'), _save),
+        _btn(a, t('save'), _why(a) == null ? _save : null),
+        if (_why(a) != null) _whyLine(a, _why(a)!),
       ],
     );
   }
@@ -724,35 +783,38 @@ class _RecEditState extends ConsumerState<_RecEdit> {
     super.dispose();
   }
 
-  void _applyDays() {
-    final a = AppScope.of(context);
+  /// (417) سبب تعطيل زرار الحفظ في وضع الأيام.
+  String? _whyDays(AppScope a) {
     final t = a.tr.t;
     final amt = parseAmount(_amt.text);
-    if (amt == null || amt <= 0) {
-      _toast(context, t('bad_amount'));
-      return;
-    }
-    if (_days.isEmpty) {
-      _toast(context, t('rec_days_err'));
-      return;
-    }
+    if (amt == null || amt <= 0) return t('bad_amount');
+    return _days.isEmpty ? t('rec_days_err') : null;
+  }
+
+  /// (417) سبب تعطيل أزرار الحفظ في وضع الشهر.
+  String? _whyMonth(AppScope a) {
+    final amt = parseAmount(_amt.text);
+    final day = parseAmount(_day.text)?.toInt() ?? 0;
+    if (amt == null || amt <= 0 || day < 1 || day > 31) return a.tr.t('bad_amount');
+    return null;
+  }
+
+  void _applyDays() {
+    final amt = parseAmount(_amt.text);
+    // (417) الزر متعطّل أصلًا؛ شبكة أمان.
+    if (amt == null || amt <= 0) return;
+    if (_days.isEmpty) return;
     ref.read(appProvider.notifier).updateRecDays(widget.rec.id, amt, _days);
     Navigator.pop(context);
-    _toast(context, t('updated'));
   }
 
   void _apply(bool now) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
     final amt = parseAmount(_amt.text);
     final day = parseAmount(_day.text)?.toInt() ?? 0;
-    if (amt == null || amt <= 0 || day < 1 || day > 31) {
-      _toast(context, t('bad_amount'));
-      return;
-    }
+    // (417) الأزرار متعطّلة أصلًا؛ شبكة أمان.
+    if (amt == null || amt <= 0 || day < 1 || day > 31) return;
     ref.read(appProvider.notifier).updateRec(widget.rec.id, amt, day, now);
     Navigator.pop(context);
-    _toast(context, t('updated'));
   }
 
   @override
@@ -764,7 +826,7 @@ class _RecEditState extends ConsumerState<_RecEdit> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _title(a, '${widget.rec.type == 'income' ? '💰' : '🔁'} ${widget.rec.name}'),
+          _title(a, widget.rec.name),
           const SizedBox(height: 4),
           Center(
             child: Text(
@@ -775,6 +837,7 @@ class _RecEditState extends ConsumerState<_RecEdit> {
           const SizedBox(height: 12),
           IosField(
             controller: _amt,
+            onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
             decoration: _dec(a, t('amount')),
@@ -793,9 +856,10 @@ class _RecEditState extends ConsumerState<_RecEdit> {
             });
           }),
           const SizedBox(height: 14),
-          _btn(a, t('save'), _applyDays),
+          _btn(a, t('save'), _whyDays(a) == null ? _applyDays : null),
+          if (_whyDays(a) != null) _whyLine(a, _whyDays(a)!),
           const SizedBox(height: 8),
-          _btn(a, '🗑 ${t('delete')}', () async {
+          _btn(a, t('delete'), icon: CupertinoIcons.trash, () async {
             final ok = await _confirm(context, t('rec_del_q'));
             if (ok && mounted) {
               ref.read(appProvider.notifier).delRec(widget.rec.id);
@@ -808,12 +872,13 @@ class _RecEditState extends ConsumerState<_RecEdit> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _title(a, '${widget.rec.type == 'income' ? '💰' : '🔁'} ${widget.rec.name}'),
+        _title(a, widget.rec.name),
         const SizedBox(height: 4),
         Center(child: Text(t('rec_edit'), style: TextStyle(color: p.mut))),
         const SizedBox(height: 12),
         IosField(
           controller: _amt,
+          onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
           decoration: _dec(a, t('amount')),
@@ -821,16 +886,19 @@ class _RecEditState extends ConsumerState<_RecEdit> {
         const SizedBox(height: 10),
         IosField(
           controller: _day,
+          onChanged: (_) => setState(() {}),
           keyboardType: TextInputType.number,
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
           decoration: _dec(a, t('rec_day')),
         ),
         const SizedBox(height: 14),
-        _btn(a, t('rec_from_now'), () => _apply(true)),
+        _btn(a, t('rec_from_now'), _whyMonth(a) == null ? () => _apply(true) : null),
+        if (_whyMonth(a) != null) _whyLine(a, _whyMonth(a)!),
         const SizedBox(height: 8),
-        _btn(a, t('rec_from_next'), () => _apply(false), primary: false),
+        _btn(a, t('rec_from_next'), _whyMonth(a) == null ? () => _apply(false) : null,
+            primary: false),
         const SizedBox(height: 8),
-        _btn(a, '🗑 ${t('delete')}', () async {
+        _btn(a, t('delete'), icon: CupertinoIcons.trash, () async {
           final ok = await _confirm(context, t('rec_del_q'));
           if (ok && mounted) {
             ref.read(appProvider.notifier).delRec(widget.rec.id);
@@ -935,8 +1003,8 @@ class GamPage extends ConsumerWidget {
                       '${fmtNum(g.pay)} $cur${g.hands > 1 ? ' (${g.hands} ${t('gam_hands_unit')})' : ''}'),
                   line(t('gam_your_turn'),
                       '${t('gam_month_unit')} ${d2a(g.turn)} • ${monthLabel(turnYm, lang)}'),
-                  line(t('gam_you_get'), '${fmtNum(g.pool)} $cur${got ? ' ✅' : ''}', c: Sem.inc),
-                  line(t('gam_remaining'), '${fmtNum(left)} $cur'),
+                  line(t('gam_you_get'), amtText(g.pool, cur), c: Sem.inc),
+                  line(t('gam_remaining'), amtText(left, cur)),
                   if (!started && ms.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: Sp.x4),
@@ -950,14 +1018,14 @@ class GamPage extends ConsumerWidget {
                           ? g.w
                           : (d.wallets.isEmpty ? null : d.wallets.first.id);
                       ref.read(appProvider.notifier).gamPayNow(g, nx, w, t('gam_note_pay'));
-                      _toast(context, t('gam_pay_done'));
                     }),
                   ],
                   if (canGet) ...[
                     const SizedBox(height: 8),
                     _btn(a, t('gam_get_btn'),
                         () => showAppSheet(context, _GamGet(gam: g)),
-                        color: const Color(0xFF10B981)),
+                        color: const Color(0xFF10B981),
+                        icon: CupertinoIcons.money_dollar),
                   ],
                 ],
               ),
@@ -966,7 +1034,8 @@ class GamPage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 6),
-        _btn(a, '➕ ${t('gam_add')}', () => showAppSheet(context, const _GamForm()), primary: false),
+        _btn(a, t('gam_add'), () => showAppSheet(context, const _GamForm()),
+            primary: false, icon: CupertinoIcons.add),
       ],
     );
   }
@@ -1003,24 +1072,32 @@ class _GamFormState extends ConsumerState<_GamForm> {
     super.dispose();
   }
 
+  /// (417) كل خانات الجمعية لازم تتظبط قبل الحفظ.
+  bool get _canSave {
+    final amt = parseAmount(_amt.text);
+    final n = parseAmount(_n.text)?.toInt() ?? 0;
+    final turn = parseAmount(_turn.text)?.toInt() ?? 0;
+    return _name.text.trim().isNotEmpty &&
+        amt != null &&
+        amt > 0 &&
+        n > 1 &&
+        turn >= 1 &&
+        turn <= n;
+  }
+
   void _save() {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
     final name = _name.text.trim();
     final amt = parseAmount(_amt.text);
     final n = parseAmount(_n.text)?.toInt() ?? 0;
     final turn = parseAmount(_turn.text)?.toInt() ?? 0;
     final hands = parseAmount(_hands.text)?.toInt() ?? 1;
-    if (name.isEmpty || amt == null || amt <= 0 || n <= 1 || turn < 1 || turn > n) {
-      _toast(context, t('gam_fill'));
-      return;
-    }
+    // (417) الزر متعطّل أصلًا؛ شبكة أمان.
+    if (name.isEmpty || amt == null || amt <= 0 || n <= 1 || turn < 1 || turn > n) return;
     ref.read(appProvider.notifier).addGam(Gam(
           '${DateTime.now().millisecondsSinceEpoch}', name, amt, n, turn,
           hands < 1 ? 1 : hands, ymOf(_start), w: _w,
         ));
     Navigator.pop(context);
-    _toast(context, t('gam_added'));
   }
 
   @override
@@ -1032,6 +1109,7 @@ class _GamFormState extends ConsumerState<_GamForm> {
     Widget numField(TextEditingController c, String l) => Expanded(
           child: IosField(
             controller: c,
+            onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
             decoration: _dec(a, l),
@@ -1042,7 +1120,11 @@ class _GamFormState extends ConsumerState<_GamForm> {
       children: [
         _title(a, t('gam_add')),
         const SizedBox(height: 12),
-        IosField(controller: _name, style: TextStyle(color: p.text), decoration: _dec(a, t('gam_name'))),
+        IosField(
+            controller: _name,
+            onChanged: (_) => setState(() {}),
+            style: TextStyle(color: p.text),
+            decoration: _dec(a, t('gam_name'))),
         const SizedBox(height: 10),
         Row(children: [numField(_amt, t('gam_amt')), const SizedBox(width: 10), numField(_n, t('gam_months'))]),
         const SizedBox(height: 10),
@@ -1068,7 +1150,8 @@ class _GamFormState extends ConsumerState<_GamForm> {
           _walletDrop(a, d.wallets, _w, (v) => setState(() => _w = v), t('gam_wallet')),
         ],
         const SizedBox(height: 14),
-        _btn(a, t('gam_save'), _save),
+        _btn(a, t('gam_save'), _canSave ? _save : null),
+        if (!_canSave) _whyLine(a, t('gam_fill')),
       ],
     );
   }
@@ -1112,7 +1195,7 @@ class _GamGetState extends ConsumerState<_GamGet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _title(a, '💰 ${widget.gam.name}'),
+        _title(a, widget.gam.name),
         const SizedBox(height: 6),
         Center(child: Text(t('gam_get_hint'), style: TextStyle(color: p.mut, fontSize: Fs.sub))),
         const SizedBox(height: 12),
@@ -1132,7 +1215,6 @@ class _GamGetState extends ConsumerState<_GamGet> {
           if (v == null || v <= 0) return;
           ref.read(appProvider.notifier).gamCollect(widget.gam, v, _w, t('gam_note_get'));
           Navigator.pop(context);
-          _toast(context, t('gam_get_done'));
         }),
       ],
     );

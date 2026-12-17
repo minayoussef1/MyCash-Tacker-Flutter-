@@ -9,7 +9,6 @@ import '../core/theme/display_prefs.dart';
 import '../core/util/build_info.dart';
 import '../core/util/env_diag.dart';
 import 'ios_list.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
 /// كارت تشخيص البيئة: بيقرا بس، ومفيش تسجيل دخول.
@@ -102,7 +101,6 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: _out));
                     if (context.mounted) {
-                      toast(context, t('ed_copied'));
                     }
                   },
                   child: Text(t('ed_copy')),

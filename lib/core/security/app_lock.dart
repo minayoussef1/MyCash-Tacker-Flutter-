@@ -12,7 +12,6 @@ import '../state/app_state.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_scope.dart';
 import '../theme/display_prefs.dart';
-import '../../ui/ios_feedback.dart';
 import '../../ui/ios_list.dart';
 import '../theme/tokens.dart';
 import '../../ui/stack_menu.dart';
@@ -360,8 +359,14 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
   }
 }
 
-void lockMsg(BuildContext c, String m) =>
-    toast(c, m);
+/// (417) فشل قفل/بصمة: تنبيه واحد بزر واحد بدل رسالة بتختفي.
+void lockFail(BuildContext c, String m) => showFailureAlert(
+      c,
+      title: m,
+      message: m,
+      actionLabel: AppScope.of(c).tr.t('ok'),
+      onAction: () {},
+    );
 
 /// إعداد PIN جديد: شيت كامل (أيقونة قفل + إدخال + تأكيد، و4 أو 6 أرقام).
 /// بيرجع true لو اتحفظ.
@@ -613,7 +618,7 @@ Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
         length: pinLength(ref.read(appProvider)));
     if (pin == null) return;
     if (!checkPin(ref.read(appProvider), pin)) {
-      lockMsg(context, t('lock_wrong'));
+      lockFail(context, t('lock_wrong'));
       return;
     }
   }
@@ -621,7 +626,7 @@ Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
   if (cur == 'bio' && m == 'none') {
     final e = await bioAuth(t('lock_bio_reason'));
     if (e != null) {
-      lockMsg(context, '${t('lock_bio_fail')} ($e)');
+      lockFail(context, '${t('lock_bio_fail')} ($e)');
       return;
     }
   }
@@ -635,12 +640,12 @@ Future<void> chooseLock(BuildContext context, WidgetRef ref, String m) async {
   }
   if (m == 'bio') {
     if (!await bioSupported()) {
-      lockMsg(context, t('lock_bio_unsupported'));
+      lockFail(context, t('lock_bio_unsupported'));
       return;
     }
     final e = await bioAuth(t('lock_bio_reason'));
     if (e != null) {
-      lockMsg(context, '${t('lock_bio_fail')} ($e)');
+      lockFail(context, '${t('lock_bio_fail')} ($e)');
       return;
     }
     n.setRest('pinH', null);

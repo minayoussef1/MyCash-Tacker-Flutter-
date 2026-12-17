@@ -16,18 +16,20 @@ import 'kit.dart';
 import 'stack_menu.dart';
 
 /// عناصر واجهة آيفون الموحّدة (178):
-/// toast/toastOv: الرسالة السريعة كبسولة غامقة فوق الدوك بدل SnackBar أندرويد.
-/// showLoadingToast/showLoadingToastOv: نفس الكبسولة مع سبينر آيفون الرفيع،
-///   وتفضل ظاهرة لحد ما تقفلها بـ ToastHandle.close().
+/// showBusy/showBusyOv: كبسولة فيها سبينر آيفون رفيع، وتفضل ظاهرة لحد ما
+///   تقفلها بـ BusyHandle.close(). (417) كبسولات الرسائل اللي بتختفي اتشالت:
+///   النجاح بيمشي ساكت، والفشل أليرت بزر واحد.
 /// EmptyState: الشاشة الفاضية الموحّدة (أيقونة كبيرة في دايرة رمادية + سطرين).
 /// primaryBtn: الزرار الرئيسي الموحّد (ممتلئ بلون التمييز، ارتفاع ٥٢ وحواف ١٤).
 /// showShareSheet: شيت مشاركة آيفون للـ PDF (مشاركة / حفظ في الملفات).
 
-// ---------------------------------------------------------------- Toast
+// ---------------------------------------------------------------- Busy HUD
 
-/// مقبض التوست اللي بيتقفل يدوي (للتحميل). close() بتعمل انطفاء ناعم وبعده إزالة.
-class ToastHandle {
-  ToastHandle._();
+/// مقبض الهود اللي بيتقفل يدوي (للتحميل). close() بتعمل انطفاء ناعم وبعده إزالة.
+/// (417) الكبسولة اللي كانت بتطلع رسالة وتختفي اتشالت بالكامل: النجاح بيمشي
+/// ساكت، والفشل أليرت بزر. اللي فضل هو سبينر الانتظار (تصدير PDF).
+class BusyHandle {
+  BusyHandle._();
   OverlayEntry? _entry;
   final ValueNotifier<bool> closing = ValueNotifier<bool>(false);
   bool _closed = false;
@@ -44,99 +46,40 @@ class ToastHandle {
   }
 }
 
-ToastHandle _showToast(OverlayState ov, String msg,
-    {IconData? icon,
-    Duration? duration,
-    bool loading = false,
-    bool? ok,
-    VoidCallback? onRetry,
-    String? retryLabel}) {
-  final h = ToastHandle._();
+BusyHandle _showBusy(OverlayState ov, String msg) {
+  final h = BusyHandle._();
   late OverlayEntry e;
   e = OverlayEntry(
-    builder: (_) => _ToastView(
-      msg: msg,
-      icon: icon,
-      ok: ok,
-      loading: loading,
-      duration: duration,
-      closing: h.closing,
-      onGone: h._remove,
-      onRetry: onRetry,
-      retryLabel: retryLabel,
-    ),
+    builder: (_) => _BusyCapsule(msg: msg, closing: h.closing, onGone: h._remove),
   );
   h._entry = e;
   ov.insert(e);
   return h;
 }
 
-/// رسالة سريعة كبسولة فوق الدوك. duration افتراضيًا ٢٫٢ ثانية.
-/// ok: true نجاح (أيقونة صح خضرا) · false تنبيه/خطأ (برتقالي) · null محايد.
-void toast(BuildContext c, String msg, {IconData? icon, Duration? duration, bool? ok}) =>
-    toastOv(Overlay.of(c, rootOverlay: true), msg, icon: icon, duration: duration, ok: ok);
+/// سبينر آيفون رفيع في كبسولة؛ بيفضل شغال لحد ما يتقفل بالمقبض.
+BusyHandle showBusy(BuildContext c, String msg) =>
+    showBusyOv(Overlay.of(c, rootOverlay: true), msg);
 
-/// نفس toast لكن من OverlayState متخزّن (بديل ScaffoldMessenger المتخزّن قبل pop).
-void toastOv(OverlayState ov, String msg, {IconData? icon, Duration? duration, bool? ok}) =>
-    _showToast(ov, msg,
-        icon: icon, ok: ok, duration: duration ?? const Duration(milliseconds: 2200));
+BusyHandle showBusyOv(OverlayState ov, String msg) => _showBusy(ov, msg);
 
-/// (276) توست فيه «جرّب تاني»: الفشل اللي ممكن يتكرر بقى له زرار بدل ما
-/// المستخدم يدوّر على الزرار الأصلي من الأول. بيقعد ٨ ثواني عشان يلحق.
-void toastRetryOv(OverlayState ov, String msg, VoidCallback onRetry,
-        {String? retryLabel, IconData? icon, Duration? duration}) =>
-    _showToast(ov, msg,
-        icon: icon,
-        ok: false,
-        duration: duration ?? const Duration(seconds: 8),
-        onRetry: onRetry,
-        retryLabel: retryLabel);
-
-void toastRetry(BuildContext c, String msg, VoidCallback onRetry,
-        {String? retryLabel, IconData? icon}) =>
-    toastRetryOv(Overlay.of(c, rootOverlay: true), msg, onRetry,
-        retryLabel: retryLabel, icon: icon);
-
-/// كبسولة تحميل بسبينر آيفون؛ بتفضل شغالة لحد ما تتقفل بالمقبض.
-ToastHandle showLoadingToast(BuildContext c, String msg) =>
-    showLoadingToastOv(Overlay.of(c, rootOverlay: true), msg);
-
-ToastHandle showLoadingToastOv(OverlayState ov, String msg) =>
-    _showToast(ov, msg, loading: true);
-
-class _ToastView extends StatefulWidget {
+class _BusyCapsule extends StatefulWidget {
   final String msg;
-  final IconData? icon;
-  final bool? ok;
-  final bool loading;
-  final Duration? duration;
   final ValueNotifier<bool> closing;
   final VoidCallback onGone;
-
-  /// (276) إجراء اختياري جوه الكبسولة نفسها («جرّب تاني»)
-  final VoidCallback? onRetry;
-  final String? retryLabel;
-  const _ToastView(
-      {required this.msg,
-      this.icon,
-      this.ok,
-      required this.loading,
-      this.duration,
-      required this.closing,
-      required this.onGone,
-      this.onRetry,
-      this.retryLabel});
+  const _BusyCapsule(
+      {required this.msg, required this.closing, required this.onGone});
 
   @override
-  State<_ToastView> createState() => _ToastViewState();
+  State<_BusyCapsule> createState() => _BusyCapsuleState();
 }
 
-class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMixin {
+class _BusyCapsuleState extends State<_BusyCapsule>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
       vsync: this,
       duration: noAnim ? Duration.zero : const Duration(milliseconds: 360),
       reverseDuration: noAnim ? Duration.zero : const Duration(milliseconds: 200));
-  Timer? _auto;
   bool _reversing = false;
 
   @override
@@ -144,10 +87,6 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
     super.initState();
     _c.forward();
     widget.closing.addListener(_onClose);
-    if (!widget.loading) {
-      _auto = Timer(widget.duration ?? const Duration(milliseconds: 2200),
-          () => widget.closing.value = true);
-    }
   }
 
   void _onClose() {
@@ -158,14 +97,11 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
 
   @override
   void dispose() {
-    _auto?.cancel();
     widget.closing.removeListener(_onClose);
     _c.dispose();
     super.dispose();
   }
 
-  /// (193) كبسولة بستايل آيفون: خامة شبه شفافة مع بلور (حسب سلايدر البلور)،
-  /// أو لون صلب لو البلور مقفول، أيقونة نجاح/تنبيه في الأول، وخط التطبيق.
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -174,102 +110,60 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
         ? Color(blurOn ? 0xEB3A3A3C : 0xFF3A3A3C)
         : Color(blurOn ? 0xEBF9F9FB : 0xFFF9F9FB);
     final textCol = dark ? Colors.white : Colors.black;
-    final ok = widget.ok;
-    final IconData? ic = ok == true
-        ? CupertinoIcons.checkmark_circle
-        : (ok == false ? CupertinoIcons.exclamationmark_circle : widget.icon);
-    final Color icCol = ok == true
-        ? (dark ? const Color(0xFF30D158) : const Color(0xFF34C759))
-        : (ok == false
-            ? (dark ? const Color(0xFFFF9F0A) : const Color(0xFFFF9500))
-            : textCol);
     final fade = CurvedAnimation(
         parent: _c, curve: Curves.easeOut, reverseCurve: Curves.easeIn);
     final alpha = CurvedAnimation(parent: _c, curve: Curves.easeOut);
     final radius = BorderRadius.circular(26);
-    // (290) التوست بيتقرا لوحده لما يظهر (liveRegion)، من غير كده رسالة
-    // النجاح أو الخطأ مش بتوصل لقارئ الشاشة خالص.
     final body = Semantics(
       liveRegion: true,
       container: true,
       child: Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x10),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: radius,
-        border: Border.all(
-            color: dark ? const Color(0x28FFFFFF) : const Color(0x12000000), width: .5),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.loading) ...[
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x10),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: radius,
+          border: Border.all(
+              color: dark ? const Color(0x28FFFFFF) : const Color(0x12000000),
+              width: .5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             CupertinoActivityIndicator(radius: 10, color: textCol),
             const SizedBox(width: Sp.x10),
-          ] else if (ic != null) ...[
-            Icon(ic, size: 22, color: icCol),
-            const SizedBox(width: Sp.x10),
-          ],
-          Flexible(
-            child: Text(
-              widget.msg,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  color: textCol,
-                  fontSize: Fs.body,
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.none),
-            ),
-          ),
-          if (widget.onRetry != null) ...[
-            const SizedBox(width: Sp.x10),
-            GestureDetector(
-              onTap: () {
-                widget.closing.value = true;
-                widget.onRetry!();
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: dark ? const Color(0x22FFFFFF) : const Color(0x11000000),
-                  borderRadius: BorderRadius.circular(Rd.l),
-                ),
-                child: Text(
-                  widget.retryLabel ?? '',
-                  style: TextStyle(
-                      color:
-                          dark ? const Color(0xFF64D2FF) : const Color(0xFF007AFF),
-                      fontSize: Fs.bodyS,
-                      fontWeight: FontWeight.w800,
-                      decoration: TextDecoration.none),
-                ),
+            Flexible(
+              child: Text(
+                widget.msg,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: textCol,
+                    fontSize: Fs.body,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.none),
               ),
             ),
           ],
-        ],
-      ),
+        ),
       ),
     );
     return Positioned(
       left: 0,
       right: 0,
       bottom: dockBottomPad(context) + 14,
-      // (276) الكبسولة اللي فيها «جرّب تاني» لازم تستقبل اللمس، غير كده تفضل
-      // زي الأول شفافة للمس (رسالة بس).
       child: IgnorePointer(
-        ignoring: widget.onRetry == null,
         child: FadeTransition(
           opacity: alpha,
           child: AnimatedBuilder(
             animation: fade,
-            builder: (_, child) =>
-                Transform.translate(offset: Offset(0, 24 * (1 - fade.value)), child: child),
+            builder: (_, child) => Transform.translate(
+                offset: Offset(0, 24 * (1 - fade.value)), child: child),
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 48),
+                constraints:
+                    BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 48),
                 child: Material(
                   type: MaterialType.transparency,
                   child: DecoratedBox(
@@ -507,7 +401,7 @@ Future<void> showShareSheet(BuildContext c,
               Navigator.pop(c);
               // (276) فشل المشاركة بقى له «جرّب تاني» جوه الكبسولة نفسها
               Future<void> run() async {
-                final h = showLoadingToastOv(ov, t('pdf_busy'));
+                final h = showBusyOv(ov, t('pdf_busy'));
                 try {
                   final bytes = await build();
                   final dir = await getTemporaryDirectory();
@@ -517,7 +411,12 @@ Future<void> showShareSheet(BuildContext c,
                   await SharePlus.instance.share(ShareParams(files: [XFile(f.path)]));
                 } catch (_) {
                   h.close();
-                  toastRetryOv(ov, t('pdf_err'), run, retryLabel: t('retry'));
+                  showFailureAlert(c,
+                      title: t('pdf_err'),
+                      message: t('pdf_err'),
+                      actionLabel: t('retry'),
+                      cancelLabel: t('cancel'),
+                      onAction: run);
                 }
               }
 
@@ -527,20 +426,28 @@ Future<void> showShareSheet(BuildContext c,
             _shareAction(a, CupertinoIcons.folder, t('save_to_files'), () async {
               Navigator.pop(c);
               Future<void> run() async {
-                final h = showLoadingToastOv(ov, t('pdf_busy'));
+                final h = showBusyOv(ov, t('pdf_busy'));
                 try {
                   final bytes = await build();
                   final ok = await ReportPdf.save(bytes, name);
                   h.close();
                   if (ok) {
-                    toastOv(ov, t('pdf_saved'),
-                        icon: CupertinoIcons.checkmark_circle_fill);
                   } else {
-                    toastRetryOv(ov, t('pdf_err'), run, retryLabel: t('retry'));
+                    showFailureAlert(c,
+                      title: t('pdf_err'),
+                      message: t('pdf_err'),
+                      actionLabel: t('retry'),
+                      cancelLabel: t('cancel'),
+                      onAction: run);
                   }
                 } catch (_) {
                   h.close();
-                  toastRetryOv(ov, t('pdf_err'), run, retryLabel: t('retry'));
+                  showFailureAlert(c,
+                      title: t('pdf_err'),
+                      message: t('pdf_err'),
+                      actionLabel: t('retry'),
+                      cancelLabel: t('cancel'),
+                      onAction: run);
                 }
               }
 

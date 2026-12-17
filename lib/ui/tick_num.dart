@@ -24,6 +24,6 @@ class TickNum extends StatelessWidget {
   Widget build(BuildContext context) => AnimNum(
         value: value,
         duration: duration,
-        builder: (c, v) => Text('${fmtNum(v.round())} $cur'.trim(), style: style),
+        builder: (c, v) => Text(amtText(v.round(), cur).trim(), style: style),
       );
 }

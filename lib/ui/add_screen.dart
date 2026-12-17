@@ -13,6 +13,7 @@ import '../core/logic/entry_logic.dart';
 import '../core/logic/expr.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/plan_logic.dart';
+import '../core/logic/voice_logic.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
@@ -20,12 +21,15 @@ import '../core/storage/attach.dart';
 import '../core/storage/receipt_image.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
+import 'app_icons.dart';
+import 'category_symbols.dart';
+import 'wallet_accounts.dart';
 import 'debts_screen.dart';
 import 'field_dec.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
+import 'voice_composer.dart';
 import 'widgets.dart';
-import 'ios_feedback.dart';
 import 'cat_picker.dart';
 import 'split_sheet.dart';
 import 'row_flash.dart';
@@ -46,7 +50,15 @@ Future<void> openAddScreen(BuildContext c,
     String? prePayee,
     String? preTags,
     bool focusAmount = false,
-    bool openTypes = false}) {
+    bool openTypes = false,
+    bool voice = false}) {
+  // (437) مسار الصوت: الفورم بيتفتح صفحة كاملة والتسجيل شغال في الكومبوزر
+  // اللي تحته. مش شيت: الشيت بيتسحب لـ٥٥٪ وبيقفل بالسحب، والكومبوزر لازم
+  // يفضل ملزوق في قاع الشاشة والفورم بيسكرول تحته. الشيتات التانية زي ما هي.
+  if (voice) {
+    return Navigator.of(c).push(MaterialPageRoute<void>(
+        builder: (_) => const AddScreen(voice: true)));
+  }
   // (284) مقبض على حالة الفورم: الشيت هو اللي بيسأل قبل ما يقفل، والحالة
   // هي اللي بتقول إذا كان فيه حاجة اتكتبت.
   final k = GlobalKey<_AddScreenState>();
@@ -103,6 +115,9 @@ class AddScreen extends ConsumerStatefulWidget {
   final bool focusAmount;
   final bool openTypes;
 
+  /// (437) الفورم مفتوح من المايك: التسجيل بيبدأ لوحده في الكومبوزر.
+  final bool voice;
+
   /// (251) جوه شيت: من غير PageBackground/Scaffold/SafeArea، ومحتواه عمود
   /// عادي بدل ListView (الشيت هو اللي بيسكرول).
   final bool inSheet;
@@ -117,6 +132,7 @@ class AddScreen extends ConsumerStatefulWidget {
       this.preTags,
       this.focusAmount = false,
       this.openTypes = false,
+      this.voice = false,
       this.inSheet = false});
 
   @override
@@ -125,6 +141,8 @@ class AddScreen extends ConsumerStatefulWidget {
 
 class _AddScreenState extends ConsumerState<AddScreen> {
   String _type = 'expense';
+  /// (417) سبب منع الحفظ، بيتعرض تحت الهيدر.
+  String? _inlineErr;
   String _cat = kExpenseCats.first.$2;
 
   /// (258) أيقونة خانة التصنيف: بنقيس مكانها عشان أيقونة المنتقي تطير عليه،
@@ -156,6 +174,17 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   bool _recOn = false;
   final Map<String, TextEditingController> _sp = {};
 
+  // (437) الكومبوزر: النص اللي اتسمع، وبصمة الفورم وقت ما وصل. النص بيفضل
+  // معروض لحد ما الفورم يتغيّر (أو يتسجل) — لازم يفضل يقدر يقرا اللي اتسمع.
+  String _transcript = '';
+  String? _transcriptSnap;
+  String? _voiceNote;
+
+  /// (437) الهيدر المثبّت: الفاصل بيظهر لما الفورم يبقى مسكرول تحته، زي
+  /// شريط تنقل iOS.
+  final ScrollController _sc = ScrollController();
+  bool _scrolled = false;
+
   @override
   void initState() {
     super.initState();
@@ -167,6 +196,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       _w = d.wallets.first.id;
     }
     _qk.addListener(() => setState(() {}));
+    _sc.addListener(() {
+      final on = _sc.hasClients && _sc.offset > 1;
+      if (on != _scrolled && mounted) setState(() => _scrolled = on);
+    });
     // (271) اقتراح البند بيتحسب مع كل حرف في التاجر
     _payee.addListener(() {
       if (mounted) setState(() {});
@@ -215,14 +248,12 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     _tags.dispose();
     _rec.dispose();
     _qk.dispose();
+    _sc.dispose();
     for (final c in _sp.values) {
       c.dispose();
     }
     super.dispose();
   }
-
-  void _toast(String m) =>
-      toast(context, m);
 
   /// (284) بصمة الفورم: أي حاجة المستخدم غيّرها بعد ما الشيت فتح.
   String _sig() => [
@@ -312,13 +343,35 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   }
 
   // ---------- أنواع ----------
-  void _repayFlow(String kind) {
-    final a = AppScope.of(context);
+  /// (417) هل النوع ده متاح دلوقتي؟ التحويل محتاج محفظتين بعملة واحدة.
+  bool _typeEnabled(String k) {
+    if (k != 'transfer') return true;
+    final ws = ref.read(appProvider).wallets;
+    if (ws.length < 2) return false;
+    return _sameCurPair(ws) != null;
+  }
+
+  bool get _canSave => _blockReason((k) => k) == null;
+
+  /// (417) سبب منع الحفظ. الزر بيتعطّل، والسبب مكتوب عند الفورم.
+  String? _blockReason(String Function(String) t) {
+    if (_amountNow() <= 0) return t('need_amount');
+    final isDebt = _type == 'loan' || _type == 'borrow';
+    if (isDebt && _note.text.trim().isEmpty) return t('need_person');
+    if (_type == 'transfer' && _w == _w2) return t('diff');
+    return null;
+  }
+
+  /// (417) فيه قرض/دين مفتوح؟ ده اللي بيفتح «سداد» و«رد».
+  bool _repayEnabled(String kind) {
     final ty = kind == 'repay' ? 'loan' : 'borrow';
-    if (openOf(ty, ref.read(appProvider).tx).isEmpty) {
-      _toast(a.tr.t(kind == 'repay' ? 'no_open_loan' : 'no_open_debt'));
-      return;
-    }
+    return openOf(ty, ref.read(appProvider).tx).isNotEmpty;
+  }
+
+  void _repayFlow(String kind) {
+    final ty = kind == 'repay' ? 'loan' : 'borrow';
+    // (417) العنصر متعطّل في القايمة؛ شبكة أمان.
+    if (openOf(ty, ref.read(appProvider).tx).isEmpty) return;
     pickOpenSheet(context, ty, onDone: () {
       if (mounted) Navigator.of(context).pop();
     });
@@ -330,17 +383,12 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       return;
     }
     final ws = ref.read(appProvider).wallets;
-    if (v == 'transfer' && ws.length < 2) {
-      _toast(AppScope.of(context).tr.t('need2'));
-      return;
-    }
+    // (417) القطعة/العنصر متعطّلين؛ شبكة أمان.
+    if (v == 'transfer' && ws.length < 2) return;
     // (389) التحويل بين محافظ بنفس العملة بس: المحفظة الأجنبية والجنيه
     // بيتحاسبوا بأرقام مختلفة، فالسحب والإيداع بنفس المبلغ كان بيضيّع فرق
     // السعر. التحويل بعملتين حاجة تانية، مش في الريليز ده.
-    if (v == 'transfer' && _sameCurPair(ws) == null) {
-      _toast(AppScope.of(context).tr.t('xfer_need_pair'));
-      return;
-    }
+    if (v == 'transfer' && _sameCurPair(ws) == null) return;
     setState(() {
       _type = v;
       _split = false;
@@ -360,11 +408,21 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
+    // (417) العنصر اللي مالوش سكة (مفيش قرض مفتوح، أو محفظتين بعملة
+    // واحدة) بيتعطّل باهت وبيسيب مكانه، زي قايمة iOS.
+    bool enabled(String ty) {
+      if (ty == 'repay' || ty == 'payback') return _repayEnabled(ty);
+      if (ty == 'transfer') return _typeEnabled('transfer');
+      return true;
+    }
+
     Widget item(String ty) => GestureDetector(
-          onTap: () {
-            Navigator.pop(context);
-            _setType(ty);
-          },
+          onTap: enabled(ty)
+              ? () {
+                  Navigator.pop(context);
+                  _setType(ty);
+                }
+              : null,
           child: Container(
             margin: const EdgeInsets.only(bottom: Sp.x8),
             padding: const EdgeInsets.all(Sp.x14),
@@ -376,7 +434,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(t('type_$ty'),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: enabled(ty) ? p.text : p.mut.withValues(alpha: .45))),
                 const SizedBox(height: 2),
                 Text(t('type_hint_$ty'),
                     style: TextStyle(fontSize: Fs.small, color: p.mut)),
@@ -400,6 +460,16 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           item('borrow'),
           item('payback'),
           item('transfer'),
+          // (417) سبب تعطّل «تحويل» مكتوب في الشيت نفسه.
+          if (!_typeEnabled('transfer'))
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(Sp.x4, Sp.x4, Sp.x4, 0),
+              child: Text(
+                  ref.read(appProvider).wallets.length < 2
+                      ? t('wal_transfer_need2')
+                      : t('xfer_need_pair'),
+                  style: TextStyle(fontSize: Fs.small, color: p.mut)),
+            ),
         ],
       ),
     );
@@ -456,8 +526,15 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   /// بدل توست عام بيقول «مش قادر أفتح الصورة» من غير سبب.
   void _denied(String key) {
     final t = AppScope.of(context).tr.t;
-    toastRetry(context, t(key), () => openAppSettings(),
-        retryLabel: t('open_settings'));
+    // (416) أليرت بزر بيفتح إعدادات النظام، مش توست بيختفي.
+    showFailureAlert(
+      context,
+      title: t(key),
+      message: t(key),
+      actionLabel: t('open_settings'),
+      cancelLabel: t('cancel'),
+      onAction: () => openAppSettings(),
+    );
   }
 
   Future<void> _pickImg(bool camera) async {
@@ -474,8 +551,13 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             code == 'photo_access_restricted') {
           _denied(camera ? 'cam_denied' : 'gallery_denied');
         } else {
+          // (417) فشل الصورة: تنبيه واحد بدل رسالة بتختفي.
           final t = AppScope.of(context).tr.t;
-          toast(context, t('att_img_fail'));
+          showFailureAlert(context,
+              title: t('att_img_fail'),
+              message: t('att_img_fail'),
+              actionLabel: t('ok'),
+              onAction: () {});
         }
       }
     } finally {
@@ -509,7 +591,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final list = Tpl.listFrom(ref.read(appProvider).rest['tpl']);
     list.add(Tpl(name, _type, _cat, _w, _amountNow(), _note.text.trim()));
     ref.read(appProvider.notifier).setRest('tpl', [for (final x in list) x.toJson()]);
-    _toast(a.tr.t('tpl_saved'));
+    // (417) مفيش تأكيد: القالب بيبان في القايمة على طول.
   }
 
   void _manageTpl() {
@@ -557,7 +639,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           t: now.millisecondsSinceEpoch,
           w: w,
         ));
-    _toast(t('tithe_taken'));
+    // (410) نجاح من غير رسالة.
     return true;
   }
 
@@ -583,17 +665,17 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       amount = _amountNow();
     }
     if (amount <= 0) {
-      _toast(t('need_amount'));
+      setState(() => _inlineErr = t('need_amount'));
       return false;
     }
     final note = _note.text.trim();
     final isDebt = _type == 'loan' || _type == 'borrow';
     if (isDebt && note.isEmpty) {
-      _toast(t('need_person'));
+      setState(() => _inlineErr = t('need_person'));
       return false;
     }
     if (_type == 'transfer' && _w == _w2) {
-      _toast(t('diff'));
+      setState(() => _inlineErr = t('diff'));
       return false;
     }
     final now = DateTime.now();
@@ -666,13 +748,11 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     return true;
   }
 
-  void _quickSave() {
+  Future<void> _quickSave() async {
     final a = AppScope.of(context);
     final r = qkParse(_qk.text);
-    if (r == null) {
-      _toast(a.tr.t('need_amount'));
-      return;
-    }
+    // (417) السطر التحتاني بيقول إن اللي مكتوب مش مفهوم.
+    if (r == null) return;
     final d = ref.read(appProvider);
     final last = d.rest['lastW'];
     final w = d.wallets.any((x) => x.id == last)
@@ -691,9 +771,18 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           w: w,
         ));
     lastSavedTx.value = nid;
+    // (415) تحذير الميزانية مش "تم الحفظ": ده مال. بيتحوّل لأليرت بدل
+    // ما يتشال مع التوست — وكان هيضيع لو اتشال مع رسالة النجاح.
     final warn = budgetWarning(ref.read(appProvider), a.tr, r.type, r.cat);
     Navigator.of(context).pop();
-    toast(context, warn ?? a.tr.t('quick_done'));
+    if (warn != null && mounted) {
+      await showIosAlert<void>(
+        context,
+        title: Text(a.tr.t('saved'), style: TextStyle(color: a.pal.text)),
+        content: Text(warn, style: TextStyle(color: a.pal.mut)),
+        actions: [IosAlertAction(a.tr.t('ok'), null, bold: true)],
+      );
+    }
   }
 
   /// (269) المبلغ زي ما هو في الخانة: تعبير حسابي لو فيه، وإلا رقم عادي.
@@ -751,11 +840,22 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   Future<void> _saveNow() async {
     final a = AppScope.of(context);
     final ok = await _commit();
+    // (411) نجاح الحفظ ليه هابتيك، وفشله ليه هابتيك تاني. Flutter مابتعرّضش
+    // مولّدات UINotificationFeedbackGenerator، فأقرب حاجة متاحة: lightImpact
+    // للنجاح وheavyImpact للفشل — بديل مسمّى، مش نفس بتاع آبل.
+    HapticFeedback.lightImpact();
     if (!ok || !mounted) return;
     final warn = _lastWarn;
     lastSavedTx.value = _lastId;
     Navigator.of(context).pop();
-    toast(context, warn ?? a.tr.t('saved'));
+    if (warn != null && mounted) {
+      await showIosAlert<void>(
+        context,
+        title: Text(a.tr.t('saved'), style: TextStyle(color: a.pal.text)),
+        content: Text(warn, style: TextStyle(color: a.pal.mut)),
+        actions: [IosAlertAction(a.tr.t('ok'), null, bold: true)],
+      );
+    }
   }
 
   /// (324) منتقي البند — نفس الشيت اللي كان جوّه الصف بالحرف.
@@ -815,9 +915,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   String _walletName(List<Wallet> ws, String? id) {
     final hits = ws.where((w) => w.id == id);
     if (hits.isEmpty) {
-      return ws.isEmpty ? '—' : '${ws.first.ico} ${walletLabel(ws.first.name)}';
+      return ws.isEmpty ? '—' : walletLabel(ws.first.name);
     }
-    return '${hits.first.ico} ${walletLabel(hits.first.name)}';
+    return walletLabel(hits.first.name);
   }
 
   /// (324) شيت بنود التقسيم.
@@ -837,6 +937,46 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         }),
       ),
     );
+  }
+
+  /// (437) ✓ في الكومبوزر: النص بيتحلّل والفورم بيتملّى. الحفظ مش هنا —
+  /// «حفظ» في الهيدر هو اللي بيسجل، زي ما كان دايمًا.
+  void _voiceDone(String text) {
+    final t = AppScope.of(context).tr.t;
+    final d = ref.read(appProvider);
+    Map<String, dynamic>? asMap(dynamic v) =>
+        v is Map ? Map<String, dynamic>.from(v) : null;
+    final res = parseVoice(text, d.wallets, d.settings.lang,
+        learned: asMap(d.rest['vlearn']), learnedW: asMap(d.rest['vlearnW']));
+    const formTypes = {'expense', 'income', 'transfer', 'loan', 'borrow'};
+    final bad = res == null ||
+        res.items.isEmpty ||
+        !formTypes.contains(res.items.first.type);
+    if (bad || res.items.any((x) => x.needsPerson)) {
+      // الكلام بيفضل معروض، والسطر تحته بيقول إيه اللي ناقص.
+      setState(() {
+        _transcript = text;
+        _transcriptSnap = null;
+        _voiceNote = t(!bad ? 'voice_need_person' : 'voice_not_entry');
+      });
+      return;
+    }
+    final it = res.items.first;
+    final wid = res.w ?? d.rest['lastW']?.toString();
+    setState(() {
+      _type = it.type;
+      if (it.cat.isNotEmpty) _cat = it.cat;
+      _amt.text = exprText(it.amt);
+      if (it.note.isNotEmpty) _note.text = it.note;
+      if (wid != null && d.wallets.any((w) => w.id == wid)) _w = wid;
+      if (res.dOff != 0) {
+        _date = _day(DateTime.now().add(Duration(days: res.dOff)));
+      }
+      _transcript = text;
+      _voiceNote = null;
+      _inlineErr = null;
+      _transcriptSnap = _sig();
+    });
   }
 
   @override
@@ -927,7 +1067,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
     // صف بأيقونة دايرة ملوّنة في الأول (يمين في RTL)، عنوان، قيمة، وسهم
     Widget iconRow(IconData ic, Color col, String label, Widget value,
-            {VoidCallback? onTap, bool chev = true}) =>
+            {VoidCallback? onTap, bool chev = true, Widget? mark}) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
@@ -936,11 +1076,16 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             child: Row(
               children: [
                 Container(
-                  width: 30,
-                  height: 30,
+                  width: Ic.tile,
+                  height: Ic.tile,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: col, shape: BoxShape.circle),
-                  child: Icon(ic, size: 17, color: Colors.white),
+                  // (422) مربّع بحواف مدوّرة زي القايمة والخطة والإعدادات،
+                  // بدل دايرة كانت الشكل التاني لنفس الشغل.
+                  decoration: BoxDecoration(
+                      color: col,
+                      borderRadius:
+                          BorderRadius.circular(categoryChipRadius)),
+                  child: mark ?? Icon(ic, size: Ic.glyph, color: Colors.white),
                 ),
                 const SizedBox(width: Sp.x10),
                 Text(label,
@@ -955,7 +1100,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 ),
                 if (chev) ...[
                   const SizedBox(width: Sp.x6),
-                  Icon(chevIconOf(context, start: false), size: 15, color: p.mut),
+                  Icon(chevIconOf(context, start: false), size: Ic.chev, color: p.mut),
                 ],
               ],
             ),
@@ -1000,7 +1145,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     // (325) «حفظ» الهيدر: نص أكسنت عادي، أو كبسولة مليانة لو kHeaderSavePill.
     Widget headerSave() => GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: _saveNow,
+          // (417) معطّل = مش بيتداس ومش بيلمع: لون باهت ومفيش onTap.
+          onTap: _canSave ? _saveNow : null,
           child: kHeaderSavePill
               ? Container(
                   padding:
@@ -1019,18 +1165,37 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   style: TextStyle(
                       fontSize: Fs.title,
                       fontWeight: FontWeight.w600,
-                      color: accentTextOn(a.pal, a.acc[0]))),
+                      color: _canSave
+                          ? accentTextOn(a.pal, a.acc[0])
+                          : a.pal.mut.withValues(alpha: .45))),
+        );
+
+    // (438) «إلغاء»: أحمر ملزوق في الحرف الأمامي زي آبل.
+    Widget headerCancel() => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: askLeave,
+          child: Text(t('cancel'),
+              style: const TextStyle(
+                  fontSize: Fs.title, color: Color(0xFFFF3B30))),
         );
 
     Widget headerRow() {
       final canSolve = isExpr(_amt.text);
       // (325) الجانبين بنفس العرض (Expanded) عشان العنوان يفضل في نص الشاشة
       // بالظبط مهما كان عرض «حفظ» أو «إلغاء»، زي رسمة مينا.
-      return Padding(
+      // (417) سبب التعطيل مكتوب تحت الهيدر، بلون رمادي زي أي نص ثانوي.
+      final reason = _inlineErr ?? (_canSave ? null : _blockReason(t));
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
         padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x2, Sp.x14, Sp.x8),
         child: Row(
           children: [
-            // يمين في RTL: «حفظ» وبعده «=» جنبه.
+            // (438) ترتيب آبل: «إلغاء» على الحرف الأمامي و«حفظ» على الخلفي
+            // (HIG للشيتات: Cancel على الـleading وDone على الـtrailing).
+            // في RTL ده يعني إلغاء يمين وحفظ شمال — عكس رسمة الفورم القديمة،
+            // وقرار مينا إن آبل تكسب على الرسمة.
             // FittedBox عشان لو العنوان طويل في لغة تانية والمساحة ضاقت،
             // الجانب يصغّر شوية بدل ما يعمل overflow.
             Expanded(
@@ -1042,21 +1207,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (kHeaderSave) headerSave(),
-                      // (324) زرار «=» للحساب من النص: رمادي/شفاف لما مفيش
-                      // حاجة تتحسب، ومش بيتشال عشان مكانه مايتحركش.
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: canSolve ? _solve : null,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(start: Sp.x8),
-                          child: Text('=',
-                              style: TextStyle(
-                                  fontSize: Fs.bodyL,
-                                  fontWeight: FontWeight.w800,
-                                  color: canSolve ? a.acc[0] : Colors.transparent)),
-                        ),
-                      ),
+                      if (kHeaderSave) headerCancel(),
                     ],
                   ),
                 ),
@@ -1067,25 +1218,51 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     fontSize: Fs.navTitle,
                     fontWeight: FontWeight.w800,
                     color: p.text)),
-            // شمال في RTL: «إلغاء» أحمر ملزوق في الحرف
+            // (438) شمال في RTL: «حفظ» على الحرف الخلفي.
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerEnd,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: askLeave,
-                    child: Text(t('cancel'),
-                        style: const TextStyle(
-                            fontSize: Fs.title, color: Color(0xFFFF3B30))),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      headerSave(),
+                      // (324) زرار «=» للحساب من النص
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: canSolve ? _solve : null,
+                        child: Padding(
+                          padding:
+                              const EdgeInsetsDirectional.only(start: Sp.x8),
+                          child: Text('=',
+                              style: TextStyle(
+                                  fontSize: Fs.bodyL,
+                                  fontWeight: FontWeight.w800,
+                                  color:
+                                      canSolve ? a.acc[0] : Colors.transparent)),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ],
         ),
+          ),
+          // (417) سبب التعطيل تحت الهيدر مباشرة، زي أي كابشن ثانوي.
+          if (reason != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(Sp.x14, 0, Sp.x14, Sp.x4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(reason,
+                    style: TextStyle(fontSize: Fs.p11_5, color: a.pal.mut)),
+              ),
+            ),
+        ],
       );
     }
 
@@ -1132,17 +1309,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                                 fontSize: Fs.titleL,
                                 fontWeight: FontWeight.w700,
                                 color: p.text)),
-                        const SizedBox(width: Sp.x8),
-                        Container(
-                          width: 26,
-                          height: 26,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: p.inp,
-                            borderRadius: BorderRadius.circular(Rd.xs),
-                          ),
-                          child: const Text('💵', style: TextStyle(fontSize: Fs.body)),
-                        ),
+                        // (422) شارة العملة اتشالت: كانت إيموجي 💵، ورمز
+                        // الدولار بدالها كان بيقول عملة غلط جنب «ج.م».
+                        // العملة مكتوبة في النص اللي فوق، وآبل مابتحطّش شارة
+                        // عملة في كارت المبلغ.
                       ],
                     ),
                   ),
@@ -1201,7 +1371,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => _setType(k),
+                        // (417) «تحويل» بيتعطّل لما مفيش محفظتين بعملة
+                        // واحدة: القطعة بتفضل مكانها باهتة ومش بتستجيب،
+                        // زي قطعة مقفولة في iOS.
+                        onTap: _typeEnabled(k) ? () => _setType(k) : null,
                         child: Container(
                           height: 36,
                           alignment: Alignment.center,
@@ -1213,7 +1386,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                               style: TextStyle(
                                   fontSize: Fs.bodyS,
                                   fontWeight: FontWeight.w600,
-                                  color: _type == k
+                                  color: !_typeEnabled(k)
+                                      ? p.mut.withValues(alpha: .45)
+                                      : _type == k
                                       ? (_type == 'expense'
                                           ? const Color(0xFFE5484D)
                                           : p.text)
@@ -1227,6 +1402,15 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           ),
         ]),
       ),
+
+      // (417) «تحويل» متعطّل: السطر ده بيقول السبب، لأن القطعة الباهتة
+      // لوحدها مش بتشرح حاجة.
+      if (!_typeEnabled('transfer'))
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(Sp.x16, Sp.x6, Sp.x16, 0),
+          child: Text(ws.length < 2 ? t('wal_transfer_need2') : t('xfer_need_pair'),
+              style: TextStyle(fontSize: Fs.small, color: p.mut)),
+        ),
 
       // ---------- الحساب ----------
       cap(t('sec_account')),
@@ -1248,45 +1432,26 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     style: TextStyle(fontSize: Fs.small, color: p.mut)),
               ),
           ] else ...[
+            // (422) الصف كان بيرسم عربية برتقالي ثابتة مهما كان القسم.
+            // دلوقتي بيرسم رمز القسم المختار ولونه، زي القايمة بالظبط.
             iconRow(
-              CupertinoIcons.cart_fill,
-              const Color(0xFFFF9500),
+              catGlyph(_cat) ?? CupertinoIcons.tag_fill,
+              _cat.isEmpty ? const Color(0xFF94A3B8) : catColorOf(_cat),
               t('category'),
+              mark: _cat.isEmpty
+                  ? null
+                  : CatMark(_cat, size: Ic.glyph, color: Colors.white),
               val(_cat.isEmpty ? t('pick_cat') : catLabel(_cat)),
               onTap: _pickCategory,
             ),
             if (ws.isNotEmpty && !spl)
+              // (422) رمز المحفظة المختارة نفسها بدل كارت ثابت.
               iconRow(
-                CupertinoIcons.creditcard_fill,
+                walletGlyph(wObj?.ico ?? ''),
                 const Color(0xFFA2845E),
                 t('wallet'),
                 val(wObj == null ? '' : walletLabel(wObj.name)),
                 onTap: () => _pickWallet(ws, true),
-              ),
-            if (_more && _type == 'income' && ws.length > 1)
-              iconRow(
-                CupertinoIcons.arrow_branch,
-                const Color(0xFF34C759),
-                t('split'),
-                IosSwitch(
-                    value: _split,
-                    onChanged: (v) => setState(() {
-                          _split = v;
-                          if (!v) _amt.clear();
-                        })),
-                chev: false,
-              ),
-            if (_more && isMain)
-              iconRow(
-                CupertinoIcons.square_split_1x2,
-                const Color(0xFF5E5CE6),
-                t('split_cats'),
-                val(
-                    _parts.isEmpty
-                        ? t('split_none')
-                        : t('split_n').replaceFirst('{n}', d2a(_parts.length)),
-                    c: _parts.isEmpty ? p.mut : a.acc[0]),
-                onTap: _openSplit,
               ),
           ],
         ]),
@@ -1314,6 +1479,48 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             onTap: () => setState(() => _editRow = 'note'),
             chev: false,
           ),
+          iconRow(
+            _more ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+            a.acc[0],
+            t('add_more'),
+            const SizedBox.shrink(),
+            onTap: () => setState(() => _more = !_more),
+            chev: false,
+          ),
+        ]),
+      ),
+
+      // (428) خيارات إضافية في كارت لوحدها، من غير عنوان: الصف نفسه هو
+      // اللي بيفتحها، فالتكرار كان بيقول نفس الكلام مرتين.
+      if (_more)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 0),
+          child: card([
+            if (_more && _type == 'income' && ws.length > 1)
+              iconRow(
+                CupertinoIcons.arrow_branch,
+                const Color(0xFF34C759),
+                t('split'),
+                IosSwitch(
+                    value: _split,
+                    onChanged: (v) => setState(() {
+                          _split = v;
+                          if (!v) _amt.clear();
+                        })),
+                chev: false,
+              ),
+            if (_more && isMain)
+              iconRow(
+                CupertinoIcons.square_split_1x2,
+                const Color(0xFF5E5CE6),
+                t('split_cats'),
+                val(
+                    _parts.isEmpty
+                        ? t('split_none')
+                        : t('split_n').replaceFirst('{n}', d2a(_parts.length)),
+                    c: _parts.isEmpty ? p.mut : a.acc[0]),
+                onTap: _openSplit,
+              ),
           if (_more && isMain)
             iconRow(
               CupertinoIcons.person,
@@ -1325,14 +1532,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               onTap: () => setState(() => _editRow = 'payee'),
               chev: false,
             ),
-          iconRow(
-            _more ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-            a.acc[0],
-            t('add_more'),
-            const SizedBox.shrink(),
-            onTap: () => setState(() => _more = !_more),
-            chev: false,
-          ),
           if (_more && isMain && payeeSugg.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x8),
@@ -1378,16 +1577,18 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             onTap: () => setState(() => _editRow = 'qk'),
             chev: false,
           ),
-          if (_more && qkr != null)
+          if (_more && (qkr != null || _qk.text.trim().isNotEmpty))
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x10),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  '${t('type_${qkr.type}')} • ${catLabel(qkr.cat)} • ${fmtNum(qkr.amt)} $cur',
+                  qkr != null
+                      ? '${t('type_${qkr.type}')} • ${catLabel(qkr.cat)} • ${fmtNum(qkr.amt)} $cur'
+                      : t('need_amount'),
                   style: TextStyle(
                       fontSize: Fs.small,
-                      color: accentTextOn(a.pal, a.acc[0])),
+                      color: qkr != null ? accentTextOn(a.pal, a.acc[0]) : p.mut),
                 ),
               ),
             ),
@@ -1438,8 +1639,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               onTap: _saveTpl,
               chev: false,
             ),
-        ]),
-      ),
+          ]),
+        ),
 
       // (271) تنبيه عملة المحفظة
       if (wCur.isNotEmpty)
@@ -1471,7 +1672,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x6),
                 child: Row(
                   children: [
-                    Text(w.ico, style: const TextStyle(fontSize: Fs.titleL)),
+                    Icon(walletGlyph(w.ico), size: Fs.titleL, color: p.text),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(walletLabel(w.name),
@@ -1511,25 +1712,18 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         ),
 
       // ---------- شرائح البنود (إيموجي) ----------
-      // (328) الشرائح جوّه كارت أبيض زي باقي الفورم: نفس الحواف ونفس هوامش
-      // الكروت، والسكرول بيتقص عند حرف الكارت (مش حرف الشاشة) عشان الشريحة
-      // اللي بره تبان مقطوعة عند الحافة فتعرف إن فيه سكرول.
+      // (438) الشرائح على حرف الشاشة: مفيش كارت حواليها، فالشريحة اللي بره
+      // بتتقص عند حرف الشاشة (زي رفوف آبل) — مش عند حرف كارت داخلي، اللي كان
+      // بيخلي آخر شريحة تبان كبسولة مكسورة. أول شريحة على هوامش محتوى الكروت
+      // (28)، وآخر الشريط بيسيب 14.
       const SizedBox(height: Sp.x14),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: iosSurfaceOf(p),
-            borderRadius: BorderRadius.circular(cardRadiusOf(p)),
-          ),
-          child: SizedBox(
-            height: 38 + Sp.x12 * 2,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                  horizontal: Sp.x12, vertical: Sp.x12),
-              children: [
+      SizedBox(
+        height: 38 + Sp.x12 * 2,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsetsDirectional.only(
+              start: Sp.x28, end: Sp.x14, top: Sp.x12, bottom: Sp.x12),
+          children: [
                 for (final c in cats)
                   GestureDetector(
                     onTap:
@@ -1548,18 +1742,27 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                         color: _cat == c.$2 ? a.acc[0] : (dark ? chipDarkBg : chipLiteBg),
                         borderRadius: BorderRadius.circular(Rd.pill),
                       ),
-                      child: Text('${c.$1} ${catLabel(c.$2)}',
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CatMark(c.$2,
+                              size: 13,
+                              color: _cat == c.$2
+                                  ? Colors.white
+                                  : (dark ? Colors.white : chipLiteFg)),
+                          const SizedBox(width: 5),
+                          Text(catLabel(c.$2),
                           style: TextStyle(
                               fontSize: Fs.bodyS,
                               fontWeight: FontWeight.w600,
                               color: _cat == c.$2
                                   ? Colors.white
                                   : (dark ? Colors.white : chipLiteFg))),
+                        ],
+                      ),
                     ),
                   ),
-              ],
-            ),
-          ),
+          ],
         ),
       ),
 
@@ -1582,8 +1785,17 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       color: iosSurfaceOf(p),
                       borderRadius: BorderRadius.circular(Rd.l),
                     ),
-                    child: Text('⭐ ${x.name}',
-                        style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(CupertinoIcons.star_fill,
+                            size: Fs.sub, color: a.acc[0]),
+                        const SizedBox(width: 6),
+                        Text(x.name,
+                            style:
+                                TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+                      ],
+                    ),
                   ),
                 ),
               if (tpls.isNotEmpty)
@@ -1595,7 +1807,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       color: iosSurfaceOf(p),
                       borderRadius: BorderRadius.circular(Rd.l),
                     ),
-                    child: const Text('⚙️'),
+                    child: Icon(CupertinoIcons.gear_alt_fill,
+                        size: Fs.title, color: p.mut),
                   ),
                 ),
             ],
@@ -1612,15 +1825,73 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: kids);
     }
-    return PageBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, 40),
-            children: kids,
+    final mq = MediaQuery.of(context);
+    // (437) النص المعروض: بيفضل لحد ما الفورم يتغيّر. لو التحليل ملقاش
+    // عملية (snap = null) بيفضل معروض مع السبب لحد تسجيل جديد.
+    final showTranscript = _transcript.isNotEmpty &&
+        (_transcriptSnap == null || _sig() == _transcriptSnap);
+    // (437) الصفحة بتقفل بزر الرجوع كمان، مش بالسحب بس: لو فيه حاجة اتكتبت
+    // بنسأل الأول زي الشيت بالحرف، عشان الرجوع ما يضيّعش الفورم.
+    return PopScope(
+      canPop: !dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) askLeave();
+      },
+      child: PageBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          // (437) الهيدر والكومبوزر في العمود، والفورم بينهم: الهيدر مثبّت
+          // و«حفظ» بيفضل ظاهر، والفورم بيخلص فوق الشريط بالظبط — مفيش محتوى
+          // بيدخل تحت الشريطين ولا بيدخل في الفراغ اللي بينهم، ومفيش رقم
+          // حشو ثابت: الشريط بيكبر فالفورم بيقصر معاه.
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                // (437) الهيدر بسطح الصفحة: المحتوى بيتقص عند حرفه السفلي،
+                // فمفيش صف مقطوع باين تحته، والفاصل بيظهر لما يكون فيه
+                // محتوى مسكرول.
+                Container(
+                  color: p.page,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      kids.first,
+                      if (_scrolled)
+                        Container(
+                            height: .5, color: dark ? p.line : kSepLine),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    key: const Key('addFormScroll'),
+                    controller: _sc,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+                    padding: const EdgeInsets.fromLTRB(
+                        Sp.x14, Sp.x8, Sp.x14, Sp.x8),
+                    children: kids.sublist(1),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      Sp.x16, Sp.x8, Sp.x16, Sp.x8 + mq.padding.bottom),
+                  child: VoiceComposer(
+                    autoStart: widget.voice,
+                    heard: showTranscript ? _transcript : null,
+                    note: showTranscript ? _voiceNote : null,
+                    onDone: _voiceDone,
+                    onCancel: () => setState(() {
+                      _transcript = '';
+                      _transcriptSnap = null;
+                      _voiceNote = null;
+                    }),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1667,8 +1938,19 @@ class _TplManager extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text('⭐ ${list[i].name}',
-                      style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+                  child: Row(
+                    children: [
+                      Icon(CupertinoIcons.star_fill, size: Fs.sub, color: a.acc[0]),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(list[i].name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, color: p.text)),
+                      ),
+                    ],
+                  ),
                 ),
                 CupertinoButton(
                   padding: EdgeInsets.zero,

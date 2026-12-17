@@ -15,6 +15,7 @@ import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'add_screen.dart';
+import 'app_icons.dart';
 import 'ios_list.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
@@ -160,7 +161,7 @@ class ReceiptsScreen extends ConsumerWidget {
               style: TextStyle(fontSize: Fs.small, color: p.mut)),
           if (out > 0) ...[
             const SizedBox(width: 8),
-            Text('${fmtNum(out)} $cur',
+            Text(amtText(out, cur),
                 style: const TextStyle(
                     fontSize: Fs.small, fontWeight: FontWeight.w700, color: Sem.exp)),
           ],
@@ -242,7 +243,7 @@ class ReceiptsScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Text(catIcon(x.cat), style: const TextStyle(fontSize: Fs.p18)),
+                  Icon(catGlyph(x.cat) ?? CupertinoIcons.tag_fill, size: Fs.p18, color: Colors.white),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

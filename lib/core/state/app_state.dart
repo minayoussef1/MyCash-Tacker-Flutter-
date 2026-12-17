@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '../storage/drive_auto.dart';
 import 'package:path_provider/path_provider.dart';
@@ -58,6 +60,13 @@ final ValueNotifier<UndoEntry?> undoEntry = ValueNotifier<UndoEntry?>(null);
 
 class AppNotifier extends StateNotifier<AppData> {
   AppNotifier(super.state) {
+    // (432) مفتاح إخفاء المبالغ بيوصل لكل تنسيق رقم من مكان واحد.
+    kAmtHidden = state.settings.hide;
+    // (435) المحافظ السالبة اللي موجودة وقت الفتح مش «عبور» — مسجّلة من غير
+    // إشعار، عشان ما يترنّش كل مرة يفتح التطبيق.
+    for (final w in state.wallets) {
+      if (walletBalance(w, state.tx) < 0) _negWarned.add(w.id);
+    }
     // (379) فحص «المتاح قل» مع فتح التطبيق، مش بس مع التغيير.
     checkLowBal();
   }
@@ -65,8 +74,56 @@ class AppNotifier extends StateNotifier<AppData> {
   /// وقت التراجع نفسه مش عايزين نمسح العنصر اللي بنستخدمه
   bool _undoing = false;
 
+  // (435) تنبيه المحفظة السالبة: مرة واحدة لكل عبور.
+  /// المحافظ اللي اتقال عنها سالبة وهي سالبة دلوقتي. بتتشال أول ما ترجع
+  /// صفر أو فوق، فالعبور الجاي بيتقال تاني.
+  final Set<String> _negWarned = {};
+  /// أسماء اللي عبروا في نفس اللحظة — بيتجمّعوا في إشعار واحد.
+  final List<String> _negPending = [];
+  Timer? _negT;
+
+  /// بيقارن أرصدة المحافظ قبل وبعد التغيير. اللي كان صفر أو فوق وبقى تحت
+  /// الصفر = عبور واحد. صفّ واحد لكل عبور، ومفيش إعادة إطلاق على rebuild
+  /// أو على فتح التطبيق، لأن الحالة محفوظة مش محسوبة من الشاشة.
+  void _negCrossing(AppData before, AppData after) {
+    final was = {for (final w in before.wallets) w.id: walletBalance(w, before.tx)};
+    var crossed = false;
+    for (final w in after.wallets) {
+      final n = walletBalance(w, after.tx);
+      final b = was[w.id] ?? 0;
+      if (n >= 0) {
+        _negWarned.remove(w.id);
+        continue;
+      }
+      if (b < 0 || _negWarned.contains(w.id)) continue;
+      _negWarned.add(w.id);
+      _negPending.add(walletLabel(w.name, after.settings.lang));
+      crossed = true;
+    }
+    if (crossed) _negNotifySoon(after);
+  }
+
+  /// (435) إشعار واحد بعد ٧٠٠ms: استيراد بيحط تلات محافظ تحت الصفر في نفس
+  /// الثانية = إشعار واحد بأسمائهم، مش تلاتة.
+  void _negNotifySoon(AppData d) {
+    _negT?.cancel();
+    _negT = Timer(const Duration(milliseconds: 700), () {
+      if (_negPending.isEmpty) return;
+      final names = List<String>.of(_negPending);
+      _negPending.clear();
+      final tr = Tr(d.settings.lang);
+      final body = tr.t('neg_body').replaceFirst('{names}', names.join(' · '));
+      Reminders.showNow(tr.t('neg_title'), body, id: 2);
+    });
+  }
+
   void _set(AppData d) {
     final before = state;
+    // (432) قبل ما الواجهة تتبني: أي رقم بيتكتب بعد كده بيمر على المفتاح.
+    kAmtHidden = d.settings.hide;
+    // (435) العبور تحت الصفر بيتحسب هنا: ده المكان الوحيد اللي كل تغيير على
+    // البيانات بيعدي منه، فالرصد والتنبيه مش محتاجين مستمعين ولا ويدجت.
+    _negCrossing(before, d);
     state = d;
     applyUserCats(d.rest['cats']);
     if (!_undoing) undoEntry.value = null;
@@ -1069,6 +1126,10 @@ class AppNotifier extends StateNotifier<AppData> {
   }
 
   void addTx(Tx t) => _set(state.copyWith(tx: [...state.tx, t]));
+
+  /// (439) دمج إجابات الإشعارات: السجل والسؤال المعلّم بيتكتبوا مرة واحدة.
+  void applyDqMerge(List<Tx> tx, List<Map<String, dynamic>> qs) => _set(
+      state.copyWith(tx: tx, rest: {...state.rest, 'dailyQs': qs}));
   void deleteTx(String id) {
     final i = state.tx.indexWhere((t) => t.id == id);
     if (i < 0) return;

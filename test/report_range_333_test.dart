@@ -69,7 +69,7 @@ void main() {
             home: Scaffold(
                 body: ReportsScreen(onGo: (_) {}),
                 bottomNavigationBar: AppDock(
-                    index: 1, onTap: (i) => selected = i, onFab: () {})),
+                    index: 1, onTap: (i) => selected = i)),
           ),
         );
     await tester.pumpWidget(app());

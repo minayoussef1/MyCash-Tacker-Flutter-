@@ -54,7 +54,7 @@ Widget _ledger({VoidCallback? add}) {
           extendBody: true,
           body: LogScreen(clock: () => DateTime(2026, 12, 3)),
           bottomNavigationBar:
-              AppDock(index: 2, onTap: (_) {}, onFab: add ?? () {}),
+              AppDock(index: 2, onTap: (_) {}),
         )),
   );
 }
@@ -82,20 +82,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Circle payment'), findsOneWidget);
     expect(find.text('Bakery'), findsNothing);
-    final addButton = find.bySemanticsLabel('Add transaction');
-    // (338) الدوك رجع نسخة 331: + دايرة لوحدها على طرف الشريط (يمين في
-    // الإنجليزي)، مش عنصر في نصه زي 335.
-    expect(
-        tester.getCenter(addButton).dx,
-        greaterThan(
-            tester.view.physicalSize.width / tester.view.devicePixelRatio / 2));
+    // (406) مفيش زرار + في الدوك خلاص: الكومبوزر هو الباب الوحيد.
+    expect(find.bySemanticsLabel('Add transaction'), findsNothing);
     // (335) تبويب الديون اتشال من الدوك، والسجل هو اللي واقف مكانه.
     expect(find.text('Debts'), findsNothing);
     expect(
         find.descendant(of: find.byType(AppDock), matching: find.text('Log')),
         findsOneWidget);
-    await tester.tap(addButton);
-    expect(adds, 1);
   });
 
   testWidgets(

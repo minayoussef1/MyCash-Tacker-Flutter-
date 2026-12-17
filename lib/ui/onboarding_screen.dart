@@ -553,14 +553,14 @@ class _OptRowState extends State<_OptRow> {
         child: Row(
           children: [
             Container(
-              width: 30,
-              height: 30,
+              width: Ic.tile,
+              height: Ic.tile,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: widget.color,
                 borderRadius: BorderRadius.circular(Rd.xs),
               ),
-              child: Icon(widget.icon, size: 18, color: Colors.white),
+              child: Icon(widget.icon, size: Ic.glyph, color: Colors.white),
             ),
             const SizedBox(width: 12),
             Expanded(

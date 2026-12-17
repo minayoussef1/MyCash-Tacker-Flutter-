@@ -11,7 +11,6 @@ import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'cat_picker.dart';
-import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'stack_menu.dart';
@@ -303,12 +302,15 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
           child: PressScale(
-            onTap: _save,
+            // (417) معطّل = لون باهت ومفيش استجابة.
+            onTap: _canSave ? _save : null,
             child: Container(
               height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: accentFill(a.acc[0]),
+                color: _canSave
+                    ? accentFill(a.acc[0])
+                    : accentFill(a.acc[0]).withValues(alpha: .35),
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('save'),
@@ -319,6 +321,16 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
             ),
           ),
         ),
+        // (417) سبب التعطيل تحت الخانة، بالنص الموجود أصلًا.
+        if (!_canSave && _name.text.trim().isNotEmpty) ...[
+          const SizedBox(height: Sp.x8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+            child: Text(t('cat_name_taken'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
+          ),
+        ],
         if (old != null) ...[
           const SizedBox(height: Sp.x10),
           Padding(
@@ -350,17 +362,22 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
                 fontSize: Fs.small, fontWeight: FontWeight.w600, color: p.mut)),
       );
 
+  /// (417) اسم مكرر أو فاضي: زر الحفظ بيتعطّل، والسبب مكتوب تحت الخانة.
+  bool get _canSave {
+    final name = _name.text.trim();
+    if (name.isEmpty) return false;
+    return !userCats.any(
+        (c) => c.name == name && c.name != (widget.original?.name ?? ''));
+  }
+
   void _save() {
     final n = ref.read(appProvider.notifier);
     final name = _name.text.trim();
-    final t = AppScope.of(context).tr.t;
     if (name.isEmpty) return;
     final taken = userCats.any((c) =>
         c.name == name && c.name != (widget.original?.name ?? ''));
-    if (taken) {
-      toast(context, t('cat_name_taken'));
-      return;
-    }
+    // (417) الزر متعطّل أصلًا في الحالة دي؛ دي شبكة أمان.
+    if (taken) return;
     final next = CatDef(name: name, icon: _icon, color: _color, type: _type);
     if (widget.original == null) {
       n.saveCat(next);
@@ -368,7 +385,6 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
       n.editCat(widget.original!.name, next);
     }
     Navigator.pop(context);
-    toast(context, t('cat_saved'));
   }
 }
 
@@ -434,7 +450,6 @@ class _CatDeleteSheetState extends ConsumerState<CatDeleteSheet> {
             onTap: () {
               n.deleteCat(widget.name, moveTo: _moveTo);
               Navigator.pop(context);
-              toast(context, t('cat_saved'));
             },
             child: Container(
               height: 46,

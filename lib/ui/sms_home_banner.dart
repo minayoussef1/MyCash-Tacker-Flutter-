@@ -46,11 +46,11 @@ class SmsHomeBanner extends ConsumerWidget {
       final b = first.bill!;
       head = t('sms_home_bill')
           .replaceFirst('{n}', '${b.title} · ${b.line}')
-          .replaceFirst('{a}', '${fmtNum(b.amount)} $cur');
+          .replaceFirst('{a}', amtText(b.amount, cur));
       sub = '${t('sms_bill_due')} ${smsStamp(b.due)}';
     } else {
       final b = first.tx!;
-      final amt = '${fmtNum(b.total)} $cur';
+      final amt = amtText(b.total, cur);
       head = b.isIn
           ? t('sms_home_in').replaceFirst('{a}', amt)
           : (b.kind == 'atm'

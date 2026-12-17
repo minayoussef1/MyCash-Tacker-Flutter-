@@ -237,6 +237,13 @@ void main() {
 
   testWidgets('375 شريط التصنيفات الحقيقي في شاشة الإضافة موجود', (t) async {
     await pumpScreen(t, const AddScreen());
+    // (437) الهيدر والكومبوزر بقوا في تخطيط الصفحة، فمساحة الفورم قصرت
+    // والشريط (آخر الفورم) مش مبني وهو فوق. بنسكرول لآخر الفورم زي المستخدم.
+    final form = find.byKey(const Key('addFormScroll'));
+    for (var i = 0; i < 4; i++) {
+      await t.drag(form, const Offset(0, -400));
+      await settle(t);
+    }
     final hList = find.byWidgetPredicate(
         (w) => w is ListView && w.scrollDirection == Axis.horizontal);
     // ignore: avoid_print

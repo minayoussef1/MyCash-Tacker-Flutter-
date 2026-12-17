@@ -9,6 +9,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/cat_picker.dart';
+import 'package:mycash/ui/app_icons.dart';
 import 'package:mycash/ui/category_symbols.dart';
 
 const _accent = Color(0xFF4F7CFF);
@@ -66,17 +67,20 @@ void main() {
         isNot(_accent));
   });
 
-  testWidgets('the picker keeps the saved emoji of each custom category',
+  testWidgets('the picker draws each custom category as its symbol, not its emoji',
       (t) async {
     const colored = CatDef(name: 'Project bonus', icon: '⭐', color: 'F59E0B');
     const uncolored = CatDef(name: 'Volunteer', icon: '🧩');
     applyUserCats([colored.toJson(), uncolored.toJson()]);
     await t.pumpWidget(
         _host(CatPickerSheet(current: 'مرتب', income: true, onPick: (_) {})));
-    final amber =
-        find.ancestor(of: find.text('⭐'), matching: find.byType(CategoryChip));
-    final blue =
-        find.ancestor(of: find.text('🧩'), matching: find.byType(CategoryChip));
+    final amber = find.ancestor(
+        of: find.byIcon(CupertinoIcons.star_fill), matching: find.byType(CategoryChip));
+    final blue = find.ancestor(
+        of: find.byIcon(iconOfEmojiOr('🧩', CupertinoIcons.tag_fill)),
+        matching: find.byType(CategoryChip));
+    expect(find.text('⭐'), findsNothing);
+    expect(find.text('🧩'), findsNothing);
     expect(amber, findsOneWidget);
     expect(blue, findsOneWidget);
     expect(t.getSize(amber), const Size.square(29));
@@ -105,13 +109,14 @@ void main() {
     expect(decoration.borderRadius, BorderRadius.circular(7));
   });
 
-  testWidgets('wallet picker still uses the original emoji presentation',
+  testWidgets('wallet picker draws the wallet as a symbol, not its emoji',
       (t) async {
     await t.pumpWidget(_host(WalletPickerSheet(
         wallets: const [Wallet(id: 'wallet', name: 'Wallet', ico: '💼')],
         current: 'wallet',
         onPick: (_) {})));
     expect(find.byType(CategoryChip), findsNothing);
-    expect(find.text('💼'), findsOneWidget);
+    expect(find.text('💼'), findsNothing);
+    expect(find.byIcon(CupertinoIcons.briefcase_fill), findsOneWidget);
   });
 }

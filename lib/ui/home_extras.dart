@@ -16,6 +16,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import 'app_icons.dart';
 import 'kit.dart';
 import 'debts_screen.dart' show openDebts;
 import '../core/i18n/names.dart';
@@ -90,7 +91,8 @@ class UpcomingRow extends ConsumerWidget {
                           color: a.acc[0].withValues(alpha: .12),
                           borderRadius: BorderRadius.circular(11),
                         ),
-                        child: Text(ic, style: const TextStyle(fontSize: Fs.p19)),
+                        child: Icon(iconOfEmojiOr(ic, CupertinoIcons.bell_fill),
+                            size: 19, color: a.acc[0]),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -132,7 +134,7 @@ class ForecastCard extends ConsumerWidget {
     final d = ref.watch(appProvider);
     final cur = d.settings.cur;
     final f = forecast(d, per, L, left, hero, DateTime.now());
-    String m(num v) => '${fmtNum(v.round())} $cur'.trim();
+    String m(num v) => amtText(v.round(), cur).trim();
 
     String ic = '🔮';
     List<InlineSpan> body;
@@ -179,7 +181,8 @@ class ForecastCard extends ConsumerWidget {
               color: a.acc[0].withValues(alpha: .18),
               borderRadius: BorderRadius.circular(Rd.m),
             ),
-            child: Text(ic, style: const TextStyle(fontSize: Fs.titleL)),
+            child: Icon(iconOfEmojiOr(ic, CupertinoIcons.sparkles),
+                size: Fs.titleL, color: p.mut),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -222,7 +225,7 @@ class WeekCard extends ConsumerWidget {
     if (w.cur <= 0) {
       lines.add(t('wk_none'));
     } else {
-      lines.add(t('wk_spent').replaceFirst('{a}', '${fmtNum(w.cur.round())} $cur'.trim()));
+      lines.add(t('wk_spent').replaceFirst('{a}', amtText(w.cur.round(), cur).trim()));
       if (w.prev > 0) {
         lines.add(w.cur <= w.prev
             ? t('wk_less').replaceFirst('{p}', d2a(((1 - w.cur / w.prev) * 100).round()))
@@ -322,7 +325,7 @@ class VerdictCard extends StatelessWidget {
         ? t('verdict_danger')
         : care
             ? t('verdict_care')
-            : t('verdict_ok').replaceFirst('{v}', '${fmtNum(safe.round())} $cur');
+            : t('verdict_ok').replaceFirst('{v}', amtText(safe.round(), cur));
     final c = danger
         ? const Color(0xFFFF3B30)
         : care
@@ -332,15 +335,15 @@ class VerdictCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: Ic.tile,
+            height: Ic.tile,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(Rd.xs)),
             child: Icon(
               danger
                   ? CupertinoIcons.exclamationmark_triangle_fill
                   : (care ? CupertinoIcons.exclamationmark_circle_fill : CupertinoIcons.checkmark_circle_fill),
-              size: 18,
+              size: Ic.glyph,
               color: Colors.white,
             ),
           ),
@@ -501,9 +504,9 @@ class HomeQuickRows extends ConsumerWidget {
             .replaceFirst('{a}', fmtNum(loanSum.round()))
             .replaceFirst('{b}', fmtNum(debtSum.round()));
       } else if (loanSum > 0) {
-        v = '${t('home_debts_l')} ${fmtNum(loanSum.round())} $cur'.trim();
+        v = '${t('home_debts_l')} ${amtText(loanSum.round(), cur)}'.trim();
       } else if (debtSum > 0) {
-        v = '${t('home_debts_b')} ${fmtNum(debtSum.round())} $cur'.trim();
+        v = '${t('home_debts_b')} ${amtText(debtSum.round(), cur)}'.trim();
       }
       rows.add(row(t('home_debts_title'),
           value: v,
@@ -518,7 +521,7 @@ class HomeQuickRows extends ConsumerWidget {
     if (w != null) {
       var v = t('wk_none');
       if (w.cur > 0) {
-        v = '${fmtNum(w.cur.round())} $cur'.trim();
+        v = amtText(w.cur.round(), cur).trim();
         if (w.prev > 0) {
           v += w.cur <= w.prev
               ? ' - ${t('wk_less2').replaceFirst('{n}', d2a(((1 - w.cur / w.prev) * 100).round()))}'
@@ -538,7 +541,7 @@ class HomeQuickRows extends ConsumerWidget {
       var v = t('fc_need_s');
       Color? c;
       if (f.kind == 'ok') {
-        v = '${fmtNum(f.end.round())} $cur'.trim();
+        v = amtText(f.end.round(), cur).trim();
         c = incText(a.pal);
       } else if (f.kind == 'short') {
         v = t('fc_short');

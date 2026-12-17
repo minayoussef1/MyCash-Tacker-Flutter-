@@ -102,6 +102,10 @@ class Sem {
   static const exp = Color(0xFFEF4444);
   static const loan = Color(0xFF8B5CF6);
   static const rep = Color(0xFF06B6D4);
+
+  /// (420) systemGray من آبل (#8E8E93، نفس القيمة في الفاتح والداكن) — للأكشن
+  /// المحايد في سحب الصفوف. مش لون مخترع.
+  static const gray = Color(0xFF8E8E93);
 }
 
 // (244) الخيار أ (اتقبل): حد الكارت وفاصل الصفوف في الفاتح.

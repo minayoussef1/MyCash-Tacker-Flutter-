@@ -69,7 +69,6 @@ double dockClearance(double inset) {
   final bottomPad = inset > 0 ? _refBottom : _refBottomNoInset;
   return inset + bottomPad + _refBarH + 10 + 16;
 }
-const double _refShadow = 10; // dropShadow(radius = 10.dp)
 // (345) كسر خفيف وقت الراحة: اسم التاب اللي تحت الكبسولة يبان مكسور جواها
 // بدل ما يتغطى بسطح مسطح. 16/5 = انكسار بسيط (idx ≈ 1.03).
 // (339) 234 كان 78/56 = 1.3929. على هندسة 217 الكبسولة 80.25 عند السكون
@@ -139,20 +138,16 @@ String dockLensDiag() =>
 /// (230) هل سحب القطرة متفعّل في الكود؟ (مفتاحين const — مش حالة جهاز)
 bool get dockDragEnabled => _AppDockState._kDropLens && _AppDockState._kDropDrag;
 
-/// أيقونة الزرار + زي الـ SVG في الـ HTML (stroke-width 2.4)
-const String _kPlusPath = r'<path d="M12 5v14M5 12h14"/>';
 
 class AppDock extends StatefulWidget {
   final int index;
   final ValueChanged<int> onTap;
-  final VoidCallback onFab;
   /// true وقت السكرول: بنطفي بلور الشريط لحد ما السحب يخلص
   final ValueListenable<bool>? scrolling;
   const AppDock({
     super.key,
     required this.index,
     required this.onTap,
-    required this.onFab,
     this.scrolling,
   });
 
@@ -164,8 +159,6 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
   /// (231) مقاسات المرجع: شريط 64، ركن 32. القديم 68/30.
   static const double _barH = _kFloat231 ? _refBarH : 68;
   static const double _radius = _kFloat231 ? _refRadius : 30;
-  static const double _fabD = 58;
-  static const double _gap = 10;
 
   /// (223) مفتاح الرجوع: true = قطرة زجاج (عدسة)، false = فقاعة 219 المطليّة
   /// بالظبط زي ما كانت. لو العدسة مش نضيفة على الجهاز، خليها false وخلاص.
@@ -477,7 +470,8 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
           height: _barH + 10,
           child: LayoutBuilder(
             builder: (context, box) {
-              final barW = box.maxWidth - _fabD - _gap;
+              // (406) مفيش زرار + خلاص: الشريط بقى بعرض المساحة كلها.
+              final barW = box.maxWidth;
               // (231) الكبسولة بتقعد في المساحة الداخلية للشريط بعد حشو 4.
               final pad = _kFloat231 ? _refPad : 0.0;
               final slotW = (barW - pad * 2) / 4;
@@ -631,7 +625,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                 children: [
                   // 1) الزجاج + الفقاعة + التابات جوه نفس الشريط
                   Positioned(
-                    left: _rtl ? _fabD + _gap : 0,
+                    left: 0,
                     top: 0,
                     width: barW,
                     height: _barH,
@@ -661,26 +655,6 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                       // (227) كبسولة زجاج: ساكنة بمقاس التاب، وبتكبر مع
                       // السحب وبتلزق في الصباع، وترجع تصغر لما يسيب.
                       tabs: tabsShifted,
-                    ),
-                  ),
-                  // 2) زرار الإضافة: دايرة لوحدها بره الشريط (شمال في العربي)
-                  Positioned(
-                    left: _rtl ? 0 : barW + _gap,
-                    top: (_barH - _fabD) / 2,
-                    width: _fabD,
-                    height: _fabD,
-                    // (339) 234 كان زر + من غير أي semantics — قارئ الشاشة
-                    // كان بيعديه. اللفة دي من 290 ومن غيرها مفيش اسم للزر.
-                    child: Semantics(
-                      button: true,
-                      label: t('add_tx'),
-                      child: _PlusCircle(
-                        onTap: widget.onFab,
-                        perf: perf,
-                        dark: dark,
-                        accent: a.acc[0],
-                        accent2: a.acc.length > 1 ? a.acc[1] : a.acc[0],
-                      ),
                     ),
                   ),
                 ],
@@ -732,9 +706,15 @@ class _BarShell extends StatelessWidget {
                   BoxShadow(
                     // (403) كان ١٢ ضباب و١٢٪ فاتح: هالة رمادية واسعة على
                     // صفحة فاتحة. بقى ١٠ و١٠٪ زي توكن الظل الواحد.
-                    color: Colors.black.withValues(alpha: dark ? .22 : .10),
-                    blurRadius: _refShadow,
-                    offset: Offset.zero,
+                    // (407) إزاحة صفر كانت بتخلي الظل تحت الجسم المصمت
+                    // بالكامل (مفيش هالة إلا من البلور). 3dp تحت + 12%
+                    // عشان الشريط يبان طالع عن الصفحة الفاضية.
+                    // (432) كان ضباب ١٠ وإزاحة ٣ و١٢٪: الظل بيقع كشريط
+                    // رمادي حاد تحت الحرف الشمال. بقى ٢٦ ضباب بإزاحة ٦ و
+                    // ٨٪، فالانحدار ناعم من غير حرف.
+                    color: Colors.black.withValues(alpha: dark ? .30 : .08),
+                    blurRadius: 26,
+                    offset: const Offset(0, 6),
                   )
                 else
                   BoxShadow(
@@ -754,12 +734,14 @@ class _BarShell extends StatelessWidget {
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: dark ? const Color(0xEB1C1C1E) : const Color(0xE8FFFFFF),
+              // (406) الجسم بيتغيّر مع الزجاج: مصمت 91% لما الزجاج مقفول
+              // أو الشادر مش محمّل (عشان الشريط يفضل شريط لو الشادر رجّع
+              // شفاف)، وخفيض 22% لما الزجاج شغال فعلًا عشان الانكسار يبان
+              // والفرق بين on/off يبقى مرئي. الحرف الشعرة في الحالتين.
+              color: lens
+                  ? (dark ? const Color(0x4D000000) : const Color(0x38FFFFFF))
+                  : (dark ? const Color(0xEB1C1C1E) : const Color(0xE8FFFFFF)),
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(
-                color: dark ? const Color(0x1FFFFFFF) : const Color(0x14000000),
-                width: 0.5,
-              ),
             ),
           ),
         ),
@@ -775,6 +757,54 @@ class _BarShell extends StatelessWidget {
                     child: glass,
                   ),
                 ),
+        ),
+        // (407) طبقة المادة: الحرف الشعرة + لمعة الحرف العلوي.
+        // ليه فوق الزجاج؟ لأن الشادر بيرسم جسمه وحرفه بنفسه، فحرف تحته
+        // كان بيتغطى. وليه أصلًا؟ لأن الدوك واقف على الرئيسية اللي وراها
+        // لون واحد: الزجاج فوق حقل ساكن بيعكس نفس اللون اللي بيبنيه، فمفيش
+        // حاجة تتكسر. اللي بيقول «مادة» في الحالة دي أربع حاجات: الحرف،
+        // اللمعة اللي فوق، فرق اللون عن الصفحة، والظل. التلاتة الأولى هنا.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(
+                  color: dark
+                      ? const Color(0x3DFFFFFF)
+                      : const Color(0x3D3C3C43),
+                  // (407) 0.5 -> 0.8: عند جسم ٢٢٪ الخط الشعرة كان بيبان
+                  // ٩٪ أغمق من الصفحة بس، مش كفاية يقرا كحرف.
+                  width: 0.8,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // لمعة الحرف العلوي: خط رفيع 1dp + تدرّج 12dp تحته. مش جزء من
+        // الشادر، فبتبان حتى لو الشادر رجّع شفاف.
+        Positioned(
+          left: radius * .6,
+          right: radius * .6,
+          top: 0.5,
+          height: 13,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(radius * .6),
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: dark ? .16 : .70),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
         // (216) في وضع الزجاج بنقص الفقاعة على حدود الشريط: ظلها (blur 18)
         // كان بيسيح على بره الشريط ويبان كأنه بقعة فوق الزجاج الشفاف.
@@ -935,26 +965,34 @@ class _LensBar extends StatelessWidget {
             // مستقل عن الزجاج، و«مفيش تمويه» معناها مفيش بلور في أي حاجة.
             // (344) 2.0 -> 10: البلور 2px مش بيموّه نص، فالنص اللي ورا كان
             // بيتقري. 10 هو نفس اللي بيستخدمه زجاج التطبيق في ios_list.
-            blur: blurScale > 0 ? 10.0 : 0,
+            blur: blurScale > 0 ? 22.0 : 0,
             saturation: 1.05,
             dispersion: 0,
             // (219) الزجاج دايمًا شفاف: صبغة أبيض/أسود خفيفة جدًا بس، من غير
             // أي لون — خيار «ملوّن» في شاشة لون الزجاج مش بيوصل للدوك خلاص.
             // (344) 8% -> 26% أبيض (22% أسود): اللي ورا الشريط يتهدّ بدل ما
             // يتقري. قبل كده الشريط كان بيبان خرقة في الصفحة.
-            color: dark ? const Color(0xCC1C1C1E) : const Color(0xC7FFFFFF),
+            // (408) وبعدها 26% -> 78% في وقت ما، وده اللي عمل الحيط: فوق
+            // قايمة بتتحرك، 78% أبيض = جسم مصمت تقريبًا، والشادر شغال ومش
+            // باين (فيديو مينا: الصفوف بتتقص على حرف الشريط بخط حاد).
+            // رجع 45% فاتح / 60% غامق: مع جسم 22% تحته، البلور بيتقري
+            // كبلور والنص اللي ورا بيسيح بدل ما يتقري.
+            color: dark ? const Color(0x991C1C1E) : const Color(0x66FFFFFF),
+            // (430) الحرف والتوهج اتظبطوا على وصف مينا لزجاج آبل: خط
+            // انعكاس رفيع (thickness 0.9 بدل 2.0، شدة 1.0 بدل 1.6) وظل
+            // ناعم تحت (شدة 0.22 بدل 0.6) — كان حلقة بيضا سميكة وهالة.
             specular: LiquidGlassLight.specular(
-              thickness: 2.0,
-              sharpness: 0.55,
+              thickness: 0.9,
+              sharpness: 0.35,
               angle: 39,
-              spread: 0.95,
-              intensity: 1.6,
+              spread: 1.0,
+              intensity: 1.0,
             ),
             glow: LiquidGlassLight.glow(
-              thickness: 12,
+              thickness: 16,
               angle: 90,
               spread: 0.55,
-              intensity: 0.6,
+              intensity: 0.22,
             ),
           ),
         ),
@@ -968,32 +1006,16 @@ class _LensBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(radius),
               border: Border.all(
                 color: dark
-                    ? Colors.white.withValues(alpha: .22)
-                    : Colors.black.withValues(alpha: .07),
-                width: 1,
+                    ? Colors.white.withValues(alpha: .16)
+                    : Colors.black.withValues(alpha: .05),
+                width: 0.5,
               ),
             ),
           ),
         ),
-        IgnorePointer(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-              height: 1.2,
-              margin: EdgeInsets.symmetric(horizontal: radius),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(2),
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.white.withValues(alpha: 0),
-                    Colors.white.withValues(alpha: dark ? .38 : .92),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+        // (430) الخط الأبيض 1.2px اللي كان فوق الحرف اتشال: هو اللي كان
+        // بيبان كحلقة مضيئة سميكة حوالين الكبسولة. الحرف بقى خط الانعكاس
+        // الرفيع بتاع الشادر + شعراية رمادية رفيعة تعرّفه على الخلفية.
       ],
     );
   }
@@ -1138,9 +1160,13 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     // نفس شكل الكبسولة في كل مستويات الأداء (البلور اللي كان بيفرق اتشال في
     // v6.2، فالمنخفض بقى يقدر يستخدم نفس التدرّج والحرف واللمعة)
-    final Color fillA = dark ? Colors.white.withValues(alpha: .16) : Colors.white.withValues(alpha: .95);
-    final Color fillB = dark ? Colors.white.withValues(alpha: .06) : Colors.white.withValues(alpha: .72);
-    final Color rim = dark ? Colors.white.withValues(alpha: .34) : Colors.white.withValues(alpha: .90);
+    // (430) الاختيار بقى زجاج أفتح، مش لون: كان تدرّج أبيض .95/.72 + شريط
+    // أبيض .90 على الحرف العلوي + تدرّج لون الأكسنت في الآخر (ده اللي كان
+    // بيعمل المربع الأزرق الباهت والشريط الأفتح فوقه). دلوقتي طبقة أبيض
+    // خفيفة (.18/.10) وحرف .22، واللون الأكسنت فضل على الأيقونة والاسم بس.
+    final Color fillA = dark ? Colors.white.withValues(alpha: .14) : Colors.white.withValues(alpha: .18);
+    final Color fillB = dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .10);
+    final Color rim = dark ? Colors.white.withValues(alpha: .20) : Colors.white.withValues(alpha: .22);
 
     final body = DecoratedBox(
       decoration: BoxDecoration(
@@ -1150,51 +1176,18 @@ class _Bubble extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [fillA, fillB],
         ),
-        border: Border.all(color: rim, width: 1),
+        border: Border.all(color: rim, width: 0.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? .30 : .14),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: dark ? .22 : .08),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Rd.pill),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // inset 0 1px 1px rgba(255,255,255,.55)
-            Align(
-              alignment: Alignment.topCenter,
-              child: Container(
-                height: 1.2,
-                margin: const EdgeInsets.symmetric(horizontal: Sp.x12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  color: Colors.white.withValues(alpha: dark ? .40 : .90),
-                ),
-              ),
-            ),
-            // inset 0 -6px 12px rgba(120,150,255,.2)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
-                height: height * .38,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      accent.withValues(alpha: dark ? .20 : .16),
-                      accent.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: const SizedBox.expand(),
       ),
     );
 
@@ -1332,13 +1325,26 @@ class _DropLens extends StatelessWidget {
     // التمدد وقت الضغط بقى على الحرف والظل (أوضح وأسمك شوية)، مش على هندسة
     // الزجاج: تكبير الحرف لوحده كان هيفصله عن الجسم، وتكبير الزجاج هو
     // بالظبط اللي كان بيخلق التشقق.
-    final rimA = .28 + .22 * p;
-    final rimW = 1 + .5 * p;
+    // (430) حرف رفيع: كان 1 + .5p بشدة .28+.22p — حلقة بيضا سميكة.
+    // (432) على صفحة بيضا الشكل كان بيختفي: حرف ٠٫٧٥px بشدة ٢٠٪ مش بيتشاف.
+    // الحرف بقى ١px بشدة ٣٠٪ رمادي فاتح (مش أبيض على أبيض)، والتعبئة بقت
+    // رمادي ٥٪ بدل أبيض ١٦٪ — زجاج أغمق شوية من الشريط، مش لون.
+    final rimA = .30 + .10 * p;
+    final rimW = 1.0;
     // (403) مفيش ظل على الكبسولة: جوه شريط أبيض الظل بيتقري كوسخ مش كرفعة.
     // اللي بيعرّفها الصبغة والحرف.
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_dropR),
+        // (432) رفعة خفيفة: ظل ٨ ضباب ٦٪ بيفصل الكبسولة عن الشريط الأبيض
+        // من غير ما يتقري كوسخ.
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? .18 : .06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(_dropR),
@@ -1353,7 +1359,13 @@ class _DropLens extends StatelessWidget {
             // أبيض: الشريط جسمه أبيض ٩١٪، فكبسولة بيضا جواه مبتتقريش.
             DecoratedBox(
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: dark ? .22 : .13),
+                // (430) الاختيار زجاج مش لون: كان لمسة أكسنت ١٣٪ فاتح /
+                // ٢٢٪ غامق، وده اللي كان بيعمل المربع الأزرق الباهت.
+                // (432) أبيض ١٦٪ على شريط أبيض = مش باين. بقى رمادي ٥٪
+                // فاتح / أبيض ١٢٪ غامق، وده اللي بيعرّف الشكل.
+                color: dark
+                    ? Colors.white.withValues(alpha: .12)
+                    : Colors.black.withValues(alpha: .05),
               ),
             ),
             // الحرف على طبقة لوحده: رفيع، فاتح، وبيكبر شوية مع الضغط.
@@ -1361,7 +1373,9 @@ class _DropLens extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(_dropR),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: rimA),
+                  color: dark
+                      ? Colors.white.withValues(alpha: rimA)
+                      : Colors.black.withValues(alpha: .10 + .06 * p),
                   width: rimW,
                 ),
               ),
@@ -1371,135 +1385,16 @@ class _DropLens extends StatelessWidget {
             Align(
               alignment: Alignment.topCenter,
               child: Container(
-                height: 3,
+                height: 2,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.white.withValues(alpha: .30 + .20 * p),
+                      Colors.white.withValues(alpha: .14 + .10 * p),
                       Colors.transparent,
                     ],
                   ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// زرار + : دايرة لوحدها بره الشريط، شمال في العربي ويمين في الإنجليزي.
-class _PlusCircle extends StatefulWidget {
-  final VoidCallback onTap;
-  final Perf perf;
-  final bool dark;
-  final Color accent, accent2;
-  const _PlusCircle({
-    required this.onTap,
-    required this.perf,
-    required this.dark,
-    required this.accent,
-    required this.accent2,
-  });
-
-  @override
-  State<_PlusCircle> createState() => _PlusCircleState();
-}
-
-class _PlusCircleState extends State<_PlusCircle> {
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final glassy = widget.perf != Perf.low;
-    // (380) الجسم والظل في صندوق واحد، والظل من غير إزاحة: الجسم اللي كان
-    // DecoratedBox لوحده + ظل بإزاحة 0/10 كان بيبان كدايرة تانية تحت الزرار
-    // (الظل الناعم مش بيتلون في الهارنس، فاللي بيفضل هو القرص المزحول).
-    // (383) التعبئة والظل اتفصلوا: الظل بره القص، والمحتوى كله (التعبئة
-    // واللمعة والزائد) جوه ClipOval. اللمعة كانت بارتفاع 1.4pt على أول
-    // الصندوق بعرض 30، وطرفها على 15pt من المركز بينما سطح الدايرة عند
-    // النقطة دي أعمق بـ4.2pt — يعني طرفها كان بيرسم على الصفحة مش على
-    // الزرار. في الدارك ده كان خط رمادي فوق الصفحة السودة.
-    final shadow = DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: glassy
-            ? [
-                BoxShadow(
-                  color: widget.accent.withValues(alpha: .20),
-                  blurRadius: 14,
-                  offset: const Offset(0, 0),
-                ),
-              ]
-            : null,
-      ),
-    );
-    final fill = DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            widget.accent.withValues(alpha: glassy ? .94 : 1),
-            widget.accent2.withValues(alpha: glassy ? .82 : 1),
-          ],
-        ),
-      ),
-    );
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onTapDown: (_) => setState(() => _down = true),
-      onTapUp: (_) => setState(() => _down = false),
-      onTapCancel: () => setState(() => _down = false),
-      child: AnimatedScale(
-        scale: _down && !noAnim ? 0.93 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        child: Stack(
-          // الظل بيطلع بره حدود الصندوق، فمفيش قص.
-          clipBehavior: Clip.none,
-          fit: StackFit.expand,
-          children: [
-            shadow,
-            // كل حاجة جوه الدايرة مقصوصة عليها، فاللمعة ما تقدرش تطلع
-            // على الصفحة.
-            ClipOval(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  fill,
-                  // inset 0 2px 3px rgba(255,255,255,.45)
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: Container(
-                      height: 1.4,
-                      margin: const EdgeInsets.symmetric(horizontal: Sp.x14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2),
-                        color: Colors.white.withValues(alpha: .45),
-                      ),
-                    ),
-                  ),
-                  Center(
-                    child: AppIcon.raw(_kPlusPath,
-                        size: 26, color: Colors.white, stroke: 2.4),
-                  ),
-                ],
-              ),
-            ),
-            // حرف زجاج
-            DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: widget.dark ? .30 : .65),
-                  width: 1.4,
                 ),
               ),
             ),

@@ -59,8 +59,22 @@ String titheKindOf(Map<String, dynamic> rest, num rate) {
   return 'custom';
 }
 
+/// (432) مفتاح «إخفاء المبالغ». البالِت والويدجتس بيقروا من هنا، فيبقى
+/// الرقم المخفي بيختفي من كل سطح بيعدي على [fmtNum] — مرة واحدة، مش في كل
+/// شاشة لوحدها.
+bool kAmtHidden = false;
+
+/// (432) رقم مخفي = «••••» لوحدها من غير عملة، في كل الأسطح. الشكل الواحد
+/// ده هو اللي طلبه: مفيش «•••• ج.م» في كارت و«••••» في صف.
+const String kMask = '••••';
+
+/// (432) رقم + عملة بنفس القاعدة: مخفي = «••••» من غير عملة.
+String amtText(num v, String cur) =>
+    kAmtHidden ? kMask : (cur.isEmpty ? fmtNum(v) : '${fmtNum(v)} $cur');
+
 /// 12345.5 -> "12,345.50" ، 1200 -> "1,200"
 String fmtNum(num v) {
+  if (kAmtHidden) return kMask;
   final neg = v < 0;
   final x = v.abs();
   final s = x == x.truncate() ? x.toInt().toString() : x.toStringAsFixed(2);

@@ -202,7 +202,7 @@ class IosProfileRow extends StatelessWidget {
                 ],
               ),
             ),
-            chev(context, size: 18),
+            chev(context),
           ],
         ),
       ),
@@ -531,60 +531,6 @@ class _PressHighlightState extends State<PressHighlight> {
     );
   }
 }
-
-/// ظهور العنصر بالتدريج (fade + انزلاق خفيف) بتأخير حسب ترتيبه
-class FadeSlideIn extends StatefulWidget {
-  final int index;
-  final Widget child;
-  const FadeSlideIn({super.key, required this.index, required this.child});
-
-  @override
-  State<FadeSlideIn> createState() => _FadeSlideInState();
-}
-
-class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
-  // (402) ٣٥٠ms — نفس توكن الحركة الواحد، مش ٤٢٠.
-  AnimationController get _c => _controller ??= AnimationController(
-    vsync: this,
-    duration: Mot.dur,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    // (402) «تقليل الحركة» بتاع النظام بيمنع الدخول المتدرّج زي مفتاح التطبيق.
-    if (noAnim || motionOffNow()) return;
-    final delay = Duration(milliseconds: (widget.index < 8 ? widget.index : 8) * 55);
-    Future.delayed(delay, () {
-      if (mounted) _c.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (noAnim || motionOff(context)) return widget.child;
-    final curved = CurvedAnimation(parent: _c, curve: Mot.curve);
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0, .06), end: Offset.zero).animate(curved),
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-/// قائمة عناصر بتظهر بالتدريج
-List<Widget> staggerList(List<Widget> items) => [
-      for (var i = 0; i < items.length; i++) FadeSlideIn(index: i, child: items[i]),
-    ];
 
 /// رقم بيعد من الصفر (أو من القيمة القديمة لو اتغيّرت) للقيمة الحالية في 600ms
 /// بمنحنى ease-out. Stateful بجهاز تحكم خاص: بيعد أول ما الشاشة تتفتح أو لما

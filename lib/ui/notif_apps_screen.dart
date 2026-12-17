@@ -137,7 +137,6 @@ class NotifAppsScreen extends ConsumerWidget {
                   // (288) ونفس الزرار بيمسح قائمة رسائل البنك اللي مقدرناش نقراها.
                   SmsUnread.clear(n);
                   if (!context.mounted) return;
-                  toast(context, t('notif_wipe_done'));
                 },
               ),
             ]),

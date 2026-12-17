@@ -8,7 +8,6 @@ import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
 import 'drive_backup_screen.dart';
 import 'stack_menu.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
 /// بيتأكد إن النسخة التلقائية على درايف اتعملت لو مستحقة:
@@ -60,7 +59,13 @@ class _BackupWatcherState extends ConsumerState<BackupWatcher>
             : err == 'offline'
                 ? tr.t('bw_offline')
                 : tr.t('bw_failed');
-        toast(context, msg, duration: const Duration(seconds: 4));
+        // (416) النسخ التلقائي مش شغال: أليرت بزر بيفتح النسخ الاحتياطي.
+        showFailureAlert(context,
+            title: msg,
+            message: msg,
+            actionLabel: tr.t('bk_title'),
+            cancelLabel: tr.t('cancel'),
+            onAction: () => openDriveBackup(context));
       }
     } catch (_) {}
     await _maybeOfferRestore();

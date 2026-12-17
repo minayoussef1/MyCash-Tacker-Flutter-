@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/logic/finance.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
 import 'motion.dart';
 
@@ -54,6 +55,8 @@ class TodayCard extends StatelessWidget {
   static const int shortRunwayDays = 7;
 
   String _n(num v) => hidden ? '••••' : fmtNum(v.round());
+  // (432) الرقم مع العملة: مخفي = «••••» لوحدها، من غير عملة، زي كل سطح.
+  String _m(num v) => hidden ? kMask : '${fmtNum(v.round())} $cur';
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +98,7 @@ class TodayCard extends StatelessWidget {
             Flexible(
               child: AnimNum(
                 value: value,
-                builder: (c, v) => Text('$label: ${_n(v)} $cur',
+                builder: (c, v) => Text('$label: ${_m(v)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -183,11 +186,12 @@ class TodayCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(cur,
-                  style: const TextStyle(
-                      fontSize: Fs.title,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white)),
+              if (!hidden)
+                Text(cur,
+                    style: const TextStyle(
+                        fontSize: Fs.title,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white)),
             ],
           ),
           const SizedBox(height: Sp.x8),
@@ -214,23 +218,56 @@ class TodayCard extends StatelessWidget {
           ),
           if (monthIncome > 0) ...[
             const SizedBox(height: Sp.x8),
-            Text(
-                t('card_month_budget')
-                    .replaceFirst('{a}', '${_n(monthSpent)} $cur')
-                    .replaceFirst('{b}', '${_n(monthIncome)} $cur'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
+            // (414) سطر ميزانية الشهر: المصروف بيتحرّك لما يتغيّر، والميزانية
+            // ثابتة. القالب واحد والعدّاد بيدخل مكان {a} بس.
+            Builder(builder: (context) {
+              final parts = t('card_month_budget').split('{a}');
+              final tail = parts.length > 1 ? parts[1].split('{b}') : <String>[];
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(parts.first,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
+                  AnimNum(
+                    value: monthSpent,
+                    builder: (c, v) => Text(_m(v),
+                        maxLines: 1,
+                        style: const TextStyle(
+                            fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
+                  ),
+                  if (tail.length > 1)
+                    Text(tail[1].replaceFirst('{b}', _m(monthIncome)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
+                ],
+              );
+            }),
             const SizedBox(height: 5),
             ClipRRect(
               borderRadius: BorderRadius.circular(Rd.pill),
               child: Stack(
                 children: [
                   Container(height: 3, color: const Color(0x33FFFFFF)),
-                  FractionallySizedBox(
-                    widthFactor: pctMonth,
-                    child: Container(height: 3, color: Colors.white),
+                  // (413) آبل بتحرّك تعبئة شريط التقدّم لما القيمة تتغيّر
+                  // (UIProgressView بيعمل implicit animation على القيمة).
+                  // هنا كمان: العرض بيتحرّك على توكن الحركة الواحد 350ms.
+                  // أول بناء بيرسم النسبة النهائية على طول، والحركة بتحصل
+                  // بس لما النسبة نفسها تتغيّر.
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: pctMonth),
+                    duration: noAnim || motionOff(context)
+                        ? Duration.zero
+                        : Mot.dur,
+                    curve: Mot.curve,
+                    builder: (c, w, _) => FractionallySizedBox(
+                      widthFactor: w,
+                      child: Container(height: 3, color: Colors.white),
+                    ),
                   ),
                 ],
               ),

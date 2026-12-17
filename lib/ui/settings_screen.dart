@@ -37,6 +37,7 @@ import 'kit.dart';
 import 'ios_feedback.dart';
 import 'profile_screen.dart';
 import 'reminders_screen.dart';
+import 'wheel_pickers.dart';
 import 'crash_log_screen.dart';
 import 'notif_apps_screen.dart';
 import 'sms_screen.dart';
@@ -492,8 +493,8 @@ class LockSettingsScreen extends ConsumerWidget {
           child: Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: Ic.tile,
+                height: Ic.tile,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(Rd.xs)),
                 child: i,
@@ -537,7 +538,7 @@ class LockSettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, 40),
             children: [
               IosGroup(rows: [
-                opt('none', const Icon(CupertinoIcons.lock_open_fill, size: 18, color: Colors.white),
+                opt('none', const Icon(CupertinoIcons.lock_open_fill, size: Ic.glyph, color: Colors.white),
                     a.acc[0], t('lock_none')),
                 opt('pin', const Icon(CupertinoIcons.number, size: 18, color: Colors.white),
                     const Color(0xFF007AFF), t('lock_pin')),
@@ -574,7 +575,7 @@ class LockSettingsScreen extends ConsumerWidget {
                         length: pinLength(ref.read(appProvider)));
                     if (pin == null) return;
                     if (!checkPin(ref.read(appProvider), pin)) {
-                      lockMsg(context, t('lock_wrong'));
+                      lockFail(context, t('lock_wrong'));
                       return;
                     }
                     await setNewPin(context, n, t);
@@ -692,8 +693,8 @@ class _CToggle extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: Ic.tile,
+            height: Ic.tile,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Rd.xs)),
             child: Icon(icon, size: 18, color: Colors.white),
@@ -817,14 +818,14 @@ class _CapRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: Ic.tile,
+            height: Ic.tile,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: a.acc[0].withValues(alpha: .14),
             ),
-            child: Icon(icon, size: 16, color: a.acc[0]),
+            child: Icon(icon, size: Ic.glyph, color: a.acc[0]),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -865,6 +866,9 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
   late String _cat = widget.edit?.cat ?? kExpenseCats.first.$2;
   late bool _on = widget.edit?.on ?? true;
 
+  /// (439) وقت السؤال: فاضي = وقت التذكير اليومي. الأسئلة القديمة تفضل كده.
+  late String _time = widget.edit?.time ?? '';
+
   @override
   void dispose() {
     _q.dispose();
@@ -872,11 +876,7 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
     super.dispose();
   }
 
-  InputDecoration _dec(AppScope a, String label, {String? hint}) =>
-      fieldDec(a, label, hint: hint, bordered: false);
-
   void _save() {
-    final t = AppScope.of(context).tr.t;
     final q = _q.text.trim();
     final amt = parseAmount(_amt.text) ?? 0;
     if (q.isEmpty || amt <= 0) return;
@@ -889,6 +889,7 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
       amt: amt,
       on: _on,
       lastDone: widget.edit?.lastDone ?? '',
+      time: _time,
     );
     n.setRest(
         'dailyQs',
@@ -898,7 +899,6 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
           item,
         ]));
     Navigator.of(context).pop();
-    toast(context, t('save'), icon: CupertinoIcons.checkmark);
   }
 
   Future<void> _delete() async {
@@ -926,84 +926,283 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
+    final cur = ref.watch(appProvider).settings.cur;
+    final dark = p.brightness == Brightness.dark;
+    // (439) وقت التذكير اليومي: الافتراضي لوقت السؤال.
+    final daily = RemPrefs.from(ref.watch(appProvider).rest).time;
+
+    // (438) صف بحقل: العنوان في الأول، القيمة في الآخر، وال✕ على حرف الصف
+    // جنب القيمة. ال✕ كان جوّه الحقل كـsuffixIcon فكان بيبعد عن القيمة اللي
+    // بيده يمسحها بحوالي ٣١٤ نقطة.
+    Widget fieldRow({
+      required String label,
+      required TextEditingController c,
+      String? suffix,
+      TextInputType? kb,
+    }) {
+      final clear = c.text.isEmpty
+          ? const SizedBox(width: 44, height: 44)
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(c.clear),
+              child: Semantics(
+                button: true,
+                label: t('clear'),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: Icon(CupertinoIcons.xmark_circle_fill,
+                        size: Fs.title, color: p.mut.withValues(alpha: .55)),
+                  ),
+                ),
+              ),
+            );
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(
+            start: Sp.x14, top: Sp.x2, bottom: Sp.x2),
+        child: Row(
+          children: [
+            Text(label,
+                style: TextStyle(
+                    fontSize: Fs.bodyL,
+                    fontWeight: FontWeight.w600,
+                    color: p.text)),
+            const SizedBox(width: Sp.x12),
+            Expanded(
+              child: IosField(
+                controller: c,
+                keyboardType: kb,
+                textAlign: TextAlign.end,
+                showClear: false,
+                onChanged: (_) => setState(() {}),
+                style: TextStyle(
+                    fontSize: Fs.bodyL,
+                    fontWeight: FontWeight.w600,
+                    color: p.text),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: Sp.x10),
+                ),
+              ),
+            ),
+            // (438) العملة بعد الرقم بنص لوحدها: suffixText جوه الحقل كان
+            // بيرسمها قبل الرقم («ج.م50»).
+            if (suffix != null) ...[
+              const SizedBox(width: Sp.x4),
+              Text(suffix,
+                  style: TextStyle(fontSize: Fs.bodyL, color: p.mut)),
+            ],
+            clear,
+          ],
+        ),
+      );
+    }
+
+    // (438) الحفظ بيتفعّل لما السؤال والمبلغ يبقوا موجودين، زي شاشة الإضافة.
+    final canSave = _q.text.trim().isNotEmpty &&
+        (parseAmount(_amt.text) ?? 0) > 0;
+
+    // (438) كارت أبيض زي كروت الفورم: الفاصل بيبدأ بعد العنوان.
+    Widget card(List<Widget> rows) => Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: iosSurfaceOf(p),
+            borderRadius: BorderRadius.circular(cardRadiusOf(p)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: Sp.x14),
+                    child: Container(
+                        height: .5, color: dark ? p.line : kSepLine),
+                  ),
+                rows[i],
+              ],
+            ],
+          ),
+        );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Text(widget.edit == null ? t('dq_add') : t('dq_edit'),
-              style: TextStyle(
-                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
-        ),
-        const SizedBox(height: 14),
-        IosField(
-          controller: _q,
-          style: TextStyle(color: p.text),
-          decoration: _dec(a, t('dq_q'), hint: t('dq_q_hint')),
-        ),
-        const SizedBox(height: 10),
-        IosField(
-          controller: _amt,
-          keyboardType: TextInputType.number,
-          style: TextStyle(color: p.text),
-          decoration: _dec(a, t('dq_amt')),
-        ),
-        const SizedBox(height: 12),
-        Text(t('dq_cat'),
-            style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in kExpenseCats)
-              GestureDetector(
-                onTap: () => setState(() => _cat = c.$2),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
-                  decoration: BoxDecoration(
-                    color: _cat == c.$2
-                        ? a.acc[0].withValues(alpha: .15)
-                        : p.inp,
-                    borderRadius: BorderRadius.circular(Rd.m),
-                    border: Border.all(
-                        color: _cat == c.$2 ? a.acc[0] : p.line),
-                  ),
-                  child: Text('${c.$1} ${c.$2}',
-                      style: TextStyle(fontSize: Fs.p13_5, color: p.text)),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
+        // (438) ترتيب آبل في الشيتات: «إلغاء» على الحرف الأمامي و«حفظ» على
+        // الخلفي. في RTL: إلغاء يمين وحفظ شمال. والحفظ بقى هنا بس — الزرار
+        // الأزرق الكبير في الجسم اتشال، زي شاشة الإضافة.
         Row(
           children: [
             Expanded(
-              child: Text(t('dq_enabled'),
-                  style:
-                      TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Sp.x8),
+                    child: Text(t('cancel'),
+                        style: const TextStyle(
+                            fontSize: Fs.title, color: Color(0xFFFF3B30))),
+                  ),
+                ),
+              ),
             ),
-            IosSwitch(value: _on, onChanged: (v) => setState(() => _on = v)),
+            Text(widget.edit == null ? t('dq_add') : t('dq_edit'),
+                style: TextStyle(
+                    fontSize: Fs.p18,
+                    fontWeight: FontWeight.w800,
+                    color: p.text)),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: canSave ? _save : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Sp.x8),
+                    child: Text(t('save'),
+                        style: TextStyle(
+                            fontSize: Fs.title,
+                            fontWeight: FontWeight.w600,
+                            color: canSave
+                                ? accentTextOn(a.pal, a.acc[0])
+                                : p.mut.withValues(alpha: .45))),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 14),
-        primaryBtn(a, t('save'), _save),
+        const SizedBox(height: Sp.x14),
+        card([
+          fieldRow(label: t('dq_q'), c: _q),
+          fieldRow(
+              label: t('dq_amt'),
+              c: _amt,
+              kb: TextInputType.number,
+              suffix: cur),
+          // (439) وقت السؤال: صف في نفس الفورم، وافتراضيًا وقت التذكير
+          // اليومي اللي هو معاه في الإعدادات.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () async {
+              final shown = _time.isEmpty ? daily : _time;
+              final tp = shown.split(':');
+              final x = await pickTimeWheel(context,
+                  initial: TimeOfDay(
+                      hour: int.tryParse(tp[0]) ?? 21,
+                      minute: int.tryParse(tp.length > 1 ? tp[1] : '') ?? 0));
+              if (x != null) {
+                setState(() => _time =
+                    '${x.hour.toString().padLeft(2, '0')}:${x.minute.toString().padLeft(2, '0')}');
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                  start: Sp.x14, top: Sp.x2, bottom: Sp.x2),
+              child: Row(
+                children: [
+                  Text(t('dq_time'),
+                      style: TextStyle(
+                          fontSize: Fs.bodyL,
+                          fontWeight: FontWeight.w600,
+                          color: p.text)),
+                  const Spacer(),
+                  Text(_time.isEmpty ? daily : _time,
+                      style: TextStyle(
+                          fontSize: Fs.bodyL,
+                          fontWeight: FontWeight.w600,
+                          color: _time.isEmpty ? p.mut : a.acc[0])),
+                  const SizedBox(width: Sp.x6),
+                  Icon(chevIconOf(context, start: false),
+                      size: Ic.chev, color: p.mut),
+                  const SizedBox(width: Sp.x8),
+                ],
+              ),
+            ),
+          ),
+        ]),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+              start: 6, top: Sp.x16, bottom: 6),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(t('dq_cat'),
+                style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+          ),
+        ),
+        card([
+          Padding(
+            padding: const EdgeInsets.all(Sp.x12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in kExpenseCats)
+                  GestureDetector(
+                    onTap: () => setState(() => _cat = c.$2),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: Sp.x12, vertical: Sp.x8),
+                      decoration: BoxDecoration(
+                        color: _cat == c.$2
+                            ? a.acc[0].withValues(alpha: .15)
+                            : p.inp,
+                        borderRadius: BorderRadius.circular(Rd.m),
+                        border: Border.all(
+                            color: _cat == c.$2 ? a.acc[0] : p.line),
+                      ),
+                      child: Text('${c.$2}',
+                          style: TextStyle(
+                              fontSize: Fs.p13_5, color: p.text)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ]),
+        const SizedBox(height: Sp.x16),
+        card([
+          Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: Sp.x14, vertical: Sp.x10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(t('dq_enabled'),
+                      style: TextStyle(
+                          fontSize: Fs.bodyL,
+                          fontWeight: FontWeight.w600,
+                          color: p.text)),
+                ),
+                IosSwitch(
+                    value: _on, onChanged: (v) => setState(() => _on = v)),
+              ],
+            ),
+          ),
+        ]),
+        // (438) «حذف» صف في آخر كارت مجمّع، أحمر في النص، مش كلمة عايمة
+        // على الخلفية.
         if (widget.edit != null) ...[
-          const SizedBox(height: 10),
-          Center(
-            child: GestureDetector(
+          const SizedBox(height: Sp.x16),
+          card([
+            GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _delete,
-              child: Padding(
-                padding: const EdgeInsets.all(Sp.x8),
+              child: Container(
+                height: 48,
+                alignment: Alignment.center,
                 child: Text(t('delete'),
                     style: const TextStyle(
-                        fontSize: Fs.body,
+                        fontSize: Fs.bodyL,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFFFF3B30))),
               ),
             ),
-          ),
+          ]),
         ],
       ],
     );

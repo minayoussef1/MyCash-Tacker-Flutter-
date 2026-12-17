@@ -261,9 +261,7 @@ class ProfilesScreen extends ConsumerWidget {
       haptic: false, // (239) الضغط على الحساب كان من غير هابتيك، ويفضل كده
       onTap: () async {
         if (active) return;
-        final sm = Overlay.of(context, rootOverlay: true);
         await n.switchTo(m.id);
-        toastOv(sm, tt('prof_switched'));
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
@@ -374,15 +372,15 @@ class ProfilesScreen extends ConsumerWidget {
           child: Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: Ic.tile,
+                height: Ic.tile,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: const Color(0xFFD63028),
                   borderRadius: BorderRadius.circular(Rd.xs),
                 ),
                 child:
-                    const Icon(CupertinoIcons.doc_richtext, size: 18, color: Colors.white),
+                    const Icon(CupertinoIcons.doc_richtext, size: Ic.glyph, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(

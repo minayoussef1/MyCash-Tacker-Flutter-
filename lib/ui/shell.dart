@@ -6,13 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
 
+import '../core/logic/daily_questions.dart';
+import '../core/logic/dq_answers.dart';
 import '../core/notify/reminders.dart';
 import '../core/notify/widget_sync.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import 'debts_screen.dart';
 import 'add_screen.dart';
-import 'stack_menu.dart';
 import 'dock.dart';
 import 'home_screen.dart';
 import 'log_screen.dart';
@@ -21,7 +22,7 @@ import 'plan_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'tour_screen.dart';
-import 'voice_sheet.dart';
+import 'add_chooser.dart';
 import 'widgets.dart';
 
 /// Five persistent tabs and the raised Add button.
@@ -33,17 +34,12 @@ class Shell extends ConsumerStatefulWidget {
 }
 
 class _ShellState extends ConsumerState<Shell>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _i = 0;
 
   /// (345) تبديل التاب مش قطع لحظي بين فريمين: المحتوى الجديد بيدخل على
   /// 380ms (نفس رقم الموك للـ opacity/filter). التابات نفسها بتفضل عايشة
   /// في الـIndexedStack، فمفيش إعادة بناء ولا ضياع سكرول.
-  late final AnimationController _tabFade = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 380),
-    value: 1,
-  );
 
   /// (285) مفتاح لكل تاب: الضغط على التاب المفتوح بيلفّه لفوق، ولازم يلاقي
   /// الليست بتاعة التاب النشط مش أول ليست في الشجرة.
@@ -118,9 +114,12 @@ class _ShellState extends ConsumerState<Shell>
     remRoute.addListener(_onRoute);
     // (270) ضغطة من ويدجت الشاشة الرئيسية
     widgetIntent.addListener(_onWidget);
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onRoute();
       _onWidget();
+      // (439) إجابات الإشعارات اللي اتلمست والتطبيق مقفول بتتدمج هنا.
+      unawaited(_mergeDqAnswers());
       _maybeTour();
       if (mounted) maybeMonthReport(context, ref);
       // (343) تسخين التابات بعد ما أول شاشة تظهر
@@ -139,10 +138,35 @@ class _ShellState extends ConsumerState<Shell>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    // (439) رجوع للتطبيق: دمج أي إجابة اتلمست من إشعار في الوقت اللي كان مقفول.
+    if (st == AppLifecycleState.resumed) unawaited(_mergeDqAnswers());
+  }
+
+  /// (439) دمج ملف الإجابات في السجل: مرة واحدة، idempotent، وبتاريخ يوم
+  /// الرد مش يوم الدمج.
+  Future<void> _mergeDqAnswers() async {
+    try {
+      final dir = await dqDir();
+      if (dir == null) return;
+      final list = readDqAnswersSync(dir.path);
+      if (list.isEmpty) return;
+      final d = ref.read(appProvider);
+      final res = mergeDqAnswers(d.tx, dailyQuestions(d), list);
+      if (res.applied > 0) {
+        ref
+            .read(appProvider.notifier)
+            .applyDqMerge(res.tx, dailyQsToJson(res.qs));
+      }
+      await clearDqAnswers(dir: dir.path);
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     remRoute.removeListener(_onRoute);
     widgetIntent.removeListener(_onWidget);
-    _tabFade.dispose();
     super.dispose();
   }
 
@@ -155,7 +179,8 @@ class _ShellState extends ConsumerState<Shell>
     final parts = v.split(':');
     final act = parts.first;
     if (act == 'voice') {
-      showAppSheet(context, const VoiceSheet());
+      // (441) مسار واحد للصوت: الكومبوزر جوّه الفورم، مش شيت الصوت القديم.
+      openAddScreen(context, voice: true);
       return;
     }
     if (act == 'repeat' && parts.length > 1) {
@@ -212,11 +237,9 @@ class _ShellState extends ConsumerState<Shell>
           extendBody: true,
           body: SafeArea(
             bottom: false,
-            child: FadeTransition(
-              opacity: _tabFade.drive(
-                  CurveTween(curve: Curves.easeOut).chain(
-                      Tween(begin: .15, end: 1.0))),
-              child: IndexedStack(
+            // (411) اتشال: كان تاب المحتوى بيعمل cross-fade في 380ms.
+            // آبل بتغيّر التاب فورًا، من غير أي تلاشي.
+            child: IndexedStack(
               index: _i,
               children: [
                 for (var i = 0; i < _tabs.length; i++)
@@ -230,7 +253,6 @@ class _ShellState extends ConsumerState<Shell>
               ],
             ),
           ),
-          ),
           bottomNavigationBar: AppDock(
             index: _i,
             onTap: (i) {
@@ -242,11 +264,8 @@ class _ShellState extends ConsumerState<Shell>
                   // (343) أول زيارة للتاب بتبنيه، وبعد كده بيفضل عايش.
                   _built.add(i);
                 });
-                // (345) الحركة اللي كانت ناقصة: المحتوى بيدخل على 380ms.
-                _tabFade.forward(from: 0);
               }
             },
-            onFab: () => showAddChooser(context),
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
@@ -19,6 +20,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
+import 'wallet_accounts.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'sms_senders_screen.dart';
@@ -47,6 +49,8 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
   bool _bridge = false;
   bool _native = true;
   bool _busy = false;
+  /// (417) سبب فشل اللزق، بيتشال أول ما اللزق ينجح.
+  String? _clipErr;
 
   @override
   void initState() {
@@ -56,8 +60,6 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     });
   }
 
-  void _toast(String m, {bool? ok}) => toast(context, m, ok: ok);
-
   /// (192) نص الرسالة: القوالب المعروفة الأول، وبعدها المفكّك العام. اللي مش
   /// واضح بنسأل عنه (المصدر أو الاتجاه)، واللي اتقرى بالتخمين بيدخل الانتظار
   /// بعلامة "محتاجة مراجعة".
@@ -65,10 +67,12 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     final t = AppScope.of(context).tr.t;
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final txt = data?.text ?? '';
+    // (417) مفيش حاجة في الحافظة: سطر تحت زرار اللزق، مش رسالة بتختفي.
     if (txt.trim().isEmpty) {
-      _toast(t('sms_clip_empty'), ok: false);
+      setState(() => _clipErr = t('sms_clip_empty'));
       return;
     }
+    if (_clipErr != null) setState(() => _clipErr = null);
     final d = ref.read(appProvider);
     var r = SmsRoute.parseText(txt, d);
     if (!r.ok && txt.contains('\n')) {
@@ -93,7 +97,10 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
           forceKey: r.key.isEmpty ? null : r.key, forceType: r.type, forceDir: dir);
     }
     if (!r.ok) {
-      _toast(t(r.why == 'amount' ? 'sms_bad_amount' : 'sms_bad'), ok: false);
+      // (417) فشل القراءة: تنبيه واحد، والزرار اللي جرب تاني هو نفسه.
+      final msg = t(r.why == 'amount' ? 'sms_bad_amount' : 'sms_bad');
+      showFailureAlert(context,
+          title: msg, message: msg, actionLabel: t('ok'), onAction: () {});
       return;
     }
     if (r.tx != null && r.tx!.guess && r.key == 'other') {
@@ -109,12 +116,10 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
   }
 
   void _commit(List<BankSms> txs, List<BillSms> bills) {
-    final t = AppScope.of(context).tr.t;
     final n = ref.read(appProvider.notifier);
-    var added = 0;
-    if (bills.isNotEmpty) added += n.smsAddBills(bills);
-    if (txs.isNotEmpty) added += n.smsAdd(txs);
-    _toast(added > 0 ? t('sms_added') : t('sms_dup'), ok: added > 0);
+    // (415) مفيش رسالة تأكيد: القايمة بتتغيّر قدامه على طول.
+    if (bills.isNotEmpty) n.smsAddBills(bills);
+    if (txs.isNotEmpty) n.smsAdd(txs);
   }
 
   Future<String?> _askDir() {
@@ -166,14 +171,12 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
   }
 
   Future<void> _check() async {
-    final t = AppScope.of(context).tr.t;
     setState(() => _busy = true);
     try {
-      final n = await SmsAuto.sync(
+      await SmsAuto.sync(
           ref.read(appProvider), ref.read(appProvider.notifier),
           force: true);
       if (!mounted) return;
-      _toast(n > 0 ? t('sms_added') : t('sms_dup'), ok: n > 0);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -197,7 +200,15 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
         return;
       }
     }
-    if (mounted) _toast(t('sms_perm_no'));
+    if (mounted) {
+      // (417) الإذن مرفوض: تنبيه بزر بيفتح إعدادات النظام.
+      showFailureAlert(context,
+          title: t('sms_perm_no'),
+          message: t('sms_perm_no'),
+          actionLabel: t('open_settings'),
+          cancelLabel: t('cancel'),
+          onAction: () => openAppSettings());
+    }
   }
 
   Widget _btn(AppScope a, String label, VoidCallback? f, {bool primary = false}) => Padding(
@@ -314,7 +325,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
             ),
           ),
           const SizedBox(width: Sp.x8),
-          Text('${fmtNum(b.amount)} $cur',
+          Text(amtText(b.amount, cur),
               style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
         ],
       ),
@@ -341,7 +352,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
         children: [
           Row(
             children: [
-              Text(w.ico, style: const TextStyle(fontSize: Fs.p18)),
+              Icon(walletGlyph(w.ico), size: Fs.p18, color: p.text),
               const SizedBox(width: Sp.x8),
               Expanded(
                 child: Text(walletLabel(w.name),
@@ -536,6 +547,13 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               ),
             if (!_bridge && _native) _btn(a, t('sms_perm_btn'), _askPerm),
             _btn(a, t('sms_paste'), _paste, primary: true),
+            if (_clipErr != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x10),
+                child: Text(_clipErr!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
+              ),
             if (_bridge) _btn(a, t('sms_check'), _check),
             if (pend.isNotEmpty)
               _btn(a, t('sms_clear'), () {

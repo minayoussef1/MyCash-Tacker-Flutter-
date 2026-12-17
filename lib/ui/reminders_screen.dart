@@ -16,6 +16,7 @@ import 'settings_screen.dart' show SettingsRow, DailyQSheet;
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
+import 'kit.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 
@@ -99,8 +100,16 @@ class _BellSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Text('🔔 ${t('bell_title')}',
-              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.bell_fill, size: Fs.p18, color: p.text),
+              const SizedBox(width: 7),
+              Text(t('bell_title'),
+                  style: TextStyle(
+                      fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
@@ -164,7 +173,6 @@ class RemindersScreen extends ConsumerWidget {
     final r = RemPrefs.from(d.rest);
     final n = ref.read(appProvider.notifier);
     void put(RemPrefs x) => n.setRest('rem', x.toJson());
-    final sm = Overlay.of(context, rootOverlay: true);
 
     Widget switchRow(String label, bool v, ValueChanged<bool> f) => Padding(
           padding: const EdgeInsets.symmetric(vertical: Sp.x4),
@@ -176,7 +184,7 @@ class RemindersScreen extends ConsumerWidget {
           ),
         );
 
-    Widget btn(String l, VoidCallback f) => Padding(
+    Widget btn(String l, VoidCallback f, {IconData? icon}) => Padding(
           padding: const EdgeInsets.only(top: Sp.x10),
           child: GestureDetector(
             onTap: f,
@@ -187,9 +195,20 @@ class RemindersScreen extends ConsumerWidget {
                 color: p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
-              child: Text(l,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800, fontSize: Fs.bodyL, color: p.text)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 17, color: p.text),
+                    const SizedBox(width: 7),
+                  ],
+                  Text(l,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: Fs.bodyL,
+                          color: p.text)),
+                ],
+              ),
             ),
           ),
         );
@@ -210,14 +229,14 @@ class RemindersScreen extends ConsumerWidget {
                     if (v) {
                       final ok = await Reminders.requestPermission();
                       if (!ok) {
-                        toastOv(sm, t('rem_denied'));
+                        // (417) شيت المساعدة نفسه بيقول الإذن مرفوض،
+                        // فمفيش رسالة تانية وراه.
                         if (context.mounted) {
                           showAppSheet(context,
                               const _NotifHelp(kind: NotifTest.blocked));
                         }
                         return;
                       }
-                      toastOv(sm, t('rem_enabled'));
                     }
                     put(r.copy(on: v));
                   }),
@@ -255,11 +274,14 @@ class RemindersScreen extends ConsumerWidget {
                         ),
                       ),
                     switchRow(t('rem_due'), r.due, (v) => put(r.copy(due: v))),
-                    btn('🔔 ${t('rem_test')}', () async {
+                    // (439) لو إذن التنبيهات بالظبط مش ممنوح، التذكير بيشتغل
+                    // بـsetAndAllowWhileIdle وممكن يتأخر. الزرار ده بيفتح
+                    // صفحة الإذن بدل ما يفضل ي drift في السكوت.
+                    const _ExactAlarmRow(),
+                    btn(t('rem_test'), icon: CupertinoIcons.bell, () async {
                       final res = await Reminders.test(
                           t('app_name'), t('rem_test_body'));
                       if (res == NotifTest.ok) {
-                        toastOv(sm, t('rem_t_ok'), ok: true);
                       } else if (context.mounted) {
                         showAppSheet(context, _NotifHelp(kind: res));
                       }
@@ -291,13 +313,18 @@ class RemindersScreen extends ConsumerWidget {
                   label: q.q,
                   sub: '${fmtNum(q.amt)} ${d.settings.cur} · ${q.cat}',
                   value: q.on ? t('set_on') : t('set_off'),
-                  onTap: () => showAppSheet(context, DailyQSheet(edit: q)),
+                  // (439) شيت على ارتفاع محتواه: عايم بزوايا مدوّرة كلها،
+                  // من غير ثلث فاضي تحته ومن غير سكرول. لو المحتوى كبر
+                  // بيسقف عند 92% وبيسكرول من هناك (compact بيعمل ده).
+                  onTap: () => showAppSheet(context, DailyQSheet(edit: q),
+                      grouped: true, compact: true),
                 ),
               SettingsRow(
                 icon: CupertinoIcons.plus_circle_fill,
                 color: const Color(0xFF34C759),
                 label: t('dq_add'),
-                onTap: () => showAppSheet(context, const DailyQSheet()),
+                onTap: () => showAppSheet(context, const DailyQSheet(),
+                    grouped: true, compact: true),
               ),
             ]),
 
@@ -367,6 +394,46 @@ class _NotifHelp extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+
+/// (439) صف إذن التنبيهات بالظبط: بيظهر بس لما الإذن مش ممنوح.
+class _ExactAlarmRow extends StatefulWidget {
+  const _ExactAlarmRow();
+
+  @override
+  State<_ExactAlarmRow> createState() => _ExactAlarmRowState();
+}
+
+class _ExactAlarmRowState extends State<_ExactAlarmRow> {
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    if (Reminders.exactOk) return const SizedBox.shrink();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () async {
+        await Reminders.askExact();
+        if (mounted) setState(() {});
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Sp.x8),
+        child: Row(
+          children: [
+            Icon(CupertinoIcons.time, size: Fs.title, color: const Color(0xFFFF9F0A)),
+            const SizedBox(width: Sp.x8),
+            Expanded(
+              child: Text(t('rem_exact'),
+                  style: TextStyle(fontSize: Fs.bodyS, color: p.text)),
+            ),
+            Icon(chevIconOf(context, start: false), size: Ic.chev, color: p.mut),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +9,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'app_icons.dart';
 import 'tx_actions.dart';
 import '../core/theme/tokens.dart';
 
@@ -139,7 +141,7 @@ class TxDetailPage extends ConsumerWidget {
                       color: col.withValues(alpha: .16),
                       borderRadius: BorderRadius.circular(Rd.xl),
                     ),
-                    child: Text(catIcon(x.cat), style: const TextStyle(fontSize: Fs.p26)),
+                    child: Icon(catGlyph(x.cat) ?? CupertinoIcons.tag_fill, size: Fs.p26, color: Colors.white),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

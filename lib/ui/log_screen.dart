@@ -5,6 +5,7 @@ import '../core/logic/finance.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'dart:math' as math;
@@ -15,13 +16,15 @@ import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/state/log_focus.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/app_icons.dart';
 import '../core/theme/palette.dart';
 import '../core/util/memo.dart';
 import '../core/util/format.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'ios_select.dart';
+import 'app_icons.dart';
+import 'cat_picker.dart' show catColorOf;
+import 'category_symbols.dart';
 import 'kit.dart';
 import 'reports_screen.dart';
 import 'stack_menu.dart';
@@ -41,6 +44,9 @@ Color _logExpenseInk(Pal p) => p.brightness == Brightness.dark
 List<BoxShadow>? _logSurfaceShadow(Pal p) => null;
 
 // Small layered glyph rather than relying on a particular OS emoji font.
+// (422) بقى مش مستخدم: أكل بيرسم رمز زي باقي الأقسام. الرسمة لسه هنا لحد ما
+// مينا يقول نشيلها.
+// ignore: unused_element
 const _logBurgerArt =
     r'<path fill="#E8AC59" d="M2 9a10 7 0 0 1 20 0v1H2zM3 17h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
     r'<path fill="#59954E" d="M2 11h20v2l-4 1-3-1-4 1-4-1-5 1z"/>'
@@ -473,7 +479,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     return ColoredBox(
       color:
           p.brightness == Brightness.light ? const Color(0xFFF2F2F7) : p.page,
-      child: Stack(children: [
+      child: Listener(
+        onPointerDown: _tapOutside,
+        child: Stack(children: [
         NotificationListener<ScrollNotification>(
           onNotification: _onListScroll,
           child: CustomScrollView(
@@ -691,11 +699,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                                   a, units.length - (k == isoDay(now) ? 2 : 1))
                               : null,
                         );
-                        // (251) تدرّج الدخول لأول كام كارت بس — الباقي
-                        // من غير أنيميشن عشان ما نعملش controller لكل يوم.
-                        return i < 2
-                            ? FadeSlideIn(index: i, child: card)
-                            : card;
+                        // (412) اتشال: كان أول كارتين بيدخلوا بتلاشي.
+                        // آبل مابتدرّجش محتوى أول بناء.
+                        return card;
                       },
                       childCount: dayKeys.length,
                     ),
@@ -724,6 +730,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           )),
         ),
       ]),
+      ),
     );
   }
 
@@ -822,6 +829,14 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
   // (246) مقبض كل صف عشان «حذف» في قايمة الضغط المطوّل تشغّل نفس الأنيميشن
   final Map<int, GlobalKey<_SwipeRevealState>> _swipeKeys = {};
+
+  /// (418) دوسة برّه الصف المفتوح بتقفله — زي iOS.
+  void _tapOutside(PointerDownEvent e) {
+    if (_openSwipeRow.value == null) return;
+    final r = _openSwipeRect;
+    if (r != null && r.contains(e.position)) return;
+    _openSwipeRow.value = null;
+  }
 
   GlobalKey<_SwipeRevealState> _swipeKey(Tx x) => _swipeKeys.putIfAbsent(
       identityHashCode(x), () => GlobalKey<_SwipeRevealState>());
@@ -1024,6 +1039,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// سكرول القايمة وهي مفتوحة بيقفل الشبكة (بس السحب العمودي بتاع القايمة نفسه).
   bool _onListScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
+    // (420) زي آبل: أول ما القايمة تتحرك، الصف المفتوح بيتقفل.
+    if (n is ScrollStartNotification && _openSwipeRow.value != null) {
+      _openSwipeRow.value = null;
+    }
     final shaded = n.metrics.pixels > 18;
     if (shaded != _scrollShade) setState(() => _scrollShade = shaded);
     return false;
@@ -1207,7 +1226,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 const SizedBox(height: Sp.x6),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(
-                      child: Text('${fmtNum(sm.bal.round())} $cur',
+                      child: Text(amtText(sm.bal.round(), cur),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1448,11 +1467,6 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   Widget _row(AppScope a, Tx x, String cur) {
     final p = a.pal;
     final sign = signOf(x.type);
-    final col = switch (x.cat) {
-      kCatFood => const Color(0xFFF2A33D),
-      kCatTransport => const Color(0xFF398AD6),
-      _ => x.type == 'transfer' ? const Color(0xFF26AEB7) : typeColor(x.type),
-    };
     final title = x.type == 'transfer'
         ? (x.note.trim().isEmpty ? a.tr.t('type_transfer') : x.note.trim())
         : x.cat.isNotEmpty
@@ -1474,26 +1488,18 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 horizontal: Sp.x14, vertical: Sp.x10),
             child: Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: col.withValues(alpha: .18),
-                    shape: BoxShape.circle,
-                  ),
-                  child: switch ((x.type, x.cat)) {
-                    ('transfer', _) => Icon(
-                        CupertinoIcons.arrow_right_arrow_left,
-                        size: 18,
-                        color: col),
-                    (_, kCatTransport) =>
-                      Icon(CupertinoIcons.bus, size: 19, color: col),
-                    (_, kCatFood) =>
-                      const AppIcon.raw(_logBurgerArt, size: 21, filled: true),
-                    _ => Text(catIcon(x.cat),
-                        style: const TextStyle(fontSize: Fs.title, height: 1)),
-                  },
+                // (426) الشكل اللي اتختار: مربّع بحواف مدوّرة بلون القسم
+                // ورمز أبيض جوّه — نفس CategoryChip اللي القايمة بترسم بيها،
+                // مش نسخة رابعة. التحويل وصف من غير قسم بياخدوا رمزهم العادي
+                // على رمادي catColorOf الافتراضي.
+                CategoryChip(
+                  symbol: x.type == 'transfer'
+                      ? CupertinoIcons.arrow_right_arrow_left
+                      : (x.cat == kCatTransport
+                          ? CupertinoIcons.bus
+                          : catGlyph(x.cat)),
+                  emoji: catIcon(x.cat),
+                  fill: catColorOf(x.cat),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1602,6 +1608,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     // عليه — مفيش تنفيذ تلقائي مهما السحب طوّل، التنفيذ بضغطة الزرار نفسه.
     return _SwipeReveal(
       key: _swipeKey(x),
+      openRow: _openSwipeRow,
+      rowId: x.id,
       // حذف: يتكشّف شمال الصف بالسحب لليمين (نفس اتجاه 176)
       leftAction: _SwipeAction(
         icon: CupertinoIcons.trash,
@@ -1609,10 +1617,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         color: Sem.exp,
         onTap: () => _deleteTx(x),
       ),
+      // (420) «تكرار» محايد بـ systemGray: مش لون آبل لو اتلوّن، والأحمر
+      // محجوز للحذف.
       duplicateAction: _SwipeAction(
           icon: CupertinoIcons.plus_square_on_square,
           label: a.tr.t('duplicate'),
-          color: const Color(0xFFA85D15),
+          color: Sem.gray,
           onTap: () => duplicateTx(ref, x)),
       // تعديل: يتكشّف يمين الصف بالسحب للشمال
       rightAction: _SwipeAction(
@@ -2074,7 +2084,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   String _walletLabel(String Function(String) t) {
     for (final w in widget.wallets) {
-      if (w.id == _w) return '${w.ico} ${walletLabel(w.name)}';
+      if (w.id == _w) return walletLabel(w.name);
     }
     return t('all');
   }
@@ -2146,20 +2156,20 @@ class _FilterSheetState extends State<_FilterSheet> {
                   [
                     IosSelectItem('', t('all')),
                     for (final w in widget.wallets)
-                      IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
+                      IosSelectItem(w.id, walletLabel(w.name)),
                   ],
                   widget.wallets.any((w) => w.id == _w) ? _w : '',
                   (v) => _w = v);
             }),
             _row(a, t('category'),
-                _cat.isEmpty ? t('all') : '${catIcon(_cat)} ${catLabel(_cat)}',
+                _cat.isEmpty ? t('all') : catLabel(_cat),
                 onTap: () {
               _pick<String>(
                   t('category'),
                   [
                     IosSelectItem('', t('all')),
                     for (final c in widget.cats)
-                      IosSelectItem(c, '${catIcon(c)} ${catLabel(c)}'),
+                      IosSelectItem(c, catLabel(c)),
                   ],
                   widget.cats.contains(_cat) ? _cat : '',
                   (v) => _cat = v);
@@ -2247,6 +2257,10 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 }
+
+/// (418) الصف المفتوح في السجل — واحد بس في الشاشة، ومستطيله على الشاشة.
+final ValueNotifier<Object?> _openSwipeRow = ValueNotifier<Object?>(null);
+Rect? _openSwipeRect;
 
 /// أكشن سحب-للكشف (184): أيقونة + كلمة + لون + اللي بيحصل لما يتضغط.
 class _SwipeAction {
@@ -2405,107 +2419,179 @@ class _DayCardState extends State<_DayCard> {
 
 class _SwipeReveal extends StatefulWidget {
   final Widget child;
-  final _SwipeAction leftAction; // حذف — يتكشّف بالسحب لليمين
+  final _SwipeAction leftAction; // حذف — بيتكشّف على الحرف الشمال بالسحب لليمين
   final _SwipeAction duplicateAction;
-  final _SwipeAction rightAction; // تعديل — يتكشّف بالسحب للشمال
-  static const double actionWidth = 104;
+  final _SwipeAction rightAction; // تعديل — بيتكشّف على الحرف اليمين بالسحب للشمال
+
+  /// (418) صف واحد مفتوح في القايمة كلها: أي صف بيفتح بيقفل اللي قبله.
+  final ValueNotifier<Object?>? openRow;
+  final Object? rowId;
+
+  /// عرض الأكشن الواحد ثابت زي iOS: الزرار مش بيتكبّر ولا بيصغر مع السحب.
+  static const double actionWidth = 88;
   const _SwipeReveal({
     super.key,
     required this.child,
     required this.leftAction,
     required this.rightAction,
     required this.duplicateAction,
+    this.openRow,
+    this.rowId,
   });
 
   @override
   State<_SwipeReveal> createState() => _SwipeRevealState();
 }
 
-/// (246) الحذف بقى أنيميشن بدل الصفيحة الحمرا: السحب بيكشّف دايرة سلة بس،
-/// ومفيش أي حاجة متلوّنة تحت الصف — فمفيش لون بيبان من ورا الزجاج. الضغط على
-/// السلة بيفتح غطاها، الصف بيصغر ويدخل جواها، الغطا بيقفل، وبعدها الصف بيتشال
-/// خالص واللي تحته بيطلع مكانه. مفيش سؤال تأكيد — فيه «إعادة» ٤ ثواني مكانه.
+/// (418) سحب الصف على طريقة iOS:
+/// - الصف بيمشي مع الصبع واحد بواحد لحد ما الأكشن يتكشّف كله. بعد كده مقاومة.
+/// - الأزرار ثابتة العرض وورا حرف الصف، وبتظهر من وراه وهو بيتحرك.
+/// - سحب كامل (أو قذفة) بينفّذ أول أكشن — حذف. أقل من كده بيرجع بزنبلك.
+/// - صف واحد مفتوح، ودوسة في أي حتة تانية بتقفله.
+/// - الحذف: الصف بيخف وبيطلع برّه، والقايمة بتقفل الفراغ في نفس الوقت.
 class _SwipeRevealState extends State<_SwipeReveal>
     with TickerProviderStateMixin {
-  static const double _binW = 104; // عرض الكشف على ناحية الحذف
-  static const double _binD = 48; // قطر دايرة السلة
-  double _dx = 0; // إزاحة المحتوى بالبكسل: موجب = كشف السلة
-  bool _deleting = false;
+  double _dx = 0; // موجب = الأكشن على الحرف الشمال (RTL: الحرف اللي بيتكشّف)
+  /// (418) مسافة الصبع نفسها (من غير مقاومة) — هي اللي بتحدّد «السحب الكامل»،
+  /// لأن الإزاحة بعد المقاومة ما بتعدّيش عرض الأكشن.
+  double _raw = 0;
+  bool _removing = false;
   bool _gone = false;
-  late final AnimationController _ac = AnimationController(
-      vsync: this,
-      duration: noAnim ? Duration.zero : const Duration(milliseconds: 320));
-  // 350 مللي: الغطا يفتح ← الصف يدخل ← الغطا يقفل
-  late final AnimationController _dc = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 420));
+
+  late final AnimationController _spring;
+  late final AnimationController _out;
+
+  @override
+  void initState() {
+    super.initState();
+    // (418) الاتنين بيتعملوا هنا مش lazily: لو حصل dispose قبل أول لمسة،
+    // الـ lazy كان بيتبني جوّه dispose وبيقع.
+    _spring = AnimationController.unbounded(vsync: this)..addListener(_onSpring);
+    _out = AnimationController(
+        vsync: this,
+        duration: noAnim ? Duration.zero : const Duration(milliseconds: 260));
+    widget.openRow?.addListener(_onGroupChanged);
+  }
 
   @override
   void dispose() {
-    _ac.dispose();
-    _dc.dispose();
+    widget.openRow?.removeListener(_onGroupChanged);
+    _spring.dispose();
+    _out.dispose();
     super.dispose();
   }
 
-  double get _wL => _binW;
-  double get _wR => _SwipeReveal.actionWidth;
-
-  VoidCallback? _settleListener;
-
-  void _settle(double target) {
-    _ac.stop();
-    final old = _settleListener;
-    if (old != null) _ac.removeListener(old);
-    final anim = Tween<double>(begin: _dx, end: target)
-        .chain(CurveTween(curve: const Cubic(.32, .72, 0, 1)));
-    void move() {
-      if (mounted) setState(() => _dx = anim.evaluate(_ac));
+  /// (418) الزنبلك بيقف على أرقام صحيحة: من غير كده بيسيب كسر بكسل
+  /// (٠٫٠٠٠٠١) والأكشن بيفضل مرسوم كأنه مكشوف.
+  void _onSpring() {
+    var v = _spring.value;
+    if (v.abs() < .5) {
+      v = 0;
+    } else if ((v - _wLead).abs() < .5) {
+      v = _wLead;
+    } else if ((v + _wTrail).abs() < .5) {
+      v = -_wTrail;
     }
+    if (mounted) setState(() => _dx = v);
+  }
 
-    _settleListener = move;
-    _ac.addListener(move);
-    _ac.forward(from: 0);
+  void _onGroupChanged() {
+    if (!mounted) return;
+    final mine = _isOpen;
+    if (!mine && _dx != 0 && !_removing) _springTo(0);
+  }
+
+  bool get _isOpen => _dx != 0 && widget.openRow?.value == widget.rowId;
+  double get _wLead => _SwipeReveal.actionWidth * 2;
+  double get _wTrail => _SwipeReveal.actionWidth;
+
+  /// (418) الزنبلك بعد الكشف الكامل: ٢٢٪ من زيادة السحب بس.
+  double _resist(double next) {
+    if (next > _wLead) return _wLead + (next - _wLead) * .22;
+    if (next < -_wTrail) return -_wTrail + (next + _wTrail) * .22;
+    return next;
+  }
+
+  void _springTo(double target, {double velocity = 0}) {
+    _spring.stop();
+    _spring.value = _dx;
+    _spring.animateWith(SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 460, damping: 34),
+        _dx,
+        target,
+        velocity / 1000));
+  }
+
+  void _reportOpen() {
+    final g = widget.openRow;
+    if (g == null) return;
+    g.value = widget.rowId;
+    // مستطيل الصف على الشاشة، عشان دوسة برّاه تقفله.
+    final box = context.findRenderObject();
+    if (box is RenderBox && box.hasSize) {
+      _openSwipeRect = box.localToGlobal(Offset.zero) & box.size;
+    }
+  }
+
+  void _close() {
+    if (widget.openRow?.value == widget.rowId) _openSwipeRect = null;
+    _springTo(0);
   }
 
   void _onUpdate(DragUpdateDetails d) {
-    if (_deleting) return;
-    _ac.stop();
-    setState(
-        () => _dx = (_dx + (d.primaryDelta ?? 0)).clamp(-_wR * 1.3, _wL * 1.3));
+    if (_removing) return;
+    _spring.stop();
+    _raw += d.primaryDelta ?? 0;
+    final next = _resist(_dx + (d.primaryDelta ?? 0));
+    setState(() => _dx = next);
+    // أي حركة بتخلي الصف هو المفتوح (والباقي بيقفل عن طريق الإشعار).
+    if (next != 0 && !_isOpen) _reportOpen();
   }
 
   void _onEnd(DragEndDetails d) {
-    if (_deleting) return;
+    if (_removing) return;
     final v = d.primaryVelocity ?? 0;
-    var target = 0.0;
-    if (v > 280) {
-      target = _wL; // قذفة لليمين تفتح السلة
-    } else if (v < -280) {
-      target = -_wR; // قذفة للشمال تفتح التعديل
-    } else if (_dx > _wL * .5) {
-      target = _wL;
-    } else if (_dx < -_wR * .5) {
-      target = -_wR;
-    }
-    _settle(target);
-  }
-
-  /// (246) الحذف بالأنيميشن — بيتنادى من السلة أو من قايمة الضغط المطوّل.
-  Future<void> playDelete() async {
-    if (_deleting) return;
-    if (noAnim) {
-      // مفتاح إيقاف الحركة: الصف بيتشال على طول من غير غطا ولا تصغير
-      widget.leftAction.onTap();
+    final raw = _raw;
+    _raw = 0;
+    if (_dx > 0) {
+      // سحب كامل (مسافة الصبع أو قذفة) = نفّذ الحذف على طول.
+      if (raw >= _wLead * 1.25 || (v > 900 && _dx >= _wLead * .72)) {
+        _runLead();
+        return;
+      }
+      if (_dx > _wLead * .5 || v > 500) {
+        _springTo(_wLead, velocity: v);
+        _reportOpen();
+      } else {
+        _close();
+      }
       return;
     }
-    _ac.stop();
-    setState(() {
-      _deleting = true;
-      _dx = _binW; // السلة ظاهرة والصف مفتوح عليها
-    });
-    await _dc.forward();
-    if (!mounted) return;
-    setState(() => _gone = true);
-    widget.leftAction.onTap(); // الحذف والإشعار بعد ما الصف خلص خلاص
+    if (_dx < 0) {
+      if (raw <= -_wTrail * 1.25 || (v < -900 && _dx <= -_wTrail * .72)) {
+        _runTrail();
+        return;
+      }
+      if (_dx < -_wTrail * .5 || v < -500) {
+        _springTo(-_wTrail, velocity: v);
+        _reportOpen();
+      } else {
+        _close();
+      }
+      return;
+    }
+    _close();
+  }
+
+  void _runLead() {
+    // (418) السحب الكامل بينفّذ الحذف بنفس أنيميشن الخروج، مش بيشيل الصف
+    // فجأة: الصف بيمشي والقايمة بتقفل الفراغ وراه.
+    playDelete();
+  }
+
+  void _runTrail() {
+    widget.rightAction.onTap();
+    _close();
   }
 
   void _fire(_SwipeAction a) {
@@ -2513,195 +2599,133 @@ class _SwipeRevealState extends State<_SwipeReveal>
       playDelete();
       return;
     }
-    _settle(0);
+    _close();
     a.onTap();
   }
 
-  /// زرار التعديل زي ما هو (مستطيل أيقونة + كلمة).
-  Widget _btn(_SwipeAction a) => Center(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _fire(a),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: Sp.x14, vertical: Sp.x10),
-            decoration: BoxDecoration(
-              color: a.color,
-              borderRadius: BorderRadius.circular(Rd.m),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(a.icon, color: Colors.white, size: 20),
-                const SizedBox(height: 3),
-                Text(a.label,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: Fs.p12_5)),
-              ],
-            ),
+  /// (418) الحذف: الصف بيخف وبيطلع برّه ناحية الكشف، والفراغ بيتقفل معاه.
+  /// مفيش تصغير ولا سلة بتغطّي — الصف بيمشي زي ما هو.
+  Future<void> playDelete() async {
+    if (_removing) return;
+    if (noAnim) {
+      widget.leftAction.onTap();
+      return;
+    }
+    _spring.stop();
+    setState(() {
+      _removing = true;
+      if (_dx <= 0) _dx = _wLead;
+    });
+    await _out.forward();
+    if (!mounted) return;
+    setState(() => _gone = true);
+    widget.leftAction.onTap();
+  }
+
+  Widget _button(_SwipeAction a) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _fire(a),
+        child: Container(
+          width: _SwipeReveal.actionWidth,
+          color: a.color,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(a.icon, color: Colors.white, size: 20),
+              const SizedBox(height: Sp.x3),
+              Text(a.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: Fs.cap,
+                      height: 1)),
+            ],
           ),
         ),
       );
 
-  /// دايرة السلة — بتكبر شوية وقت البلع وبتتوهّج مع فتح الغطا.
-  Widget _binLayer() {
-    final t = _deleting ? _dc.value : 0.0;
-    final lid = t < .34 ? (t / .34) : (t > .86 ? (1 - (t - .86) / .14) : 1.0);
-    final pop = _deleting
-        ? (t < .45 ? 1 + .14 * (t / .45) : 1 + .14 * (1 - (t - .45) / .55))
-        : 1.0;
-    final c = widget.leftAction.color;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SizedBox(
-        width: _binW,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
-            child: Transform.scale(
-              scale: pop,
-              child: Container(
-                width: _binD,
-                height: _binD,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                        color: c.withValues(alpha: .38 * lid),
-                        blurRadius: 14 * lid,
-                        spreadRadius: 2 * lid),
-                  ],
-                ),
-                child: _BinGlyph(lid: lid.clamp(0.0, 1.0)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _actionSlot(_SwipeAction action) => Expanded(
-          child: ColoredBox(
-        color: action.color,
-        child: Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(action.icon, color: Colors.white, size: 16),
-          const SizedBox(height: Sp.x3),
-          Text(action.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: Fs.cap, height: 1)),
-        ])),
-      ));
-
-  /// طبقة الأكشن مقصوصة على المساحة اللي الصف سابها بس — مفيش لون تحت الصف.
-  Widget _revealLayer(double dx) {
-    final left = dx >= 0;
-    final w = left ? _wL : _wR;
-    final strip = dx.abs().clamp(0.0, w);
+  /// الأكشنات ورا حرف الصف، مقصوصة على المساحة اللي الصف سابها.
+  Widget _revealLayer() {
+    final left = _dx >= 0;
+    final w = left ? _wLead : _wTrail;
+    final strip = _dx.abs().clamp(0.0, w);
+    if (strip <= 0) return const SizedBox.shrink();
     return Positioned.fill(
       child: ClipRect(
         clipper: _RevealClip(strip, left),
         child: Align(
           alignment: left ? Alignment.centerLeft : Alignment.centerRight,
           child: SizedBox(
-              width: w,
-              child: left
-                  ? (_deleting
-                      ? _binLayer()
-                      : Row(children: [
-                          _actionSlot(widget.leftAction),
-                          _actionSlot(widget.duplicateAction),
-                        ]))
-                  : _btn(widget.rightAction)),
+            width: w,
+            child: left
+                ? Row(children: [
+                    _button(widget.leftAction),
+                    _button(widget.duplicateAction),
+                  ])
+                : _button(widget.rightAction),
+          ),
         ),
-      ),
-    );
-  }
-
-  /// الصف نفسه: وقت البلع بيصغر وبيخف وبيتحرك ناحية السلة.
-  Widget _rowLayer() {
-    final t = _deleting ? _dc.value : 0.0;
-    // (258) مفيش تلاشي: الصف بيتسحب ناحية السلة وبيصغر جوّاها وهو بكامل لونه
-    final sw = _deleting ? (t / .75).clamp(0.0, 1.0) : 0.0;
-    final e = Curves.easeIn.transform(sw);
-    return Transform.translate(
-      offset: Offset(_dx * (1 - sw), 0),
-      child: Transform.scale(
-        scale: 1 - .70 * e,
-        alignment: Alignment.centerLeft,
-        child: widget.child,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final row = ClipRect(
-      child: LayoutBuilder(builder: (ctx, box) {
-        // (209) الطبقة اللي فوق (opaque) كانت بتبلع ضغطة الزرار المكشوف لأن
-        // مربعها هو الصف كله حتى بعد الإزاحة. فالضغطة بتتحلل هنا: لو وقعت على
-        // منطقة الزرار المكشوف بننفّذ الأكشن، غير كده بنقفل الصف.
-        void tapAt(Offset pos) {
-          if (_deleting || _dx == 0) return;
-          if (_dx > 0 && pos.dx <= _wL) {
-            _fire(
-                pos.dx < _wL / 2 ? widget.leftAction : widget.duplicateAction);
-          } else if (_dx < 0 && pos.dx >= box.maxWidth - _wR) {
-            _fire(widget.rightAction);
-          } else {
-            _settle(0);
-          }
+    return LayoutBuilder(builder: (ctx, box) {
+      // (209) الطبقة اللي فوق (opaque) كانت بتبلع ضغطة الزرار المكشوف لأن
+      // مربعها هو الصف كله حتى بعد الإزاحة. فالضغطة بتتحلل هنا.
+      void tapAt(Offset pos) {
+        if (_removing || _dx == 0) return;
+        if (_dx > 0 && pos.dx <= _wLead) {
+          _fire(pos.dx < _SwipeReveal.actionWidth
+              ? widget.leftAction
+              : widget.duplicateAction);
+        } else if (_dx < 0 && pos.dx >= box.maxWidth - _wTrail) {
+          _fire(widget.rightAction);
+        } else {
+          _close();
         }
+      }
 
-        return Stack(
-          children: [
-            // السلة بتبقى فوق الصف وقت البلع عشان تبان وهي بتاخده
-            if (!_deleting) _revealLayer(_dx),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragUpdate: _onUpdate,
-              onHorizontalDragEnd: _onEnd,
-              onHorizontalDragCancel: () => _settle(0),
-              onTapUp: _dx != 0 ? (d) => tapAt(d.localPosition) : null,
-              child: IgnorePointer(
-                  ignoring: _dx.abs() > 1 || _deleting, child: _rowLayer()),
+      final t = _removing ? _out.value : 0.0;
+      final row = Stack(
+        children: [
+          _revealLayer(),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: _onUpdate,
+            onHorizontalDragEnd: _onEnd,
+            onHorizontalDragCancel: _close,
+            onTapUp: _dx != 0 ? (d) => tapAt(d.localPosition) : null,
+            child: IgnorePointer(
+              ignoring: _dx.abs() > 1 || _removing,
+              child: Opacity(
+                opacity: (1 - t).clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(_dx + (_removing ? 60 * t : 0), 0),
+                  child: widget.child,
+                ),
+              ),
             ),
-            if (_deleting) _revealLayer(_binW),
-          ],
-        );
-      }),
-    );
-    // بعد ما الصف يدخل السلة، طوله بيتقفل فالصفوف اللي تحته بتطلع مكانه
-    // (258) الطول بيتقفل في نفس الكلام اللي الصف بيتسحب فيه، فاللي تحته بيطلع
-    // مكانه في نفس اللحظة — مش حركة ورا حركة.
-    return AnimatedBuilder(
-      animation: _dc,
-      builder: (ctx, child) {
-        if (_gone) return const SizedBox(width: double.infinity);
-        final t = _deleting ? _dc.value : 0.0;
-        final hc = t < .55 ? 1.0 : (1 - (t - .55) / .45).clamp(0.0, 1.0);
-        return ClipRect(
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: hc,
-            child: child,
           ),
-        );
-      },
-      child: row,
-    );
+        ],
+      );
+      if (_gone) return const SizedBox(width: double.infinity);
+      // (418) الفراغ بيتقفل مع خروج الصف، مش بعده — زي ما القايمة بتعمل في iOS.
+      return ClipRect(
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: _removing ? (1 - t).clamp(0.0, 1.0) : 1.0,
+          child: row,
+        ),
+      );
+    });
   }
 }
 
-/// قصّ طبقة الأكشن على المساحة المكشوفة بس.
 class _RevealClip extends CustomClipper<Rect> {
   final double strip;
   final bool left;
@@ -2714,68 +2738,6 @@ class _RevealClip extends CustomClipper<Rect> {
 
   @override
   bool shouldReclip(_RevealClip old) => old.strip != strip || old.left != left;
-}
-
-/// سلة مرسومة (مش أيقونة) عشان الغطا يفتح فعلًا وقت الحذف.
-class _BinGlyph extends StatelessWidget {
-  final double lid; // 0 مقفول … 1 مفتوح
-  const _BinGlyph({required this.lid});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 22,
-      height: 22,
-      child: Stack(
-        children: [
-          // المقبض
-          Positioned(
-            left: 8,
-            top: 1,
-            child: Container(
-              width: 6,
-              height: 2,
-              decoration: BoxDecoration(
-                  color: Colors.white, borderRadius: BorderRadius.circular(1)),
-            ),
-          ),
-          // الغطا — بيلف حول طرفه الشمال
-          Positioned(
-            left: 3,
-            top: 4.5,
-            child: Transform.rotate(
-              angle: -.85 * lid,
-              alignment: Alignment.centerLeft,
-              child: Container(
-                width: 16,
-                height: 2.6,
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(1.3)),
-              ),
-            ),
-          ),
-          // الجسم
-          Positioned(
-            left: 5,
-            top: 8,
-            child: Container(
-              width: 12,
-              height: 13,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(1.5),
-                    topRight: Radius.circular(1.5),
-                    bottomLeft: Radius.circular(4),
-                    bottomRight: Radius.circular(4)),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// (204) صف مجمّع في السجل: بيفتح على العمليات الفردية بالضغط.

@@ -165,3 +165,13 @@ class PngIcon extends StatelessWidget {
         color: color ?? IconTheme.of(context).color,
       );
 }
+
+/// (422) شوكة وسكينة مرسومة بالمسارات: Cupertino ماعندهاش رمز أكل.
+/// رمز عام مش أصل علامة، فمرسوم هنا مع باقي الرسومات.
+const kForkKnifeArt = r'<rect x="5" y="2" width="1.5" height="6.5" rx="0.6"/>'
+    r'<rect x="8.25" y="2" width="1.5" height="6.5" rx="0.6"/>'
+    r'<rect x="11.5" y="2" width="1.5" height="6.5" rx="0.6"/>'
+    r'<path d="M5 8h8v2.4a4 4 0 0 1-8 0z"/>'
+    r'<rect x="8.2" y="12.4" width="1.6" height="9.6" rx="0.8"/>'
+    r'<path d="M17.6 2c1.7 2.6 2.4 5.4 2.4 8.2v1.2h-2.5V22h-1.9V11.4h-1.2c0-3.1.7-6.6 1.6-9.4z"/>';
+

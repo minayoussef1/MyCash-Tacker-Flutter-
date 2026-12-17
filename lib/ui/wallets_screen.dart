@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/finance.dart';
 import '../core/models/cats.dart';
+import '../core/i18n/names.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart' show kSepLine;
 import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
@@ -23,10 +25,6 @@ import 'kit.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
 
-void _toast(BuildContext c, String m) =>
-    toast(c, m);
-
-InputDecoration _dec(AppScope a, String label) => fieldDec(a, label);
 
 /// (302) الزرار بيقبل `null` عشان يتقفل لما العملية مستحيلة (محفظة واحدة).
 Widget _primaryBtn(AppScope a, String label, VoidCallback? f) => GestureDetector(
@@ -67,13 +65,9 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       openAccountSheet(context, edit: w, bal: bal);
 
   Future<void> _transfer() async {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
     final ws = ref.read(appProvider).wallets;
-    if (ws.length < 2) {
-      _toast(context, t('need2'));
-      return;
-    }
+    // (417) صف التحويل نفسه بيتعطّل ومعاه سطر "محتاج محفظتين" تحت الأزرار.
+    if (ws.length < 2) return;
     _TransferDone? done;
     await showAppSheet(
         context, _TransferSheet(wallets: ws, onDone: (r) => done = r));
@@ -397,17 +391,50 @@ class _TransferDone {
 class _TransferSheet extends ConsumerStatefulWidget {
   final List<Wallet> wallets;
   final ValueChanged<_TransferDone>? onDone;
-  const _TransferSheet({required this.wallets, this.onDone});
+  /// (435) تحويل مُعبّى من برّه: من محفظة تغطي، إلى المحفظة السالبة، بالمبلغ
+  /// الناقص بالظبط. القيم دي بتتغيّر بس، والتأكيد لسه على الزرار.
+  final String? prefillFrom, prefillTo;
+  final num? prefillAmt;
+  const _TransferSheet({
+    required this.wallets,
+    this.onDone,
+    this.prefillFrom,
+    this.prefillTo,
+    this.prefillAmt,
+  });
 
   @override
   ConsumerState<_TransferSheet> createState() => _TransferSheetState();
 }
 
+/// (435) نفس الشيت من أي شاشة: المحافظ، أو كارت المحافظ في الرئيسية لما
+/// محفظة تبقى سالبة.
+Future<void> showTransferSheet(
+  BuildContext context,
+  List<Wallet> wallets, {
+  String? from,
+  String? to,
+  num? amt,
+}) =>
+    showAppSheet(
+      context,
+      _TransferSheet(
+        wallets: wallets,
+        prefillFrom: from,
+        prefillTo: to,
+        prefillAmt: amt,
+      ),
+    );
+
 class _TransferSheetState extends ConsumerState<_TransferSheet> {
-  late String _from = widget.wallets[0].id;
-  late String _to = widget.wallets[1].id;
+  late String _from = widget.prefillFrom ?? widget.wallets[0].id;
+  late String _to = widget.prefillTo ??
+      widget.wallets.firstWhere((w) => w.id != _from).id;
   DateTime _date = DateTime.now();
-  final _amt = TextEditingController();
+  late final _amt = TextEditingController(
+      text: widget.prefillAmt == null
+          ? ''
+          : fmtNum(widget.prefillAmt!.abs()));
 
   @override
   void dispose() {
@@ -415,27 +442,79 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
     super.dispose();
   }
 
-  Widget _drop(AppScope a, String label, String v, ValueChanged<String> f) =>
-      IosSelectField<String>(
-        decoration: _dec(a, label),
-        title: label,
-        items: [
-          for (final w in widget.wallets)
-            IosSelectItem(w.id, '${w.ico} ${walletLabel(w.name)}'),
-        ],
-        current: v,
-        onChanged: f,
-      );
+  Widget _row(String label, Widget value, {bool last = false}) {
+    final p = AppScope.of(context).pal;
+    return Column(
+      children: [
+        Container(
+          padding:
+              const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
+          child: Row(
+            children: [
+              Text(label, style: TextStyle(fontSize: Fs.body, color: p.mut)),
+              const SizedBox(width: Sp.x10),
+              // (435) القيمة بتقصر بدل ما تفيض على شاشة ضيقة.
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: value,
+                ),
+              ),
+            ],
+          ),
+        ),
+        // (435) الفاصل من حرف النص لآخر الكارت، زي باقي التطبيق.
+        if (!last) Divider(height: .6, thickness: .6, indent: 56, color: kSepLine),
+      ],
+    );
+  }
+
+  Widget _pick(String label, String v, ValueChanged<String> f) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final name = walletLabel(widget.wallets.firstWhere((w) => w.id == v).name);
+    return _row(
+      label,
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () async {
+          final r = await showIosSelect<String>(
+            context,
+            title: label,
+            current: v,
+            items: [
+              for (final w in widget.wallets)
+                IosSelectItem(w.id, walletLabel(w.name)),
+            ],
+          );
+          if (r != null) f(r.$1);
+        },
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+              child: Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: Fs.body,
+                      fontWeight: FontWeight.w600,
+                      color: p.text))),
+          const SizedBox(width: 4),
+          Icon(CupertinoIcons.chevron_down, size: 13, color: p.mut),
+        ]),
+      ),
+    );
+  }
+
+  /// (435) التحويل محتاج مبلغ أكبر من صفر ومحفظتين مختلفتين.
+  bool get _canSave {
+    final v = parseAmount(_amt.text);
+    return v != null && v > 0 && _from != _to;
+  }
 
   void _save() {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
     final v = parseAmount(_amt.text);
     if (v == null || v <= 0) return;
-    if (_from == _to) {
-      _toast(context, t('diff'));
-      return;
-    }
+    if (_from == _to) return;
     final now = DateTime.now();
     final ds =
         '${_date.year.toString().padLeft(4, '0')}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
@@ -450,7 +529,12 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
         ));
     widget.onDone?.call(_TransferDone(_from, _to, v));
     Navigator.pop(context);
-    _toast(context, t('done_transfer'));
+  }
+
+  String _dateLabel(AppScope a) {
+    final lang = a.tr.lang;
+    return '${wdNames(lang)[_date.weekday - 1]}${a.tr.isAr ? '، ' : ', '}'
+        '${d2a(_date.day)} ${monthNames(lang)[_date.month - 1]} ${d2a(_date.year)}';
   }
 
   @override
@@ -458,46 +542,105 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
+    final dark = p.brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Text(t('wal_transfer'),
-              style: TextStyle(
-                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
-        ),
+        Text(t('wal_transfer'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
         const SizedBox(height: Sp.x14),
-        _drop(a, t('from'), _from, (v) => setState(() => _from = v)),
-        const SizedBox(height: Sp.x10),
-        _drop(a, t('to'), _to, (v) => setState(() => _to = v)),
-        const SizedBox(height: Sp.x10),
-        IosField(
-          controller: _amt,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(
-              fontSize: Fs.titleL, fontWeight: FontWeight.w800, color: p.text),
-          decoration: _dec(a, t('amount')),
-        ),
-        const SizedBox(height: Sp.x10),
-        GestureDetector(
-          onTap: () async {
-            final r = await pickDateWheel(
-              context,
-              initial: _date,
-              first: DateTime(2000),
-              last: DateTime(2100),
-            );
-            if (r != null) setState(() => _date = r);
-          },
-          child: InputDecorator(
-            decoration: _dec(a, t('date')),
-            child: Text(
-                '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
-                style: TextStyle(color: p.text)),
+        // (435) كارت واحد مجمّع على الخلفية المجمّعة، زي باقي التطبيق.
+        Container(
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF1C1C1E) : Colors.white,
+            borderRadius: BorderRadius.circular(cardRadiusOf(p)),
+          ),
+          child: Column(
+            children: [
+              _pick(t('from'), _from, (v) => setState(() => _from = v)),
+              _pick(t('to'), _to, (v) => setState(() => _to = v)),
+              // المبلغ: أهم حاجة في الشيت — خانة حقيقية بخط كبير.
+              Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Sp.x14, vertical: Sp.x10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t('amount'),
+                            style:
+                                TextStyle(fontSize: Fs.small, color: p.mut)),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _amt,
+                                keyboardType: const TextInputType.numberWithOptions(
+                                    decimal: true),
+                                onChanged: (_) => setState(() {}),
+                                style: TextStyle(
+                                    fontSize: Fs.largeTitle,
+                                    fontWeight: FontWeight.w800,
+                                    color: p.text,
+                                    height: 1.1),
+                                decoration: const InputDecoration.collapsed(
+                                    hintText: ''),
+                              ),
+                            ),
+                            Text(ref.watch(appProvider).settings.cur,
+                                style: TextStyle(
+                                    fontSize: Fs.title,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.mut)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(
+                      height: .6, thickness: .6, indent: 56, color: kSepLine),
+                ],
+              ),
+              _row(
+                t('date'),
+                GestureDetector(
+                  onTap: () async {
+                    final r = await pickDateWheel(context,
+                        initial: _date,
+                        first: DateTime(2000),
+                        last: DateTime(2100));
+                    if (r != null) setState(() => _date = r);
+                  },
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(_dateLabel(a),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: Fs.body,
+                            fontWeight: FontWeight.w600,
+                            color: p.text))),
+                    const SizedBox(width: 4),
+                    Icon(CupertinoIcons.chevron_down, size: 13, color: p.mut),
+                  ]),
+                ),
+                last: true,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: Sp.x16),
-        _primaryBtn(a, t('transfer'), _save),
+        const SizedBox(height: Sp.x18),
+        _primaryBtn(a, t('transfer'), _canSave ? _save : null),
+        if (_from == _to)
+          Padding(
+            padding: const EdgeInsets.only(top: Sp.x8),
+            child: Text(t('diff'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: Fs.small, color: a.pal.mut)),
+          ),
       ],
     );
   }
@@ -528,7 +671,7 @@ class _StripFace extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(w.ico, style: const TextStyle(fontSize: Fs.bodyS)),
+          Icon(walletGlyph(w.ico), size: Fs.bodyS, color: Colors.white),
           const SizedBox(width: Sp.x8),
           Expanded(
             child: Text(accLabel(w),
@@ -642,7 +785,6 @@ class _FxSheetState extends ConsumerState<FxSheet> {
   }
 
   void _save() {
-    final a = AppScope.of(context);
     final n = ref.read(appProvider.notifier);
     final d = ref.read(appProvider);
     for (final w in d.wallets) {
@@ -657,7 +799,6 @@ class _FxSheetState extends ConsumerState<FxSheet> {
       if (v != null && v > 0) out[k] = v;
     });
     n.setRest('rates', out);
-    toastOv(Overlay.of(context, rootOverlay: true), a.tr.t('fx_saved'));
     Navigator.pop(context);
   }
 
@@ -706,7 +847,7 @@ class _FxSheetState extends ConsumerState<FxSheet> {
               const SizedBox(height: Sp.x10),
               Row(children: [
                 Expanded(
-                  child: Text('${w.ico} ${walletLabel(w.name)}',
+                  child: Text(walletLabel(w.name),
                       style: TextStyle(
                           fontSize: Fs.body,
                           fontWeight: FontWeight.w600,

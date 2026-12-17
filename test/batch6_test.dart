@@ -94,8 +94,10 @@ void main() {
     String read(String p) => File(p).readAsStringSync();
 
     test('the six places carry a Semantics or a semantic label', () {
-      // (335) الاسم الموصول بقى جوه _PlusSlot بصيغة a.tr.t
-      expect(read('lib/ui/dock.dart'), contains("t('add_tx')"));
+      // (406) زرار + اتشال من الدوك، فاسمه add_tx مش موجود فيه خلاص.
+      // اللي لسه مطلوب هو إن تابات الدوك ليها Semantics: كل تاب بيتعلن
+      // كزرار مختار أو لأ، مش أيقونة ساكتة.
+      expect(read('lib/ui/dock.dart'), contains('Semantics('));
       expect(read('lib/ui/dock.dart'), contains('excludeSemantics: true'));
       expect(read('lib/ui/ios_list.dart'), contains('toggled: value'));
       expect(read('lib/ui/kit.dart'), contains('toggled: value'));

@@ -107,7 +107,6 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
   await Backup.savePrev(cur);
   ref.read(appProvider.notifier).restoreData(incoming);
   if (context.mounted) {
-    toast(context, t('bk_done'));
   }
   return true;
 }
@@ -140,8 +139,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     });
   }
 
-  void _toast(String m) =>
-      toast(context, m);
+  /// (417) فشل في مسار النسخ الاحتياطي: تنبيه واحد بدل رسالة بتختفي.
+  void _fail(String m) {
+    if (!mounted) return;
+    showFailureAlert(context,
+        title: m, message: m, actionLabel: AppScope.of(context).tr.t('ok'), onAction: () {});
+  }
 
   Future<void> _saveFile() async {
     final t = AppScope.of(context).tr.t;
@@ -156,11 +159,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       );
       if (p == null) return; // اتلغى
       ref.read(appProvider.notifier).setRest('lastBackup', backupStampNow());
-      _toast(t('bk_file_saved'));
+      // (410) نجاح من غير رسالة.
     } catch (_) {
       // (276) فشل الحفظ بقى له «جرّب تاني» بدل رسالة تختفي
       if (!mounted) return;
-      toastRetry(context, t('bk_file_err'), _saveFile, retryLabel: t('retry'));
+      showFailureAlert(context,
+          title: t('bk_file_err'),
+          message: t('bk_file_err'),
+          actionLabel: t('retry'),
+          cancelLabel: t('cancel'),
+          onAction: _saveFile);
     }
   }
 
@@ -176,14 +184,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final f = r.files.first;
       const cap = 10 * 1024 * 1024;
       if (f.size > cap) {
-        _toast(t('imp_too_big'));
+        _fail(t('imp_too_big'));
         return;
       }
       List<int>? bytes;
       if (f.path != null) {
         final file = File(f.path!);
         if (await file.length() > cap) {
-          _toast(t('imp_too_big'));
+          _fail(t('imp_too_big'));
           return;
         }
         bytes = await file.readAsBytes();
@@ -191,7 +199,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         bytes = f.bytes;
       }
       if (bytes == null) {
-        _toast(t('bk_read_err'));
+        _fail(t('bk_read_err'));
         return;
       }
       final text = utf8.decode(bytes, allowMalformed: true);
@@ -199,7 +207,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       // ومفيش حالة واحدة عامة، ومفيش أي لمس للبيانات الموجودة قبل التأكيد.
       final res = Backup.readText(text);
       if (!res.ok) {
-        _toast(switch (res.kind) {
+        _fail(switch (res.kind) {
           ImportKind.empty => t('imp_empty'),
           ImportKind.wrongType => t('imp_wrong_type'),
           ImportKind.corrupt => t('imp_corrupt'),
@@ -215,7 +223,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       await _refresh();
     } catch (_) {
       if (mounted) {
-        toastRetry(context, t('bk_file_err'), _pickFile, retryLabel: t('retry'));
+        showFailureAlert(context,
+            title: t('bk_file_err'),
+            message: t('bk_file_err'),
+            actionLabel: t('retry'),
+            cancelLabel: t('cancel'),
+            onAction: _pickFile);
       }
     }
   }
@@ -285,7 +298,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     final x = await Backup.readPrev();
                     if (x == null) return;
                     ref.read(appProvider.notifier).restoreData(x);
-                    if (mounted) _toast(t('bk_undo_done'));
+                    // (410) نجاح من غير رسالة.
                   },
                 ),
             ]),
@@ -303,9 +316,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 color: const Color(0xFF5856D6),
                 label: t('bk_now'),
                 onTap: () async {
-                  final ok = await Backup.saveAuto(ref.read(appProvider));
+                  await Backup.saveAuto(ref.read(appProvider));
                   await _refresh();
-                  if (ok) _toast(t('bk_saved'));
+                  // (410) نجاح من غير رسالة.
                 },
               ),
             ]),
@@ -322,7 +335,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     onTap: () async {
                       final x = await Backup.readAuto(b.$1);
                       if (x == null) {
-                        _toast(t('bk_invalid'));
+                        _fail(t('bk_invalid'));
                         return;
                       }
                       if (!mounted) return;
@@ -363,11 +376,11 @@ class _SwitchRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: Ic.tile,
+            height: Ic.tile,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: const Color(0xFF34C759), borderRadius: BorderRadius.circular(Rd.xs)),
-            child: const Icon(CupertinoIcons.arrow_2_circlepath, size: 18, color: Colors.white),
+            child: const Icon(CupertinoIcons.arrow_2_circlepath, size: Ic.glyph, color: Colors.white),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -396,8 +409,6 @@ class TransferScreen extends ConsumerWidget {
     final t = a.tr.t;
     final p = a.pal;
     final d = ref.watch(appProvider);
-    void _toastLocal(String m) =>
-        toast(context, m);
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -416,7 +427,7 @@ class TransferScreen extends ConsumerWidget {
                 onTap: () async {
                   await Clipboard.setData(
                       ClipboardData(text: Backup.exportJson(d)));
-                  _toastLocal(t('bk_copied'));
+                  // (410) نجاح من غير رسالة.
                 },
               ),
               IosRow(
@@ -480,8 +491,9 @@ class _PasteSheetState extends State<_PasteSheet> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
-    final sm = Overlay.of(context, rootOverlay: true);
-    Widget btn(String l, VoidCallback f, {bool primary = false}) => Padding(
+    // (417) زرار الاسترجاع بيتقفل لو الخانة فاضية.
+    Widget btn(String l, VoidCallback? f,
+            {bool primary = false, IconData? icon}) => Padding(
           padding: const EdgeInsets.only(top: Sp.x8),
           child: GestureDetector(
             onTap: f,
@@ -489,14 +501,31 @@ class _PasteSheetState extends State<_PasteSheet> {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: primary ? a.acc[0] : p.inp,
+                color: primary
+                    ? (f == null ? a.acc[0].withValues(alpha: .35) : a.acc[0])
+                    : p.inp,
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
-              child: Text(l,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: Fs.bodyL,
-                      color: primary ? Colors.white : p.text)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon,
+                        size: 17,
+                        color: f == null
+                            ? p.mut
+                            : (primary ? Colors.white : p.text)),
+                    const SizedBox(width: 7),
+                  ],
+                  Text(l,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: Fs.bodyL,
+                          color: f == null
+                              ? p.mut
+                              : (primary ? Colors.white : p.text))),
+                ],
+              ),
             ),
           ),
         );
@@ -510,6 +539,7 @@ class _PasteSheetState extends State<_PasteSheet> {
         const SizedBox(height: 12),
         TextField(
           controller: _c,
+          onChanged: (_) => setState(() {}),
           maxLines: 6,
           minLines: 4,
           style: TextStyle(color: p.text, fontSize: Fs.small),
@@ -531,22 +561,27 @@ class _PasteSheetState extends State<_PasteSheet> {
         btn(t('bk_paste_btn'), () async {
           final d = await Clipboard.getData(Clipboard.kTextPlain);
           if (d?.text != null) setState(() => _c.text = d!.text!);
-        }),
-        btn(t('bk_restore_btn'), () async {
-          if (_c.text.trim().isEmpty) {
-            toastOv(sm, t('bk_empty_paste'));
-            return;
-          }
+        }, icon: CupertinoIcons.doc_on_clipboard),
+        btn(t('bk_restore_btn'), _c.text.trim().isEmpty ? null : () async {
+          if (_c.text.trim().isEmpty) return;
           final res = Backup.readText(_c.text);
           if (!res.ok) {
-            toastOv(
-                sm,
-                switch (res.kind) {
-                  ImportKind.empty => t('imp_empty'),
-                  ImportKind.wrongType => t('imp_wrong_type'),
-                  ImportKind.corrupt => t('imp_corrupt'),
-                  ImportKind.ok => t('bk_invalid'),
-                });
+            // (416) ملف مش صالح: أليرت بزر بيختار ملف تاني.
+            final why = switch (res.kind) {
+              ImportKind.empty => t('imp_empty'),
+              ImportKind.wrongType => t('imp_wrong_type'),
+              ImportKind.corrupt => t('imp_corrupt'),
+              ImportKind.ok => t('bk_invalid'),
+            };
+            // (416) الزر هنا بيقفل الشيت بس: الشيت ده مش بيعرف يفتح منتقي
+            // ملفات، فمش هنسميه «إعادة المحاولة». الزر بيقول اللي بيعمله.
+            final pal = AppScope.of(context).pal;
+            await showIosAlert<void>(
+              context,
+              title: Text(why, style: TextStyle(color: pal.text)),
+              content: Text(t('bk_paste_btn'), style: TextStyle(color: pal.mut)),
+              actions: [IosAlertAction(t('ok'), null, bold: true)],
+            );
             return;
           }
           widget.onRestore(res.data!);

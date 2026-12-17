@@ -102,8 +102,15 @@ class SmsSendersScreen extends ConsumerWidget {
                   color: p.inp,
                   borderRadius: BorderRadius.circular(Rd.xl),
                 ),
-                child: Text('➕ ${t('sms_src_add')}',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(CupertinoIcons.add, size: 17, color: p.text),
+                    const SizedBox(width: 6),
+                    Text(t('sms_src_add'),
+                        style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                  ],
+                ),
               ),
             ),
           ],

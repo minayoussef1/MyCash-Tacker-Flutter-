@@ -16,7 +16,9 @@ import '../core/theme/tokens.dart';
 
 /// مدة حركة الشيت (379): كانت في sheet_blur.dart اللي اتشال مع آخر بقايا
 /// البلور المتجمّد.
-const kSheetMotion = Duration(milliseconds: 340);
+// (414) 340 -> 420: الزنبرك محتاج وقت أطول شوية من التباطؤ العادي.
+// (414) 340 -> 420: الزنبرك محتاج وقت أطول شوية من التباطؤ العادي.
+const kSheetMotion = Duration(milliseconds: 420);
 
 /// تعتيم قايمة الضغط المطوّل (379): 42% زي ما كان قبل 379 بالحرف. القايمة
 /// مش شيت — الشيت بقى من غير تعتيم، والقايمة لسه بتعتّم وراها عشان تفضل
@@ -88,6 +90,9 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
   // التخطيط). بنلتقط ستايل النص والأيقونات من سياق الشاشة اللي بتفتح الشيت
   // (محلول بالكامل) ونزرعه في جذر الراوت مع Material شفاف: كل شيت بيرث خط
   // وألوان التطبيق زي ما showModalBottomSheet كانت بتعمل.
+  // (438) درجة التعتيم: أغمق شوية في الداكن عشان الأسود على أسود ما بيبانش.
+  final dimBehind =
+      Theme.of(context).brightness == Brightness.dark ? .32 : .20;
   final baseText = DefaultTextStyle.of(context)
       .style
       .copyWith(decoration: TextDecoration.none);
@@ -107,7 +112,35 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     barrierColor: Colors.transparent,
     transitionDuration: dur,
     reverseTransitionDuration: dur,
-    pageBuilder: (ctx, anim, __) => PopScope(
+    // (414) بلور متدرّج على اللي ورا الشيت: بيطلع مع حركة الشيت نفسها
+    // (0 -> 3px) ويرجع صفر وهو بيقفل، فالعمق بيبقى زي iOS. البلور جوّه
+    // الراوت الشفاف، فبيبلور الصفحة اللي تحته مش الشيت. IgnorePointer
+    // عشان لمسة الحاجز اللي بتقفل الشيت تفضل شغالة زي ما هي.
+    pageBuilder: (ctx, anim, __) => Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          child: AnimatedBuilder(
+            animation: anim,
+            builder: (c, _) {
+              final k = Curves.easeOut.transform(anim.value.clamp(0.0, 1.0));
+              if (k <= .001) return const SizedBox.shrink();
+              // (438) تعتيم اللي ورا الشيت: UIKit بيعتّم كل الدرجات
+              // افتراضيًا (smallestUndimmedDetentIdentifier = nil)، وآبل
+              // بتسميه «dimming view» في WWDC21. النسبة رقمي أنا — مش
+              // مقاسة من آبل.
+              // (440) تعتيم بس، من غير بلور على اللي ورا الشيت: آبل بتعتّم
+              // الخلفية، والبلور شغل الخامة نفسها (سطح الشيت الزجاجي) — مش
+              // شغل اللي وراه. البلور القديم هنا كان بيتلغي لما blurScale
+              // تبقى صفر، ومفتاح التمويه في الإعدادات لسه بيلعب على سطح
+              // الشيت والكارت والدوك والهود، فمفيش تحكم بقى من غير وظيفة.
+              return ColoredBox(
+                  key: const Key('sheetScrim'),
+                  color: Color.fromRGBO(0, 0, 0, dimBehind * k));
+            },
+          ),
+        ),
+        PopScope(
       // canClose == null: الشيت زي ما كان، بيقفل بأي لمسة.
       canPop: canClose == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -134,9 +167,13 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
                 child: SlideTransition(
                   position: Tween<Offset>(
                           begin: const Offset(0, 1), end: Offset.zero)
+                      // (414) آبل بتطلع الشيت بزنبرك فيه أوفرشوت بسيط، مش
+                      // بمنحنى تباطؤ عادي. 420ms وCubic(0.2, 1.04, 0.3, 1)
+                      // = حركة سريعة في الأول، تعدّي 4% فوق مكانها وتستقر.
+                      // الخروج بيفضل easeInCubic زي ما كان.
                       .animate(CurvedAnimation(
                           parent: anim,
-                          curve: Curves.easeOut,
+                          curve: const Cubic(0.2, 1.04, 0.3, 1.0),
                           reverseCurve: Curves.easeInCubic)),
                   child: bare
                       ? child
@@ -152,8 +189,10 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
         ),
       ),
     ),
-    // (379) مفيش بلور للصفحة اللي ورا ولا تعتيم: الطبقة المتجمّدة اتشالت
-    // والحاجز شفاف.
+      ],
+    ),
+    // (379) الحاجز شفاف: التعتيم في بارير الراوت، والبلور بقى في الصفحة
+    // نفسها فوق (414).
     transitionsBuilder: (ctx, anim, sec, page) => page,
   );
   return Navigator.of(context).push<T?>(route);
@@ -217,7 +256,10 @@ class _HalfSheetState extends State<_HalfSheet>
 
   void _onDragUpdate(DragUpdateDetails d, double h) {
     final delta = (d.primaryDelta ?? 0) / h;
-    setState(() => _frac = (_frac - delta).clamp(_min, _full));
+    final next = _frac - delta;
+    // (414) رابر باند تحت أصغر ارتفاع: الشيت بيفضل يتبع الصباع بمقاومة
+    // (35% من الحركة) بدل ما يقف حاد عند الحد. ده اللي آبل بتعمله.
+    setState(() => _frac = next < _min ? _min - (_min - next) * .35 : next.clamp(_min, _full));
   }
 
   /// (375) شد الشيت من جوه القايمة.
@@ -402,6 +444,31 @@ class _HalfSheetState extends State<_HalfSheet>
 
 /// زر في دايالوج iOS (174): الاسم + القيمة اللي بترجع، destructive بيحمرّه،
 /// وbold بيغمّقه (زر التأكيد الأساسي في iOS بيبقى Bold).
+/// (416) فشل محتاج قرار المستخدم: أليرت بزر واحد بيعمل حاجة، مش توست
+/// بيختفي. الزر بيعمل اللي مكتوب عليه بالظبط — لو مش قادر يعيد المحاولة
+/// من النقطة دي، الاسم بيقول اللي بيعمله فعلًا.
+Future<void> showFailureAlert(
+  BuildContext c, {
+  required String title,
+  required String message,
+  required String actionLabel,
+  required VoidCallback onAction,
+  String? cancelLabel,
+}) {
+  final pal = AppScope.of(c).pal;
+  return showIosAlert<void>(
+    c,
+    title: Text(title, style: TextStyle(color: pal.text)),
+    content: Text(message, style: TextStyle(color: pal.mut)),
+    actions: [
+      if (cancelLabel != null) IosAlertAction(cancelLabel, null),
+      IosAlertAction(actionLabel, () {
+        onAction();
+      }, bold: true),
+    ],
+  );
+}
+
 class IosAlertAction<T> {
   final String label;
   final T? value;

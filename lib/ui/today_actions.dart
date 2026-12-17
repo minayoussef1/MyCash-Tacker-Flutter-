@@ -4,6 +4,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'row_drop.dart';
+import 'ios_list.dart' show PressHighlight;
 
 /// سطر في قايمة النهارده.
 class TodayEntry {
@@ -63,8 +64,8 @@ class TodayEntries extends StatelessWidget {
           RowDrop(
             key: ValueKey('today|${entries[i].id}'),
             txId: entries[i].id,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            // (413) السطر بيتظلل عند الدوس زي أي صف قايمة في iOS.
+            child: PressHighlight(
               onTap: entries[i].onTap,
               child: IntrinsicHeight(
               child: Row(

@@ -28,6 +28,14 @@ class Sp {
 }
 
 /// حواف الكروت والأزرار: سبع درجات بس.
+/// (420) مقاسات أيقونة صف القايمة — رقم واحد لكل الشاشات.
+/// آبل: مربّع ٢٩×٢٩ بحرف ١٧ جوه، والسهم ١٣.
+class Ic {
+  static const tile = 29.0;
+  static const glyph = 17.0;
+  static const chev = 13.0;
+}
+
 class Rd {
   /// عناصر صغيرة جوه صف
   static const double xs = 8;
