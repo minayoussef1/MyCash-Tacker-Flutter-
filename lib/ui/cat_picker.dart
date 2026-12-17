@@ -115,7 +115,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
           padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 7),
           child: Text(s,
               style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w600, color: sectionColor)),
+                  fontSize: Fs.p12_5, fontWeight: FontWeight.w600, color: sectionColor)),
         );
 
     Widget group(List<PickerItem> items) => Container(
@@ -287,7 +287,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                     color: chipFill,
                     borderRadius: BorderRadius.circular(9),
                   ),
-                  child: Text(it.icon, style: const TextStyle(fontSize: 18)),
+                  child: Text(it.icon, style: const TextStyle(fontSize: Fs.p18)),
                 );
               })),
             ),

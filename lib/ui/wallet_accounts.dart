@@ -365,7 +365,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             onTap: () => go(''),
             child: Text(t('wal_del_keep'),
                 style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: Fs.p13_5,
                     fontWeight: FontWeight.w700,
                     color: Sem.exp)),
           ),
@@ -374,7 +374,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             behavior: HitTestBehavior.opaque,
             onTap: () => setState(() => _delStep = 0),
             child: Text(t('cancel'),
-                style: TextStyle(fontSize: 13.5, color: p.mut)),
+                style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
           ),
         ],
       ),
@@ -484,7 +484,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         Center(
           child: Text(edit == null ? t('acc_new') : t('acc_edit'),
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 4),
         Center(
@@ -593,7 +593,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         IosField(
           controller: _balC,
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-          style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18),
+          style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
           decoration: _dec(a, t('acc_balance')),
         ),
         const SizedBox(height: 16),

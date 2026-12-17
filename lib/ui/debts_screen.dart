@@ -114,7 +114,7 @@ class _OpenRow extends StatelessWidget {
                 Text('${fmtNum(it.rem)} $cur'.trim(),
                     style: TextStyle(fontWeight: FontWeight.w800, color: col)),
                 Text(t(debt ? 'tap_settle' : 'tap_collect'),
-                    style: TextStyle(fontSize: 10, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.p10, color: p.mut)),
               ],
             ),
           ],
@@ -203,7 +203,7 @@ class _PersonRow extends StatelessWidget {
               ),
               child: Text(name.substring(0, 1).toUpperCase(),
                   style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800, color: col)),
+                      fontSize: Fs.p18, fontWeight: FontWeight.w800, color: col)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -333,7 +333,7 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
       children: [
         Center(
           child: Text(shown,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 4),
         Center(
@@ -551,7 +551,8 @@ class DebtsScreen extends ConsumerWidget {
                   child: EmptyState(
                       a: a,
                       icon: CupertinoIcons.checkmark_circle,
-                      title: t('no_debts_yet')),
+                      title: t('no_debts_yet'),
+                      sub: t('no_debts_sub')),
                 ),
               section(t('owed_to_me'), loans, 'loan'),
               section(t('i_owe'), debts, 'borrow'),
@@ -598,7 +599,7 @@ class _PickOpen extends ConsumerWidget {
       children: [
         Center(
           child: Text(t(type == 'loan' ? 'owed_to_me' : 'i_owe'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
@@ -734,13 +735,13 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
             ),
             child: Text(initial,
                 style: const TextStyle(
-                    fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+                    fontSize: Fs.p26, fontWeight: FontWeight.w800, color: Colors.white)),
           ),
         ),
         const SizedBox(height: 8),
         Center(
           child: Text(l.note,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 4),
         Center(child: Text(t('repay_q_$k'), style: TextStyle(color: p.mut))),
@@ -763,7 +764,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
             controller: _amt,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18),
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
             decoration: fieldDec(a, t('part_amt_$k')),
           ),
           const SizedBox(height: 8),

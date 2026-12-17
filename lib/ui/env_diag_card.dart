@@ -99,7 +99,7 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
                 child: Text(ar ? 'اعرض المعلومات' : 'Show info'),
               ),
               if (_out.isNotEmpty) ...[
-                SelectableText(_out, style: TextStyle(fontSize: 11.5, color: p.text, height: 1.5)),
+                SelectableText(_out, style: TextStyle(fontSize: Fs.p11_5, color: p.text, height: 1.5)),
                 CupertinoButton(
           padding: EdgeInsets.zero,
           minimumSize: Size.zero,

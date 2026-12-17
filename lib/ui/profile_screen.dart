@@ -115,7 +115,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                                 fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text)),
                         const SizedBox(height: 3),
                         Text(heroLine,
-                            style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
+                            style: TextStyle(fontSize: Fs.p12_5, height: 1.4, color: p.mut)),
                       ],
                     ),
                   ),
@@ -162,30 +162,8 @@ class ProfileSettingsScreen extends ConsumerWidget {
             // ونفس الأفعال — الضبط الرئيسي فضل ٤ مجموعات و٦ صفوف.
             IosGroupHeader(title: t('set_g_money')),
             IosGroup(rows: [
-              SettingsRow(
-                icon: CupertinoIcons.creditcard_fill,
-                color: a.acc[0],
-                label: t('set_cur'),
-                value: s.cur,
-                onTap: () =>
-                    showAppSheet(context, const CurrencySheet(), compact: true),
-              ),
-              SettingsRow(
-                icon: CupertinoIcons.calendar_today,
-                color: const Color(0xFF007AFF),
-                label: t('set_startday'),
-                value: d2a(s.startDay),
-                onTap: () => editStepperSheet(context, t('set_startday'),
-                    s.startDay, n.setStartDay, 1, 31, 1),
-              ),
-              SettingsRow(
-                icon: CupertinoIcons.calendar,
-                color: const Color(0xFF5AC8FA),
-                label: t('set_weekstart'),
-                value: wdNames(a.tr.lang, short: true)[s.weekStart.clamp(1, 7) - 1],
-                onTap: () => showAppSheet(context, const WeekStartSheet(),
-                    compact: true),
-              ),
+              // (379) العملة وبداية الشهر وأول الأسبوع اتنقلوا لمجموعة «العامة»
+              // في الضبط — كنترول واحد لكل قيمة، مش اتنين.
               SettingsRow(
                 icon: CupertinoIcons.percent,
                 color: const Color(0xFF34C759),
@@ -279,7 +257,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(value,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
           ),
           const SizedBox(height: 4),
           Text(label, style: TextStyle(fontSize: Fs.small, color: p.mut)),
@@ -313,7 +291,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               Text(lineOverride ?? i.line,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
+                  style: TextStyle(fontSize: Fs.p12_5, height: 1.4, color: p.mut)),
             ],
           ),
         ),
@@ -353,7 +331,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
         children: [
           Center(
             child: Text(title,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
           ),
           const SizedBox(height: 14),
           _Field(label: label, value: value, onSave: onSave),
@@ -720,7 +698,7 @@ class TitheSheetState extends State<TitheSheet> {
       children: [
         Center(
           child: Text(t('tithe_title'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 14),
         Container(
@@ -744,7 +722,7 @@ class TitheSheetState extends State<TitheSheet> {
                         fit: BoxFit.scaleDown,
                         child: Text(e.$2,
                             style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: Fs.p14_5,
                                 fontWeight: _k == e.$1 ? FontWeight.w700 : FontWeight.w500,
                                 color: p.text)),
                       ),
@@ -757,7 +735,7 @@ class TitheSheetState extends State<TitheSheet> {
         const SizedBox(height: 18),
         Center(
           child: Text(fmtPct(_v),
-              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: a.acc[0])),
+              style: TextStyle(fontSize: Fs.p44, fontWeight: FontWeight.w700, color: a.acc[0])),
         ),
         const SizedBox(height: 2),
         Center(
@@ -858,12 +836,12 @@ class _StepperSheetState extends State<_StepperSheet> {
       children: [
         Center(
           child: Text(widget.title,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 18),
         Center(
           child: Text(d2a('$_v${widget.suffix}'),
-              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: a.acc[0])),
+              style: TextStyle(fontSize: Fs.p44, fontWeight: FontWeight.w700, color: a.acc[0])),
         ),
         const SizedBox(height: 14),
         Center(
@@ -940,7 +918,7 @@ class CurrencySheetState extends ConsumerState<CurrencySheet> {
         Center(
           child: Text(t('set_cur'),
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 6),
         SizedBox(
@@ -956,7 +934,7 @@ class CurrencySheetState extends ConsumerState<CurrencySheet> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(c.flag, style: const TextStyle(fontSize: 22)),
+                      Text(c.flag, style: const TextStyle(fontSize: Fs.p22)),
                       const SizedBox(width: 10),
                       Text(ar ? c.nameAr : c.nameEn,
                           style: TextStyle(

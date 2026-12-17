@@ -32,12 +32,12 @@ class LegalScreen extends StatelessWidget {
         padding: const EdgeInsets.only(top: Sp.x16, bottom: Sp.x6),
         child: Text(s.title(lang),
             style: TextStyle(
-                fontSize: 16.5, fontWeight: FontWeight.w800, color: p.text, height: 1.35)),
+                fontSize: Fs.p16_5, fontWeight: FontWeight.w800, color: p.text, height: 1.35)),
       ));
       for (final para in s.paras(lang)) {
         doc.add(Padding(
           padding: const EdgeInsets.only(bottom: Sp.x8),
-          child: Text(para, style: TextStyle(fontSize: 14.5, height: 1.8, color: p.text)),
+          child: Text(para, style: TextStyle(fontSize: Fs.p14_5, height: 1.8, color: p.text)),
         ));
       }
     }
@@ -50,7 +50,7 @@ class LegalScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 34),
           children: [
             Text('My Cash: Tracker · v$legalVersion',
-                style: TextStyle(fontSize: 12.5, color: p.mut)),
+                style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
             const SizedBox(height: 14),
             ...doc,
           ],

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-400.ttf'); font-weight: 400; }
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-600.ttf'); font-weight: 600; }
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-700.ttf'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #DDDDE2; font-family: Cairo, sans-serif; padding: 14px; }
+  .zoomrow { display: flex; gap: 16px; }
+  .zcol { display: flex; flex-direction: column; gap: 6px; }
+  .ztitle { font-size: 14px; font-weight: 700; height: 22px; line-height: 22px; }
+  .zsub { font-size: 11.5px; color: #3C3C43; height: 18px; line-height: 18px; }
+  .zimg { width: 786px; height: 220px; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+  .zimg img { width: 786px; height: 220px; display: block; }
+  .smallrow { display: flex; gap: 16px; margin-top: 16px; }
+  .scol { display: flex; flex-direction: column; gap: 5px; }
+  .stitle { font-size: 12.5px; font-weight: 600; height: 18px; line-height: 18px; }
+  .simg { width: 196px; height: 426px; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+  .simg img { width: 196px; height: 426px; display: block; }
+  .foot { margin-top: 14px; font-size: 12.5px; color: #1B1B1F; max-width: 1588px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<div class="zoomrow">
+  <div class="zcol">
+    <div class="ztitle">قبل — زاوية ٢٨</div>
+    <div class="zsub">المقبض على ٨pt من الحد · ٣٦×٥ · نصف قطر ٣ · ٣٥٪</div>
+    <div class="zimg"><img src="file:///downloads/sheet_b_zoom.png"></div>
+  </div>
+  <div class="zcol">
+    <div class="ztitle">بعد — زاوية ١٠</div>
+    <div class="zsub">المقبض على ٥pt من الحد · ٣٦×٥ · نصف قطر ٢.٥ · ٢٦٪</div>
+    <div class="zimg"><img src="file:///downloads/sheet_a_zoom.png"></div>
+  </div>
+</div>
+
+<div class="smallrow">
+  <div class="scol">
+    <div class="stitle">الشيت كامل — قبل</div>
+    <div class="simg"><img src="file:///downloads/sheet_b_small.png"></div>
+  </div>
+  <div class="scol">
+    <div class="stitle">الشيت كامل — بعد</div>
+    <div class="simg"><img src="file:///downloads/sheet_a_small.png"></div>
+  </div>
+</div>
+
+<div class="foot">المقبض: المقاس ٣٦×٥ زي ما هو في الحالتين. اللي بيتغيّر: المسافة من الحد ٨→٥pt، نصف قطر المقبض ٣→٢.٥، الشفافية ٣٥٪→٢٦٪. زاوية سطح الشيت ٢٨→١٠. الـdetents مش في الموك ده — قرار منفصل.</div>
+
+</body>
+</html>

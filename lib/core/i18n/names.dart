@@ -79,6 +79,14 @@ String longDateIn(DateTime d, String lang) {
   return d2a(lang == 'ar' ? '$wd ${d.day} $mo ${d.year}' : '$wd, $mo ${d.day}, ${d.year}');
 }
 
+/// يوم وشهر من غير سنة — لسطر تحت اسم الفاتورة في «الجاي».
+String dayMonthIn(DateTime d, String lang) {
+  if (lang == 'zh' || lang == 'ja') return d2a('${d.month}月${d.day}日');
+  final wd = wdNames(lang)[d.weekday - 1];
+  final mo = monthNames(lang)[d.month - 1];
+  return d2a(lang == 'ar' ? '$wd ${d.day} $mo' : '$wd, $mo ${d.day}');
+}
+
 /// شهر + سنة (سنة ممكن تكون نص أو رقم).
 String monthYearIn(int month, Object year, String lang) {
   final m = month <= 0 ? 1 : (month > 12 ? 12 : month);

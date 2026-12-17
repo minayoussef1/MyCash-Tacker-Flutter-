@@ -164,7 +164,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
           Text(t('split_title'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 19, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p19, fontWeight: FontWeight.w800, color: p.text)),
           const SizedBox(height: 12),
           for (var i = 0; i < _amts.length; i++)
             Padding(
@@ -250,7 +250,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                           ),
                           const SizedBox(width: 6),
                           Text(cur,
-                              style: TextStyle(fontSize: 12.5, color: p.mut)),
+                              style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
                         ],
                       ),
                     ),
@@ -279,7 +279,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                   const SizedBox(width: 6),
                   Text(t('split_add'),
                       style: TextStyle(
-                          fontSize: 14.5,
+                          fontSize: Fs.p14_5,
                           fontWeight: FontWeight.w700,
                           color: a.acc[0])),
                 ],

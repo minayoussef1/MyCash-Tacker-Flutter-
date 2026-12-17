@@ -43,7 +43,7 @@ class NotifAppsScreen extends ConsumerWidget {
           children: [
             IosCard(
               child: Text(t('notif_apps_all_sub'),
-                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                  style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
             ),
             const _AccessCard(),
             IosCard(
@@ -190,7 +190,7 @@ class _NotifDisclosure extends StatelessWidget {
                   Expanded(
                     child: Text(t(k),
                         style: TextStyle(
-                            fontSize: 12.5, color: p.mut, height: 1.7)),
+                            fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
                   ),
                 ],
               ),
@@ -310,7 +310,7 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
                 ),
                 child: Text(on ? t('notif_state_on') : t('notif_state_off'),
                     style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: Fs.p11_5,
                         fontWeight: FontWeight.w800,
                         color: on ? const Color(0xFF1F8A3B) : const Color(0xFFB07A00))),
               ),
@@ -319,7 +319,7 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
           if (!on) ...[
             const SizedBox(height: 8),
             Text(t('notif_need_s'),
-                style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
             const SizedBox(height: 10),
             PressScale(
               onTap: () => showNotifDisclosure(context, () async {

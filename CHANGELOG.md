@@ -1,5 +1,124 @@
 # CHANGELOG
 
+## 378 - Large text: the sweep, the hero card, and the eye at 44
+
+1. Swept every screen at text 1.0/1.3/2.0 and display zoom 100/115/130 before
+   changing anything. Six screens overflowed, everything else was clean. The
+   full table went to the parent first, including the note that the app clamps
+   display zoom to 0.85-1.15 and text to 1.40, so the 130 column is a stress
+   test and text 2.0 is only reachable through the system text size.
+2. profiles was the worst of them and the only one broken at default settings:
+   21px at text 1.0 and zoom 100, up to 421px at text 2.0. Two Rows holding
+   text with no flex policy. They are Wraps now, so the second group drops to
+   its own line instead of being clipped, and the layout at default is
+   unchanged. All nine configs clean.
+3. The home hero card no longer has a fixed height. The mock ratio (2.25:1)
+   is a floor, not a cap: the card is 162pt at default exactly as before, and
+   grows with its content when the text needs more room (164.5pt at display
+   zoom 115 instead of overflowing 8.5px). The single-card carousel wrapper is
+   gone from the hero (it held one card and its tap-to-cycle did nothing).
+4. The eye is 44x44 now, as promised when the card lost its fixed height. Its
+   test changed from asserting 28 to asserting 44.
+5. The wallets total row lets the number shrink instead of pushing the
+   currency out of the row: found by the new Row-flex audit with a 1.33M
+   total at text 1.3 and zoom 115, where the row had exactly 0px to spare.
+6. A permanent gate: test/large_text_gate_378_test.dart runs every screen at
+   text 1.3 and zoom 115 (the numbers the app can actually reach) with a long
+   merchant name and a 1,234,567.89 amount, and fails on any overflow. It also
+   fails when a Row with two or more Texts has no flex policy and under 4px of
+   slack. The wider 9-config sweep stays as a manual report
+   (test/large_text_sweep_report.dart), not a gate.
+
+## 377 - Touch targets, and the audit that was not looking at the tabs
+
+1. The semantics audit covered 26 sub-screens and never the five tabs, so
+   "160 nodes, all named" was true of the sub-screens only. The audit now runs
+   on 31 screens, and the five tabs are in it for every future build.
+2. On the tabs it immediately found what it had been missing: the home
+   show/hide eye (28x28, no name), the two week-card chevrons in the log
+   (29x29, no names), and later the reports month chevrons and the wallets
+   back row. All are named now. The eye's name follows its state: «إخفاء
+   الأرقام» when the amounts show, «إظهار الأرقام» when they are hidden.
+3. Touch targets measured, not assumed: 31 screens, 200 tappable nodes, and
+   every one under 44pt on its short axis listed with its rect. The instrument
+   reads the semantics rect, which is the area the OS gives the finger.
+4. Raised to 44: the appearance theme segmented control (32pt paint, 44pt
+   target, the iOS size), the reports period chips, the log filter chips, the
+   log search bar, the settings search field, the log month pill, and every
+   chip in the shared Seg control.
+5. The wallets header back was a bare CupertinoButton making a 365x44 unnamed
+   node around a named one; it is the app's IosBackButton now, one node, 44x44,
+   named «رجوع».
+6. The reports period capsule is one announcement: its inner nodes are
+   excluded, and the month chevrons are named «السابق» and «التالي».
+7. Not fixed, and documented in code with the reason: the home hero card has a
+   fixed height, so a 44pt eye overflows it by 2.5px at 115% display zoom. The
+   eye stays 28x28 with its name until that card stops having a fixed height.
+   The week-card chevrons stay 29x29 because the row above the day strip is 29
+   tall and growing it moves the strip.
+8. The log header grew (search bar 38 to 44, filter strip 30 to 46), so the
+   report-to-log test now scrolls before it looks for the rows it asserts on,
+   and scrolls back before tapping the filter chips. The behaviour it checks is
+   unchanged; only the position of the rows moved.
+
+## 376 - Empty states: what the app says before it has anything to say
+
+1. WALLETS was a bug, not a copy problem: the empty state said "add your first
+   wallet from below" and the add row was not built in that state, because
+   _actions only renders when the wallet list is not empty. Anyone who deleted
+   their last wallet had no way to make another. The empty card now carries the
+   action itself, and the copy is «مفيش محافظ لسه» / «محفظة واحدة كفاية
+   للبداية — كاش أو بنك أو فودافون كاش» / «ضيف محفظة».
+2. PLAN, no bills: «مفيش فواتير ولا مصاريف متكررة» with «ضيف أول واحدة،
+   والتطبيق يفكّرك قبل ميعادها» and an action that opens the plan form.
+3. DEBTS, nothing open: «مفيش ديون ولا سلف مفتوحة» with a sub that says what
+   to do with the screen. No action, because the action does not belong here.
+4. SMS, no messages: «مفيش رسايل لسه» with «أول ما توصلك رسالة من البنك
+   هتلاقيها هنا، والتطبيق هيسألك دي كانت إيه». The card already existed; only
+   the words changed.
+5. REPORTS, a period with no movements: both sentences stay, the export
+   control is gone in that state instead of producing an empty PDF, and the
+   action is recording a transaction.
+6. HOME, an account with no transactions at all: the greeting, the balance,
+   and «لسه مفيش عمليات، دوس + وسجّل أول واحدة». The month blocks, the upcoming
+   and forecast numbers, the debts row, the week summary and the spent footer
+   are all absent until there is one transaction. They come back on the first
+   one.
+7. One component, one shape: every state above uses the existing EmptyState
+   (icon, title, sub, optional action), the same one the wallets card already
+   used, so the set reads as one app.
+8. The new strings are in Arabic and English, the two languages the app offers
+   (Tr.langs). The other five maps exist but are about 16% complete and cannot
+   be selected, so they were left alone rather than half-filled.
+
+## 375 - Scroll physics: iOS behaviour, in one place
+
+1. One shared configuration, IosScrollBehavior in main.dart: bouncing at both
+   edges, no glow and no stretch on either platform. The missing piece was the
+   AlwaysScrollable parent: without it a screen whose content fits does not
+   accept a drag at all, so short lists could not be pulled and never bounced.
+   Home and log carried their own copy of the same physics; they now inherit it,
+   so the behaviour is defined once.
+2. Measured, not asserted. A pinned nav bar stays at 0.0 with the same height
+   under a 120 pull and the list reaches -60 and returns. A screen with
+   maxScrollExtent 0 pulls to -60. A horizontal strip inside a vertical list
+   takes the sideways drag and leaves the list at 0, and the vertical drag moves
+   the list and leaves the strip alone. The keyboard opening with the list at
+   125 leaves it at 125.
+3. Sheet versus list, which used to be wrong: the sheet now claims a downward
+   drag when the inner list is at its top, and the list keeps every other drag.
+   A private physics locks only the sheet list's top edge and reports the excess
+   as overscroll; the sheet turns that into its own movement, so the list stays
+   at 0 and the content does not move twice. The bottom edge still bounces. A
+   horizontal strip inside a sheet never drags the sheet, and a sheet dismissed
+   mid-drag does not throw.
+4. The sheet body's padding stays outside its scroll view, as it was. Moving it
+   inside would have made the padding scroll with the content, which is a pixel
+   change, and this build changes no pixels.
+5. Status bar tap to scroll to top is deliberately not built: on Android that
+   strip belongs to the system. Re-tapping the active tab stays as the app's
+   half of the gesture.
+
 ## 374 - The delivery build: every control named, and the audit measured right
 
 1. The three unnamed controls on the appearance screen are the three home-style

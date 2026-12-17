@@ -16,6 +16,7 @@ import 'core/notify/widget_sync.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/backup.dart';
 import 'core/storage/drive_auto.dart';
+import 'core/notify/low_bal_bg.dart';
 import 'core/storage/profiles.dart';
 import 'core/storage/store.dart';
 import 'core/voice/tts.dart';
@@ -31,7 +32,6 @@ import 'ui/onboarding_screen.dart';
 import 'ui/shell.dart';
 import 'ui/sms_watcher.dart';
 import 'ui/backup_watcher.dart';
-import 'ui/sheet_blur.dart';
 import 'ui/status_bar.dart';
 import 'core/theme/tokens.dart';
 
@@ -57,20 +57,13 @@ class _KeyboardDragDismiss extends StatelessWidget {
   }
 }
 
-/// عمق الشيت على طريقة iOS (174): لما شيت يتفتح (sheetDepth > 0) الشاشة كلها
-/// بتتصغّر شوية، وترجع لما يتقفل. بيحترم noAnim (مدة صفر = من غير حركة).
-/// التعتيم مش هنا: هو في حاجز راوت الشيت (186) عشان يفضل تحت الشيت دايمًا.
+/// (379) خلفية التطبيق الثابتة ورا الشجرة: الشرايط اللي بتتكشّف حوالين
+/// الشاشة بتبقى بلون/تدرج خلفية التطبيق مش أسود. الشاشة اللي ورا الشيت
+/// مابتتصغّرش ومابتتعمّش ومابتتبلورش — ده اتشال خلاص.
 class _SheetBackdrop extends StatelessWidget {
   final Widget child;
-  // الأداء المنخفض (مفتاح إيقاف التمويه): مفيش تصغير للشاشة خالص.
-  final bool lowPerf;
-  // (186) خلفية التطبيق ورا الشاشة وهي متصغرة: الشرايط اللي بتتكشّف حوالين
-  // الشاشة بتبقى بلون/تدرج خلفية التطبيق مش أسود. والتعتيم اتحال لحاجز راوت
-  // الشيت نفسه عشان يفضل دايمًا تحت الشيت (كان بيترسَم فوق النافيجيتور كله
-  // ويغطي الشيت نفسه ويخليه رمادي مع قفل البلور).
   final Pal pal;
-  const _SheetBackdrop(
-      {required this.child, required this.pal, this.lowPerf = false});
+  const _SheetBackdrop({required this.child, required this.pal});
 
   @override
   Widget build(BuildContext context) {
@@ -81,25 +74,14 @@ class _SheetBackdrop extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: pal.pageGrad))
         : BoxDecoration(color: pal.page);
-    return ValueListenableBuilder<int>(
-      valueListenable: sheetDepth,
-      builder: (context, depth, child) {
-        final down = depth > 0;
-        final dur = noAnim ? Duration.zero : kSheetMotion;
-        return Stack(
-          fit: StackFit.passthrough,
-          children: [
-            Positioned.fill(child: DecoratedBox(decoration: bg)),
-            AnimatedScale(
-              scale: down && !lowPerf ? kSheetDepthScale : 1.0,
-              duration: dur,
-              curve: Curves.easeOut,
-              child: child,
-            ),
-          ],
-        );
-      },
-      child: child,
+    // (379) الشاشة اللي ورا الشيت مابتتصغّرش ومابتتعمّش ومابتتبلورش:
+    // iOS 26 بيسيبها زي ما هي، والشيت بيفرّق بسطحه وظله.
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(child: DecoratedBox(decoration: bg)),
+        child,
+      ],
     );
   }
 }
@@ -208,7 +190,7 @@ class _BootError extends StatelessWidget {
                 Text('التطبيق مافتحش',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 19, fontWeight: FontWeight.w800, color: fg)),
+                        fontSize: Fs.p19, fontWeight: FontWeight.w800, color: fg)),
                 const SizedBox(height: 8),
                 Text(
                     'حصلت مشكلة وإحنا بنحمّل بياناتك. بياناتك زي ما هي ومحدش لمسها',
@@ -321,6 +303,7 @@ void _afterBoot(AppData data) {
       await Workmanager().initialize(driveAutoCallback);
     } catch (_) {}
     unawaited(DriveAuto.syncSchedule(data)); // جدولة نسخة درايف في الخلفية
+    unawaited(LowBalBg.syncSchedule(data)); // (379) تنبيه المتاح في الخلفية
   }());
 }
 
@@ -389,11 +372,29 @@ class MyCashApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: mode,
-      theme: ThemeData(brightness: Brightness.light, useMaterial3: true, fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      // (379) سطح Material بقى محايد زي آبل: #F2F2F7 فاتح و#000000 داكن،
+      // بدل ‎#FEF7FF البنفسجي اللي كان جاي من بذرة Material 3.
+      theme: ThemeData(
+        brightness: Brightness.light,
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF2F2F7),
+        canvasColor: const Color(0xFFF2F2F7),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: accentPair(s)[0],
+          brightness: Brightness.light,
+        ).copyWith(surface: const Color(0xFFF2F2F7)), fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),),
-      darkTheme: ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFF000000),
+        canvasColor: const Color(0xFF000000),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: accentPair(s)[0],
+          brightness: Brightness.dark,
+        ).copyWith(surface: const Color(0xFF000000)), fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),),
@@ -424,14 +425,8 @@ class MyCashApp extends ConsumerWidget {
             : TextScaler.linear(mq.textScaler.scale(1.0) * fontScale);
         final appTree = _KeyboardDragDismiss(
           child: _SheetBackdrop(
-            lowPerf: noBlur,
             pal: pal,
-            // (356) اللقطة اللي ورا الشيت بتتصوّر من هنا: الـ RepaintBoundary
-            // ده بيلف الشاشة كلها (وأي شيت مفتوح فوقها)، فتصويره قبل فتح شيت
-            // جديد بيجيب اللي وراه بالظبط.
-            child: RepaintBoundary(
-                key: sheetCaptureKey,
-                child: Stack(
+            child: Stack(
           fit: StackFit.passthrough,
           children: [
             AppScope(
@@ -460,7 +455,7 @@ class MyCashApp extends ConsumerWidget {
               child: const EdgeBack(),
             ),
           ],
-        ))));
+        )));
         // نفس الشجرة عند 100% وباقي المقاسات عشان تغيير الزوم ما يعيدش بناء الصفحات.
         // تكبير الواجهة الحقيقي: الشجرة بتتبنى على مقاس منطقي أصغر (الشاشة ÷ الزوم)،
         // وبعدين Transform.scale بيكبّرها بصريًا لحد ما تملى الشاشة بالظبط.
@@ -522,11 +517,17 @@ class MyCashApp extends ConsumerWidget {
 }
 
 /// سكرول iOS على الاتنين: ارتداد بدل تأثير أندرويد، وبدون glow
+///
+/// (375) ده المكان الوحيد اللي بيتحدد فيه سلوك السكرول في التطبيق كله.
+/// `AlwaysScrollable` أب للـ`Bouncing`: من غيره القايمة اللي مش مليانة
+/// الشاشة مش بتتقفلش أصلًا (`shouldAcceptUserOffset` بيرجع false لما
+/// maxScrollExtent = 0)، فمافيش شد ولا ارتداد زي iOS.
 class IosScrollBehavior extends MaterialScrollBehavior {
   const IosScrollBehavior();
 
   @override
-  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics();
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) =>

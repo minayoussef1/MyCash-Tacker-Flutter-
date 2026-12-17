@@ -80,7 +80,7 @@ Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData inco
         if (older) ...[
           const SizedBox(height: 4),
           Text(t('imp_older'),
-              style: TextStyle(fontSize: 12.5, color: a.pal.mut, height: 1.5)),
+              style: TextStyle(fontSize: Fs.p12_5, color: a.pal.mut, height: 1.5)),
         ],
         if (lines.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -345,7 +345,7 @@ Widget _iosHdr(AppScope a, String title) => Padding(
 
 Widget _iosFoot(AppScope a, String text) => Padding(
       padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x16),
-      child: Text(text, style: TextStyle(fontSize: 12.5, height: 1.6, color: a.pal.mut)),
+      child: Text(text, style: TextStyle(fontSize: Fs.p12_5, height: 1.6, color: a.pal.mut)),
     );
 
 /// صف iOS فيه عنوان وسطر صغير تحته وسويتش في الآخر
@@ -375,7 +375,7 @@ class _SwitchRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
-                Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut)),
+                Text(sub, style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
               ],
             ),
           ),
@@ -506,7 +506,7 @@ class _PasteSheetState extends State<_PasteSheet> {
       children: [
         Center(
           child: Text(t('bk_restore_text'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         TextField(

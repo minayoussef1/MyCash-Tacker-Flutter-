@@ -34,7 +34,7 @@ class HelpScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(t('help_q$i'),
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: p.text)),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: Fs.p15_5, color: p.text)),
                       const SizedBox(height: 6),
                       Text(t('help_a$i'), style: TextStyle(fontSize: Fs.bodyS, height: 1.8, color: p.mut)),
                     ],

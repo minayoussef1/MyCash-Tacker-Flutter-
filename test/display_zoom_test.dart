@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/legal/legal.dart';
 import 'package:mycash/core/models/models.dart';
@@ -16,8 +17,8 @@ import 'package:mycash/ui/log_screen.dart';
 import 'package:mycash/ui/reports_screen.dart';
 import 'package:mycash/ui/appearance_screens.dart';
 import 'package:mycash/ui/home_screen.dart';
+import 'package:mycash/ui/today_card.dart';
 import 'package:mycash/ui/settings_screen.dart';
-import 'package:mycash/ui/sheet_blur.dart';
 
 class _TestApp extends AppNotifier {
   _TestApp(double zoom)
@@ -112,7 +113,10 @@ void main() {
     expect(actual.size.width, closeTo(size.width / zoom, .01));
     expect(actual.size.height, closeTo(size.height / zoom, .01));
     expect(actual.devicePixelRatio, closeTo(3 * zoom, .01));
-    final root = MediaQuery.of(sheetCaptureKey.currentContext!);
+    // (379) كان بيقرا الـMediaQuery من RepaintBoundary اللقطة، واللقطة اتشالت
+    // مع بقايا البلور المتجمّد. بدالها: أعلى نقطة جوه الزوم (AppScope) — قبل
+    // ما أي شاشة تستهلك الإنست بـ SafeArea، فالقيم هي إنست الجهاز ÷ الزوم.
+    final root = MediaQuery.of(t.element(find.byType(AppScope).first));
     expect(root.viewPadding.top * zoom, closeTo(44, .01));
     expect(root.viewPadding.bottom * zoom, closeTo(34, .01));
     expect(t.takeException(), isNull);
@@ -124,8 +128,14 @@ void main() {
     const size = Size(393, 852);
     final app = await start(t, size, 1.15);
     checkGeometry(t, find.byType(HomeScreen), size, 1.15);
-    expect(t.getSize(find.byKey(const ValueKey('hero-body-0'))).height,
-        closeTo(152, .1));
+    // (379) الكارت بقى كارت النهارده، وبياخد طوله من محتواه: على ١١٥٪
+    // المحتوى محتاج أكتر فالكارت بيطول بدل ما يعمل overflow.
+    final cardH = t.getSize(find.byType(TodayCard)).height;
+    // (379) كارت الحساب اللي مالوش متاح بيقصر (مفيش سطر «المتاح»)، فالمدى
+    // بقى أوسع — المهم إنه بيطول مع المحتوى ومفيش overflow.
+    expect(cardH, greaterThan(100));
+    expect(cardH, lessThan(260));
+    expect(t.takeException(), isNull);
     await t.tap(find.bySemanticsLabel(tr.t('nav_log')));
     await t.pumpAndSettle();
     checkGeometry(t, find.byType(LogScreen), size, 1.15);

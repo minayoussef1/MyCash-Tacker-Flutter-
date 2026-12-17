@@ -35,7 +35,7 @@ class SmsUnreadScreen extends ConsumerWidget {
           children: [
             IosCard(
               child: Text(t('sms_unread_sub'),
-                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                  style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
             ),
             if (items.isEmpty)
               IosCard(
@@ -59,7 +59,7 @@ class SmsUnreadScreen extends ConsumerWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                       fontWeight: FontWeight.w600,
-                                      fontSize: 13.5,
+                                      fontSize: Fs.p13_5,
                                       color: p.text)),
                             ),
                             Text(_when(items[i]['t'], a.tr.lang),

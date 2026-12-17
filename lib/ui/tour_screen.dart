@@ -85,13 +85,13 @@ class _TourScreenState extends ConsumerState<TourScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(step.$1, style: const TextStyle(fontSize: 62)),
+                  Text(step.$1, style: const TextStyle(fontSize: Fs.p62)),
                   const SizedBox(height: 10),
                   Text(
                     t(step.$2),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 21, fontWeight: FontWeight.w800, color: p.text),
+                        fontSize: Fs.p21, fontWeight: FontWeight.w800, color: p.text),
                   ),
                   const SizedBox(height: 10),
                   Text(

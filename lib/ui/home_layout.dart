@@ -29,10 +29,14 @@ class HomeSectionSpec {
 /// (361) ترتيب الأقسام من فوق لتحت، وترتيب العناصر جوه القسم من اليمين
 /// لليسار (RTL). العنصر اللي مش موجود في [HomeSections.metrics] بيتشال
 /// لوحده، فالحالة الفاضية مش محتاجة كود هنا.
+/// (378) الترتيب اللي مينا اختاره واعتمده: «نظرة سريعة» (الأيام والدخل)،
+/// بعدها «الجاي» (الفاتورة الجاية لوحدها بسطرها وتاريخها)، بعدها «أرقام»
+/// (الديون، ملخص الأسبوع، توقع آخر الشهر). الأرقام صفوف مش بلوكات.
 const kHomeLayout = <HomeSectionSpec>[
-  HomeSectionSpec('month_blocks', HomeSectionKind.tiles,
-      ['income', 'days', 'upcoming', 'forecast']),
-  HomeSectionSpec('home_numbers', HomeSectionKind.rows, ['debts', 'week']),
+  HomeSectionSpec('quick_look', HomeSectionKind.rows, ['days', 'income']),
+  HomeSectionSpec('home_next', HomeSectionKind.rows, ['upcoming']),
+  HomeSectionSpec('home_numbers', HomeSectionKind.rows,
+      ['debts', 'week', 'forecast']),
 ];
 
 /// رقم واحد في الرئيسية: التسمية والقيمة من الحالة الحقيقية، وسطر الشرح
@@ -205,13 +209,26 @@ class _MetricRow extends StatelessWidget {
             ),
             const SizedBox(width: Sp.x12),
             Expanded(
-              child: Text(m.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: Fs.bodyS,
-                      fontWeight: FontWeight.w600,
-                      color: p.text)),
+              // (378) سطر الشرح تحت التسمية في الصف كمان، مش في البلوك بس:
+              // صف «الجاي» لازم يقول اسم الفاتورة وتحتها تاريخها.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(m.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: Fs.bodyS,
+                          fontWeight: FontWeight.w600,
+                          color: p.text)),
+                  if (m.caption != null && m.caption!.isNotEmpty)
+                    Text(m.caption!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: Fs.cap, color: p.mut)),
+                ],
+              ),
             ),
             if (m.value.isNotEmpty)
               ConstrainedBox(

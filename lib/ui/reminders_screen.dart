@@ -61,7 +61,7 @@ class BellButton extends ConsumerWidget {
                 decoration: BoxDecoration(color: Sem.exp, borderRadius: BorderRadius.circular(Rd.s)),
                 child: Text(d2a(near),
                     style: const TextStyle(
-                        color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                        color: Colors.white, fontSize: Fs.p10, fontWeight: FontWeight.w800)),
               ),
             ),
         ],
@@ -97,7 +97,7 @@ class _BellSheet extends ConsumerWidget {
       children: [
         Center(
           child: Text('🔔 ${t('bell_title')}',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
@@ -331,7 +331,7 @@ class _NotifHelp extends StatelessWidget {
         Center(
           child: Text(t('rem_t_title'),
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 10),
         Text(t(key),

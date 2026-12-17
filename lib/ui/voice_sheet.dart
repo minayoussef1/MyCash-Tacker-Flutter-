@@ -54,7 +54,7 @@ void showAddChooser(BuildContext context) {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(icon, style: const TextStyle(fontSize: 32)),
+                Text(icon, style: const TextStyle(fontSize: Fs.p32)),
                 const SizedBox(height: 6),
                 Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
               ],
@@ -196,7 +196,7 @@ void showAddChooser(BuildContext context) {
       children: [
         Center(
           child: Text(t('chooser_title'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 14),
         Row(
@@ -965,7 +965,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       padding: const EdgeInsets.only(top: Sp.x6),
       child: Text(t('voice_filled'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: p.mut)),
+          style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
     );
   }
 
@@ -980,7 +980,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         Text(t(ask.questionKey),
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text)),
+                fontSize: Fs.p14_5, fontWeight: FontWeight.w700, color: p.text)),
         const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.center,
@@ -1434,12 +1434,12 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             children: [
               Text(t('voice_review'),
                   style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: Fs.p14_5,
                       fontWeight: FontWeight.w800,
                       color: p.text)),
               const Spacer(),
               Text(t('voice_found').replaceFirst('{n}', d2a(rows.length)),
-                  style: TextStyle(fontSize: 12.5, color: p.mut)),
+                  style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
             ],
           ),
           const SizedBox(height: 4),
@@ -1447,7 +1447,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             _reviewRow(k, rows[k].$1, rows[k].$2, p, cur),
           const SizedBox(height: 2),
           Text(t('voice_review_hint'),
-              style: TextStyle(fontSize: 11.5, color: p.mut)),
+              style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
           const SizedBox(height: 8),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1462,7 +1462,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               ),
               child: Text(t('voice_save').replaceFirst('{n}', d2a(picked)),
                   style: const TextStyle(
-                      fontSize: 15.5,
+                      fontSize: Fs.p15_5,
                       fontWeight: FontWeight.w800,
                       color: Colors.white)),
             ),
@@ -1501,7 +1501,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                   : null,
             ),
             const SizedBox(width: 9),
-            Text(catIcon(it.cat), style: const TextStyle(fontSize: 12.5)),
+            Text(catIcon(it.cat), style: const TextStyle(fontSize: Fs.p12_5)),
             const SizedBox(width: 5),
             Expanded(
               child: Text(
@@ -1509,7 +1509,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: Fs.p13_5,
                     color: on ? p.text : p.mut,
                     decoration: on ? null : TextDecoration.lineThrough),
               ),
@@ -1564,11 +1564,11 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
         Text(t('voice_heading'),
             textAlign: TextAlign.center,
             style:
-                TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: p.text)),
+                TextStyle(fontSize: Fs.p19, fontWeight: FontWeight.w800, color: p.text)),
         const SizedBox(height: 2),
         Text(_hm(DateTime.now()),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: p.mut)),
+            style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
       ],
     );
   }
@@ -1619,7 +1619,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 textDirection: TextDirection.ltr,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10.5, height: 1.25, color: p.mut)),
+                style: TextStyle(fontSize: Fs.p10_5, height: 1.25, color: p.mut)),
           ),
         const SizedBox(height: 6),
         if (!_noEngine || _dlgBusy) ...[
@@ -1679,13 +1679,13 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                           controller: _tc,
                           textInputAction: TextInputAction.done,
                           onSubmitted: _commitTyped,
-                          style: TextStyle(fontSize: 14.5, color: p.text),
+                          style: TextStyle(fontSize: Fs.p14_5, color: p.text),
                           decoration: InputDecoration(
                             isDense: true,
                             border: InputBorder.none,
                             contentPadding: const EdgeInsets.symmetric(vertical: Sp.x8),
                             hintText: t('voice_type_hint'),
-                            hintStyle: TextStyle(fontSize: 13.5, color: p.mut),
+                            hintStyle: TextStyle(fontSize: Fs.p13_5, color: p.mut),
                           ),
                         ),
                       )
@@ -1696,7 +1696,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.start,
                             style: TextStyle(
-                                fontSize: 14.5, color: unclear ? p.mut : p.text)),
+                                fontSize: Fs.p14_5, color: unclear ? p.mut : p.text)),
                       ),
               ),
               GestureDetector(
@@ -1768,7 +1768,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             child: Text(items.isEmpty ? t('voice_none') : t('voice_ask_save'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 16.5, fontWeight: FontWeight.w800, color: p.text)),
+                    fontSize: Fs.p16_5, fontWeight: FontWeight.w800, color: p.text)),
           )
         else
           TextField(
@@ -1777,7 +1777,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             maxLines: 2,
             textAlign: TextAlign.center,
             onChanged: (_) => setState(_reparse),
-            style: TextStyle(fontSize: 15.5, color: p.text),
+            style: TextStyle(fontSize: Fs.p15_5, color: p.text),
             decoration: InputDecoration(
               isDense: true,
               hintText: _err.isNotEmpty
@@ -1798,7 +1798,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 textDirection: TextDirection.ltr,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10.5, height: 1.25, color: p.mut)),
+                style: TextStyle(fontSize: Fs.p10_5, height: 1.25, color: p.mut)),
           ),
         const SizedBox(height: 6),
         if (_noEngine) ...[
@@ -1862,7 +1862,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
               valueListenable: _clock,
               builder: (c, s, __) => Text(s,
                   style: TextStyle(
-                    fontSize: 40,
+                    fontSize: Fs.p40,
                     fontWeight: FontWeight.w600,
                     height: 1.05,
                     color: p.text,
@@ -1875,7 +1875,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 valueListenable: _left,
                 builder: (c, v, __) => v > 0
                     ? Text(t('voice_secs_left').replaceFirst('{n}', d2a(v)),
-                        style: TextStyle(fontSize: 12.5, color: p.mut))
+                        style: TextStyle(fontSize: Fs.p12_5, color: p.mut))
                     : const SizedBox.shrink(),
               ),
             ),
@@ -1953,7 +1953,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 15.5,
+                            fontSize: Fs.p15_5,
                             fontWeight: FontWeight.w700,
                             color: bad ? Sem.exp : p.text),
                       ),
@@ -1976,7 +1976,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
                 Text(sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
               ],
             ),
           ),
@@ -1994,7 +1994,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           Text(
             '${signOf(it.type) > 0 ? '+' : '-'}${fmtNum(it.amt)} $cur'.trim(),
             style: TextStyle(
-                fontSize: 15.5,
+                fontSize: Fs.p15_5,
                 fontWeight: FontWeight.w800,
                 color: signOf(it.type) > 0 ? incText(p) : expText(p)),
           ),
@@ -2147,7 +2147,7 @@ class _NumEditState extends State<_NumEdit> {
         Center(
           child: Text(t('amount'),
               style:
-                  TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -2155,7 +2155,7 @@ class _NumEditState extends State<_NumEdit> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textAlign: TextAlign.center,
           style: TextStyle(
-              fontSize: 28, fontWeight: FontWeight.w800, color: p.text),
+              fontSize: Fs.p28, fontWeight: FontWeight.w800, color: p.text),
           decoration: InputDecoration(
             isDense: true,
             suffixText: widget.cur,
@@ -2195,7 +2195,7 @@ class _NumEditState extends State<_NumEdit> {
                     ),
                     child: Text('${w.ico} ${walletLabel(w.name)}',
                         style: TextStyle(
-                            fontSize: 13.5,
+                            fontSize: Fs.p13_5,
                             fontWeight: FontWeight.w700,
                             color: _w == w.id ? a.acc[0] : p.text)),
                   ),
@@ -2254,7 +2254,7 @@ class _ItemEditState extends State<_ItemEdit> {
       children: [
         Center(
           child: Text(widget.item.note.isNotEmpty ? widget.item.note : t('category'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 14),
         Seg<String>(
@@ -2344,7 +2344,7 @@ class _Bubble extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: Sp.x3),
                 child: Text(m.sub,
-                    style: TextStyle(fontSize: 11.5, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
               ),
             for (final it in m.items)
               Padding(

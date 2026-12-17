@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Cairo; src: url('test/fonts/Cairo-400.ttf'); font-weight: 400; }
+  @font-face { font-family: Cairo; src: url('test/fonts/Cairo-600.ttf'); font-weight: 600; }
+  @font-face { font-family: Cairo; src: url('test/fonts/Cairo-700.ttf'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 393px; height: 852px; background: #F2F2F7; overflow: hidden;
+    font-family: Cairo, sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  html, body { overflow: hidden; }
+  .nav {
+    height: 62px; display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 10px; position: relative; background: #F2F2F7;
+  }
+  .nav .title { font-size: 17px; font-weight: 700; color: #000; }
+  .nav .back { position: absolute; left: 16px; bottom: 12px; color: #306B60; font-size: 22px; }
+  .sub { text-align: center; font-size: 12.5px; color: #8E8E93; padding: 0 24px 8px; }
+  .group { margin: 0 16px 12px; }
+  .hdr { font-size: 12.5px; color: #8E8E93; margin: 0 4px 7px; }
+  .card { background: #fff; border-radius: 12px; overflow: hidden; }
+  .row {
+    display: flex; align-items: center; height: 42px; padding: 0 12px;
+    border-bottom: 0.5px solid #E5E5EA;
+  }
+  .row:last-child { border-bottom: none; }
+  .ic {
+    width: 29px; height: 29px; border-radius: 7px; display: flex;
+    align-items: center; justify-content: center; color: #fff;
+    font-size: 15px; margin-left: 12px; flex: 0 0 29px;
+  }
+  .lab { font-size: 15px; color: #000; flex: 1; }
+  .val { font-size: 15px; color: #8E8E93; margin-left: 6px; }
+  .chev { color: #C4C4C6; font-size: 15px; margin-right: 6px; }
+  .seg { display: flex; background: #EFEFF0; border-radius: 9px; padding: 2px; margin: 0 0 0 0; }
+  .seg div { font-size: 13px; font-weight: 600; color: #3C3C43; padding: 5px 12px; border-radius: 7px; }
+  .seg .on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .sw { display: flex; align-items: center; }
+  .slider { flex: 1; height: 4px; background: #E5E5EA; border-radius: 2px; position: relative; margin: 0 12px; }
+  .slider .fill { position: absolute; right: 0; top: 0; bottom: 0; background: #306B60; border-radius: 2px; width: 30%; }
+  .knob { position: absolute; top: -8px; width: 20px; height: 20px; border-radius: 10px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .dots { display: flex; gap: 4px; }
+  .dot { width: 22px; height: 22px; border-radius: 11px; }
+  .swatch { display: flex; gap: 8px; padding: 8px 12px; }
+  .swatch div { width: 30px; height: 30px; border-radius: 15px; }
+  .swatch .on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #306B60; }
+  .previews { display: flex; gap: 8px; padding: 12px; }
+  .prev { flex: 1; height: 70px; border-radius: 10px; background: #F2F2F7; border: 1px solid #E5E5EA; padding: 6px; }
+  .prev.on { border: 1.5px solid #306B60; background: #EAF1EF; }
+  .bar { height: 7px; border-radius: 3px; background: #D6D6DB; margin-bottom: 5px; }
+  .bar.dark { background: #B9B9C0; width: 70%; }
+  .cap { font-size: 11.5px; text-align: center; color: #3C3C43; margin-top: 4px; }
+  .toggle { width: 44px; height: 26px; border-radius: 13px; background: #34C759; position: relative; }
+  .toggle.off { background: #E9E9EB; }
+  .toggle i { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .toggle.off i { left: auto; right: 2px; }
+  .foot { text-align: center; font-size: 11.5px; color: #8E8E93; margin: -8px 24px 16px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="nav"><div class="back">‹</div><div class="title">المظهر</div></div>
+  <div class="sub">خصص شكل التطبيق: اللون، الحجم، والحركة.</div>
+
+  <div class="group">
+    <div class="hdr">المظهر</div>
+    <div class="card">
+      <div class="row">
+        <div class="lab">الوضع</div>
+        <div class="seg"><div>فاتح</div><div class="on">داكن</div><div>تلقائي</div></div>
+      </div>
+      <div class="row">
+        <div class="ic" style="background:#30B0C7">◎</div>
+        <div class="lab">اللغة</div>
+        <div class="val">العربية</div><div class="chev">‹</div>
+      </div>
+      <div class="swatch">
+        <div style="background:#306B60" class="on"></div>
+        <div style="background:#2F6FED"></div>
+        <div style="background:#AF52DE"></div>
+        <div style="background:#FF9500"></div>
+        <div style="background:#FF375F"></div>
+        <div style="background:#34C759"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="hdr">الحجم والخط</div>
+    <div class="card">
+      <div class="row">
+        <div class="ic" style="background:#007AFF">A</div>
+        <div class="lab">حجم الخط</div>
+        <div class="slider"><div class="fill"></div><div class="knob" style="right:28%"></div></div>
+      </div>
+      <div class="row">
+        <div class="ic" style="background:#34C759">⤢</div>
+        <div class="lab">حجم الواجهة</div>
+        <div class="slider"><div class="fill"></div><div class="knob" style="right:28%"></div></div>
+      </div>
+      <div class="row">
+        <div class="ic" style="background:#FF9500">Aa</div>
+        <div class="lab">الخط</div>
+        <div class="val">خط الجهاز</div><div class="chev">‹</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="hdr">الرئيسية</div>
+    <div class="card">
+      <div class="previews">
+        <div class="prev on"><div class="bar dark"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="cap">متراكبة</div></div>
+        <div class="prev"><div class="bar"></div><div class="bar dark"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="cap">مفتوحة</div></div>
+        <div class="prev"><div class="bar dark"></div><div class="bar"></div><div class="bar dark"></div><div class="bar"></div><div class="bar"></div><div class="cap">قائمة</div></div>
+      </div>
+      <div class="row" style="border-top:0.5px solid #E5E5EA">
+        <div class="ic" style="background:#34C759">▦</div>
+        <div class="lab">الودجات</div>
+        <div class="val">مقفولة</div><div class="chev">‹</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="hdr">المؤثرات</div>
+    <div class="card">
+      <div class="row">
+        <div class="ic" style="background:#0A84FF">◍</div>
+        <div class="lab">الزجاج</div>
+        <div class="toggle"><i></i></div>
+      </div>
+      <div class="row">
+        <div class="ic" style="background:#30B0C7">◌</div>
+        <div class="lab">التمويه</div>
+        <div class="val">قوي</div><div class="chev">‹</div>
+      </div>
+      <div class="row">
+        <div class="ic" style="background:#FF9500">ϟ</div>
+        <div class="lab">تقليل الحركة</div>
+        <div class="toggle off"><i></i></div>
+      </div>
+      <div class="row">
+        <div class="ic" style="background:#8E8E93">٣</div>
+        <div class="lab">شكل الأرقام</div>
+        <div class="seg"><div class="on">123</div><div>١٢٣</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">كل حاجة شكلها في مكان واحد. مفيش شاشة «تخصيص» تانية.</div>
+</body>
+</html>

@@ -23,6 +23,7 @@ import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'ios_select.dart';
 import 'kit.dart';
+import 'reports_screen.dart';
 import 'stack_menu.dart';
 import '../core/i18n/names.dart';
 import '../core/theme/display_prefs.dart';
@@ -471,8 +472,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           onNotification: _onListScroll,
           child: CustomScrollView(
             controller: _sc,
-            physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics()),
+            // (375) الفيزياء من IosScrollBehavior في main.dart.
             slivers: [
               CupertinoSliverRefreshControl(onRefresh: _refresh),
               SliverToBoxAdapter(
@@ -507,7 +507,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                       // (329) خانة البحث بقت ظاهرة دايمًا بعرض الشاشة: مايك
                       // (بحث بالصوت) في الأول، وأيقونة الفلتر في الآخر.
                       Container(
-                        height: 38,
+                        // (377) ٤٤: العدسة والفلتر والمايك جواه مساحتهم ٤٤.
+                        height: 44,
                         decoration: BoxDecoration(
                           color: iosSurfaceOf(p),
                           borderRadius: BorderRadius.circular(Rd.pill),
@@ -523,8 +524,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                               behavior: HitTestBehavior.opaque,
                               onTap: _focusSearch,
                               child: Padding(
+                                // (377) ١٢.٥ فوق وتحت = ٤٤ مع أيقونة ١٩.
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: Sp.x12, vertical: Sp.x8),
+                                    horizontal: Sp.x12, vertical: 12.5),
                                 child: Icon(CupertinoIcons.search,
                                     size: 19,
                                     color: p.mut,
@@ -584,11 +586,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                               onTap: () => _openFilter(ref.read(appProvider)),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: Sp.x10, vertical: Sp.x8),
+                                    horizontal: Sp.x10, vertical: 12.5),
                                 child: Icon(CupertinoIcons.slider_horizontal_3,
                                     size: 19,
                                     color: nf > 0 ? a.acc[0] : p.mut,
-                                    semanticLabel: t('log_filter')),
+                                    // (377) اسم الزرار «تصفية»، وعنوان
+                                    // الشيت فضل «فلتر متقدم».
+                                    semanticLabel: t('a11y_filter')),
                               ),
                             ),
                             if (_micOk)
@@ -736,8 +740,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       ('other', a.tr.t('others'), null),
     ];
     return Container(
-      height: 30,
-      padding: const EdgeInsets.all(Sp.x2),
+      // (377) ٤٤ للشريحة نفسها: المسار ٤٦ والكبسولة جواه بـ١ نقطة حافة.
+      height: 46,
+      padding: const EdgeInsets.all(1),
       decoration: BoxDecoration(
           color: p.brightness == Brightness.light
               ? const Color(0xFFE8E8ED)
@@ -852,8 +857,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
   Widget _weekCard(AppScope a, DateTime now) {
     final p = a.pal;
+    final t = a.tr.t;
     final lang = a.tr.lang;
-    final rtl = a.tr.isAr;
     final ws = ref.watch(appProvider).settings.weekStart;
     final anchor = _weekAnchorDay(now);
     final start =
@@ -861,19 +866,19 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final days = [for (var i = 0; i < 7; i++) start.add(Duration(days: i))];
     final sel = isoDay(anchor);
 
-    Widget chev(bool earlier, VoidCallback tap) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
+    Widget chev(bool earlier, VoidCallback tap) => TapArea(
+          // (377) الاسم اتضاف. المساحة نفسها لسه ٢٩×٢٩: الصف اللي فوق
+          // شرايط الأيام ارتفاعه ٢٩، ولو كبّرناه ٤٤ الكارت بيطول ١٥ نقطة
+          // وشرايط الأيام تنزل معاه — ده تغيير بصري، فمستني قرار.
           onTap: tap,
+          minWidth: 29,
+          minHeight: 29,
+          label: earlier ? t('a11y_week_prev') : t('a11y_week_next'),
           child: Padding(
             padding: const EdgeInsets.all(Sp.x6),
+            // (379) أسهم الأسبوع من نفس قاعدة kit.dart بدل تيرناري محلي.
             child: Icon(
-              earlier
-                  ? (rtl
-                      ? CupertinoIcons.chevron_forward
-                      : CupertinoIcons.chevron_back)
-                  : (rtl
-                      ? CupertinoIcons.chevron_back
-                      : CupertinoIcons.chevron_forward),
+              chevIconOf(context, start: earlier),
               size: 17,
               color: p.mut,
             ),
@@ -1181,7 +1186,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
               children: [
                 Text(a.tr.t('log_net_month'),
                     style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: Fs.p12_5,
                         height: 1,
                         fontWeight: FontWeight.w600,
                         color: p.mut)),
@@ -1222,7 +1227,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, height: 1, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.p11_5, height: 1, color: p.mut)),
               ],
             ),
           ),
@@ -1263,53 +1268,46 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   DateTime _displayMonth(DateTime now) =>
       _monthOnly == null ? now : DateTime.parse('$_monthOnly-01');
 
+  /// (379) نفس منتقي التاريخ اللي في التقارير — مكوّن واحد مش نسخة.
+  /// شهر واحد = فلتر الشهر، وفترة مخصصة = حدود الفترة.
   Future<void> _pickMonth(DateTime now) async {
-    final tx = ref.read(appProvider).tx;
-    final months = <String>{
-      isoDay(now).substring(0, 7),
-      for (final x in tx)
-        if (x.date.length >= 10 && DateTime.tryParse(x.date) != null)
-          x.date.substring(0, 7),
-    }.toList()
-      ..sort((a, b) => b.compareTo(a));
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final picked = await showAppSheet<String>(
+    final m = _displayMonth(now);
+    final pick = await showAppSheet<ReportPick>(
         context,
-        Column(
-          children: [
-            Text(t('log_choose_month'),
-                style: TextStyle(
-                    color: a.pal.text,
-                    fontSize: Fs.title,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: Sp.x8),
-            ListTile(
-                title: Text(t('log_p_all')),
-                selected: _monthOnly == null,
-                onTap: () => Navigator.pop(context, 'all')),
-            for (final month in months)
-              ListTile(
-                title: Text(monthYearIn(int.parse(month.substring(5)),
-                    month.substring(0, 4), a.tr.lang)),
-                selected: _monthOnly == month,
-                onTap: () => Navigator.pop(context, month),
-              ),
-          ],
-        ));
-    if (!mounted || picked == null) return;
+        ReportRangeSheet(
+          initial: DateTimeRange(
+              start: DateTime(m.year, m.month, 1),
+              end: DateTime(m.year, m.month + 1, 0)),
+          initialMonth: m,
+        ),
+        compact: true);
+    if (!mounted || pick == null) return;
     setState(() {
-      _monthOnly = picked == 'all' ? null : picked;
       _dayOnly = null;
-      _weekSel = _monthOnly == null ? '' : '$_monthOnly-01';
+      if (pick.month != null) {
+        final mm = pick.month!;
+        _monthOnly = '${mm.year.toString().padLeft(4, '0')}-'
+            '${mm.month.toString().padLeft(2, '0')}';
+        _rangeFrom = '';
+        _rangeTo = '';
+        _rangeLabel = '';
+        _weekSel = '$_monthOnly-01';
+      } else if (pick.range != null) {
+        final r = pick.range!;
+        _monthOnly = null;
+        _rangeFrom = isoDay(r.start);
+        _rangeTo = isoDay(r.end);
+        _rangeLabel = '${isoDay(r.start)} → ${isoDay(r.end)}';
+        _weekSel = '';
+      }
     });
   }
 
   Widget _monthPill(AppScope a, DateTime now) {
     final m = _displayMonth(now);
-    return GestureDetector(
+    // (377) مساحة الدوس ٤٤ والنص زي ما هو.
+    return TapArea(
       key: const ValueKey('ledger-month-picker'),
-      behavior: HitTestBehavior.opaque,
       onTap: () => _pickMonth(now),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(
@@ -1328,14 +1326,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   /// (331) وقت العملية «8:15 م» — t مخزّن بالملي ثانية.
-  String _timeOf(AppScope a, Tx x) {
-    final d = DateTime.fromMillisecondsSinceEpoch(x.t);
-    final h24 = d.hour;
-    final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
-    final mm = d.minute.toString().padLeft(2, '0');
-    final sfx = a.tr.isAr ? (h24 < 12 ? 'ص' : 'م') : (h24 < 12 ? 'AM' : 'PM');
-    return '${d2a(h12)}:${d2a(mm)} $sfx';
-  }
+  String _timeOf(AppScope a, Tx x) => clockLabel(x.t, ar: a.tr.isAr);
 
   /// (330) عنوان اليوم زي الموك: «اليوم — الجمعة، ٣ ديسمبر»، «أمس — الخميس،
   /// ٢ ديسمبر»، وبعد كده «الخميس، ١٠ ديسمبر». مفيش تاريخ ISO على الشاشة.
@@ -1521,7 +1512,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                                 ),
                                 child: Text(g,
                                     style: TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: Fs.p10_5,
                                         height: 1,
                                         color: p.mut)),
                               ),
@@ -2515,7 +2506,7 @@ class _SwipeRevealState extends State<_SwipeReveal>
                     style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: 12.5)),
+                        fontSize: Fs.p12_5)),
               ],
             ),
           ),
@@ -2801,7 +2792,7 @@ class _TxGroupRowState extends State<_TxGroupRow> {
                 color: widget.color.withValues(alpha: .18),
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Text(widget.icon, style: const TextStyle(fontSize: 18)),
+              child: Text(widget.icon, style: const TextStyle(fontSize: Fs.p18)),
             ),
             const SizedBox(width: 12),
             Expanded(

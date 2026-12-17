@@ -122,7 +122,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                       style: TextStyle(
                           fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: p.text)),
                   const SizedBox(height: 2),
-                  Text(sub, style: TextStyle(fontSize: 12.5, height: 1.35, color: p.mut)),
+                  Text(sub, style: TextStyle(fontSize: Fs.p12_5, height: 1.35, color: p.mut)),
                 ],
               ),
             ),
@@ -196,7 +196,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                                       ? '${_s('آخر نسخة:', 'Latest:')} ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}'
                                       : _s('لو الموبايل ضاع أو اتفرمت، نسخة على درايف بترجّع كل حاجة',
                                           'If your phone is lost or reset, a Drive backup brings everything back')),
-                              style: TextStyle(fontSize: 12.5, height: 1.4, color: p.mut),
+                              style: TextStyle(fontSize: Fs.p12_5, height: 1.4, color: p.mut),
                             ),
                           ],
                         ),
@@ -312,7 +312,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_freqLabel(freq), style: TextStyle(fontSize: 13.5, color: p.mut)),
+                        Text(_freqLabel(freq), style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
                         const SizedBox(width: 2),
                         chev(context, size: 18),
                       ],

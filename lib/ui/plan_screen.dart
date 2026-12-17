@@ -205,7 +205,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         children: [
           Center(
             child: Text(t('add_bill'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
+                style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: a.pal.text)),
           ),
           const SizedBox(height: 14),
           IosField(
@@ -285,7 +285,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         children: [
           Center(
             child: Text(t('add_goal'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
+                style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: a.pal.text)),
           ),
           const SizedBox(height: 14),
           IosField(
@@ -376,7 +376,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ),
               child: Row(
                 children: [
-                  const Text('🧾', style: TextStyle(fontSize: 22)),
+                  const Text('🧾', style: TextStyle(fontSize: Fs.p22)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -440,7 +440,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     children: [
                       Row(
                         children: [
-                          const Text('🎯', style: TextStyle(fontSize: 22)),
+                          const Text('🎯', style: TextStyle(fontSize: Fs.p22)),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(g.name,
@@ -596,7 +596,7 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
       ),
       child: Row(
         children: [
-          Text(widget.icon, style: const TextStyle(fontSize: 22)),
+          Text(widget.icon, style: const TextStyle(fontSize: Fs.p22)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -685,7 +685,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
       children: [
         Center(
           child: Text('🎯 ${g.name}',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 6),
         Center(
@@ -697,7 +697,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
         IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w800),
+          style: TextStyle(color: p.text, fontSize: Fs.p18, fontWeight: FontWeight.w800),
           decoration: _dec(a, t('amount')),
         ),
         const SizedBox(height: 10),
@@ -829,7 +829,7 @@ class PlanCards extends ConsumerWidget {
               return card(
                 Row(
                   children: [
-                    Text(paid ? '✅' : '🧾', style: const TextStyle(fontSize: 22)),
+                    Text(paid ? '✅' : '🧾', style: const TextStyle(fontSize: Fs.p22)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -856,7 +856,7 @@ class PlanCards extends ConsumerWidget {
                                 fontWeight: FontWeight.w800,
                                 color: paid ? incText(p) : expText(p))),
                         if (!paid)
-                          Text(t('tap_pay'), style: TextStyle(fontSize: 10, color: p.mut)),
+                          Text(t('tap_pay'), style: TextStyle(fontSize: Fs.p10, color: p.mut)),
                       ],
                     ),
                   ],
@@ -953,18 +953,18 @@ class _PayBillSheetState extends ConsumerState<_PayBillSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: Text('🧾', style: TextStyle(fontSize: 34))),
+        const Center(child: Text('🧾', style: TextStyle(fontSize: Fs.largeTitle))),
         const SizedBox(height: 6),
         Center(
           child: Text(bill.name,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 4),
         Center(child: Text(t('pay_now_q'), style: TextStyle(color: p.mut))),
         const SizedBox(height: 4),
         Center(
           child: Text('${fmtNum(bill.amt)} $cur'.trim(),
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p22, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 10),
         Row(
@@ -1046,12 +1046,12 @@ class _PaidBillSheetState extends ConsumerState<_PaidBillSheet> {
         const SizedBox(height: 6),
         Center(
           child: Text(bill.name,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 4),
         Center(
           child: Text('${fmtNum(bill.amt)} $cur'.trim(),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.mut)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.mut)),
         ),
         const SizedBox(height: 12),
         Center(

@@ -10,6 +10,7 @@ import '../util/backup_stamp.dart';
 import 'backup.dart';
 import 'drive_sync.dart';
 import 'profiles.dart';
+import '../notify/low_bal_bg.dart';
 import 'store.dart';
 
 /// النسخ التلقائي على درايف: كلمة السر بتتحفظ في Android Keystore
@@ -207,6 +208,8 @@ class DriveAuto {
 @pragma('vm:entry-point')
 void driveAutoCallback() {
   Workmanager().executeTask((task, inputData) async {
+    // (379) نفس الـdispatcher بيخدم أكتر من مهمة؛ التفريع على اسم المهمة.
+    if (task == LowBalBg.taskName) return runLowBalTask();
     final err = await DriveAuto.runHeadless();
     return err != 'fail';
   });

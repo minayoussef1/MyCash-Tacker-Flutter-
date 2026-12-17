@@ -49,7 +49,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(word, style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text)),
-                    Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut)),
+                    Text(sub, style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
                   ],
                 ),
               ),
@@ -75,7 +75,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x12),
-              child: Text(t('vm_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
+              child: Text(t('vm_hint'), style: TextStyle(fontSize: Fs.p13_5, color: p.mut, height: 1.7)),
             ),
             IosCard(
               child: Row(
@@ -85,7 +85,7 @@ class VoiceMemoryScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(t('vm_auto'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text)),
-                        Text(t('vm_auto_sub'), style: TextStyle(fontSize: 12.5, color: p.mut)),
+                        Text(t('vm_auto_sub'), style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
                       ],
                     ),
                   ),

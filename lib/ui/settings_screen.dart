@@ -26,6 +26,9 @@ import '../core/models/cats.dart';
 import 'about_screen.dart';
 import 'appearance_screens.dart';
 import 'backup_screen.dart';
+import '../core/data/accounts_data.dart';
+import 'country_sheet.dart';
+import 'wallets_screen.dart';
 import 'help_screen.dart';
 import 'month_report_sheet.dart';
 import 'tour_screen.dart';
@@ -46,6 +49,16 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+/// (379) اسم العملة من جدول العملات، ومعاه الرمز لو لقيناه.
+String _curLabel(String cur, bool ar) {
+  for (final c in kCurrencies) {
+    if (c.sym == cur || c.code == cur) {
+      return ar ? '${c.nameAr} · ${c.sym}' : '${c.nameEn} · ${c.sym}';
+    }
+  }
+  return cur;
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
@@ -82,9 +95,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .firstWhere((l) => l.$1 == s.lang, orElse: () => ('en', 'English'))
         .$2;
 
-    // (350) الضبط اتعاد ترتيبه على موك (ج) اللي مينا اختاره: ٥ مجموعات
-    // بعناوين ظاهرة، ١٣ صف على الشاشة الأولى، والباقي في «التنبيهات والبيانات».
-    // كل الـ٢٥ وظيفة موصولة: مفيش صف اتشال من غير بديل.
+    // (379) الضبط اتعاد ترتيبه على ترتيب آبل: الحساب فوق، بعده اللي
+    // بيتغيّر كتير، وبعده الباقي، و«حول» آخر مجموعة. الصفوف أبواب بتفتح
+    // مكان الإعداد نفسه — مفيش كنترول تاني لنفس القيمة هنا.
+    final lowBal = d.rest['lowBal'] is int ? d.rest['lowBal'] as int : 0;
+    final countryCode = '${d.rest['country'] ?? 'eg'}';
     final groups = <(String, List<(String, Widget)>)>[
       (t('set_h_account'), [
         (t('set_profile_sub'), SettingsRow(
@@ -95,14 +110,94 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onTap: () => push(const ProfileSettingsScreen()),
         )),
       ]),
+      (t('set_g_general'), [
+        (t('set_cur'), SettingsRow(
+          icon: CupertinoIcons.creditcard_fill,
+          color: a.acc[0],
+          label: t('set_cur'),
+          // (379) اسم العملة مش رمزها: الرمز لوحده مش اسم.
+          value: _curLabel(s.cur, a.tr.isAr),
+          onTap: () => showAppSheet(context, const CurrencySheet(), compact: true),
+        )),
+        (t('set_startday'), SettingsRow(
+          icon: CupertinoIcons.calendar_today,
+          color: const Color(0xFF007AFF),
+          label: t('set_startday'),
+          value: d2a(s.startDay),
+          onTap: () => editStepperSheet(
+              context, t('set_startday'), s.startDay, n.setStartDay, 1, 31, 1),
+        )),
+        (t('set_weekstart'), SettingsRow(
+          icon: CupertinoIcons.time,
+          color: const Color(0xFF007AFF),
+          label: t('set_weekstart'),
+          value: wdNames(a.tr.lang)[s.weekStart.clamp(1, 7) - 1],
+          onTap: () => showAppSheet(context, const WeekStartSheet(), compact: true),
+        )),
+        (t('country'), SettingsRow(
+          icon: CupertinoIcons.globe,
+          color: const Color(0xFF34C759),
+          label: t('country'),
+          value: accCountry(countryCode).name(a.tr.isAr),
+          onTap: () => openCountrySheet(context, ref, countryCode),
+        )),
+      ]),
       (t('set_h_look'), [
-        // (349) صف المظهر بيفتح شاشة المظهر اللي اتبنت في 349 — مش نسخة تانية.
         (t('set_look'), IosRow(
           icon: CupertinoIcons.paintbrush,
           color: const Color(0xFFAF52DE),
           label: t('set_look'),
           value: '${t('mode_$mode')}، $langName',
           onTap: () => push(const AppearanceScreen()),
+        )),
+      ]),
+      (t('set_g_alerts'), [
+        (t('nd_manage'), SettingsRow(
+          icon: CupertinoIcons.bell_fill,
+          color: const Color(0xFFFF3B30),
+          label: t('nd_manage'),
+          value: rem.on ? t('set_on') : t('set_off'),
+          onTap: () => push(const NotifDataScreen(initial: 0)),
+        )),
+        // (379) الوحيد الجديد في الشاشة: حد التنبيه. صفر = مقفول.
+        (t('set_lowbal'), SettingsRow(
+          // أيقونة فلوس بتنزل، مش جرس: الصف ده عن المتاح مش عن الإشعارات.
+          icon: CupertinoIcons.arrow_down_right,
+          color: const Color(0xFFFF9500),
+          label: t('set_lowbal'),
+          value: lowBal <= 0 ? t('set_lowbal_off') : '${fmtNum(lowBal)} ${s.cur}',
+          onTap: () => editStepperSheet(
+              context, t('set_lowbal'), lowBal <= 0 ? 0 : lowBal,
+              n.setLowBal, 0, 10000, 100),
+        )),
+      ]),
+      (t('set_g_data'), [
+        (t('bk_title'), SettingsRow(
+          icon: CupertinoIcons.cloud_fill,
+          color: const Color(0xFF5AC8FA),
+          label: t('bk_title'),
+          value: lastLabel,
+          onTap: () => openBackup(context),
+        )),
+        (t('fx_title'), SettingsRow(
+          icon: CupertinoIcons.arrow_left_right,
+          color: const Color(0xFF5856D6),
+          label: t('fx_title'),
+          onTap: () => push(const WalletsScreen()),
+        )),
+        // (379) نقل البيانات ومسحها اتنقلوا هنا من «التنبيهات والبيانات»:
+        // مكانهم مع النسخ والأسعار، مش مدفونين مستوى تحت.
+        (t('set_transfer'), SettingsRow(
+          icon: CupertinoIcons.device_phone_portrait,
+          color: const Color(0xFF5856D6),
+          label: t('set_transfer'),
+          onTap: () => openTransfer(context),
+        )),
+        (t('wipe_row'), SettingsRow(
+          icon: CupertinoIcons.trash_fill,
+          color: Sem.exp,
+          label: t('wipe_row'),
+          onTap: () => showAppSheet(context, const _WipeSheet(), compact: true),
         )),
       ]),
       (t('set_h_secure'), [
@@ -115,8 +210,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               : (lockMode(d) == 'bio' ? t('lock_bio') : t('lock_none')),
           onTap: () => push(const LockSettingsScreen()),
         )),
-        // (337) منع لقطات الشاشة: كان ثابت من 269، بقى مفتاح واحد مقفول
-        // افتراضيًا — قافل دلوقتي عشان لقطات الشاشة تشتغل، وبيترجع قبل النشر.
         (t('set_secure'), _CToggle(
           icon: CupertinoIcons.eye_slash_fill,
           color: a.acc[0],
@@ -125,20 +218,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onChanged: (v) => n.setRest('screenSecure', v),
         )),
       ]),
-      (t('set_h_more'), [
-        // (350) التلاتة دول بيفتحوا شاشة «التنبيهات والبيانات» على القسم بتاعهم.
-        (t('nd_alerts'), SettingsRow(
-          icon: CupertinoIcons.bell_fill,
-          color: const Color(0xFFFF3B30),
-          label: t('nd_alerts'),
-          value: rem.on ? t('set_on') : t('set_off'),
-          onTap: () => push(const NotifDataScreen(initial: 0)),
-        )),
+      (t('nd_app'), [
         (t('set_about'), SettingsRow(
           icon: CupertinoIcons.info_circle_fill,
           color: a.acc[0],
           label: t('set_about'),
           onTap: () => push(const _AboutHubScreen()),
+        )),
+        (t('set_help'), SettingsRow(
+          icon: CupertinoIcons.question_circle_fill,
+          color: a.acc[0],
+          label: t('set_help'),
+          onTap: () => openHelp(context),
+        )),
+        (t('tour_title'), SettingsRow(
+          icon: CupertinoIcons.sparkles,
+          color: const Color(0xFF5856D6),
+          label: t('tour_title'),
+          onTap: () => showTour(context),
+        )),
+        (t('log_title'), SettingsRow(
+          icon: CupertinoIcons.exclamationmark_bubble_fill,
+          color: a.acc[0],
+          label: t('log_title'),
+          onTap: () => push(const CrashLogScreen()),
         )),
       ]),
     ];
@@ -662,7 +765,7 @@ class _AboutHubScreen extends StatelessWidget {
             Center(
               child: Text('My Cash: Tracker',
                   style: TextStyle(
-                      fontSize: 19, fontWeight: FontWeight.w800, color: p.text)),
+                      fontSize: Fs.p19, fontWeight: FontWeight.w800, color: p.text)),
             ),
             const SizedBox(height: 2),
             Center(
@@ -823,7 +926,7 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
         Center(
           child: Text(widget.edit == null ? t('dq_add') : t('dq_edit'),
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 14),
         IosField(
@@ -861,7 +964,7 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
                         color: _cat == c.$2 ? a.acc[0] : p.line),
                   ),
                   child: Text('${c.$1} ${c.$2}',
-                      style: TextStyle(fontSize: 13.5, color: p.text)),
+                      style: TextStyle(fontSize: Fs.p13_5, color: p.text)),
                 ),
               ),
           ],
@@ -1158,40 +1261,6 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
                 color: const Color(0xFF007AFF),
                 label: t('mr_row'),
                 onTap: () => openMonthReport(context),
-              ),
-              SettingsRow(
-                icon: CupertinoIcons.device_phone_portrait,
-                color: const Color(0xFF5856D6),
-                label: t('set_transfer'),
-                onTap: () => openTransfer(context),
-              ),
-              // (286) مسح كل البيانات: عرض نسخة الأول وكتابة تأكيد وشريط تراجع.
-              SettingsRow(
-                icon: CupertinoIcons.trash_fill,
-                color: Sem.exp,
-                label: t('wipe_row'),
-                onTap: () => showAppSheet(context, const _WipeSheet(), compact: true),
-              ),
-            ]),
-            KeyedSubtree(key: _keys[2], child: IosGroupHeader(title: t('nd_app'), tight: true)),
-            IosGroup(rows: [
-              SettingsRow(
-                icon: CupertinoIcons.question_circle_fill,
-                color: a.acc[0],
-                label: t('set_help'),
-                onTap: () => openHelp(context),
-              ),
-              SettingsRow(
-                icon: CupertinoIcons.sparkles,
-                color: const Color(0xFF5856D6),
-                label: t('tour_title'),
-                onTap: () => showTour(context),
-              ),
-              SettingsRow(
-                icon: CupertinoIcons.exclamationmark_bubble_fill,
-                color: a.acc[0],
-                label: t('log_title'),
-                onTap: () => push(const CrashLogScreen()),
               ),
             ]),
           ],

@@ -90,7 +90,7 @@ class UpcomingRow extends ConsumerWidget {
                           color: a.acc[0].withValues(alpha: .12),
                           borderRadius: BorderRadius.circular(11),
                         ),
-                        child: Text(ic, style: const TextStyle(fontSize: 19)),
+                        child: Text(ic, style: const TextStyle(fontSize: Fs.p19)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -283,7 +283,7 @@ class TipCard extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Text(tip.icon, style: const TextStyle(fontSize: 26)),
+              Text(tip.icon, style: const TextStyle(fontSize: Fs.p26)),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(tip.text,

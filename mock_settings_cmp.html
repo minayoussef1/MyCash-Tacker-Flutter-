@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Cairo; src: url('test/fonts/Cairo-400.ttf'); font-weight: 400; }
+  @font-face { font-family: Cairo; src: url('test/fonts/Cairo-600.ttf'); font-weight: 600; }
+  @font-face { font-family: Cairo; src: url('test/fonts/Cairo-700.ttf'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #F2F2F7; font-family: Cairo, sans-serif; }
+  .wrap { display: flex; gap: 20px; padding: 10px; align-items: flex-start; }
+  .col { width: 393px; background: #F2F2F7; }
+  .cap { font-size: 20px; font-weight: 700; padding: 6px 4px 10px; color: #111; }
+  .nav { height: 56px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }
+  .nav .title { font-size: 22px; font-weight: 700; }
+  .search { margin: 0 16px 14px; height: 34px; border-radius: 10px; background: #E4E4E9; color: #8E8E93;
+            font-size: 13px; display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; }
+  .group { margin: 0 16px 16px; }
+  .hdr { font-size: 12.5px; color: #8E8E93; margin: 0 4px 6px; }
+  .card { background: #fff; border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; min-height: 46px; padding: 6px 12px; border-bottom: .5px solid #E5E5EA; position: relative; }
+  .row:last-child { border-bottom: none; }
+  .ic { width: 29px; height: 29px; border-radius: 7px; display: flex; align-items: center;
+        justify-content: center; color: #fff; font-size: 14px; margin-left: 11px; flex: 0 0 29px; }
+  .mid { flex: 1; }
+  .lab { font-size: 15px; color: #000; }
+  .sub { font-size: 11.5px; color: #8E8E93; margin-top: 1px; }
+  .val { font-size: 14px; color: #8E8E93; }
+  .chev { color: #C4C4C6; font-size: 15px; margin-right: 6px; }
+  .toggle { width: 42px; height: 25px; border-radius: 13px; background: #E9E9EB; position: relative; }
+  .toggle i { position: absolute; top: 2px; right: 2px; width: 21px; height: 21px; border-radius: 11px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .move { font-size: 10.5px; color: #B25000; background: #FFF0DC; border: .5px solid #F0C48A;
+          border-radius: 7px; padding: 2px 6px; margin-right: 8px; white-space: nowrap; }
+  .ghost { opacity: .45; }
+  .count { font-size: 12px; color: #8E8E93; padding: 2px 6px 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= BEFORE ================= -->
+  <div class="col">
+    <div class="cap">BEFORE — 8 groups, 25 rows</div>
+    <div class="nav"><div class="title">الإعدادات</div></div>
+    <div class="search">بحث</div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#007AFF">◉</div><div class="mid"><div class="lab">مدخلي</div><div class="sub">الحساب الشخصي والنسخ السحابي</div></div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#007AFF">⌂</div><div class="mid"><div class="lab">الرئيسية</div><div class="sub">السبقات والتقارير الشهرية</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#AF52DE">✎</div><div class="mid"><div class="lab">المظهر واللغة</div></div><div class="val">داكن، العربية</div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#8E8E93">⚿</div><div class="mid"><div class="lab">القفل والأمان</div></div><div class="val">مفيش قفل</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#8E8E93">◌</div><div class="mid"><div class="lab">منع لقطات الشاشة</div></div><div class="toggle"><i></i></div></div>
+      <div class="row"><div class="ic" style="background:#007AFF">◉</div><div class="mid"><div class="lab">الحسابات والعائلة</div></div><div class="val">أنا</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#34C759">▤</div><div class="mid"><div class="lab">المرتب</div></div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#8E8E93">▤</div><div class="mid"><div class="lab">العملة</div></div><div class="val">ج.م</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#007AFF">▦</div><div class="mid"><div class="lab">يبدأ يوم</div></div><div class="val">1</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#5AC8FA">▦</div><div class="mid"><div class="lab">أول يوم الأسبوع</div></div><div class="val">سبت</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#34C759">٪</div><div class="mid"><div class="lab">النسبة</div></div><div class="val">2.5%</div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#8E8E93">◍</div><div class="mid"><div class="lab">التطبيق يرد عليك بصوت</div></div><div class="val">مقفول</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#FF9500">◉</div><div class="mid"><div class="lab">ذاكرة الصوت</div></div><div class="move">→ جوه الرد بالصوت</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#FF9500">▣</div><div class="mid"><div class="lab">التصنيفات</div></div><div class="val">12</div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#34C759">▤</div><div class="mid"><div class="lab">رسائل البنك</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#5AC8FA">◔</div><div class="mid"><div class="lab">إشعارات التطبيقات</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#FF3B30">◔</div><div class="mid"><div class="lab">التذكيرات</div></div><div class="val">مفتوح</div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#5AC8FA">☁</div><div class="mid"><div class="lab">النسخ الاحتياطي</div></div><div class="val">أول أمس</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#5856D6">▯</div><div class="mid"><div class="lab">نقل الجهاز</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#007AFF">▮</div><div class="mid"><div class="lab">تقرير الشهر</div></div><div class="move">→ تبويب التقارير</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#FF3B30">▤</div><div class="mid"><div class="lab">مسح البيانات</div></div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="card">
+      <div class="row"><div class="ic" style="background:#8E8E93">ⓘ</div><div class="mid"><div class="lab">حول التطبيق</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#8E8E93">?</div><div class="mid"><div class="lab">المساعدة</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#5856D6">✦</div><div class="mid"><div class="lab">الجولة التعريفية</div></div><div class="move">→ جوه حول التطبيق</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#8E8E93">!</div><div class="mid"><div class="lab">سجل الأخطاء</div></div><div class="move">→ جوه حول التطبيق</div><div class="chev">‹</div></div>
+    </div></div>
+    <div class="count">4 صفوف بتنتقل لشاشات تانية (معلّم عليها).</div>
+  </div>
+
+  <!-- ================= AFTER ================= -->
+  <div class="col">
+    <div class="cap">AFTER — 6 groups, 20 rows</div>
+    <div class="nav"><div class="title">الإعدادات</div></div>
+    <div class="search">بحث</div>
+
+    <div class="group"><div class="hdr">الحساب</div><div class="card">
+      <div class="row"><div class="ic" style="background:#007AFF">◉</div><div class="mid"><div class="lab">مدخلي</div><div class="sub">الحساب الشخصي والنسخ السحابي</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#007AFF">◉</div><div class="mid"><div class="lab">الحسابات والعائلة</div></div><div class="val">أنا</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#34C759">▤</div><div class="mid"><div class="lab">المرتب</div></div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="hdr">المظهر</div><div class="card">
+      <div class="row"><div class="ic" style="background:#AF52DE">✎</div><div class="mid"><div class="lab">المظهر واللغة</div></div><div class="val">داكن، العربية</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#007AFF">⌂</div><div class="mid"><div class="lab">الرئيسية</div><div class="sub">السبقات والتقارير الشهرية</div></div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="hdr">المال</div><div class="card">
+      <div class="row"><div class="ic" style="background:#8E8E93">▤</div><div class="mid"><div class="lab">العملة</div></div><div class="val">ج.م</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#007AFF">▦</div><div class="mid"><div class="lab">يبدأ يوم</div></div><div class="val">1</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#5AC8FA">▦</div><div class="mid"><div class="lab">أول يوم الأسبوع</div></div><div class="val">سبت</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#34C759">٪</div><div class="mid"><div class="lab">النسبة</div></div><div class="val">2.5%</div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="hdr">الأمان</div><div class="card">
+      <div class="row"><div class="ic" style="background:#8E8E93">⚿</div><div class="mid"><div class="lab">القفل والأمان</div></div><div class="val">مفيش قفل</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#8E8E93">◌</div><div class="mid"><div class="lab">منع لقطات الشاشة</div></div><div class="toggle"><i></i></div></div>
+    </div></div>
+
+    <div class="group"><div class="hdr">التنبيهات</div><div class="card">
+      <div class="row"><div class="ic" style="background:#FF3B30">◔</div><div class="mid"><div class="lab">التذكيرات</div></div><div class="val">مفتوح</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#34C759">▤</div><div class="mid"><div class="lab">رسائل البنك</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#5AC8FA">◔</div><div class="mid"><div class="lab">إشعارات التطبيقات</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#8E8E93">◍</div><div class="mid"><div class="lab">التطبيق يرد عليك بصوت</div><div class="sub">ومعاه ذاكرة الصوت</div></div><div class="val">مقفول</div><div class="chev">‹</div></div>
+    </div></div>
+
+    <div class="group"><div class="hdr">البيانات والتطبيق</div><div class="card">
+      <div class="row"><div class="ic" style="background:#5AC8FA">☁</div><div class="mid"><div class="lab">النسخ الاحتياطي</div></div><div class="val">أول أمس</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#5856D6">▯</div><div class="mid"><div class="lab">نقل الجهاز</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#FF9500">▣</div><div class="mid"><div class="lab">التصنيفات</div></div><div class="val">12</div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#8E8E93">ⓘ</div><div class="mid"><div class="lab">حول التطبيق</div><div class="sub">المساعدة · الجولة · سجل الأخطاء</div></div><div class="chev">‹</div></div>
+      <div class="row"><div class="ic" style="background:#FF3B30">▤</div><div class="mid"><div class="lab">مسح البيانات</div></div><div class="chev">‹</div></div>
+    </div></div>
+    <div class="count">5 صفوف اتلمّوا جوه صفوف موجودة، و4 خرجوا برّه الضبط.</div>
+  </div>
+
+</div>
+</body>
+</html>

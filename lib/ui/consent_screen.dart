@@ -64,7 +64,7 @@ class _ConsentBodyState extends State<ConsentBody> {
                 Expanded(
                   child: Text(label,
                       style: TextStyle(
-                          fontSize: 15.5, fontWeight: FontWeight.w600, color: p.text)),
+                          fontSize: Fs.p15_5, fontWeight: FontWeight.w600, color: p.text)),
                 ),
                 Icon(chevIconOf(context, start: false), size: 15, color: p.mut),
               ],
@@ -77,13 +77,13 @@ class _ConsentBodyState extends State<ConsentBody> {
       children: [
         Text(_s('الخصوصية والشروط', 'Privacy and terms'),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
+            style: TextStyle(fontSize: Fs.p26, fontWeight: FontWeight.w800, color: p.text)),
         const SizedBox(height: 10),
         Text(
             _s('قبل ما تبدأ، دي أهم حاجات لازم تعرفها عن بياناتك',
                 'Before you start, here is what matters about your data'),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14.5, height: 1.6, color: p.mut)),
+            style: TextStyle(fontSize: Fs.p14_5, height: 1.6, color: p.mut)),
         const SizedBox(height: 20),
         Container(
           width: double.infinity,

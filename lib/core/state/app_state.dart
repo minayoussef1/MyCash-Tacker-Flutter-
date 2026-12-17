@@ -9,7 +9,9 @@ import '../theme/display_prefs.dart';
 import '../i18n/strings.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/commit_logic.dart';
+import '../logic/finance.dart';
 import '../notify/reminders.dart';
+import '../notify/low_bal_bg.dart';
 import '../notify/widget_sync.dart';
 import '../logic/plan_logic.dart';
 import '../models/cats.dart';
@@ -54,7 +56,10 @@ class UndoEntry {
 final ValueNotifier<UndoEntry?> undoEntry = ValueNotifier<UndoEntry?>(null);
 
 class AppNotifier extends StateNotifier<AppData> {
-  AppNotifier(super.state);
+  AppNotifier(super.state) {
+    // (379) فحص «المتاح قل» مع فتح التطبيق، مش بس مع التغيير.
+    checkLowBal();
+  }
 
   /// وقت التراجع نفسه مش عايزين نمسح العنصر اللي بنستخدمه
   bool _undoing = false;
@@ -69,6 +74,44 @@ class AppNotifier extends StateNotifier<AppData> {
     // (270) ملخص الويدجت بيتحدّث مع أي تغيير
     WidgetSync.syncSoon(d);
     _budgetAlerts(before, d);
+    checkLowBal();
+  }
+
+  /// (379) تنبيه «المتاح قل»: مرة واحدة عند كل عبور للحد، وبيتصفّر لما
+  /// المتاح يرجع فوقه. صفر = مقفول. بيشتغل مع أي تغيير في البيانات وبعند
+  /// فتح التطبيق (main بينده [checkLowBal]) — مفيش شغل في الخلفية، فالتنبيه
+  /// بيوصل لما التطبيق يشتغل/يرجع للمقدمة، مش والتطبيق مقفول تمامًا.
+  void checkLowBal() {
+    final th = state.rest['lowBal'] is int ? state.rest['lowBal'] as int : 0;
+    final fired = state.rest['lowBalFired'] == true;
+    if (th <= 0) {
+      if (fired) {
+        state = state.copyWith(rest: {...state.rest, 'lowBalFired': false});
+        Store.saveSoon(state);
+      }
+      return;
+    }
+    final avail = availableNow(state, DateTime.now());
+    if (avail >= th) {
+      if (fired) {
+        state = state.copyWith(rest: {...state.rest, 'lowBalFired': false});
+        Store.saveSoon(state);
+      }
+      return;
+    }
+    if (fired) return;
+    state = state.copyWith(rest: {...state.rest, 'lowBalFired': true});
+    Store.saveSoon(state);
+    final tr = Tr(state.settings.lang);
+    Reminders.showNow(
+      tr.t('lowbal_title'),
+      tr.t('lowbal_body')
+          .replaceFirst('{n}', fmtNum(avail.round()))
+          .replaceFirst('{t}', fmtNum(th))
+          .replaceAll('{cur}', state.settings.cur),
+      id: 24650,
+      on: RemPrefs.from(state.rest).on,
+    );
   }
 
   /// تنبيه ميزانية مرة واحدة في الشهر لكل بند: قرب من الحد (٨٠٪) وبعدها تعدّى.
@@ -110,6 +153,14 @@ class AppNotifier extends StateNotifier<AppData> {
     if (v != 'off') {
       setRest('blurScale', (v == 'soft' ? kBlurSoft : kBlurStrong).toStringAsFixed(2));
     }
+  }
+
+  /// (379) حد تنبيه «المتاح قل»: بيحفظ، بيفحص فورًا، وبيجدول/بيلغي مهمة
+  /// الخلفية اليومية عشان التنبيه يوصل والتطبيق مقفول.
+  void setLowBal(int v) {
+    final val = v < 0 ? 0 : v;
+    setRest('lowBal', val);
+    LowBalBg.syncSchedule(state);
   }
 
   void setLang(String v) =>
@@ -974,7 +1025,6 @@ class AppNotifier extends StateNotifier<AppData> {
   // ---- (243) شكل الشاشة الرئيسية والكروت ----
   /// مفتاح الشكل (strip / quiet / dash). بيتحفظ في rest زي أي إعداد،
   /// فبيرجع زي ما هو بعد إعادة التشغيل، والتغيير فوري من غير restart.
-  void setHomeStyle(String key) => setRest('homeStyle', key);
 
   /// الكروت مكدسة (false) ولا عادية (true) — نفس الحفظ والفورية.
   void setDeckFlat(bool v) => setRest('deckFlat', v);

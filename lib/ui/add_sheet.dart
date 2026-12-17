@@ -90,7 +90,7 @@ class _AddSheetState extends ConsumerState<AddSheet> {
               Center(
                 child: Text(t('add_tx'),
                     style: TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                        fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
               ),
               const SizedBox(height: 14),
               Seg<String>(
@@ -107,7 +107,7 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w800, color: p.text),
+                    fontSize: Fs.p22, fontWeight: FontWeight.w800, color: p.text),
                 decoration: _dec(a, t('amount')),
               ),
               const SizedBox(height: 14),

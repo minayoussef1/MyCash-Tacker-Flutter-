@@ -131,7 +131,7 @@ class AboutScreen extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             IosCard(
-              child: Text(t('about_text'), style: TextStyle(fontSize: 14.5, height: 1.9, color: p.text)),
+              child: Text(t('about_text'), style: TextStyle(fontSize: Fs.p14_5, height: 1.9, color: p.text)),
             ),
             const SizedBox(height: 18),
             IosGroup(rows: [

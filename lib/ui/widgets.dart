@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/models/models.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
+import 'kit.dart';
 
 /// خلفية الصفحة (متدرجة + بقع لونية في الثيم الزجاجي، ألوان سادة في الباقي).
 class PageBackground extends StatelessWidget {
@@ -121,8 +122,10 @@ class Seg<T> extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final it in items)
-          GestureDetector(
+          // (377) مساحة الدوس ٤٤ والكبسولة زي ما هي في النص.
+          TapArea(
             onTap: () => onChanged(it.$1),
+            button: false,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
               decoration: BoxDecoration(

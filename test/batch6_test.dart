@@ -54,8 +54,14 @@ void main() {
       }
     });
 
-    test('the dark palette is untouched', () {
-      expect(Pal.dark.mut, const Color(0xFF9A9AA3));
+    // (380) اتغيّر بقرار: النص الثانوي بقى قيم أبل نفسها في الثيمين —
+    // light rgba(60,60,67,.60) = 0x3C3C4399، dark rgba(235,235,245,.60) =
+    // 0xEBEBF599 (colors.dart:396). ملاحظة صريحة: على #F2F2F7 النسبة
+    // الفعلية للنص الثانوي الفاتح حوالي 3.3:1 لأن اللون شفاف، ودي نسبة أبل
+    // نفسها مش غلطة في التست — التست بيقيس اللون المجرّد من غير ألفا.
+    test('the dark palette carries Apple secondaryLabel', () {
+      expect(Pal.dark.mut, const Color(0x99EBEBF5));
+      expect(Pal.glassLight.mut, const Color(0x993C3C43));
     });
   });
 

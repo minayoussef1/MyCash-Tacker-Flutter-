@@ -10,7 +10,8 @@ import 'package:mycash/core/theme/display_prefs.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/home_screen.dart';
-import 'package:mycash/ui/ios_list.dart';
+import 'package:mycash/ui/today_actions.dart';
+import 'package:mycash/ui/today_card.dart';
 import 'package:mycash/ui/reminders_screen.dart';
 
 // (342) الرئيسية بعد قرارات مينا: هيدر من غير صورة ولا تراجع، «الجاي قريب»
@@ -101,75 +102,91 @@ void main() {
     expect(find.byType(BellButton), findsOneWidget);
   });
 
-  Future<void> pumpTall(WidgetTester tester, {bool withBills = true}) async {
+  Future<void> pumpTall(WidgetTester tester,
+      {bool withBills = true, Tx? extra, bool empty = false}) async {
+    // لازم نفك الشجرة قبل ما نركّب تاني، وإلا ProviderScope بيعيد استخدام
+    // نفس الحاوية والبيانات القديمة تفضل زي ما هي.
+    await tester.pumpWidget(const SizedBox());
     tester.view.devicePixelRatio = 2.0;
     tester.view.physicalSize = const Size(786, 3000);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(_app(_data(withBills: withBills)));
+    final d = _data(withBills: withBills);
+    await tester.pumpWidget(_app(empty
+        ? AppData(
+            settings: d.settings,
+            tx: const [],
+            wallets: d.wallets,
+            rest: d.rest)
+        : AppData(
+            settings: d.settings,
+            tx: [...d.tx, if (extra != null) extra],
+            wallets: d.wallets,
+            rest: d.rest)));
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('361 «بلوكات الشهر» شبكة ٢×٢ بالترتيب', (tester) async {
+  // (379) الرئيسية بقت عن النهارده: كارت الرقم اليومي، حركات النهارده،
+  // والشريط السفلي. التستات دي هي نفس حماية اللي كانت قبل كده على الشاشة
+  // القديمة، مكتوبة على الشاشة الجديدة.
+  testWidgets('379 الرئيسية فيها كارت واحد وحركات النهارده', (tester) async {
     await pumpTall(tester);
-    final tr = const Tr('ar');
-
-    final income = find.byKey(const ValueKey('home-tile-income'));
-    final days = find.byKey(const ValueKey('home-tile-days'));
-    final up = find.byKey(const ValueKey('home-tile-upcoming'));
-    final fc = find.byKey(const ValueKey('home-tile-forecast'));
-    for (final f in [income, days, up, fc]) {
-      expect(f, findsOneWidget);
-    }
-    // التسميات من نفس مفاتيح الترجمة
-    expect(find.text(tr.t('total_income')), findsOneWidget);
-    expect(find.text(tr.t('days_left')), findsOneWidget);
-    expect(find.text(tr.t('up_title')), findsOneWidget);
-    expect(find.text(tr.t('fc_title')), findsOneWidget);
-
-    final ri = tester.getRect(income);
-    final rd = tester.getRect(days);
-    final ru = tester.getRect(up);
-    final rf = tester.getRect(fc);
-    // صفين: كل صف بنفس الارتفاع، والتاني تحت الأول
-    expect(ri.top, closeTo(rd.top, .5));
-    expect(ru.top, closeTo(rf.top, .5));
-    expect(ru.top, greaterThan(ri.bottom));
-    // RTL: العنصر الأول (الدخل) على اليمين
-    expect(ri.left, greaterThan(rd.left));
-    expect(ru.left, greaterThan(rf.left));
-    // نفس العرض
-    expect(ri.width, closeTo(rd.width, .5));
-    expect(ri.height, closeTo(ru.height, .5));
+    expect(find.byType(TodayCard), findsOneWidget);
+    expect(find.byType(TodayEntries), findsOneWidget);
+    // الهيرو القديم والأقسام المجمّعة مش موجودين
+    expect(find.byKey(const ValueKey('hero-body-0')), findsNothing);
+    expect(find.byKey(const ValueKey('home-row-days')), findsNothing);
+    expect(find.byKey(const ValueKey('home-tile-income')), findsNothing);
   });
 
-  testWidgets('361 «أرقام» صفّين مجمّعين، والسهم على اللي ليه شاشة',
+  testWidgets('379 الرقم اليومي بيتغيّر لما تتحرك عملية النهارده',
       (tester) async {
     await pumpTall(tester);
-    final tr = const Tr('ar');
-    final debts = find.byKey(const ValueKey('home-row-debts'));
-    final week = find.byKey(const ValueKey('home-row-week'));
-    expect(debts, findsOneWidget);
-    expect(week, findsOneWidget);
-    expect(find.text(tr.t('home_debts_title')), findsOneWidget);
-    expect(find.text(tr.t('wk_title')), findsOneWidget);
-    // الاتنين جوه جروب واحد (صفوف مجمّعة inset)
-    expect(
-        find.ancestor(of: debts, matching: find.byType(IosGroup)), findsOneWidget);
-    expect(
-        find.ancestor(of: week, matching: find.byType(IosGroup)), findsOneWidget);
-    // (362) الصفين بقى لهم شاشة: الديون بيفتح الديون، والأسبوع بيفتح
-    // التقارير على نفس الأسبوع — فالاتنين عليهم سهم.
-    expect(find.descendant(of: debts, matching: find.byType(MockChevron)),
-        findsOneWidget);
-    expect(find.descendant(of: week, matching: find.byType(MockChevron)),
-        findsOneWidget);
+    final before = tester.widget<TodayCard>(find.byType(TodayCard)).daily;
+    expect(before, greaterThan(0));
+
+    // نفس البيانات + مصروف كبير النهارده: المتاح بيقل فالرقم اليومي بيقل
+    final extra = Tx(
+        id: 'zz',
+        type: 'expense',
+        cat: 'أكل',
+        amt: 5000,
+        note: 'مصروف كبير',
+        date: isoDay(DateTime.now()),
+        t: 800,
+        w: 'w1');
+    await pumpTall(tester, extra: extra);
+    final after = tester.widget<TodayCard>(find.byType(TodayCard)).daily;
+    expect(after, lessThan(before));
   });
 
-  testWidgets('362 حلقة الهيرو بتعرض شرطة لما مفيش دخل', (tester) async {
-    tester.view.devicePixelRatio = 2.0;
-    tester.view.physicalSize = const Size(786, 3000);
-    addTearDown(tester.view.reset);
-    // من غير أي دخل: مفيش مقام للنسبة
+  testWidgets('379 يوم تعدّي: بِل أحمر، ومفيش نص أحمر على الكارت',
+      (tester) async {
+    final extra = Tx(
+        id: 'zz',
+        type: 'expense',
+        cat: 'أكل',
+        amt: 400,
+        note: 'يوم تعدّي',
+        date: isoDay(DateTime.now()),
+        t: 800,
+        w: 'w1');
+    await pumpTall(tester, extra: extra);
+    final card = tester.widget<TodayCard>(find.byType(TodayCard));
+    expect(card.spentToday, greaterThan(card.daily), reason: 'اليوم لازم يعدّي');
+    // البِل موجود
+    expect(
+        find.descendant(
+            of: find.byType(TodayCard), matching: find.textContaining('+')),
+        findsOneWidget);
+    // ومفيش ولا Text جوه الكارت بلون الأحمر
+    for (final w in tester.widgetList<Text>(
+        find.descendant(of: find.byType(TodayCard), matching: find.byType(Text)))) {
+      expect(w.style?.color, isNot(Sem.exp),
+          reason: 'نص أحمر على الأزرق ممنوع: ${w.data}');
+    }
+  });
+
+  testWidgets('379 من غير دخل: سطر الشهر بيتشال', (tester) async {
     final d = _data();
     await tester.pumpWidget(_app(AppData(
       settings: d.settings,
@@ -178,35 +195,42 @@ void main() {
       rest: d.rest,
     )));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('0%'), findsNothing);
-    expect(find.text('—'), findsWidgets);
+    expect(find.text(const Tr('ar').t('today_month')), findsNothing);
+    // الكارت والإجراءين فاضلين
+    expect(find.byType(TodayCard), findsOneWidget);
+    expect(find.byType(TodayActions), findsOneWidget);
   });
 
-  testWidgets('361 الرئيسية الجديدة من غير نصيحة ولا كارت مطوي', (tester) async {
+  testWidgets('379 الإجراءين موجودين وبنفس المقاس', (tester) async {
     await pumpTall(tester);
     final tr = const Tr('ar');
-    expect(find.text(tr.t('tip_title')), findsNothing);
-    expect(find.byKey(const ValueKey('upcoming-fold')), findsNothing);
-    expect(find.byKey(const ValueKey('upcoming-toggle')), findsNothing);
-    expect(find.text(tr.t('quick_look')), findsNothing);
+    expect(find.text(tr.t('today_speak')), findsOneWidget);
+    expect(find.text(tr.t('today_write')), findsOneWidget);
+    final a = tester.getRect(find.text(tr.t('today_speak')));
+    final b = tester.getRect(find.text(tr.t('today_write')));
+    expect(a.height, closeTo(b.height, .5));
   });
 
-  testWidgets('361 بلوك «الجاي» بياخد أقرب فاتورة لسه ما اتدفعتش', (tester) async {
-    await pumpTall(tester);
-    final up = find.byKey(const ValueKey('home-tile-upcoming'));
-    expect(find.descendant(of: up, matching: find.text('650')), findsOneWidget);
-    expect(find.descendant(of: up, matching: find.textContaining('إنترنت')),
-        findsOneWidget);
+  testWidgets('379 يوم فاضي: سطر «لسه مسجّلتش» بدل القايمة', (tester) async {
+    await pumpTall(tester, empty: true);
+    expect(find.text(const Tr('ar').t('today_empty')), findsOneWidget);
+    expect(find.byType(TodayCard), findsOneWidget);
   });
 
-  testWidgets('361 من غير فواتير بلوك «الجاي» بيفضل موجود بقيمة صفر',
-      (tester) async {
-    await pumpTall(tester, withBills: false);
-    final tr = const Tr('ar');
-    final up = find.byKey(const ValueKey('home-tile-upcoming'));
-    expect(up, findsOneWidget);
-    expect(find.descendant(of: up, matching: find.text('0')), findsOneWidget);
-    expect(find.descendant(of: up, matching: find.text(tr.t('plan_cta'))),
-        findsOneWidget);
+  testWidgets('379 الرصيد في الهيدر بيحترم العين', (t) async {
+    final d = _data();
+    await t.pumpWidget(const SizedBox());
+    t.view.devicePixelRatio = 2.0;
+    t.view.physicalSize = const Size(786, 3000);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(AppData(
+        settings: const Settings(
+            cur: 'ج.م', lang: 'ar', done: true, startDay: 1, hide: true),
+        tx: d.tx,
+        wallets: d.wallets,
+        rest: d.rest)));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('••••'), findsWidgets);
+    expect(find.textContaining('14,205'), findsNothing);
   });
 }

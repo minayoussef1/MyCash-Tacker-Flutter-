@@ -12,7 +12,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import 'consent_screen.dart';
 import 'ios_list.dart';
-import 'stack_menu.dart';
+import 'country_sheet.dart';
 import '../core/theme/tokens.dart';
 import 'kit.dart';
 
@@ -137,13 +137,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     Widget title(String s) => Text(s,
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text));
+        style: TextStyle(fontSize: Fs.p26, fontWeight: FontWeight.w800, color: p.text));
 
     Widget sub(String s) => Padding(
           padding: const EdgeInsets.only(top: Sp.x8),
           child: Text(s,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14.5, height: 1.55, color: p.mut)),
+              style: TextStyle(fontSize: Fs.p14_5, height: 1.55, color: p.mut)),
         );
 
     // رسمة صغيرة فوق الكارت — هي اللي بتعوم في الهوا بهدوء.
@@ -379,71 +379,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  /// اختيار البلد: بيحفظ كود البلد ويظبط العملة الافتراضية على عملة البلد.
-  Future<void> _pickCountry(String cur) async {
-    String? picked;
-    await showAppSheet(
-      context,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Text(_s('البلد', 'Country'),
-                style: TextStyle(
-                    fontSize: Fs.title, fontWeight: FontWeight.w800, color: AppScope.of(context).pal.text)),
-          ),
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 420),
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  for (final c in kAccCountries)
-                    GestureDetector(
-                      onTap: () {
-                        picked = c.code;
-                        Navigator.pop(context);
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: Sp.x6),
-                        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 13),
-                        decoration: BoxDecoration(
-                          color: c.code == cur
-                              ? AppScope.of(context).acc[0].withValues(alpha: .14)
-                              : AppScope.of(context).pal.inp,
-                          borderRadius: BorderRadius.circular(Rd.l),
-                          border: Border.all(
-                              color: c.code == cur
-                                  ? AppScope.of(context).acc[0]
-                                  : AppScope.of(context).pal.line),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text('${c.flag}  ${c.name(AppScope.of(context).tr.isAr)} · ${c.cur}',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: AppScope.of(context).pal.text)),
-                            ),
-                            if (c.code == cur)
-                              Icon(CupertinoIcons.checkmark_alt,
-                                  size: 18, color: AppScope.of(context).acc[0]),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (picked == null || !mounted) return;
-    final n = ref.read(appProvider.notifier);
-    n.setRest('country', picked);
-    n.setCur(accCountry(picked).cur);
-  }
+  /// (379) اختيار البلد بقى شيت مشترك في country_sheet.dart — نفس الباب
+  /// بيتنادى من هنا ومن الإعدادات، فمفيش كنترولين لنفس القيمة.
+  Future<void> _pickCountry(String cur) async =>
+      openCountrySheet(context, ref, cur);
 }
 
 /// عرض متحرك بيلف لوحده: بيعرض ميزة كل كام ثانية من غير أي لمس.
@@ -515,7 +454,7 @@ class _FeatureReelState extends State<_FeatureReel> {
                 const SizedBox(height: 16),
                 Text(it.$3,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                    style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
                 const SizedBox(height: 8),
                 Text(it.$4,
                     textAlign: TextAlign.center,

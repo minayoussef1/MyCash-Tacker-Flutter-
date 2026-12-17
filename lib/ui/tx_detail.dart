@@ -139,7 +139,7 @@ class TxDetailPage extends ConsumerWidget {
                       color: col.withValues(alpha: .16),
                       borderRadius: BorderRadius.circular(Rd.xl),
                     ),
-                    child: Text(catIcon(x.cat), style: const TextStyle(fontSize: 26)),
+                    child: Text(catIcon(x.cat), style: const TextStyle(fontSize: Fs.p26)),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -190,14 +190,14 @@ class TxDetailPage extends ConsumerWidget {
                         child: Row(
                           children: [
                             Text(rows[i].$1,
-                                style: TextStyle(fontSize: 14.5, color: p.text)),
+                                style: TextStyle(fontSize: Fs.p14_5, color: p.text)),
                             const Spacer(),
                             Flexible(
                               child: Text(rows[i].$2,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.end,
-                                  style: TextStyle(fontSize: 13.5, color: p.mut)),
+                                  style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
                             ),
                           ],
                         ),

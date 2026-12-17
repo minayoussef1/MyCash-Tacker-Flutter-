@@ -94,7 +94,7 @@ class ReceiptsScreen extends ConsumerWidget {
                         ),
                         child: Text('PDF',
                             style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: Fs.p12_5,
                                 fontWeight: FontWeight.w800,
                                 color: a.acc[0])),
                       ),
@@ -242,7 +242,7 @@ class ReceiptsScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Text(catIcon(x.cat), style: const TextStyle(fontSize: 18)),
+                  Text(catIcon(x.cat), style: const TextStyle(fontSize: Fs.p18)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

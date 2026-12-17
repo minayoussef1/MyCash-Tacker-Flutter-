@@ -288,3 +288,42 @@ class Sw2 extends StatelessWidget {
     );
   }
 }
+
+/// (377) مساحة دوس ٤٤×٤٤ على الأقل، من غير ما الرسم يتحرّك.
+///
+/// الرسم بيفضل في نص الصندوق، والصندوق بيكبر للحد الأدنى اللي iOS بيطلبه.
+/// القاعدة اللي بتحكم كل ده: مساحتين دوس ما يتقاطعوش أبدًا — هدف صغير
+/// بيوحش، وهدفين بيتخانقوا على نفس الصباع بيعملوا غلطة.
+class TapArea extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final String? label;
+  final bool button;
+  final bool? selected;
+  final double minWidth, minHeight;
+  const TapArea({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.label,
+    this.button = true,
+    this.selected,
+    this.minWidth = 44,
+    this.minHeight = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget w = ConstrainedBox(
+      constraints: BoxConstraints(minWidth: minWidth, minHeight: minHeight),
+      child: Center(widthFactor: 1, heightFactor: 1, child: child),
+    );
+    if (onTap != null) {
+      w = GestureDetector(
+          behavior: HitTestBehavior.opaque, onTap: onTap, child: w);
+    }
+    if (label == null) return w;
+    return Semantics(
+        button: button, selected: selected, label: label, child: w);
+  }
+}

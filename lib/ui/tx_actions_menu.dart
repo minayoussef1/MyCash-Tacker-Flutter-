@@ -138,7 +138,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                       borderRadius: BorderRadius.circular(11),
                                     ),
                                     child: Text(catIcon(x.cat),
-                                        style: const TextStyle(fontSize: 18)),
+                                        style: const TextStyle(fontSize: Fs.p18)),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
@@ -158,7 +158,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
-                                                fontSize: 11.5, color: p.mut)),
+                                                fontSize: Fs.p11_5, color: p.mut)),
                                       ],
                                     ),
                                   ),
@@ -174,7 +174,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                   Text(
                                       '${sign > 0 ? '+' : '-'}${moneyLabel(x, widget.cur)}',
                                       style: TextStyle(
-                                          fontSize: 22,
+                                          fontSize: Fs.p22,
                                           fontWeight: FontWeight.w800,
                                           color: sign > 0
                                               ? incText(p)

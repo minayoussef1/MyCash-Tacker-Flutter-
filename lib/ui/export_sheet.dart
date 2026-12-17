@@ -205,7 +205,7 @@ class _ExportSheetState extends State<_ExportSheet> {
         Center(
           child: Text(t('export_title'),
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         opt(t('fmt_word'), t('fmt_word_note'), CupertinoIcons.doc_text, 'word'),

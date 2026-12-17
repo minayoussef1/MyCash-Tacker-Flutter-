@@ -191,10 +191,12 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     return Container(
       padding: const EdgeInsets.all(Sp.x2),
       decoration: BoxDecoration(color: p.inp, borderRadius: BorderRadius.circular(Rd.s)),
+      // (378) زي أي segmented control في iOS: الأجزاء متساوية. قبل كده كان
+      // كل جزء على قد كلامه، فعند خط ٢٠٠٪ الصف كان بيعدّي بعرضه.
       child: Row(children: [
-        seg(t('sal_f_m'), 'm'),
-        seg(t('sal_f_b'), 'b'),
-        seg(t('sal_f_w'), 'w'),
+        Expanded(child: seg(t('sal_f_m'), 'm')),
+        Expanded(child: seg(t('sal_f_b'), 'b')),
+        Expanded(child: seg(t('sal_f_w'), 'w')),
       ]),
     );
   }
@@ -283,7 +285,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
               d == null
                   ? t('sal_set_hint')
                   : '${wdNames(a.tr.lang)[d.weekday - 1]} ${d2a(isoDay(d))}',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p26, fontWeight: FontWeight.w800, color: p.text)),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(sub,

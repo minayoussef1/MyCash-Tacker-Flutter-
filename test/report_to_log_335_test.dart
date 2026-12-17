@@ -91,6 +91,10 @@ void main() {
     await tester.tap(find.text(catLabel('أكل')).first);
     await tester.pumpAndSettle();
 
+    // (377) رأس السجل كبر (بحث ٤٤ وشريط الفلتر ٤٦)، فالصفوف بقت تحت
+    // الطية ولسه ما اتبنتش. بننزل قبل ما ندور عليها.
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -260));
+    await tester.pumpAndSettle();
     // بقى على تبويب السجل، وفيه عمليات البند في الفترة بس
     expect(find.textContaining('breakfast one', findRichText: true),
         findsOneWidget);
@@ -163,8 +167,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(catLabel('أكل')).first);
     await tester.pumpAndSettle();
+    // (377) نفس السبب: رأس السجل أطول، فبننزل للصفوف.
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -260));
+    await tester.pumpAndSettle();
     expect(find.textContaining('breakfast one', findRichText: true),
         findsOneWidget);
+    // ونرجع فوق تاني عشان شرائط الفلتر تبقى في مكانها قبل ما ندوس عليها.
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 260));
+    await tester.pumpAndSettle();
 
     // شيل شيب الفترة وشيب البند: السجل بيرجع لكل العمليات
     await tester.tap(find.descendant(

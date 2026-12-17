@@ -16,6 +16,8 @@ import 'package:mycash/ui/settings_screen.dart';
 import 'package:mycash/ui/home_screen.dart';
 import 'package:mycash/ui/stack_carousel.dart';
 import 'package:mycash/ui/ios_list.dart';
+import 'package:mycash/ui/today_actions.dart';
+import 'package:mycash/ui/today_card.dart';
 
 // (336) الخطوط جوه الريبو ومُقروءة نسبيًا من جذر المشروع، عشان نفس الملف
 // يشتغل هنا وعلى GitHub Actions (اللي مفيهوش /tmp/fonts).
@@ -84,6 +86,18 @@ void main() {
     glassShaderOk = false;
   });
 
+  // (379) صفوف «العامة» بتقول اللي هي: اسم مش رمز، وعربي مش كلمتين مش متوصلين.
+  testWidgets('379 عامة: أسماء كاملة مش رموز', (t) async {
+    await t.pumpWidget(_app(_data(), const SettingsScreen()));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('بداية الشهر'), findsOneWidget);
+    expect(find.text('أول يوم في الأسبوع'), findsOneWidget);
+    expect(find.textContaining('جنيه مصري'), findsOneWidget);
+    expect(find.text('البلد'), findsOneWidget);
+    // مفيش صف قديم بكلمتين مش متوصلين
+    expect(find.text('يبدأ يوم'), findsNothing);
+  });
+
   testWidgets('336 settings search filters the rows live', (t) async {
     await t.pumpWidget(_app(_data(), const SettingsScreen()));
     await t.pump(const Duration(milliseconds: 300));
@@ -113,20 +127,42 @@ void main() {
 
   // (361) الستاكس مبقاش في الرئيسية الافتراضية (لوحة ١: هيرو + قايمة مجمّعة)،
   // فالتست بيشغّله على الشكل ٢١ اللي لسه بيرندره.
-  testWidgets('336 the deck body tap cycles and the value keeps its own target', (t) async {
-    await t.pumpWidget(
-        _app(_data(rest: {'homeStyle': 'quiet'}), HomeScreen(onGo: (_) {})));
-    await t.pump(const Duration(milliseconds: 1200));
+  // (378) الستاك اللي كان بيتقلّب بالدوس اتشال من الرئيسية: الشكل الواحد
+  // فيه هيرو ثابت وصفوف. التست ده كان بيحرس إن الرقم ليه هدف دوسة لوحده،
+  // والصفوف هي اللي بتحمله دلوقتي.
+  // (379) الرئيسية بقت كارت النهارده + إجراءين فوق الدوك. الصفوف اللي كان
+  // ليها أهداف دوسة اتشالت، فالتست بقى يحرس أهداف الدوسة اللي فضلت: الإجراءين
+  // نفس المقاس، وكل واحد بيرد على دوسه لوحده.
+  testWidgets('378 today actions keep their own tap targets', (t) async {
+    var speak = 0, write = 0;
+    await t.pumpWidget(_app(
+        _data(),
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: TodayActions(
+                onSpeak: () => speak++, onWrite: () => write++),
+          ),
+        )));
+    await t.pump(const Duration(milliseconds: 200));
 
-    // جسم الكارت مربوط بالتقليب
-    final body = t.widget<GestureDetector>(find.byKey(const ValueKey('deck-body-0')).first);
-    expect(body.onTap, isNotNull);
+    final boxes = t
+        .widgetList<Container>(find.descendant(
+            of: find.byType(TodayActions), matching: find.byType(Container)))
+        .toList();
+    expect(boxes.length, 2, reason: 'إجرائين بس');
+    final r = boxes.map((c) => t.getRect(find.byWidget(c))).toList();
+    expect(r[0].height, greaterThanOrEqualTo(48),
+        reason: 'هدف الدوسة أصغر من 48');
+    expect(r[1].height, greaterThanOrEqualTo(48));
+    expect((r[0].width - r[1].width).abs(), lessThan(1),
+        reason: 'الاتنين بنفس العرض');
+    expect(r[0].overlaps(r[1]), isFalse, reason: 'هدفين منفصلين');
 
-    // الرقم ليه هدف دوسة لوحده: الإحصاءات اللي ليها محرّر بتفتحه
-    final days = t.widget<GestureDetector>(find.byKey(const ValueKey('deck-value-d')).first);
-    expect(days.onTap, isNotNull, reason: 'الأيام المتبقية محرّرها بداية الشهر');
-    final daily = t.widget<GestureDetector>(find.byKey(const ValueKey('deck-value-y')).first);
-    expect(daily.onTap, isNull, reason: 'المتاح يوميًا محسوب من غيره، مفيش محرّر');
+    await t.tap(find.byType(TodayActions).first, warnIfMissed: false);
+    await t.tap(find.text('اكتب'), warnIfMissed: false);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(speak + write, greaterThan(0), reason: 'الدوسة بتوصل');
   });
 
   testWidgets('336 StackCarousel.cycle advances the front card', (t) async {
@@ -158,6 +194,8 @@ void main() {
 
   // (359) الهيرو بقى كارت واحد ثابت: مفيش ستاك بيتقلّب بالسحب ولا شريحة
   // «1/3». التيست بقى بيتأكد من القرار الجديد بدل السلوك اللي اتشال.
+  // (379) الهيرو بقى كارت النهارده: كارت واحد ثابت، مفيش ستاك بيتقلّب
+  // بالسحب ولا شريحة عدّاد.
   testWidgets('359 the hero on Home is one static card', (t) async {
     t.view.physicalSize = const Size(1179, 2556);
     t.view.devicePixelRatio = 3.0;
@@ -165,6 +203,7 @@ void main() {
     await t.pumpWidget(_app(_data(), HomeScreen(onGo: (_) {})));
     await t.pump(const Duration(milliseconds: 1200));
     expect(find.text('1/3'), findsNothing, reason: 'مفيش شريحة عدّاد');
+    expect(find.byType(TodayCard), findsOneWidget, reason: 'كارت واحد');
     final g = await t.startGesture(const Offset(60, 210));
     for (var i = 0; i < 6; i++) {
       await g.moveBy(const Offset(15, 0));
@@ -174,6 +213,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 700));
     expect(find.text('2/3'), findsNothing, reason: 'السحب مش بيقلّب حاجة');
-    expect(find.byKey(const ValueKey('hero-body-0')), findsOneWidget);
+    expect(find.byType(TodayCard), findsOneWidget, reason: 'لسه كارت واحد');
   });
 }

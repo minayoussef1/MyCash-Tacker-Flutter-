@@ -42,8 +42,10 @@ void main() {
     // يوم في شريط الأيام، رقم في tile، رقم في تفاصيل حركة
     // (325) add_screen خرج من القايمة: عنوان الهيدر فيه بقى navTitle زي أي
     // شريط تنقل، والأرقام اللي جواه لسه على titleL.
+    // (378) الرئيسية خرجت من القايمة: مفيش فيها بلوك رقم بقى. أرقامها
+    // بقت صفوف (Fs.sub) والهيرو على Fs.huge — نفس اللي اتغيّر في الشكل
+    // الواحد الجديد، ومفيش navTitle فيها برضه.
     for (final f in [
-      'lib/ui/home_screen.dart',
       'lib/ui/tx_detail.dart',
       'lib/ui/look_widgets.dart',
     ]) {
@@ -51,6 +53,27 @@ void main() {
       expect(s.contains('Fs.titleL'), isTrue, reason: f);
       expect(s.contains('Fs.navTitle'), isFalse, reason: f);
     }
+  });
+
+  // (378) بلوك الرقم القديم اتشال، وبدله صف. نفس التوكينز اللي كان
+  // التست بيحرسها: الصف بيقرا التوكنز، وأي مقاس مكتوب بالرقم بيرجّعه.
+  test('صف الأرقام في الرئيسية بيقرا التوكنز مش مقاس مكتوب', () {
+    final s = File('lib/ui/home_layout.dart').readAsStringSync();
+    final row = s.substring(s.indexOf('class _MetricRow'));
+    expect(row.contains('fontSize: Fs.sub'), isTrue, reason: 'قيمة الصف');
+    expect(row.contains('fontSize: Fs.bodyS'), isTrue, reason: 'تسمية الصف');
+    expect(RegExp(r'fontSize:\s*[0-9]').hasMatch(row), isFalse,
+        reason: 'مفيش مقاس ثابت في الصف');
+    expect(s.contains('Fs.navTitle'), isFalse);
+    // (379) رقم الرئيسية بقى في today_card.dart: ٤٤ هو مقاس الكارت نفسه من
+    // المواصفة، والباقي بيقرا توكنز.
+    final card = File('lib/ui/today_card.dart').readAsStringSync();
+    // (383) الحجم بقى توكن Fs.p44 بدل الرقم المكتوب بالإيد.
+    expect(card.contains('fontSize: Fs.p44'), isTrue, reason: 'رقم الكارت ٤٤');
+    expect(card.contains('Fs.title'), isTrue, reason: 'العملة بتوكن');
+    final home = File('lib/ui/home_screen.dart').readAsStringSync();
+    expect(home.contains('Fs.huge'), isFalse, reason: 'رقم الهيرو القديم اتشال');
+    expect(home.contains('Fs.navTitle'), isFalse);
   });
 
   test('الوزن واللون ما اتغيّروش: w800 و p.text على العنوانين', () {

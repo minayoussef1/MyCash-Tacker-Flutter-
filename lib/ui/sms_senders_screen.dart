@@ -33,7 +33,7 @@ class SmsSendersScreen extends ConsumerWidget {
           children: [
             IosCard(
               child: Text(t('sms_src_hint'),
-                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                  style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
             ),
             if (srcs.isEmpty)
               IosCard(
@@ -128,7 +128,7 @@ void addSmsSourceSheet(BuildContext context, WidgetRef ref) {
         children: [
           Center(
             child: Text(t('sms_src_add'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
           ),
           const SizedBox(height: 12),
           IosField(

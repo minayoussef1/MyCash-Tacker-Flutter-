@@ -1099,7 +1099,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       children: [
                         Text(_amt.text.trim().isEmpty ? '0' : _amt.text,
                             style: TextStyle(
-                                fontSize: 34,
+                                fontSize: Fs.largeTitle,
                                 fontWeight: FontWeight.w800,
                                 color: p.text)),
                         const SizedBox(width: Sp.x8),
@@ -1424,7 +1424,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       .replaceFirst('{base}', d.settings.cur)
                   : t('fx_missing').replaceFirst('{c}', wCur),
               style: TextStyle(
-                  fontSize: 12.5, color: wRate > 0 ? p.mut : const Color(0xFFFF9F0A)),
+                  fontSize: Fs.p12_5, color: wRate > 0 ? p.mut : const Color(0xFFFF9F0A)),
             ),
           ),
         ),

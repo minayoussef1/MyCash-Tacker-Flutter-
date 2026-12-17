@@ -17,6 +17,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'add_screen.dart';
 import 'export_sheet.dart';
 import 'ios_feedback.dart';
 import 'ios_list.dart';
@@ -132,6 +133,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ? customReportRange(_custom!.start, _custom!.end, s.lang)
         : reportRange(_mode, _off, s.startDay, now, s.lang);
     final L = inRange(d.tx, r);
+    // (376) فترة مفيهاش ولا حركة: مفيش تصدير، والإجراء هو تسجيل حركة.
+    final emptyPeriod = L.isEmpty && _sub.isEmpty;
     final sm = sumsOf(L);
     String money(num v) => '${_amount2(v)} $cur'.trim();
     // (271) العملات: الأرقام فوق كلها بالعملة الأساسية، وبنقول بأي سعر
@@ -176,7 +179,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             a: a,
             icon: CupertinoIcons.chart_bar_alt_fill,
             title: t('rep_empty'),
-            sub: t('rep_empty_sub')),
+            sub: t('rep_empty_sub'),
+            btnLabel: t('add_tx'),
+            onBtn: () => openAddScreen(context)),
       );
     } else if (_sub == 'cat') {
       body = _catBody(a, L, sm.expense, cur, r);
@@ -219,7 +224,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: Sp.x3),
                       child: Text(line,
-                          style: TextStyle(fontSize: 11.5, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
                     ),
                 ],
               ),
@@ -281,10 +286,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               child: Row(
                 children: [
                   if (_mode != 'c')
-                    IconButton(
-                      onPressed: () => _go(-1),
-                      tooltip: t('a11y_prev'),
-                      icon: Icon(CupertinoIcons.chevron_left,
+                    // (377) كان IconButton ب٤٨×٤٨ من غير اسم في الشجرة.
+                    TapArea(
+                      onTap: () => _go(-1),
+                      label: t('a11y_prev'),
+                      child: Icon(CupertinoIcons.chevron_left,
                           size: 17, color: p.mut),
                     )
                   else
@@ -323,10 +329,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ),
                   ),
                   if (_mode != 'c')
-                    IconButton(
-                      onPressed: () => _go(1),
-                      tooltip: t('a11y_next'),
-                      icon: Icon(CupertinoIcons.chevron_right,
+                    TapArea(
+                      onTap: () => _go(1),
+                      label: t('a11y_next'),
+                      // (379) سهم «التالي» من القاعدة الواحدة: بيشاور على
+                      // الحرف اللي بيقف عليه، فبيقلب في العربي.
+                      child: Icon(chevIconOf(context, start: false),
                           size: 17, color: p.mut),
                     )
                   else
@@ -372,56 +380,58 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   size: 18, color: p.text, semanticLabel: t('rep_more')),
             ),
             const SizedBox(width: Sp.x8),
-            // (258) كارت الملف بيطلع من الزرار ده بالظبط — (329) بقى كبسولة بيضا
-            Builder(builder: (btn) {
-              return GestureDetector(
-                onTap: () {
-                  final box = btn.findRenderObject() as RenderBox?;
-                  openExportSheet(
-                    context,
-                    d: d,
-                    tr: a.tr,
-                    range: ReportRange(r.s, r.e, r.si, r.ei,
-                        r.label.isEmpty ? t('rep_q') : r.label),
-                    from: box != null && box.hasSize
-                        ? box.localToGlobal(Offset.zero) & box.size
-                        : null,
-                  );
-                },
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsetsDirectional.only(
-                      start: Sp.x14, end: Sp.x12),
-                  decoration: BoxDecoration(
-                    color: p.panel,
-                    borderRadius: BorderRadius.circular(Rd.pill),
-                    border: Border.all(color: p.line),
-                    boxShadow: [
-                      BoxShadow(
-                          color: p.shadowColor,
-                          blurRadius: 8,
-                          offset: const Offset(0, 2))
-                    ],
+            // (376) مفيش تصدير لفترة فاضية: الزرار بيختفي بدل ما يصدّر PDF فاضي.
+            if (!emptyPeriod)
+              // (258) كارت الملف بيطلع من الزرار ده بالظبط — (329) بقى كبسولة بيضا
+              Builder(builder: (btn) {
+                return GestureDetector(
+                  onTap: () {
+                    final box = btn.findRenderObject() as RenderBox?;
+                    openExportSheet(
+                      context,
+                      d: d,
+                      tr: a.tr,
+                      range: ReportRange(r.s, r.e, r.si, r.ei,
+                          r.label.isEmpty ? t('rep_q') : r.label),
+                      from: box != null && box.hasSize
+                          ? box.localToGlobal(Offset.zero) & box.size
+                          : null,
+                    );
+                  },
+                  child: Container(
+                    height: 38,
+                    padding: const EdgeInsetsDirectional.only(
+                        start: Sp.x14, end: Sp.x12),
+                    decoration: BoxDecoration(
+                      color: p.panel,
+                      borderRadius: BorderRadius.circular(Rd.pill),
+                      border: Border.all(color: p.line),
+                      boxShadow: [
+                        BoxShadow(
+                            color: p.shadowColor,
+                            blurRadius: 8,
+                            offset: const Offset(0, 2))
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(t('export_pdf'),
+                            style: TextStyle(
+                                fontSize: Fs.sub,
+                                height: 1,
+                                fontWeight: FontWeight.w700,
+                                color: p.text)),
+                        const SizedBox(width: Sp.x6),
+                        Icon(CupertinoIcons.share,
+                            size: 17,
+                            color: a.acc[0],
+                            semanticLabel: t('export_pdf')),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(t('export_pdf'),
-                          style: TextStyle(
-                              fontSize: Fs.sub,
-                              height: 1,
-                              fontWeight: FontWeight.w700,
-                              color: p.text)),
-                      const SizedBox(width: Sp.x6),
-                      Icon(CupertinoIcons.share,
-                          size: 17,
-                          color: a.acc[0],
-                          semanticLabel: t('export_pdf')),
-                    ],
-                  ),
-                ),
-              );
-            }),
+                );
+              }),
           ],
           body: bodyList,
         ));
@@ -448,9 +458,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   /// (356) شيت واحد للتاريخ: عجلة شهر/سنة، أو فترة مخصصة بعجلة تحت كل طرف.
   Future<void> _pickRange(ReportRange current) async {
-    final pick = await showAppSheet<_ReportPick>(
+    final pick = await showAppSheet<ReportPick>(
       context,
-      _ReportRangeSheet(
+      ReportRangeSheet(
         initial: _custom ?? DateTimeRange(start: current.s, end: current.e),
         initialMonth: current.s,
       ),
@@ -482,7 +492,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   Widget _rangeChip(AppScope a, ReportRange r, String Function(String) t) {
     final p = a.pal;
     final label = r.label.isEmpty ? t('rep_q') : r.label;
-    return Padding(
+    // (377) الشريحة عقدة واحدة: كانت بتطلع عنصرين من غير اسم جوه عنصر
+    // مسمّى، والجرد الجديد كشفهم.
+    return ExcludeSemantics(
+      child: Padding(
       padding: const EdgeInsetsDirectional.only(start: Sp.x2, top: Sp.x2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -500,6 +513,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           Icon(CupertinoIcons.calendar,
               size: 14, color: p.mut, semanticLabel: label),
         ],
+      ),
       ),
     );
   }
@@ -570,7 +584,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Text(txt,
                     maxLines: 1,
                     style: TextStyle(
-                        fontSize: 10,
+                        fontSize: Fs.p10,
                         height: 1,
                         fontWeight: FontWeight.w700,
                         color: c)),
@@ -600,7 +614,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 25,
+                          fontSize: Fs.p25,
                           height: 1.05,
                           fontWeight: FontWeight.w800,
                           color: net < 0 ? expText(p) : incText(p))),
@@ -656,7 +670,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final dark = p.text.computeLuminance() > .5;
     final cats = expenseByCat(L).take(3).toList();
     final metaStyle = TextStyle(
-        fontSize: 12.5,
+        fontSize: Fs.p12_5,
         height: 1,
         fontWeight: FontWeight.w600,
         color: dark ? const Color(0xFFBCBCC3) : const Color(0xFF48484E));
@@ -882,7 +896,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       Text(sub,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
                     ],
                   ),
                 ),
@@ -1047,7 +1061,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: Fs.p14_5,
                                 fontWeight: FontWeight.w700,
                                 color: e.key.isEmpty ? p.mut : p.text)),
                         const SizedBox(height: 5),
@@ -1070,12 +1084,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     children: [
                       Text('${fmtNum(e.value)} $cur',
                           style: TextStyle(
-                              fontSize: 14.5,
+                              fontSize: Fs.p14_5,
                               fontWeight: FontWeight.w800,
                               color: p.text)),
                       if (total > 0)
                         Text('${d2a('${(e.value / total * 100).round()}')}%',
-                            style: TextStyle(fontSize: 11.5, color: p.mut)),
+                            style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
                     ],
                   ),
                 ],
@@ -1109,7 +1123,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               Text(t('rep_year'),
                   style: TextStyle(
-                      fontSize: 15.5,
+                      fontSize: Fs.p15_5,
                       fontWeight: FontWeight.w800,
                       color: p.text)),
               const Spacer(),
@@ -1154,7 +1168,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(d2a('${m.m}'),
-                              style: TextStyle(fontSize: 9.5, color: p.mut)),
+                              style: TextStyle(fontSize: Fs.p9_5, color: p.mut)),
                         ],
                       ),
                     ),
@@ -1172,7 +1186,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       color: green, shape: BoxShape.circle)),
               const SizedBox(width: 5),
               Text(t('rep_trend_in'),
-                  style: TextStyle(fontSize: 11.5, color: p.mut)),
+                  style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
               const SizedBox(width: 12),
               Container(
                   width: 8,
@@ -1181,7 +1195,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       const BoxDecoration(color: red, shape: BoxShape.circle)),
               const SizedBox(width: 5),
               Text(t('rep_trend_out'),
-                  style: TextStyle(fontSize: 11.5, color: p.mut)),
+                  style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
             ],
           ),
           const SizedBox(height: 8),
@@ -1231,7 +1245,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               for (final x in pts)
                 Text(monthName(x.$1, d.settings.lang),
-                    style: TextStyle(fontSize: 10, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.p10, color: p.mut)),
             ],
           ),
         ],
@@ -1294,7 +1308,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       const SizedBox(height: Sp.x4),
                       Text(monthName(x.month, d.settings.lang),
                           style: TextStyle(
-                              fontSize: 10,
+                              fontSize: Fs.p10,
                               fontWeight:
                                   x.cur ? FontWeight.w800 : FontWeight.w500,
                               color: x.cur ? p.text : p.mut)),
@@ -1477,7 +1491,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   const SizedBox(height: 3),
                   Text(line,
                       style:
-                          TextStyle(fontSize: 12.5, height: 1.4, color: p.mut)),
+                          TextStyle(fontSize: Fs.p12_5, height: 1.4, color: p.mut)),
                 ],
               ),
             ),
@@ -1627,7 +1641,7 @@ class _BarsChartState extends State<_BarsChart>
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(fmtNum(v.round()),
-                          style: TextStyle(fontSize: 10, color: p.mut)),
+                          style: TextStyle(fontSize: Fs.p10, color: p.mut)),
                     ),
                 ],
               ),
@@ -1676,7 +1690,7 @@ class _BarsChartState extends State<_BarsChart>
                                         i == n - 1)
                                     ? bars[i].lab
                                     : '',
-                                style: TextStyle(fontSize: 9, color: p.mut),
+                                style: TextStyle(fontSize: Fs.p9, color: p.mut),
                                 maxLines: 1,
                                 softWrap: false,
                               ),
@@ -2063,101 +2077,114 @@ class _ReportSegments extends StatelessWidget {
     final dark = p.brightness == Brightness.dark;
     const modes = ['m', 'q', 'y', 'c'];
     final selected = modes.indexOf(mode);
-    return Container(
-      key: const ValueKey('report-period-control'),
-      height: 31,
-      padding: const EdgeInsets.all(Sp.x2),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF27272B) : const Color(0xFFE3E4E7),
-        borderRadius: BorderRadius.circular(Rd.xs),
-      ),
+    // (377) المسار المرسوم ٣٢ ومساحة الدوس ٤٤، زي الـsegmented بتاع iOS.
+    return SizedBox(
+      height: 44,
       child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth / modes.length;
-        return Stack(children: [
-          for (var i = 1; i < modes.length; i++)
-            PositionedDirectional(
-                start: w * i,
-                top: 6,
-                bottom: 6,
-                child: ColoredBox(
-                    color: dark
-                        ? const Color(0xFF4A4A4F)
-                        : const Color(0xFFC2C3C9),
-                    child: const SizedBox(width: .5))),
-          AnimatedPositionedDirectional(
-            duration:
-                noAnim ? Duration.zero : const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            start: selected * w + 1,
-            width: w - 2,
-            top: 0,
-            bottom: 0,
-            child: DecoratedBox(
+        const pad = 2.0;
+        final w = (box.maxWidth - pad * 2) / modes.length;
+        return Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 6,
+              height: 32,
+              child: Container(
                 decoration: BoxDecoration(
-              color: dark ? const Color(0xFF505055) : Colors.white,
-              borderRadius: BorderRadius.circular(7),
-              boxShadow: const [
-                BoxShadow(
-                    color: Color(0x27000000),
-                    blurRadius: 3,
-                    offset: Offset(0, 1))
-              ],
-            )),
-          ),
-          Row(children: [
-            for (var i = 0; i < modes.length; i++)
-              Expanded(
-                  child: Semantics(
-                button: true,
-                selected: i == selected,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  key: ValueKey('report-period-${modes[i]}'),
-                  onTap: () => onChanged(modes[i]),
-                  child: Center(
-                      child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
-                    child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(a.tr.t('rep_${modes[i]}'),
-                            maxLines: 1,
-                            style: TextStyle(
-                                color: p.text,
-                                fontSize: Fs.small,
-                                height: 1,
-                                fontWeight: i == selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w600))),
-                  )),
+                  color: dark ? const Color(0xFF27272B) : const Color(0xFFE3E4E7),
+                  borderRadius: BorderRadius.circular(Rd.xs),
                 ),
+              ),
+            ),
+            for (var i = 1; i < modes.length; i++)
+              PositionedDirectional(
+                  start: pad + w * i,
+                  top: 12,
+                  bottom: 12,
+                  child: ColoredBox(
+                      color: dark
+                          ? const Color(0xFF4A4A4F)
+                          : const Color(0xFFC2C3C9),
+                      child: const SizedBox(width: .5))),
+            AnimatedPositionedDirectional(
+              duration:
+                  noAnim ? Duration.zero : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              start: pad + selected * w + 1,
+              width: w - 2,
+              top: 9,
+              height: 26,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                color: dark ? const Color(0xFF505055) : Colors.white,
+                borderRadius: BorderRadius.circular(7),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x1F000000),
+                      blurRadius: 3,
+                      offset: Offset(0, 1))
+                ],
               )),
-          ]),
-        ]);
+            ),
+            Row(children: [
+              for (var i = 0; i < modes.length; i++)
+                Expanded(
+                    child: Semantics(
+                  button: true,
+                  selected: i == selected,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    key: ValueKey('report-period-${modes[i]}'),
+                    onTap: () => onChanged(modes[i]),
+                    child: SizedBox(
+                      height: 44,
+                      child: Center(
+                          child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(a.tr.t('rep_${modes[i]}'),
+                                maxLines: 1,
+                                style: TextStyle(
+                                    color: p.text,
+                                    fontSize: Fs.small,
+                                    height: 1,
+                                    fontWeight: i == selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600))),
+                      )),
+                    ),
+                  ),
+                )),
+            ]),
+          ],
+        );
       }),
     );
   }
 }
 
 /// (356) نتيجة شيت التاريخ: شهر/سنة، أو فترة مخصصة.
-class _ReportPick {
+class ReportPick {
   final DateTime? month;
   final DateTimeRange? range;
-  const _ReportPick.month(this.month) : range = null;
-  const _ReportPick.range(this.range) : month = null;
+  const ReportPick.month(this.month) : range = null;
+  const ReportPick.range(this.range) : month = null;
 }
 
 /// (356) شيت واحد للتاريخ في التقارير: عجلة شهر/سنة زي آبل، أو فترة مخصصة
 /// بعجلة تاريخ تحت كل طرف (نفس عجلة السجل)، مع «إلغاء/تطبيق» في الآخر.
-class _ReportRangeSheet extends StatefulWidget {
+class ReportRangeSheet extends StatefulWidget {
   final DateTimeRange initial;
   final DateTime initialMonth;
-  const _ReportRangeSheet({required this.initial, required this.initialMonth});
+  const ReportRangeSheet({super.key, required this.initial, required this.initialMonth});
 
   @override
-  State<_ReportRangeSheet> createState() => _ReportRangeSheetState();
+  State<ReportRangeSheet> createState() => _ReportRangeSheetState();
 }
 
-class _ReportRangeSheetState extends State<_ReportRangeSheet> {
+class _ReportRangeSheetState extends State<ReportRangeSheet> {
   late DateTime _start = widget.initial.start;
   late DateTime _end = widget.initial.end;
   late DateTime _month =
@@ -2170,8 +2197,8 @@ class _ReportRangeSheetState extends State<_ReportRangeSheet> {
   void _apply() => Navigator.pop(
       context,
       _monthMode
-          ? _ReportPick.month(_month)
-          : _ReportPick.range(DateTimeRange(start: _start, end: _end)));
+          ? ReportPick.month(_month)
+          : ReportPick.range(DateTimeRange(start: _start, end: _end)));
 
   Widget _boundRow(AppScope a, bool start, String Function(String) t) {
     final p = a.pal;

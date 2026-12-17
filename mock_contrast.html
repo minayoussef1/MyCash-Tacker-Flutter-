@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-400.ttf'); font-weight: 400; }
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-600.ttf'); font-weight: 600; }
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-700.ttf'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #DDDDE2; font-family: Cairo, sans-serif; padding: 18px; width: 852px; }
+  h1 { font-size: 20px; font-weight: 700; color: #111; text-align: center; height: 30px; line-height: 30px; }
+  .sub { font-size: 13px; color: #3C3C43; text-align: center; height: 22px; line-height: 22px; }
+  .sec { font-size: 16px; font-weight: 700; color: #111; margin: 16px 0 6px; height: 24px; line-height: 24px; }
+  .row { display: flex; gap: 20px; align-items: flex-start; }
+  .col { width: 393px; }
+  .t { font-size: 14px; font-weight: 700; color: #1B1B1F; height: 24px; line-height: 24px; }
+  .ph { width: 393px; height: 852px; border-radius: 10px; overflow: hidden;
+         box-shadow: 0 1px 10px rgba(0,0,0,.20); }
+  .ph img { width: 393px; height: 852px; display: block; }
+  .cap { font-size: 13px; color: #1B1B1F; height: 22px; line-height: 22px; margin-top: 8px; white-space: nowrap; }
+  .cap2 { font-size: 13px; color: #1B1B1F; height: 22px; line-height: 22px; white-space: nowrap; }
+  .note { font-size: 12px; color: #6B6B70; height: 18px; line-height: 18px; white-space: nowrap; }
+  .n { direction: ltr; unicode-bidi: isolate; font-weight: 700; }
+  .amber { margin-top: 18px; background: #FFFFFF; border-radius: 12px; padding: 12px 16px;
+            box-shadow: 0 1px 10px rgba(0,0,0,.14); }
+  .at { font-size: 15px; font-weight: 700; color: #111; height: 24px; line-height: 24px; }
+  .arow { display: flex; gap: 40px; margin-top: 6px; }
+  .acell { display: flex; align-items: center; gap: 12px; }
+  .achip { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center;
+            justify-content: center; }
+  .gl { color: #fff; font-size: 20px; font-weight: 700; }
+  .atext { font-size: 18px; font-weight: 600; }
+  .acap { font-size: 12.5px; color: #3C3C43; }
+</style></head><body>
+  <h1>التباين — قبل / بعد</h1>
+  <div class="sub">نفس المقياس ونفس الشاشة · الأرقام من نفس الثوابت اللي رسمت بيها</div>
+
+  <div class="sec">الإعدادات</div>
+  <div class="row">
+    <div class="col">
+      <div class="t">قبل</div>
+      <div class="ph"><img src="file:///downloads/cm_set_b.png"></div>
+      <div class="cap">الشيب <span class="n">#8E8E93</span> · الأيقونة عليه <span class="n">3.26:1</span> · الشيب على الكارت <span class="n">3.26:1</span></div>
+      <div class="cap2">النص الملوّن <span class="n">#4F7CFF</span> · <span class="n">3.71:1</span> على الكارت</div>
+      <div class="note">شيب رمادي من بقايا الثيم القديم</div>
+    </div>
+    <div class="col">
+      <div class="t">بعد</div>
+      <div class="ph"><img src="file:///downloads/cm_set_a2.png"></div>
+      <div class="cap">الشيب <span class="n">#4F7CFF</span> · الأيقونة عليه <span class="n">3.71:1</span> · الشيب على الكارت <span class="n">3.71:1</span></div>
+      <div class="cap2">النص الملوّن <span class="n">#466EE3</span> · <span class="n">4.57:1</span> على الكارت (كان <span class="n">#4F7CFF</span> · <span class="n">3.71:1</span>)</div>
+      <div class="note">نفس الشيب بلون التمييز</div>
+    </div></div>
+
+  <div class="sec">إضافة عملية</div>
+  <div class="row">
+    <div class="col">
+      <div class="t">قبل</div>
+      <div class="ph"><img src="file:///downloads/cm_add_b.png"></div>
+      <div class="cap">الشيب <span class="n">#8E8E93</span> · الأيقونة عليه <span class="n">3.26:1</span> · الشيب على الكارت <span class="n">3.26:1</span></div>
+      <div class="cap2">النص الملوّن <span class="n">#4F7CFF</span> · <span class="n">3.71:1</span> على الكارت</div>
+      <div class="note">شيب رمادي من بقايا الثيم القديم</div>
+    </div>
+    <div class="col">
+      <div class="t">بعد</div>
+      <div class="ph"><img src="file:///downloads/cm_add_a2.png"></div>
+      <div class="cap">الشيب <span class="n">#4F7CFF</span> · الأيقونة عليه <span class="n">3.71:1</span> · الشيب على الكارت <span class="n">3.71:1</span></div>
+      <div class="cap2">النص الملوّن <span class="n">#466EE3</span> · <span class="n">4.57:1</span> على الكارت (كان <span class="n">#4F7CFF</span> · <span class="n">3.71:1</span>)</div>
+      <div class="note">نفس الشيب بلون التمييز</div>
+    </div></div>
+
+  
+  <div class="amber">
+    <div class="at">أقوى دليل: التمييز «amber» كنص</div>
+    <div class="arow">
+      <div class="acell">
+        <div class="achip" style="background:#FBBF24"><span class="gl">أ</span></div>
+        <div class="atext" style="color:#FBBF24">تم الحفظ</div>
+        <div class="acap">قبل · <span class="n">#FBBF24</span> · <span class="n">1.67:1</span></div>
+      </div>
+      <div class="acell">
+        <div class="achip" style="background:#947115"><span class="gl">أ</span></div>
+        <div class="atext" style="color:#947115">تم الحفظ</div>
+        <div class="acap">بعد · <span class="n">#947115</span> · <span class="n">4.53:1</span></div>
+      </div>
+    </div>
+  </div>
+</body></html>

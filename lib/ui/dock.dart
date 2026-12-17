@@ -70,18 +70,11 @@ double dockClearance(double inset) {
   return inset + bottomPad + _refBarH + 10 + 16;
 }
 const double _refShadow = 10; // dropShadow(radius = 10.dp)
-const double _refScrim = .1; // سكريم أسود 10% وقت الراحة
-const double _refBand = 10; // refractionHeight × pressProgress
-const double _refAmount = 14; // refractionAmount × pressProgress
-const double _refDisp = .5; // chromaticAberration
 // (345) كسر خفيف وقت الراحة: اسم التاب اللي تحت الكبسولة يبان مكسور جواها
 // بدل ما يتغطى بسطح مسطح. 16/5 = انكسار بسيط (idx ≈ 1.03).
-const double _refAmountRest = 16;
-const double _refBandRest = 5;
 // (339) 234 كان 78/56 = 1.3929. على هندسة 217 الكبسولة 80.25 عند السكون
 // (slot 74.25 + 6)، و1.3929 بتوصلها 111.8 وتخش على تاب الجنب. 1.10 بتوصلها
 // 88.3 وتفضل بعيدة عن أيقونة الجنب.
-const double _refPressScale = 1.10;
 const double _refTabScale = 1.2; // lerp(1, 1.2, pressProgress)
 
 /// (231) الحركة: spring(stiffness 1000, dampingRatio 1) يعني تخميد حرج،
@@ -102,10 +95,23 @@ final SpringDescription _kPanelSpring =
 
 /// (231) مقاسات الكبسولة: في 231 هي عرض تاب واحد × 56 بالظبط، نص القطر 28،
 /// والتكبير وقت الضغط بيجي من _refPressScale مش من مقاس تاني.
-const double _dropH = _kFloat231 ? 50 : 50; // (344) 56 -> 52 -> 48 -> 50
-const double _dropR = _kFloat231 ? 25 : 18; // (344) 28 -> 25
+/// (380) الكبسولة بقت ورا الأيقونة بس: 30pt على قد الأيقونة المكبّرة (26 × 1.12
+/// = 29.1) و1pt فاصل قبل النص. كانت 50 ومركزها مركز الشريط، فكانت بتغطي
+/// النص — «الرئيسية» كان بيقع جوه الكبسولة ومقطوع في الدارك.
+/// (380) الكبسولة = الأيقونة المكبّرة (26 × 1.12 = 29.12) + 5pt هوى على كل
+/// ناحية = 39.12 ≈ 39. الرقم ده مربوط بـ_kSlotTop: مركز الكبسولة = مركز
+/// الأيقونة، وقاعها لازم يفضل فوق النص (النص بيبدأ عند 51).
+const double _kPillH = 56;
+const double _dropH = _kFloat231 ? _kPillH : 50;
+const double _dropR = _kFloat231 ? 18 : 18; // (380) مستطيل مدوّر حوالين الأيقونة والنص
 
 /// مقاسات 227 القديمة — بتتستخدم بس لو _kPress231 اتقفل.
+/// (380) توزيع التاب عموديًا جوه الشريط (68):
+/// 12.5 فوق + أيقونة 26 + 12.5 فاصل + نص 11 + 6 تحت = 68.
+/// الكبسولة 39 ومركزها مركز الأيقونة (25.5)، فبتقعد 6..45، والنص بيبدأ عند
+/// 51 — 6pt هوى. الأرقام دي مقاسة من الستيل مش مقدّرة.
+const double _kIconGap = 5;
+
 const double _dropHBig = 62;
 const double _dropWBig = 34;
 const double _dropWMax = 108;
@@ -115,10 +121,6 @@ const double _dropWMax = 108;
 /// الباكدج بيحسب الإزاحة من Snell: |refr.xy| = sqrt(1 - 1/n²) وبيضربها في
 /// travel = REFRACTION_DEPTH_LOGICAL_PX (70 في شيدره) × zoneT. يعني أقصى
 /// إزاحة = 70 * sqrt(1 - 1/n²)، ومنها n = 1 / sqrt(1 - (a/70)²).
-double _idxFor(double amountPx) {
-  final a = amountPx.clamp(0.0, 69.0) / 70.0;
-  return 1 / math.sqrt(1 - a * a);
-}
 
 /// (230/231) تشخيص: أرقام الكبسولة زي ما هي في الكود، مش مكتوبة بالإيد.
 String dockLensDiag() =>
@@ -128,12 +130,7 @@ String dockLensDiag() =>
     'shader ${glassShaderOk ? 'loaded' : 'MISSING'} · '
     'filter ${ImageFilter.isShaderFilterSupported ? 'ok' : 'NO'} · '
     'why ${glassFailReason.isEmpty ? '-' : glassFailReason} · '
-    'band ${_refBand.toStringAsFixed(0)}dp×p · '
-    'amount ${_refAmount.toStringAsFixed(0)}dp×p '
-    '(idx ${_idxFor(_refAmount).toStringAsFixed(3)}) · '
-    'disp ${_refDisp.toStringAsFixed(2)} · '
-    'scrim ${(_refScrim * 100).round()}% · '
-    'press×${_refPressScale.toStringAsFixed(3)}';
+    'frost ${_DropLens._frostBlur.toStringAsFixed(0)}dp';
 
 /// (230) هل سحب القطرة متفعّل في الكود؟ (مفتاحين const — مش حالة جهاز)
 bool get dockDragEnabled => _AppDockState._kDropLens && _AppDockState._kDropDrag;
@@ -572,7 +569,12 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                               i: i,
                               label: t(keys[i]),
                               selected: i == (_dragging ? _hover : widget.index),
-                              accent: dark ? Colors.white : a.acc[0],
+                              // (379) التاب المختار بلون الأكسنت في الوضعين:
+                              // كان بيبقى أبيض في الداكن، فكان بيقرا رمادي
+                              // على الشريط الغامق. لو الأزرق طلع عالي على
+                              // الأسود، الحل درجة أهدى من نفس الأكسنت مش
+                              // إلغاء الصبغة.
+                              accent: a.acc[0],
                               onGlass: lensOn,
                               press: _kSpring231 ? _press.value : 0,
                               onTap: () => _select(i),
@@ -1068,7 +1070,11 @@ class _SlotState extends State<_Slot> {
         scale: _down && !noAnim ? 0.94 : 1.0,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
-        child: Column(
+        child: Padding(
+          // (380) العمود بيقعد 1.5pt فوق المركز: نازل النص العربي (زي «الرئيسية»)
+          // بينزل تحت صندوقه، فالهوى تحت كان بيبان أقل من اللي فوق.
+          padding: const EdgeInsets.only(bottom: Sp.x3),
+          child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // (231) وقت الضغط: 1.12 → 1.2 (lerp(1, 1.2, pressProgress) في
@@ -1087,7 +1093,7 @@ class _SlotState extends State<_Slot> {
                 curve: Curves.easeOut,
                 child: _icon(on, c),
               ),
-            const SizedBox(height: 3),
+            const SizedBox(height: _kIconGap),
             Text(
               widget.label,
               maxLines: 1,
@@ -1101,6 +1107,7 @@ class _SlotState extends State<_Slot> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -1275,17 +1282,12 @@ class _DropLens extends StatelessWidget {
   // لوني، من غير بلور، ومن غير تكبير خالص (1.0).
   // (227) بقى فيها حالتين: ساكنة = باند 4px من غير فاصل لوني خالص (هدوء)،
   // ومسحوبة = باند 6px + فاصل 0.8 (اللينس الكامل زي الصورة اللي بعتها).
-  static const double _mag = 1.0; // 1.18 -> 1.0 (من غير تكبير: النص حاد)
-  static const double _refrIdx = 1.2; // 1.6 -> 1.2 (نفس قوة كسر الشريط)
-  static const double _refrW = 6; // 22 -> 8 -> 6 (باند رفيع عند الحرف)
-  static const double _refrWRest = 4; // ساكنة: أرفع، فتبان هادية
-  static const double _disp = 0.8; // 2.5 -> 0 -> 0.8 (بس وقت السحب)
-  static const double _blur = 0; // 0.6 -> 0 (العدسة بتكبّر مش بتضبب)
+  /// (379) بلور سطح الكبسولة — مصنفر مش انكسار.
+  static const double _frostBlur = 10;
+
 
   // (230) الصبغة زي ما هي بالظبط (alpha 6/255 ≈ 2.4%)، بس بقت const عشان
   // سطر التشخيص يقرا نفس الرقم بدل ما نكتبه بالإيد تاني.
-  static const Color _tintLight = Color(0x06FFFFFF);
-  static const Color _tintDark = Color(0x060C0C10);
 
   @override
   Widget build(BuildContext context) {
@@ -1304,33 +1306,19 @@ class _DropLens extends StatelessWidget {
                 ? slotW - 8
                 : math.min(slotW + _dropWBig * t, _dropWMax);
             final h = _kFloat231 ? _dropH : _dropH + (_dropHBig - _dropH) * t;
+            // (380) مركز الكبسولة = مركز الأيقونة مش مركز الشريط. التابات
+            // عبارة عن عمود (أيقونة 26 + 3 + نص 11) متوسّط في الشريط، فمركز
+            // الأيقونة أعلى من النص، والكبسولة لازم توقف فوق النص مش تحته.
+            // (380) الكبسولة بقت مستطيل مدوّر حوالين الأيقونة والنص مع بعض
+            // (زي رسم أبل)، فمركزها مركز الشريط زي العمود بالظبط.
             final edge = pad + 1;
             final left = math.max(edge, math.min(barW - w - edge, cx - w / 2));
-            double sx, sy;
-            if (_kFloat231) {
-              // (231) تكبير الضغط 1.393 (78/56) × تشويه السرعة، زي layerBlock
-              // في المرجع: بتتمطط في اتجاه الحركة وتتضغط في العمودي.
-              final sc = 1 + (_refPressScale - 1) * t;
-              final v = velOf();
-              sx = sc / (1 - (v * .75).clamp(-.2, .2));
-              sy = sc * (1 - (v * .25).clamp(-.2, .2));
-            } else {
-              final sq = _liquidScale(liquid.value);
-              sx = sq.$1;
-              sy = sq.$2;
-            }
             return Positioned(
               left: left,
               top: (barH - h) / 2,
               width: w,
               height: h,
-              child: IgnorePointer(
-                child: Transform.scale(
-                  scaleX: sx,
-                  scaleY: sy,
-                  child: _body(t),
-                ),
-              ),
+              child: IgnorePointer(child: _body(t)),
             );
           },
         ),
@@ -1346,168 +1334,84 @@ class _DropLens extends StatelessWidget {
   /// = 0.15f)) في الفرع التاني من FloatingBottomBar.kt بتاع المرجع. مفيش
   /// عدسة ومفيش سكريم ومفيش لمعة: الجسم ده هو الحاجة الوحيدة اللي بتتغيّر.
   Widget _body(double p) {
-    // (344) الكبسولة بقت طبقتين: التعبئة الفاتحة بتترسم تحت الأيقونات
-    // (lensOnly=false)، والعدسة الشفافة فوقهم (lensOnly=true). قبل كده
-    // التعبئة البيضا كانت فوق الأيقونات، فالتعشيق بيتلغي والأيقونة تبهت.
-    if (lensOnly) {
-      if (!glass) return const SizedBox.shrink();
-      // (345) العدسة شغالة وقت الراحة كمان، بكسر خفيف: اسم التاب اللي تحت
-      // الكبسولة لازم يبان مكسور جواها، مش مغطي بسطح مسطح.
-      return _lensPressed(p);
-    }
-    // (341) كبسولة الراحة زي 217: سطح فاتح وحرف رفيع، والأيقونة والاسم
-    // بيتقروا من خلالها.
-    final rest = Stack(
-      fit: StackFit.expand,
-      children: [
-        DecoratedBox(
+    // (379) مادة واحدة للكبسولة في الراحة والضغط: سطح مصنفر (بلور + صبغة)
+    // وحرف رفيع على طبقة لوحده وظل ناعم من غير spread. مفيش عدسة انكسار
+    // خالص: الانكسار كان بيعيد رسم صف التابات جوه الكبسولة، فالأسماء كانت
+    // بتترسم مرتين وبتتقطّع وانت بتسحب.
+    //
+    // التمدد وقت الضغط بقى على الحرف والظل (أوضح وأسمك شوية)، مش على هندسة
+    // الزجاج: تكبير الحرف لوحده كان هيفصله عن الجسم، وتكبير الزجاج هو
+    // بالظبط اللي كان بيخلق التشقق.
+    final rimA = .28 + .22 * p;
+    final rimW = 1 + .5 * p;
+    final shadowA = (dark ? .30 : .12) + .10 * p;
+    return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_dropR),
-        // (345) الكبسولة بقت مادة مش طبقة: أغمق شوية في النص العلوي وأفتح
-        // في القاع (0.40 -> 0.66)، ومفيش حرف أبيض حوالين كل الحواف. الحرف
-        // الصلب على القاع هو اللي كان بيخليها تبان ملزوقة فوق الشريط.
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: dark
-              ? [
-                  Colors.white.withValues(alpha: .26),
-                  Colors.white.withValues(alpha: .42),
-                ]
-              : [
-                  Colors.white.withValues(alpha: .40),
-                  Colors.white.withValues(alpha: .66),
-                ],
-        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? .26 : .10),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: shadowA),
+            blurRadius: 14 + 6 * p,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-        ),
-        // (345) ظل داخلي تحت الحد العلوي (3px): الكبسولة تبان متجوّفة في
-        // مادة الشريط، مش مرتفعة فوقه.
-        ClipRRect(
-          borderRadius: BorderRadius.circular(_dropR),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-              height: 3,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: dark ? .16 : .07),
-                    Colors.black.withValues(alpha: 0),
-                  ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(_dropR),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // السطح: بلور لما وراه + صبغة خفيفة فوقه.
+            BackdropFilter(
+              filter: ImageFilter.blur(
+                  sigmaX: _frostBlur, sigmaY: _frostBlur),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: dark
+                        ? [
+                            Colors.white.withValues(alpha: .10),
+                            Colors.white.withValues(alpha: .18),
+                          ]
+                        : [
+                            Colors.white.withValues(alpha: .42),
+                            Colors.white.withValues(alpha: .62),
+                          ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-        // (345) لمعة على الحد العلوي نفسه: 1.5px، أبيض بلمسة أكسنت.
-        ClipRRect(
-          borderRadius: BorderRadius.circular(_dropR),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-              height: 1.5,
-              width: double.infinity,
-              color: Color.lerp(Colors.white, accent, .22),
+            // الحرف على طبقة لوحده: رفيع، فاتح، وبيكبر شوية مع الضغط.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(_dropR),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: rimA),
+                  width: rimW,
+                ),
+              ),
             ),
-          ),
-        ),
-        // (344b) حرف الأكسنت في قاع الكبسولة بس، زي المرجع: بيقول "ده
-        // المختار" من غير ما يرفع سطوع الكبسولة فوق الشريط. خط واحد رفيع
-        // بعرض الكبسولة كلها، مش واخد تلاشي عشان ما يبانش underline تحت الاسم.
-        ClipRRect(
-          borderRadius: BorderRadius.circular(_dropR),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              height: 1.2,
-              width: double.infinity,
-              color: accent.withValues(alpha: dark ? .38 : .26),
+            // لمعة داخلية تحت الحرف العلوي: بتدّي إحساس المادة، من غير
+            // ما ترسم أي حاجة من اللي ورا.
+            Align(
+              alignment: Alignment.topCenter,
+              child: Container(
+                height: 3,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: .30 + .20 * p),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
-    );
-    if (!glass) return rest;
-    if (!_kPress231) return _lens(p);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        rest,
-        // العدسة بتظهر مع الضغط بس؛ وقت الراحة مفيش أي صبغة فوق السطح.
-        if (p > .002) Positioned.fill(child: _lensPressed(p)),
-      ],
-    );
-  }
-
-  /// (231) عدسة الضغط: باند 10×p، إزاحة 14×p (بتتحوّل لـ index)، فاصل 0.5×p،
-  /// لمعة شفافيتها = p، من غير صبغة (السكريم هو اللي بيرسم الجسم).
-  Widget _lensPressed(double p) {
-    return LiquidGlassLens(
-      style: LiquidGlassStyle(
-        shape: LiquidGlassShape.roundedRectangle(cornerRadius: _dropR),
-        refractionIndex: _idxFor(_refAmountRest + _refAmount * p),
-        refractionWidth: _refBandRest + _refBand * p,
-        // depthEffect في المرجع بيلوي النص كمان؛ هنا التكبير البسيط هو أقرب
-        // حاجة ليه في الباكدج.
-        magnification: 1 + .02 * p,
-        dispersion: _refDisp * p,
-        saturation: 1.08,
-        blur: 0,
-        color: const Color(0x00000000),
-        specular: LiquidGlassLight.specular(
-          thickness: 1,
-          sharpness: .72,
-          angle: 39,
-          spread: .95,
-          intensity: 2 * p,
-        ),
-        glow: LiquidGlassLight.glow(
-          thickness: 5,
-          angle: 90,
-          spread: .5,
-          intensity: .28 * p,
-        ),
-      ),
-    );
-  }
-
-  /// العدسة نفسها: نص القطر = نص الارتفاع، فجنابها مستقيمة وطرفيها مدوّرين.
-  Widget _lens(double t) {
-    return LiquidGlassLens(
-      style: LiquidGlassStyle(
-        shape: LiquidGlassShape.roundedRectangle(cornerRadius: _dropR),
-        refractionIndex: _refrIdx,
-        refractionWidth: _refrWRest + (_refrW - _refrWRest) * t,
-        magnification: _mag,
-        dispersion: _disp * t,
-        saturation: 1.08,
-        blur: _blur,
-        // صبغة شبه صفر: القطرة عدسة مش زجاج ملوّن. (223) 6% بدل 10% لأن
-        // القطرة فوق الشريط، فبتقرا زجاج فوق زجاج وبتتقلب لبن.
-        color: dark ? _tintDark : _tintLight,
-        specular: const LiquidGlassLight.specular(
-          thickness: 1.6,
-          sharpness: 0.72,
-          angle: 39,
-          spread: 0.95,
-          intensity: 1.9,
-        ),
-        glow: const LiquidGlassLight.glow(
-          thickness: 5,
-          angle: 90,
-          spread: 0.5,
-          intensity: 0.28,
+          ],
         ),
       ),
     );
@@ -1538,6 +1442,28 @@ class _PlusCircleState extends State<_PlusCircle> {
   @override
   Widget build(BuildContext context) {
     final glassy = widget.perf != Perf.low;
+    // (380) الجسم والظل في صندوق واحد، والظل من غير إزاحة: الجسم اللي كان
+    // DecoratedBox لوحده + ظل بإزاحة 0/10 كان بيبان كدايرة تانية تحت الزرار
+    // (الظل الناعم مش بيتلون في الهارنس، فاللي بيفضل هو القرص المزحول).
+    // (383) التعبئة والظل اتفصلوا: الظل بره القص، والمحتوى كله (التعبئة
+    // واللمعة والزائد) جوه ClipOval. اللمعة كانت بارتفاع 1.4pt على أول
+    // الصندوق بعرض 30، وطرفها على 15pt من المركز بينما سطح الدايرة عند
+    // النقطة دي أعمق بـ4.2pt — يعني طرفها كان بيرسم على الصفحة مش على
+    // الزرار. في الدارك ده كان خط رمادي فوق الصفحة السودة.
+    final shadow = DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: glassy
+            ? [
+                BoxShadow(
+                  color: widget.accent.withValues(alpha: .20),
+                  blurRadius: 14,
+                  offset: const Offset(0, 0),
+                ),
+              ]
+            : null,
+      ),
+    );
     final fill = DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -1563,24 +1489,37 @@ class _PlusCircleState extends State<_PlusCircle> {
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: Stack(
+          // الظل بيطلع بره حدود الصندوق، فمفيش قص.
+          clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            // ظل الأكسنت زي 0 10px 22px rgba(acc,.42)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: glassy
-                    ? [
-                        BoxShadow(
-                          color: widget.accent.withValues(alpha: .42),
-                          blurRadius: 22,
-                          offset: const Offset(0, 10),
-                        ),
-                      ]
-                    : null,
+            shadow,
+            // كل حاجة جوه الدايرة مقصوصة عليها، فاللمعة ما تقدرش تطلع
+            // على الصفحة.
+            ClipOval(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  fill,
+                  // inset 0 2px 3px rgba(255,255,255,.45)
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: Container(
+                      height: 1.4,
+                      margin: const EdgeInsets.symmetric(horizontal: Sp.x14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(2),
+                        color: Colors.white.withValues(alpha: .45),
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: AppIcon.raw(_kPlusPath,
+                        size: 26, color: Colors.white, stroke: 2.4),
+                  ),
+                ],
               ),
             ),
-            ClipOval(child: fill),
             // حرف زجاج
             DecoratedBox(
               decoration: BoxDecoration(
@@ -1590,21 +1529,6 @@ class _PlusCircleState extends State<_PlusCircle> {
                   width: 1.4,
                 ),
               ),
-            ),
-            // inset 0 2px 3px rgba(255,255,255,.45)
-            Align(
-              alignment: Alignment.topCenter,
-              child: Container(
-                height: 1.4,
-                margin: const EdgeInsets.symmetric(horizontal: Sp.x14),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  color: Colors.white.withValues(alpha: .45),
-                ),
-              ),
-            ),
-            Center(
-              child: AppIcon.raw(_kPlusPath, size: 26, color: Colors.white, stroke: 2.4),
             ),
           ],
         ),

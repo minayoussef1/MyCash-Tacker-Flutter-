@@ -1,0 +1,853 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'ios_list.dart';
+import '../core/logic/home_prefs.dart';
+import '../core/models/models.dart';
+import '../core/state/app_state.dart';
+import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
+import '../core/theme/css_color.dart';
+import '../core/theme/palette.dart';
+import '../core/theme/tokens.dart';
+
+const kStkSwatches = [
+  '#3b82f6', '#6366f1', '#10b981', '#06b6d4', '#f43f5e', '#f59e0b',
+  '#8b5cf6', '#84cc16', '#0ea5e9', '#f472b6', '#14b8a6', '#111827'
+];
+const kHeroGrads = [
+  'linear-gradient(135deg,#8a6cff,#2f6dff)',
+  'linear-gradient(135deg,#10b981,#06b6d4)',
+  'linear-gradient(135deg,#f43f5e,#fb7185)',
+  'linear-gradient(135deg,#f59e0b,#f97316)',
+  'linear-gradient(135deg,#0ea5e9,#22d3ee)',
+  'linear-gradient(135deg,#84cc16,#22c55e)',
+  'linear-gradient(135deg,#111827,#374151)',
+  'linear-gradient(135deg,#ec4899,#8b5cf6)',
+];
+/// أجزاء الكارت اللي اتنفذت لحد دلوقتي (الباقي بيتضاف مع الديون والفواتير)
+const kHeroParts = ['pill'];
+
+/// عدّاد الشيتات المفتوحة (174): main.dart بيقراه عشان يصغّر الشاشة ويعتمها
+/// ورا أي شيت مفتوح (عمق iOS)، وبيرجعها أول ما الشيت يتقفل.
+final ValueNotifier<int> sheetDepth = ValueNotifier<int>(0);
+
+/// الشيت النصفي على طريقة iOS (181): بيفتح على ~55% من ارتفاع الشاشة مع مقبض
+/// سحب — الشريط اللي فوق يتشدّ لفوق فيكبّر لـ92%، ولتحت فيرجع/يقفل، والضغط بره
+/// يقفل زي ما كان. وراه بلور خفيف (sigma 8) بيظهر مع فتح الشيت وبيتقفل تمامًا
+/// مع مفتاح «إيقاف التمويه» (Perf.low) — التعتيم والتصغير من _SheetBackdrop (174).
+/// كل الشيتات في التطبيق بتعدي من هنا، فأي شاشة بتاخد الشكل ده تلقائيًا.
+/// مع مفتاح «إيقاف التمويه» (Perf.low) — التصغير من _SheetBackdrop (174).
+/// كل الشيتات في التطبيق بتعدي من هنا، فأي شاشة بتاخد الشكل ده تلقائيًا.
+///
+/// (186) راوت مخصوص بدل showModalBottomSheet عشان الدخول يبقى حركة واحدة
+/// متزامنة زي iOS: الشيت بيطلع من تحت بمنحنى فيه تخطّي بسيط (easeOutBack)،
+/// والبلور بيتدرّج مع نفس الأنيميشن، والتعتيم في حاجز الراوت نفسه (دايمًا
+/// تحت الشيت، مش فوقه زي ما كان بيحصل)، والشاشة وراه بتصغّر معاه لأن
+/// sheetDepth بينقص أول ما الرجوع يبدأ مش بعد ما يخلص. القفل عكس الفتح
+/// بالظبط، وnoAnim بيخلي كل المدد صفر.
+///
+/// compact: شيت صغير بيتقاس على محتواه (من غير ارتفاع ثابت 55%)، بنفس المقبض
+/// وبسحبة لتحت بيقفل. للشيتات القصيرة (قيمة واحدة، عجلة، قايمة قصيرة).
+/// الشيتات الطويلة (الفورمات) سيبها على الوضع الافتراضي.
+/// (284) canClose/onBlocked: شيت فيه بيانات لسه ما اتحفظتش. لما canClose ترجع
+/// false، السحبة لتحت ولمسة الحاجز وزرار الرجوع كلهم بيمروا من هنا، فمفيش
+/// طريق يقفل الشيت بالسكوت ويضيّع اللي اتكتب.
+Future<T?> showAppSheet<T>(BuildContext context, Widget child,
+    {bool compact = false,
+    bool startFull = false,
+    bool Function()? canClose,
+    VoidCallback? onBlocked,
+    bool bare = false,
+    bool grouped = false}) {
+  sheetDepth.value++;
+  final amt = blurScale;
+  final blurOk = AppScope.of(context).perf != Perf.low && amt > 0;
+  final dur = noAnim ? Duration.zero : const Duration(milliseconds: 340);
+  // (188) الراوت المخصوص مش بيوفر ستايل نص ولا Material لمحتواه، فالنص جواه
+  // كان بيقع على ستايل الفريمورك الافتراضي (أصفر بتحديد مزدوج وحجم كبير كسر
+  // التخطيط). بنلتقط ستايل النص والأيقونات من سياق الشاشة اللي بتفتح الشيت
+  // (محلول بالكامل) ونزرعه في جذر الراوت مع Material شفاف: كل شيت بيرث خط
+  // وألوان التطبيق زي ما showModalBottomSheet كانت بتعمل.
+  final baseText = DefaultTextStyle.of(context)
+      .style
+      .copyWith(decoration: TextDecoration.none);
+  final icons = IconTheme.of(context);
+  var closed = false;
+  void markClosed() {
+    if (!closed) {
+      closed = true;
+      sheetDepth.value--;
+    }
+  }
+
+  late final PageRouteBuilder<T?> route;
+  route = PageRouteBuilder<T?>(
+    opaque: false,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    // التعتيم هنا في الحاجز: الراوت بيرسم الحاجز تحت محتواه دايمًا، فمستحيل
+    // يغطي الشيت مهما حصل. بلور شغال = تعتيم خفيف (~0.10 زي iOS)، بلور مقفول
+    // = تعتيم أوضح (0.30) عشان الشيت يفضل مميز.
+    // (336) الموك: الصفحة ورا الشيت بتعتّم 42% وتتبلور 2px، وتظهر في
+    // 0.28s ease. التعتيم في الحاجز والبلور جوه المحتوى، والاتنين ثابتين
+    // طول ما الشيت مفتوح (مفيش إعادة حساب كل فريم).
+    barrierColor: Colors.black.withValues(alpha: .42),
+    transitionDuration: dur,
+    reverseTransitionDuration: dur,
+    pageBuilder: (ctx, _, __) => PopScope(
+      // canClose == null: الشيت زي ما كان، بيقفل بأي لمسة.
+      canPop: canClose == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || canClose == null) return;
+        if (canClose()) {
+          Navigator.of(ctx).pop();
+        } else {
+          onBlocked?.call();
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: DefaultTextStyle(
+            style: baseText,
+            child: IconTheme(
+              data: icons,
+              child: Material(
+                type: MaterialType.transparency,
+                // (322) bare: نفس الراوت بلا _HalfSheet — للشيتات اللي عندها
+                // كونتينر وارتفاع بتاعها (شيت الإضافة وشيت الـPIN)، فبتغيّر
+                // الراوت بس ومفيش أي حاجة في شكلها بتتغيّر.
+                child: bare
+                    ? child
+                    : _HalfSheet(
+                        compact: compact,
+                        startFull: startFull,
+                        grouped: grouped,
+                        child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+    transitionsBuilder: (ctx, anim, sec, page) {
+      final t = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutBack, // تخطّي بسيط فوق موضع الشيت ويرجع — زنبرك iOS
+        reverseCurve: Curves.easeInCubic,
+      ).value;
+      // (336) الموك: 2px بلور على الصفحة ورا الشيت، ثابت طول ما هو مفتوح.
+      final sigma = blurOk ? 2 * amt * t.clamp(0.0, 1.0) : 0.0;
+      return Stack(
+        children: [
+          if (blurOk)
+            Positioned.fill(
+              top: MediaQuery.of(ctx).padding.top, // شريط الحالة يفضل واضح
+              child: IgnorePointer(
+                child: sigma > 0
+                    ? BackdropFilter(
+                        filter:
+                            ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                        child: const SizedBox.expand(),
+                      )
+                    : const SizedBox(),
+              ),
+            ),
+          FractionalTranslation(
+            translation: Offset(0, 1 - t),
+            child: page,
+          ),
+        ],
+      );
+    },
+  );
+  final pushed = Navigator.of(context).push<T?>(route);
+  // التصغير يرجع مع بداية نزول الشيت مش بعد ما الراوت يتشال: حركة واحدة.
+  route.animation!.addStatusListener((st) {
+    if (st == AnimationStatus.reverse) markClosed();
+  });
+  return pushed.whenComplete(markClosed);
+}
+
+/// جسم الشيت النصفي: ارتفاعه 55% من الشاشة، وبيتشدّ من شريط المقبض لفوق (92%)
+/// أو لتحت (يرجع للنص، ولو اتشدّ كفاية يقفل). الارتفاع بيتقاس من المساحة
+/// المتاحة بعد الكيبورد فمش بيحصل overflow والفورم مفتوحة.
+class _HalfSheet extends StatefulWidget {
+  final Widget child;
+  final bool compact;
+
+  /// (327) خلفية مجمّعة للشيت (شيت الإضافة): الكروت أبيض والسطح رمادي فاتح.
+  final bool grouped;
+
+  /// (251) يفتح على ٩٢٪ على طول بدل ٥٥٪: للفورم الطويلة (شيت الإضافة) اللي
+  /// محتاجة الشاشة كلها من أول لحظة، وبرضه بتنزل بالنص الأول وبعدين بتقفل.
+  final bool startFull;
+  const _HalfSheet(
+      {required this.child,
+      this.compact = false,
+      this.startFull = false,
+      this.grouped = false});
+
+  @override
+  State<_HalfSheet> createState() => _HalfSheetState();
+}
+
+class _HalfSheetState extends State<_HalfSheet>
+    with SingleTickerProviderStateMixin {
+  static const double _half = 0.55, _full = 0.92, _min = 0.40;
+  double _frac = _half;
+  double _from = _half, _to = _half;
+  late final AnimationController _ac = AnimationController(
+      vsync: this,
+      duration: noAnim ? Duration.zero : const Duration(milliseconds: 220));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startFull) {
+      _frac = _full;
+      _from = _full;
+      _to = _full;
+    }
+    _ac.addListener(() => setState(
+        () => _frac = _from + (_to - _from) * Curves.easeOut.transform(_ac.value)));
+  }
+
+  @override
+  void dispose() {
+    _ac.dispose();
+    super.dispose();
+  }
+
+  void _snapTo(double target) {
+    _from = _frac;
+    _to = target;
+    _ac.forward(from: 0);
+  }
+
+  void _onDragUpdate(DragUpdateDetails d, double h) {
+    final delta = (d.primaryDelta ?? 0) / h;
+    setState(() => _frac = (_frac - delta).clamp(_min, _full));
+  }
+
+  void _onDragEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v < -250) {
+      _snapTo(_full);
+      return;
+    }
+    if (v > 250) {
+      if (_frac > _half + .02) {
+        _snapTo(_half);
+      } else {
+        Navigator.of(context).maybePop();
+      }
+      return;
+    }
+    if (_frac < (_half + _min) / 2) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    _snapTo(_frac > (_full + _half) / 2 ? _full : _half);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    final mq = MediaQuery.of(context);
+    final h = mq.size.height - mq.viewInsets.bottom;
+    if (widget.compact) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: h * _full),
+        // (226) سطح الشيت الزجاجي (أو المصمت القديم لو الزجاج مقفول).
+        child: GlassSheetSurface(
+          grouped: widget.grouped,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) > 250) Navigator.of(context).maybePop();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, Sp.x8, 0, Sp.x14),
+                  child: Center(
+                    child: Container(
+                      width: 36,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: p.mut.withValues(alpha: .35),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22),
+                  child: SingleChildScrollView(child: widget.child),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: h * _frac,
+      // (226) سطح الشيت الزجاجي: بلور + صبغة أتقل من القوايم عشان الفورم
+      // يفضل مقروء. الزجاج مقفول = نفس السطح المصمت القديم بالحرف.
+      child: GlassSheetSurface(
+        grouped: widget.grouped,
+        child: Column(
+          children: [
+            // شريط السحب: المقبض والمنطقة حواليه (opaque عشان كل الشريط يستجيب)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragUpdate: (d) => _onDragUpdate(d, h),
+              onVerticalDragEnd: _onDragEnd,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, Sp.x8, 0, Sp.x14),
+                child: Center(
+                  child: Container(
+                    width: 36,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: p.mut.withValues(alpha: .35),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22),
+                child: SingleChildScrollView(child: widget.child),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// زر في دايالوج iOS (174): الاسم + القيمة اللي بترجع، destructive بيحمرّه،
+/// وbold بيغمّقه (زر التأكيد الأساسي في iOS بيبقى Bold).
+class IosAlertAction<T> {
+  final String label;
+  final T? value;
+  final bool destructive;
+  final bool bold;
+  const IosAlertAction(this.label, this.value,
+      {this.destructive = false, this.bold = false});
+}
+
+/// دايالوج iOS مركزي (174): كارت صغير مدوّر في نص الشاشة على خلفية معتمة
+/// (showCupertinoDialog بتعمل الـ dim لوحدها)، بأزرار ملونة بستايل iOS.
+/// بيرجع قيمة الزر اللي اتضغط، أو null لو اتقفل من غير اختيار.
+/// (226) الزجاج شغال = أليرت زجاجي بنفس لوح القوايم (showGlassAlert)، وكل
+/// نداءاته التسعة بتستفيد من غير أي تغيير في مكانها. مقفول = أليرت النظام.
+Future<T?> showIosAlert<T>(BuildContext context,
+    {Widget? title,
+    required Widget content,
+    required List<IosAlertAction<T>> actions}) {
+  // (233) أليرت الزجاج بقى مقفول: كل أليرت كان بيفتح لينس 270 فوق التطبيق
+  // كله (باكدروب + شادر) وبيعيده كل فريم وانت بتحركه. kGlassAlerts = true
+  // بيرجّعه بالحرف.
+  if (kGlassAlerts && glassUiOn(context)) {
+    return showGlassAlert<T>(context,
+        title: title,
+        content: content,
+        actions: [
+          for (final act in actions)
+            GlassAlertAction(act.label, act.value,
+                red: act.destructive, bold: act.bold),
+        ]);
+  }
+  return showCupertinoDialog<T>(
+    context: context,
+    builder: (ctx) => CupertinoAlertDialog(
+      title: title,
+      content: content,
+      actions: [
+        for (final act in actions)
+          CupertinoDialogAction(
+            isDestructiveAction: act.destructive,
+            isDefaultAction: act.bold,
+            onPressed: () => Navigator.pop(ctx, act.value),
+            child: Text(act.label),
+          ),
+      ],
+    ),
+  );
+}
+
+class MenuRow {
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool red;
+  const MenuRow(this.label, this.icon, this.onTap, {this.red = false});
+}
+
+/// null في القايمة = فاصل بين مجموعتين (239): كل مجموعة لوح لوحده بمسافة
+/// 8 بينهم، والمجموعة الأولى بتاخد عنوان اختياري (اسم الكارت) فوقها بسطر
+/// شعرة — تشريح قايمة iOS بالظبط زي الماكيت اللي مينا اختاره.
+Future<void> showMenuDialog(
+    BuildContext context, Widget? preview, List<MenuRow?> rows,
+    {String? header}) {
+  // (224) الزجاج بيفتح بتعتيم أخف: تعتيم 54% كان بيجبر اللوح يبقى أبيض 35%
+  // عشان الكلام يبان، وده اللي كان بيخلي اللوح لبني. مع الزجاج التعتيم 30%.
+  // (233) القوايم لسه زجاج — دي الحاجة الوحيدة مع الدوك اللي مينا طلبها.
+  final glass = kGlassMenus && glassUiOn(context);
+  // (239) تقسيم الصفوف على الفواصل: كل مجموعة لوح مستقل.
+  final groups = <List<MenuRow>>[];
+  var cur = <MenuRow>[];
+  for (final r in rows) {
+    if (r == null) {
+      if (cur.isNotEmpty) {
+        groups.add(cur);
+        cur = <MenuRow>[];
+      }
+    } else {
+      cur.add(r);
+    }
+  }
+  if (cur.isNotEmpty) groups.add(cur);
+  return showDialog<void>(
+    context: context,
+    // (336) نفس إحساس الشيت: تعتيم 42% على الصفحة وراه.
+    barrierColor: Colors.black.withValues(alpha: .42),
+    builder: (ctx) {
+      final p = AppScope.of(ctx).pal;
+      // (221) لوح القايمة زجاج لما «الزجاج السائل» شغال.
+      final glassOn = glass;
+      Widget rowOf(MenuRow r) => PressHighlight(
+            onTap: () {
+              Navigator.pop(ctx);
+              r.onTap();
+            },
+            child: Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(r.label,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: r.red ? Sem.exp : p.text)),
+                  ),
+                  Icon(r.icon, size: 20, color: r.red ? Sem.exp : p.mut),
+                ],
+              ),
+            ),
+          );
+      return Center(
+        child: Material(
+          color: Colors.transparent,
+          child: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (preview != null) ...[
+                  SizedBox(width: 210, height: 120, child: preview),
+                  const SizedBox(height: 14),
+                ],
+                for (var i = 0; i < groups.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  _MenuPanel(
+                    glass: glassOn,
+                    child: Column(
+                      children: [
+                        if (i == 0 && header != null && header.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x12, Sp.x16, 9),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(header,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: Fs.sub,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.mut)),
+                            ),
+                          ),
+                          Divider(height: 1, color: glassDivider(p, glassOn)),
+                        ],
+                        for (var j = 0; j < groups[i].length; j++) ...[
+                          if (j > 0)
+                            Divider(height: 1, color: glassDivider(p, glassOn)),
+                          rowOf(groups[i][j]),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// قايمة الضغط المطوّل على كارت في الستاك
+void showCardMenu(
+  BuildContext context,
+  WidgetRef ref, {
+  required int sid,
+  required int idx,
+  required String key,
+  required String name,
+  required Widget preview,
+  VoidCallback? onEdit,
+  required Map<String, String> swapOptions,
+  required List<(String, String)> stackCards,
+}) {
+  final t = AppScope.of(context).tr.t;
+  final n = ref.read(appProvider.notifier);
+  showMenuDialog(context, preview, [
+    if (onEdit != null) MenuRow('${t('menu_edit')} “$name”', CupertinoIcons.info_circle, onEdit),
+    MenuRow('${t('menu_hide')} “$name”', CupertinoIcons.minus_circle,
+        () => n.stkHide(sid, key)),
+    MenuRow('${t('menu_swap')} “$name”', CupertinoIcons.arrow_left_right, () {
+      showAppSheet(
+        context,
+        _PickList(
+          title: t('swap_with'),
+          empty: t('no_cards'),
+          items: [for (final e in swapOptions.entries) (e.key, e.value)],
+          onPick: (k) => n.stkSwap(sid, idx, k),
+        ),
+      );
+    }),
+    null,
+    MenuRow(t('menu_color'), CupertinoIcons.paintbrush, () {
+      showAppSheet(
+        context,
+        ColorPickSheet(
+          title: t('menu_color'),
+          swatches: kStkSwatches,
+          gradient: false,
+          onPick: (css) => n.stkSetColor(sid, key, css),
+          onDefault: () => n.stkSetColor(sid, key, null),
+        ),
+      );
+    }),
+    MenuRow(t('menu_edit_stack'), CupertinoIcons.square_stack_3d_up, () {
+      showAppSheet(
+        context,
+        _PickList(
+          title: t('menu_edit_stack'),
+          empty: t('stack_empty'),
+          prefix: '⊖ ${t('menu_hide')} ',
+          items: stackCards,
+          onPick: (k) => n.stkHide(sid, k),
+        ),
+      );
+    }),
+    MenuRow(t('menu_reset_cards'), CupertinoIcons.arrow_counterclockwise, n.stkReset),
+    null,
+    MenuRow(t('menu_hide_stack'), CupertinoIcons.minus,
+        () => n.stkHideMany(sid, [for (final c in stackCards) c.$1]),
+        red: true),
+  ], header: name);
+}
+
+/// قايمة الضغط المطوّل على كارت الرصيد
+void showHeroMenu(BuildContext context, WidgetRef ref) {
+  final t = AppScope.of(context).tr.t;
+  final n = ref.read(appProvider.notifier);
+  showMenuDialog(context, null, [
+    MenuRow(t('menu_color'), CupertinoIcons.paintbrush, () {
+      showAppSheet(
+        context,
+        ColorPickSheet(
+          title: t('menu_color'),
+          swatches: kHeroGrads,
+          gradient: true,
+          onPick: n.heroSetCol,
+          onDefault: () => n.heroSetCol(''),
+        ),
+      );
+    }),
+    MenuRow(t('menu_parts'), CupertinoIcons.square_stack_3d_up, () {
+      showAppSheet(context, _HeroPartsSheet(title: t('menu_parts')));
+    }),
+    null,
+    MenuRow(t('menu_reset_all'), CupertinoIcons.minus, n.heroReset, red: true),
+  ]);
+}
+
+class _PickList extends StatelessWidget {
+  final String title, empty;
+  final String prefix;
+  final List<(String, String)> items;
+  final ValueChanged<String> onPick;
+  const _PickList({
+    required this.title,
+    required this.empty,
+    required this.items,
+    required this.onPick,
+    this.prefix = '',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(title,
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 12),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(Sp.x16),
+            child: Text(empty,
+                textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
+          ),
+        for (final it in items)
+          GestureDetector(
+            onTap: () {
+              Navigator.pop(context);
+              onPick(it.$1);
+            },
+            child: Container(
+              margin: const EdgeInsets.only(bottom: Sp.x8),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x14, horizontal: Sp.x16),
+              decoration: BoxDecoration(
+                color: p.inp,
+                borderRadius: BorderRadius.circular(Rd.l),
+                border: Border.all(color: p.line),
+              ),
+              child: Text('$prefix${it.$2}',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _HeroPartsSheet extends ConsumerWidget {
+  final String title;
+  const _HeroPartsSheet({required this.title});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final prefs = HomePrefs.from(ref.watch(appProvider).rest);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(title,
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 12),
+        for (final k in kHeroParts)
+          GestureDetector(
+            onTap: () => ref.read(appProvider.notifier).heroToggle(k),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: Sp.x8),
+              padding: const EdgeInsets.symmetric(vertical: Sp.x14, horizontal: Sp.x16),
+              decoration: BoxDecoration(
+                color: p.inp,
+                borderRadius: BorderRadius.circular(Rd.l),
+                border: Border.all(color: p.line),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(a.tr.t('part_$k'),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, color: p.text)),
+                  ),
+                  Icon(
+                    prefs.heroShows(k)
+                        ? CupertinoIcons.checkmark_square_fill
+                        : CupertinoIcons.square,
+                    color: prefs.heroShows(k) ? a.acc[0] : p.mut,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// ألوان جاهزة + لون مخصص (hex) + الافتراضي
+class ColorPickSheet extends StatefulWidget {
+  final String title;
+  final List<String> swatches;
+  final bool gradient;
+  final ValueChanged<String> onPick;
+  final VoidCallback onDefault;
+  const ColorPickSheet({
+    super.key,
+    required this.title,
+    required this.swatches,
+    required this.gradient,
+    required this.onPick,
+    required this.onDefault,
+  });
+
+  @override
+  State<ColorPickSheet> createState() => _ColorPickSheetState();
+}
+
+class _ColorPickSheetState extends State<ColorPickSheet> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _pick(String css) {
+    Navigator.pop(context);
+    widget.onPick(css);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final t = a.tr.t;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(widget.title,
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final s in widget.swatches)
+              GestureDetector(
+                onTap: () => _pick(s),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white70, width: 2),
+                    gradient: widget.gradient
+                        ? LinearGradient(colors: parseCssGradient(s) ?? [Colors.grey, Colors.grey])
+                        : null,
+                    color: widget.gradient ? null : parseCssColor(s),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _c,
+                style: TextStyle(color: p.text),
+                decoration: InputDecoration(
+                  hintText: t('custom_color'),
+                  hintStyle: TextStyle(color: p.mut, fontSize: Fs.sub),
+                  filled: true,
+                  fillColor: p.inp,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Rd.l),
+                    borderSide: BorderSide(color: p.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Rd.l),
+                    borderSide: BorderSide(color: p.line),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () {
+                final h = normalizeHex(_c.text);
+                if (h == null) return;
+                _pick(widget.gradient ? cssGradientOf(h) : h);
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: a.acc),
+                  borderRadius: BorderRadius.circular(Rd.l),
+                ),
+                child: Text(t('apply'),
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: () {
+            Navigator.pop(context);
+            widget.onDefault();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.inp,
+              borderRadius: BorderRadius.circular(Rd.l),
+              border: Border.all(color: p.line),
+            ),
+            child: Text(t('default'),
+                style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// (221) لوح قايمة الضغط المطوّل: زجاج حقيقي لما «الزجاج السائل» شغال،
+/// وp.panel العادي (نفس الكود القديم) لما يكون مقفول.
+///
+/// (224) العدسة نفسها انتقلت لـ GlassMenuPanel في ios_list.dart عشان كل
+/// القوايم في التطبيق (الكروت + صف المعاملة في السجل) تشرب من نفس اللوح.
+class _MenuPanel extends StatelessWidget {
+  final bool glass;
+  final Widget child;
+  const _MenuPanel({required this.glass, required this.child});
+
+  @override
+  Widget build(BuildContext context) =>
+      GlassMenuPanel(glass: glass, radius: 14, solidBorder: true, child: child);
+}

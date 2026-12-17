@@ -689,7 +689,7 @@ class _PinKeyState extends State<_PinKey> {
                 ? Icon(widget.icon, color: p.text)
                 : Text(widget.k,
                     style: TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.w700, color: p.text)),
+                        fontSize: Fs.p26, fontWeight: FontWeight.w700, color: p.text)),
           ),
         ),
       ),

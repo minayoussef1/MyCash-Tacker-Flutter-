@@ -144,7 +144,7 @@ class _StatusOverlaysState extends State<StatusOverlays>
                           ? TextAlign.left
                           : TextAlign.right,
                       style: TextStyle(
-                          fontSize: 11.5, height: 1.5, color: p.mut),
+                          fontSize: Fs.p11_5, height: 1.5, color: p.mut),
                     ),
                     const SizedBox(height: Sp.x8),
                     Row(
@@ -202,7 +202,7 @@ class _StatusOverlaysState extends State<StatusOverlays>
                           child: Text(
                               blocked ? t('store_start_empty') : t('store_dismiss'),
                               style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: Fs.p13_5,
                                   fontWeight: FontWeight.w700,
                                   color: p.text.withValues(alpha: .65))),
                         ),
@@ -245,7 +245,7 @@ class _StatusOverlaysState extends State<StatusOverlays>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    fontSize: 14.5,
+                    fontSize: Fs.p14_5,
                     fontWeight: FontWeight.w600,
                     color: Colors.white),
               ),

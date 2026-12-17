@@ -195,7 +195,7 @@ class IosProfileRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name,
-                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: p.text)),
+                      style: TextStyle(fontSize: Fs.p19, fontWeight: FontWeight.w700, color: p.text)),
                   const SizedBox(height: 2),
                   Text(sub, style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
                 ],
@@ -430,7 +430,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                                 children: [
                                   Text(widget.title,
                                       style: TextStyle(
-                                          fontSize: 34,
+                                          fontSize: Fs.largeTitle,
                                           fontWeight: FontWeight.w800,
                                           color: p.text)),
                                   if (widget.underTitle != null) ...[
@@ -454,7 +454,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                               width: double.infinity,
                               child: Text(widget.title,
                                   style: TextStyle(
-                                      fontSize: 34,
+                                      fontSize: Fs.largeTitle,
                                       fontWeight: FontWeight.w800,
                                       color: p.text)),
                             ),
@@ -899,6 +899,17 @@ class GlassSheetSurface extends StatelessWidget {
         decoration: BoxDecoration(
           color: grouped ? groupedCol : p.panel.withValues(alpha: 1),
           borderRadius: radius,
+          // (379) مفيش تعتيم على اللي ورا الشيت، فالسطح نفسه هو اللي بيفرّق:
+          // ظل خفيف من حافة الشيت العلوية في الفاتح (في الداكن الظل على أسود
+          // مش بيبان، والفرق بين #1C1C1E و#000000 هو الفاصل زي آبل).
+          boxShadow: dark
+              ? null
+              : [
+                  BoxShadow(
+                      color: p.shadowColor,
+                      blurRadius: 24,
+                      offset: const Offset(0, -2)),
+                ],
         ),
         child: child,
       );
@@ -1370,28 +1381,42 @@ class IosSegment<T> extends StatelessWidget {
     final n = items.length;
     final i = items.indexWhere((e) => e.$1 == value).clamp(0, n - 1);
     final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
-    return Container(
-      padding: const EdgeInsets.all(Sp.x3),
-      decoration: BoxDecoration(
-        // (243) زي المعتمد ٢٧: مسار غامق أغمق من الكارت في الداكن بحد رفيع،
-        // ومسار #E9E9EB في الفاتح — عشان يبان على الكارت الأبيض.
-        color: dark ? const Color(0xFF1C1C1E) : const Color(0xFFE9E9EB),
-        borderRadius: BorderRadius.circular(9),
-        border: dark ? Border.all(color: const Color(0xFF3A3A3C), width: 1) : null,
-      ),
+    // (377) المسار المرسوم ٣٢ (زي iOS) ومساحة الدوس ٤٤: الطبقة اللي
+    // بيتداس عليها ٤٤ بارتفاع الشريحة كلها، والمسار والكبسولة بيتصدّروا
+    // جواها كخلفية. قبل كده كان الدوس بارتفاع النص (٢٨) بس.
+    return SizedBox(
+      height: 44,
       child: LayoutBuilder(builder: (ctx, box) {
-        final w = box.maxWidth / n;
+        const pad = 3.0;
+        final innerW = box.maxWidth - pad * 2;
+        final w = innerW / n;
         return Stack(
           children: [
-            // (247) الكبسولة بتزحف للجزء المختار زي iOS بدل ما تخفي وتظهر
-            // في مكانها. left بتحسب بالاتجاه: في العربي الاختيار الأول على اليمين.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 6,
+              height: 32,
+              child: Container(
+                decoration: BoxDecoration(
+                  // (243) زي المعتمد ٢٧: مسار غامق أغمق من الكارت في الداكن
+                  // بحد رفيع، ومسار #E9E9EB في الفاتح.
+                  color: dark ? const Color(0xFF1C1C1E) : const Color(0xFFE9E9EB),
+                  borderRadius: BorderRadius.circular(9),
+                  border: dark
+                      ? Border.all(color: const Color(0xFF3A3A3C), width: 1)
+                      : null,
+                ),
+              ),
+            ),
+            // (247) الكبسولة بتزحف للجزء المختار زي iOS.
             AnimatedPositioned(
               duration: dur,
               curve: Curves.easeOutCubic,
-              top: 0,
-              bottom: 0,
+              top: 9,
+              height: 26,
               width: w,
-              left: rtl ? box.maxWidth - (i + 1) * w : i * w,
+              left: rtl ? pad + innerW - (i + 1) * w : pad + i * w,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: dark ? const Color(0xFF636366) : Colors.white,
@@ -1415,33 +1440,36 @@ class IosSegment<T> extends StatelessWidget {
                       selected: it.$1 == value,
                       label: it.$2,
                       child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (haptic) HapticFeedback.selectionClick();
-                        onChanged(it.$1);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: AnimatedDefaultTextStyle(
-                          duration: dur,
-                          curve: Curves.easeOutCubic,
-                          textAlign: TextAlign.center,
-                          // (329) الستايل ده بيستبدل الموروث بالكامل، وكان
-                          // بيقفل عيلة الخط — فالشرائح كانت بتطلع بخط النظام
-                          // مش خط التطبيق (وفي الهارنس مربعات).
-                          style: TextStyle(
-                            fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-                            fontFamilyFallback:
-                                DefaultTextStyle.of(context).style.fontFamilyFallback,
-                            fontSize: Fs.bodyS,
-                            fontWeight: it.$1 == value
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: it.$1 == value ? p.text : p.mut,
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (haptic) HapticFeedback.selectionClick();
+                          onChanged(it.$1);
+                        },
+                        child: SizedBox(
+                          height: 44,
+                          child: Center(
+                            child: AnimatedDefaultTextStyle(
+                              duration: dur,
+                              curve: Curves.easeOutCubic,
+                              textAlign: TextAlign.center,
+                              // (329) الستايل ده بيستبدل الموروث بالكامل،
+                              // وكان بيقفل عيلة الخط.
+                              style: TextStyle(
+                                fontFamily:
+                                    DefaultTextStyle.of(context).style.fontFamily,
+                                fontFamilyFallback: DefaultTextStyle.of(context)
+                                    .style
+                                    .fontFamilyFallback,
+                                fontSize: Fs.bodyS,
+                                fontWeight: it.$1 == value
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: it.$1 == value ? p.text : p.mut,
+                              ),
+                              child: Text(it.$2),
+                            ),
                           ),
-                          child: Text(it.$2),
                         ),
-                      ),
                       ),
                     ),
                   ),

@@ -64,7 +64,7 @@ class _CrashLogScreenState extends ConsumerState<CrashLogScreen> {
           children: [
             IosCard(
               child: Text(t('log_note'),
-                  style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                  style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
             ),
             IosGroup(rows: [
               IosRow(
@@ -168,7 +168,7 @@ class _EntryCardState extends State<_EntryCard> {
                   ),
                   child: Text(e.kind,
                       style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: Fs.p10_5,
                           fontWeight: FontWeight.w700,
                           color: p.mut)),
                 ),
@@ -181,7 +181,7 @@ class _EntryCardState extends State<_EntryCard> {
           if (e.device.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(e.device,
-                style: TextStyle(fontSize: 11.5, color: p.mut)),
+                style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
           ],
           if (_open) ...[
             const SizedBox(height: 8),

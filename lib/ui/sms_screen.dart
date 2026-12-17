@@ -267,7 +267,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     padding: const EdgeInsets.only(top: Sp.x3),
                     child: Text(t('sms_look'),
                         style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: Fs.p11_5,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFFFF9500))),
                   ),
@@ -342,7 +342,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
         children: [
           Row(
             children: [
-              Text(w.ico, style: const TextStyle(fontSize: 18)),
+              Text(w.ico, style: const TextStyle(fontSize: Fs.p18)),
               const SizedBox(width: Sp.x8),
               Expanded(
                 child: Text(walletLabel(w.name),
@@ -405,7 +405,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(t('sms_sub'),
-                      style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                      style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
                   const SizedBox(height: Sp.x6),
                   Text(t('sms_local'),
                       style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
@@ -571,10 +571,10 @@ class _PickSheet extends StatelessWidget {
       children: [
         Center(
           child: Text(title,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: Sp.x4),
-        Center(child: Text(sub, style: TextStyle(fontSize: 12.5, color: p.mut))),
+        Center(child: Text(sub, style: TextStyle(fontSize: Fs.p12_5, color: p.mut))),
         const SizedBox(height: Sp.x12),
         Flexible(
           child: SingleChildScrollView(

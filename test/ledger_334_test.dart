@@ -105,7 +105,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ledger-month-picker')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('November 2026'));
+    // (379) السجل بياخد نفس منتقي التقارير: عجلة شهر، وبعدها «تمام».
+    final wheel = find.byKey(const ValueKey('report-month-wheel'));
+    expect(wheel, findsOneWidget, reason: 'منتقي التقارير المشترك');
+    // نلف العجلة لشهر لورا
+    await tester.drag(wheel, const Offset(0, 44));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-range-apply')));
     await tester.pumpAndSettle();
     expect(find.text('November receipt'), findsOneWidget);
     expect(find.text('Bakery'), findsNothing);

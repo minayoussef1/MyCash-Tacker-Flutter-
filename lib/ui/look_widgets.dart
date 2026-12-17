@@ -33,7 +33,9 @@ class SettingsSearchField extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: Container(
-      height: 36,
+      // (377) ٤٤ مش ٣٦: ده أول حاجة بتتداس في الإعدادات، وقاعدة هدف
+      // اللمس ٤٤ في التطبيق بتمنع أصغر من كده (اختبار 377 بيفشل لو نزل).
+      height: 44,
       padding: const EdgeInsets.symmetric(horizontal: Sp.x8),
       decoration: BoxDecoration(
         color: p.inp,
@@ -185,7 +187,7 @@ class ScaleRow extends StatelessWidget {
                           style: TextStyle(
                               fontSize: Fs.title, fontWeight: FontWeight.w500, color: p.text)),
                     ),
-                    Text(d2a('$pct%'), style: TextStyle(fontSize: 13.5, color: p.mut)),
+                    Text(d2a('$pct%'), style: TextStyle(fontSize: Fs.p13_5, color: p.mut)),
                   ],
                 ),
                 SizedBox(
@@ -219,7 +221,7 @@ void pickLang(BuildContext context, WidgetRef ref) {
       children: [
         Center(
           child: Text(t('language'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 14),
         IosGroup(dividerIndent: 16, rows: [

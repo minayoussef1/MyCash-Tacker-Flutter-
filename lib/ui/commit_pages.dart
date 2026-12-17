@@ -50,7 +50,7 @@ Widget _btn(AppScope a, String label, VoidCallback f,
 
 Widget _title(AppScope a, String s) => Center(
       child: Text(s,
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: a.pal.text)),
+          style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: a.pal.text)),
     );
 
 Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
@@ -125,6 +125,9 @@ class FixedCard extends ConsumerWidget {
                 a: a,
                 icon: CupertinoIcons.doc_text,
                 title: t('fixed_empty'),
+                sub: t('fixed_empty_sub'),
+                btnLabel: t('fixed_empty_btn'),
+                onBtn: () => openPlan(context),
               )
             else ...[
               Row(
@@ -199,7 +202,7 @@ class SubsPage extends ConsumerWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text('${fmtNum(v.round())} $cur'.trim(),
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                      style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
                 ),
               ],
             ),
@@ -439,7 +442,7 @@ class SubsAlert extends ConsumerWidget {
                       color: const Color(0x38F59E0B),
                       borderRadius: BorderRadius.circular(Rd.m),
                     ),
-                    child: const Text('🔔', style: TextStyle(fontSize: 18)),
+                    child: const Text('🔔', style: TextStyle(fontSize: Fs.p18)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -541,7 +544,7 @@ class RecPage extends ConsumerWidget {
             a,
             Row(
               children: [
-                Text(r.type == 'income' ? '💰' : '🔁', style: const TextStyle(fontSize: 22)),
+                Text(r.type == 'income' ? '💰' : '🔁', style: const TextStyle(fontSize: Fs.p22)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1118,7 +1121,7 @@ class _GamGetState extends ConsumerState<_GamGet> {
         IosField(
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18),
+          style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
           decoration: _dec(a, t('amount')),
         ),
         if (d.wallets.length > 1) ...[

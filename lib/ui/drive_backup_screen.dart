@@ -189,7 +189,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               SelectableText(detail, style: TextStyle(color: a.pal.text, fontSize: Fs.small, height: 1.6)),
               if (hint.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text(hint, style: TextStyle(color: a.pal.mut, fontSize: 12.5, height: 1.6)),
+                Text(hint, style: TextStyle(color: a.pal.mut, fontSize: Fs.p12_5, height: 1.6)),
               ],
             ],
           ),
@@ -258,7 +258,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: Sp.x10),
                 child: Text(note,
-                    style: TextStyle(color: a.pal.mut, fontSize: 12.5, height: 1.5)),
+                    style: TextStyle(color: a.pal.mut, fontSize: Fs.p12_5, height: 1.5)),
               ),
             if (confirm)
               Padding(
@@ -266,7 +266,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                 child: Text(
                     _s('لو نسيتها مفيش طريقة ترجع بيها النسخة',
                         'If you forget it, the backup cannot be recovered'),
-                    style: TextStyle(color: a.pal.mut, fontSize: 12.5)),
+                    style: TextStyle(color: a.pal.mut, fontSize: Fs.p12_5)),
               ),
             _PassField(
               controller: c1,
@@ -286,7 +286,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     Expanded(
                       child: Text('${_s('تلميحك', 'Your hint')}: $hint',
                           style: TextStyle(
-                              color: a.pal.mut, fontSize: 12.5, height: 1.4)),
+                              color: a.pal.mut, fontSize: Fs.p12_5, height: 1.4)),
                     ),
                   ],
                 ),
@@ -370,7 +370,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                           Expanded(
                             child: Text(e,
                                 style: TextStyle(
-                                    color: Sem.exp, fontSize: 12.5, height: 1.4)),
+                                    color: Sem.exp, fontSize: Fs.p12_5, height: 1.4)),
                           ),
                         ],
                       ),
@@ -546,7 +546,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         content: Text(
           _s('النسخة متشفّرة بكلمة السر دي، وكلمة السر بتعيش على جهازك بس. لو ضاعت مفيش أي طريقة تفتح بيها النسخ القديمة تاني — لاحنا ولا أي حد.\n\nاللي تقدر تعمله: اعمل نسخة جديدة بكلمة سر جديدة. النسخ القديمة هتفضل في القايمة، بس مش هتتفتح',
               'The backup is encrypted with that password, and the password lives only on this device. If it is lost, there is no way to open the old backups again - not by us, not by anyone.\n\nWhat you can do: make a new backup with a new password. The old files will stay in the list, but they will not open'),
-          style: TextStyle(color: a.pal.mut, fontSize: 13.5, height: 1.6),
+          style: TextStyle(color: a.pal.mut, fontSize: Fs.p13_5, height: 1.6),
         ),
         actions: [
           CupertinoDialogAction(
@@ -730,7 +730,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                   _s(
                       'النسخ في الخلفية ممكن يتأخر بسبب توفير البطارية. اسمح للتطبيق يشتغل في الخلفية عشان النسخة تيجي في معادها. في بعض الأجهزة (شاومي/هواوي/أوبو) محتاج كمان تفعّل «التشغيل التلقائي» من إعدادات التطبيق',
                       'Background backups may be delayed by battery saving. Allow the app to run in the background so backups arrive on time. On some phones (Xiaomi/Huawei/OPPO) you also need to enable "Auto-launch" in the app settings'),
-                  style: TextStyle(fontSize: 12.5, height: 1.6, color: p.text),
+                  style: TextStyle(fontSize: Fs.p12_5, height: 1.6, color: p.text),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -832,7 +832,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
           children: [
             Expanded(
               child: Text(label,
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: p.text)),
+                  style: TextStyle(fontSize: Fs.p15_5, fontWeight: FontWeight.w600, color: p.text)),
             ),
             Text(value, style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
             if (onTap != null) ...[
@@ -869,7 +869,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
           Expanded(
             child: Text(_s('النسخ على بيانات الموبايل', 'Back up over mobile data'),
                 style: TextStyle(
-                    fontSize: 15.5, fontWeight: FontWeight.w600, color: p.text)),
+                    fontSize: Fs.p15_5, fontWeight: FontWeight.w600, color: p.text)),
           ),
           // (221) نفس مفتاح التطبيق: بيتحول زجاج مع «الزجاج السائل».
           IosSwitch(
@@ -1051,7 +1051,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                         ? _s('اعمل نسخة تحمي بياناتك لو الجهاز ضاع أو اتبدّل',
                             'Make a backup so your data survives a lost or new phone')
                         : '${_s('آخر نسخة', 'Last backup')}: ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}',
-                    style: TextStyle(fontSize: 12.5, color: p.mut)),
+                    style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
               ),
               const SizedBox(height: 6),
             ],
@@ -1063,7 +1063,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                     Text(
                         _s('سجّل دخول بجوجل عشان ترفع نسخة مشفّرة بكلمة سر في مساحة مخفية خاصة بالتطبيق. التطبيق مبيشوفش أي ملف تاني في درايف',
                             'Sign in with Google to upload a password-encrypted backup to a hidden app-only area. The app cannot see any other Drive file'),
-                        style: TextStyle(fontSize: 12.5, color: p.mut, height: 1.7)),
+                        style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
                     const SizedBox(height: 14),
                     _btn(a, _s('تسجيل الدخول بجوجل', 'Sign in with Google'), _signIn,
                         primary: true),
@@ -1312,7 +1312,7 @@ class _CloudBadgeState extends State<_CloudBadge> with SingleTickerProviderState
             const SizedBox(height: 6),
             Text(widget.uploadingText,
                 style: TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w600, color: p.mut)),
+                    fontSize: Fs.p12_5, fontWeight: FontWeight.w600, color: p.mut)),
           ],
         ],
       ),

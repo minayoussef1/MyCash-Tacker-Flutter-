@@ -150,7 +150,7 @@ class ProfilesScreen extends ConsumerWidget {
     final t = a.tr.t;
     final cur = st.cur.trim();
     final suffix = cur.isEmpty ? '' : ' $cur';
-    final small = TextStyle(fontSize: 12.5, color: p.mut, height: 1.5);
+    final small = TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.5);
     final rows = <Widget>[];
 
     // (310) P2-11: الرصيد والتغيّر في سطر واحد بدل سطرين — نفس المعلومة، زحمة أقل
@@ -158,16 +158,25 @@ class ProfilesScreen extends ConsumerWidget {
     final momTxt = m == 0
         ? t('prof_mom_same')
         : '${m > 0 ? '+' : ''}${fmtNum(m)}$suffix ${t('prof_mom')}';
-    rows.add(Row(
+    // (378) الصف ده Wrap مش Row: على الخط الكبير «+٢٥٠ ج.م الشهر ده»
+    // مكانتش بتلاقي مساحة، فالصف كله كان بيعمل overflow ٢١px عند ١٠٠٪
+    // و٣٣٠px عند ٢٠٠٪. الـ Wrap بينزل المجموعة التانية سطر لوحدها بدل
+    // ما يقصّها، وعلى المقاس العادي الشكل هو هو (spaceBetween = Spacer).
+    rows.add(Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Sp.x8,
+      runSpacing: Sp.x2,
       children: [
-        Text('${t('prof_bal')} ', style: small),
-        Text('${fmtNum(st.bal)}$suffix',
-            style: TextStyle(
-                fontSize: Fs.body,
-                fontWeight: FontWeight.w700,
-                color: p.text,
-                height: 1.2)),
-        const Spacer(),
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('${t('prof_bal')} ', style: small),
+          Text('${fmtNum(st.bal)}$suffix',
+              style: TextStyle(
+                  fontSize: Fs.body,
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                  height: 1.2)),
+        ]),
         Text(momTxt,
             style: TextStyle(
                 fontSize: Fs.small,
@@ -432,23 +441,35 @@ class ProfilesScreen extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
                   const SizedBox(height: Sp.x2),
-                  Row(
+                  // (378) دخل/مصروف: كل جوز في Row صغير، والاتنين في Wrap
+                  // عشان عند ١٣٠٪+ الجوز التاني ينزل سطر بدل overflow ١١px.
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 4,
                     children: [
-                      Text('${t('rep_income')} ',
-                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                      Text(money(s.inc, multi ? s.cur.trim() : '', plus: true),
-                          style: const TextStyle(
-                              fontSize: Fs.small,
-                              color: Sem.inc,
-                              fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 12),
-                      Text('${t('rep_expense')} ',
-                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                      Text(money(-s.exp, multi ? s.cur.trim() : ''),
-                          style: const TextStyle(
-                              fontSize: Fs.small,
-                              color: Sem.exp,
-                              fontWeight: FontWeight.w700)),
+                      Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text('${t('rep_income')} ',
+                            style: TextStyle(
+                                fontSize: Fs.small, color: p.mut)),
+                        Text(
+                            money(s.inc, multi ? s.cur.trim() : '',
+                                plus: true),
+                            style: const TextStyle(
+                                fontSize: Fs.small,
+                                color: Sem.inc,
+                                fontWeight: FontWeight.w700)),
+                      ]),
+                      Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text('${t('rep_expense')} ',
+                            style: TextStyle(
+                                fontSize: Fs.small, color: p.mut)),
+                        Text(money(-s.exp, multi ? s.cur.trim() : ''),
+                            style: const TextStyle(
+                                fontSize: Fs.small,
+                                color: Sem.exp,
+                                fontWeight: FontWeight.w700)),
+                      ]),
                     ],
                   ),
                 ],
@@ -539,7 +560,7 @@ class ProfilesScreen extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x12),
-              child: Text(t('prof_hint'), style: TextStyle(fontSize: 13.5, color: p.mut, height: 1.7)),
+              child: Text(t('prof_hint'), style: TextStyle(fontSize: Fs.p13_5, color: p.mut, height: 1.7)),
             ),
             FutureBuilder<Map<String, _AccStat>>(
               future: _stats(ref, ps, me),

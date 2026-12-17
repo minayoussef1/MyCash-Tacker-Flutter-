@@ -234,20 +234,20 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
       children: [
         Center(
           child: Text(b.kind == 'atm' ? t('sms_atm_q') : t('sms_what'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 6),
         Center(
           child: Text('$head · ${smsStamp(b.when)}',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: p.mut)),
+              style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
         ),
         if (!SmsRoute.sameCur(b.currency, d.settings.cur)) ...[
           const SizedBox(height: 4),
           Center(
             child: Text('${t('sms_cur_note')}: ${b.currency}',
                 style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
+                    fontSize: Fs.p12_5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
           ),
         ],
         if (b.guess) ...[
@@ -255,7 +255,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
           Center(
             child: Text(t('sms_look'),
                 style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
+                    fontSize: Fs.p12_5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
           ),
         ],
         if (b.fee != null) ...[
@@ -277,7 +277,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.text),
+          style: TextStyle(fontSize: Fs.p22, fontWeight: FontWeight.w800, color: p.text),
           decoration: smsDec(a, t('sms_amount')),
         ),
         const SizedBox(height: 14),
@@ -372,7 +372,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
         ),
         if (_err.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(_err, style: TextStyle(fontSize: 11.5, color: Sem.exp)),
+          Text(_err, style: TextStyle(fontSize: Fs.p11_5, color: Sem.exp)),
         ],
         const SizedBox(height: 14),
         GestureDetector(
@@ -422,7 +422,7 @@ class SmsBillSheet extends ConsumerWidget {
       children: [
         Center(
           child: Text(t('sms_bill_q'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 10),
         Center(
@@ -431,7 +431,7 @@ class SmsBillSheet extends ConsumerWidget {
         ),
         Center(
           child: Text('${fmtNum(b.amount)} $cur',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
+              style: TextStyle(fontSize: Fs.p26, fontWeight: FontWeight.w800, color: p.text)),
         ),
         Center(
           child: Text('${t('sms_bill_due')} ${smsStamp(b.due)}',

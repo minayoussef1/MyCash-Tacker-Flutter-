@@ -190,10 +190,10 @@ class Pal {
   static const glass_ = Pal(
     brightness: Brightness.dark,
     glassy: true,
-    text: Color(0xFFF5F5F7),
-    mut: Color(0xFF9A9AA3),
+    text: Color(0xFFFFFFFF),
+    mut: Color(0x99EBEBF5),
     glass: Color(0x12FFFFFF),
-    line: Color(0x21FFFFFF),
+    line: Color(0x99545458),
     panel: Color(0xFF1C1C1E),
     nav: Color(0xFF000000),
     inp: Color(0x0FFFFFFF),
@@ -221,17 +221,15 @@ class Pal {
     text: Color(0xFF000000),
     // (289) الرمادي القديم #8E8E93 كان 2.8:1 على الصفحة و3.3:1 على الأبيض،
     // وهو مستعمل في 11-13px. #6B6B70 بيوصل ~4.6:1 على الصفحة و~5.4:1 على الأبيض.
-    mut: Color(0xFF6B6B70),
+    mut: Color(0x993C3C43),
     glass: Color(0x80FFFFFF),
-    line: Color(0xCCFFFFFF),
-    panel: Color(0xEDFFFFFF),
+    line: Color(0x4A3C3C43),
+    panel: Color(0xFFFFFFFF),
     nav: Color(0x8CFFFFFF),
     inp: Color(0xA6FFFFFF),
-    // (244) الخيار أ: صفحة أغمق خطوة عشان الكروت البيضا تبان
-    page: Color(0xFFEDEDF2),
-    // (244) التدرّج القديم كان بيبدأ من أبيض صريح — ده كان هيبلع الكروت
-    // البيضا في أعلى الصفحة، فبقى يبدأ من خطوة فوق الصفحة بس
-    pageGrad: [Color(0xFFF0F0F5), Color(0xFFEDEDF2)],
+    // (379) نفس خلفية آبل المحايدة في نسخة الزجاج كمان.
+    page: Color(0xFFF2F2F7),
+    pageGrad: [Color(0xFFF7F7FA), Color(0xFFF2F2F7)],
     shadowColor: Color(0x1F000000),
     shadowBlur: 28,
     shadowDy: 8,
@@ -246,10 +244,10 @@ class Pal {
   static const dark = Pal(
     brightness: Brightness.dark,
     glassy: false,
-    text: Color(0xFFF5F5F7),
-    mut: Color(0xFF9A9AA3),
+    text: Color(0xFFFFFFFF),
+    mut: Color(0x99EBEBF5),
     glass: Color(0xFF1C1C1E),
-    line: Color(0xFF38383A),
+    line: Color(0x99545458),
     panel: Color(0xFF1C1C1E),
     nav: Color(0xFF000000),
     inp: Color(0xFF26262B),
@@ -265,14 +263,17 @@ class Pal {
     text: Color(0xFF000000),
     // (289) الرمادي القديم #8E8E93 كان 2.8:1 على الصفحة و3.3:1 على الأبيض،
     // وهو مستعمل في 11-13px. #6B6B70 بيوصل ~4.6:1 على الصفحة و~5.4:1 على الأبيض.
-    mut: Color(0xFF6B6B70),
+    mut: Color(0x993C3C43),
     glass: Color(0xFFFFFFFF),
-    line: Color(0xFFE5E5EA),
+    line: Color(0x4A3C3C43),
     panel: Color(0xFFFFFFFF),
     nav: Color(0xF0FFFFFF),
-    inp: Color(0xFFF2F2F7),
-    // (244) الخيار أ: صفحة أغمق خطوة عشان الكروت البيضا تبان
-    page: Color(0xFFEDEDF2),
+    // (379) حقل البحث لازم يبان على الصفحة: رمادي أغمق خطوة من #F2F2F7.
+    inp: Color(0xFFE9E9EE),
+    // (379) خلفية المجموعات زي آبل: #F2F2F7 في الفاتح، والكروت #FFFFFF.
+    // قبل كده كانت #EDEDF2 المصبوغة بنفسجي من Material 3 (‎#FEF7FF كان
+    // بيبان في أي شاشة بتاخد سطح Material الافتراضي).
+    page: Color(0xFFF2F2F7),
     shadowColor: Color(0x14000000),
     shadowBlur: 14,
     shadowDy: 4,

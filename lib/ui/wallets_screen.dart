@@ -285,13 +285,10 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             children: [
               Row(
                 children: [
-                  // (322) CupertinoButton بدل IconButton
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(44, 44),
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: BackChevron(color: AppScope.of(context).acc[0]),
-                  ),
+                  // (377) CupertinoButton كان بيعمل عقدة ٣٦٥×٤٤ من غير اسم
+                  // جواها زرار الرجوع المسمّى — عنصر مكرر. IosBackButton هو
+                  // نفسه اللي في كل الشاشات: ٤٤×٤٤ واسمه «رجوع».
+                  const IosBackButton(),
                 ],
               ),
               // (356) التصميم (أ): العنوان الكبير في سطر لوحده، والإجمالي فوق
@@ -309,11 +306,20 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Text(fmtNum(total.round()),
-                      style: TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.w800,
-                          color: p.text)),
+                  // (378) الرقم بيلين بدل ما يزقّ العملة برّه الصف: على خط
+                  // ١٣٠٪ وزوم ١١٥٪ بمبلغ ١٫٣ مليون الصف كان واقف على صفر
+                  // مساحة، وأي رقم أطول كان بيكسر السطر.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(fmtNum(total.round()),
+                          style: TextStyle(
+                              fontSize: Fs.p36,
+                              fontWeight: FontWeight.w800,
+                              color: p.text)),
+                    ),
+                  ),
                   const SizedBox(width: 7),
                   Text(cur,
                       style: TextStyle(
@@ -330,18 +336,23 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                       foreign.entries
                           .map((e) => '${fmtNum(e.value)} ${e.key}')
                           .join(' · '),
-                      style: TextStyle(fontSize: 12.5, color: p.mut)),
+                      style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
                 ),
               const SizedBox(height: Sp.x18),
               if (d.wallets.isEmpty)
                 // (276) نفس مكوّن الحالة الفاضية الموحّد
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: Sp.x18),
+                  // (376) الحالة الفاضية بقت هي نفسها مكان الإضافة: قبل كده
+                  // كان النص بيقول «من تحت» و`_actions` مش بتتبني أصلًا وهي
+                  // فاضية، فماكانش فيه أي طريقة تعمل محفظة أولى.
                   child: EmptyState(
                     a: a,
                     icon: CupertinoIcons.creditcard,
                     title: t('wal_empty'),
                     sub: t('wal_empty_sub'),
+                    btnLabel: t('wal_empty_btn'),
+                    onBtn: _newWallet,
                   ),
                 )
               else ...[
@@ -447,7 +458,7 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
         Center(
           child: Text(t('wal_transfer'),
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: Sp.x14),
         _drop(a, t('from'), _from, (v) => setState(() => _from = v)),

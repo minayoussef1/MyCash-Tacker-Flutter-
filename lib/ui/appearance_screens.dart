@@ -10,13 +10,10 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
-import 'home_screen.dart';
-import 'home_styles.dart';
 import 'kit.dart';
 import 'look_widgets.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
-import 'stack_menu.dart';
 import 'widgets.dart';
 
 /// ترتيب الألوان زي القديم (من اليمين لليسار في RTL)
@@ -112,7 +109,7 @@ Widget _switchRow(AppScope a, IconData icon, Color color, String label, bool val
                               color: a.pal.text)),
                       const SizedBox(height: 2),
                       Text(sub,
-                          style: TextStyle(fontSize: 12.5, color: a.pal.mut, height: 1.4)),
+                          style: TextStyle(fontSize: Fs.p12_5, color: a.pal.mut, height: 1.4)),
                     ],
                   ),
           ),
@@ -418,7 +415,6 @@ class AppearanceScreen extends ConsumerWidget {
             IosGroup(rows: [
               // (349) كونترول واحد لشكل الكروت. StackPicker وصف «الكروت»
               // اتشالوا: التلاتة كانوا بيكتبوا في متغيرين مختلفين.
-              _styleCard(context, ref, HomeStyle.of(d.rest['homeStyle'])),
               IosRow(
                 icon: CupertinoIcons.square_grid_2x2,
                 color: const Color(0xFF34C759),
@@ -749,7 +745,7 @@ class _ColorsScreenState extends ConsumerState<ColorsScreen> {
                 children: [
                   Expanded(
                     child: Text(t('cc_mix'),
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.mut)),
+                        style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w600, color: p.mut)),
                   ),
                   Sw2(
                     value: mix,
@@ -900,158 +896,6 @@ class _HueSlider extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-// =====================================================================
-// (243) شكل الشاشة الرئيسية + الكروت + الدوك
-// =====================================================================
-
-/// كارت الأشكال: تلات صور مصغّرة جنب بعض، المختار عليه إطار وعلامة صح.
-Widget _styleCard(BuildContext context, WidgetRef ref, HomeStyle cur) => Padding(
-      padding: const EdgeInsets.all(Sp.x14),
-      // (245) التلاتة بيملوا عرض الكارت بالتساوي، بنسبة 1:1.34 زي الموك
-      child: LayoutBuilder(builder: (ctx, c) {
-        final tw = ((c.maxWidth - 20) / 3).clamp(56.0, 140.0).toDouble();
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (final s in HomeStyle.all)
-              _StyleThumb(
-                style: s,
-                selected: s == cur,
-                width: tw,
-                height: tw * 1.34,
-                onTap: () => _openStyleSheet(context, ref, cur),
-              ),
-          ],
-        );
-      }),
-    );
-
-Future<void> _openStyleSheet(BuildContext context, WidgetRef ref, HomeStyle cur) =>
-    showAppSheet(context, _StyleSheet(current: cur), compact: true);
-
-/// شيت اختيار الشكل: نفس التلاتة بس أكبر، والضغط بيحفظ فورًا ويقفل.
-class _StyleSheet extends ConsumerWidget {
-  final HomeStyle current;
-  const _StyleSheet({required this.current});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x6, Sp.x16, Sp.x24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(t('ap_home_style'),
-              style: TextStyle(
-                  fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text)),
-          const SizedBox(height: 16),
-          // العرض بيتقاس على الشاشة (أقصى 114) عشان ما يفيضش على الأجهزة الضيقة
-          LayoutBuilder(builder: (ctx, c) {
-            final tw = ((c.maxWidth - 16) / 3).clamp(56.0, 114.0).toDouble();
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (final s in HomeStyle.all)
-                  _StyleThumb(
-                    style: s,
-                    selected: s == current,
-                    width: tw,
-                    height: tw * 2.21,
-                    onTap: () {
-                      ref.read(appProvider.notifier).setHomeStyle(s.key);
-                      Navigator.of(context).pop();
-                    },
-                  ),
-              ],
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-/// (244) صورة مصغّرة لشكل الشاشة الرئيسية — الشاشة الحقيقية نفسها
-/// (HomeScreen) مصغّرة بـFittedBox، فمش ممكن تختلف عن الشكل اللي هيتطبّق.
-class _StyleThumb extends StatelessWidget {
-  final HomeStyle style;
-  final bool selected;
-  final double width, height;
-  final VoidCallback? onTap;
-  const _StyleThumb({
-    required this.style,
-    required this.selected,
-    required this.width,
-    required this.height,
-    this.onTap,
-  });
-
-  /// (374) اسم الشكل وموضعه — من أسماء التطبيق نفسه (home_styles.dart).
-  String _name(bool ar) => switch (style) {
-        HomeStyle.quietGrouped => ar ? 'هادي ومجمّع' : 'Quiet and grouped',
-        HomeStyle.dashboard => ar ? 'لوحة' : 'Dashboard',
-        HomeStyle.walletStrip => ar ? 'شريط المحفظة' : 'Wallet strip',
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final p = a.pal;
-    final ar = a.tr.isAr;
-    final pos = HomeStyle.all.indexOf(style) + 1;
-    // (374) الصورة المصغّرة دي شاشة الرئيسية الحقيقية مصغّرة، يعني جوّاها
-    // عشرات العناصر اللي بتتداس. قارئ الشاشة لازم يشوف عقدة واحدة: «شكل
-    // الرئيسية: لوحة، ٢ من ٣، مختار» — مش عشرات أزرار من جوه صورة.
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '${ar ? 'شكل الرئيسية' : 'Home style'}: ${_name(ar)}، '
-          '${d2a(pos)} ${ar ? 'من' : 'of'} ${d2a(HomeStyle.all.length)}',
-      child: ExcludeSemantics(
-      child: GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: width,
-            height: height,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(
-                  color: selected ? a.acc[0] : p.line,
-                  width: selected ? 2.2 : 1),
-            ),
-            // (244) المصغّر بقى الشاشة نفسها مصغّرة، مش رسمة
-            child: HomeStyleMini(style: style),
-          ),
-          if (selected)
-            Positioned(
-              left: 7,
-              top: 7,
-              child: Container(
-                width: 18,
-                height: 18,
-                alignment: Alignment.center,
-                decoration:
-                    BoxDecoration(shape: BoxShape.circle, color: a.acc[0]),
-                child: const Icon(CupertinoIcons.checkmark,
-                    size: 12, color: Colors.white),
-              ),
-            ),
-        ],
-      ),
-      ),
       ),
     );
   }

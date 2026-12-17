@@ -13,6 +13,11 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/about_screen.dart';
+import 'package:mycash/ui/home_screen.dart';
+import 'package:mycash/ui/log_screen.dart';
+import 'package:mycash/ui/plan_screen.dart';
+import 'package:mycash/ui/reports_screen.dart';
+import 'package:mycash/ui/wallets_screen.dart';
 import 'package:mycash/ui/appearance_screens.dart';
 import 'package:mycash/ui/backup_hub_screen.dart';
 import 'package:mycash/ui/backup_screen.dart';
@@ -99,6 +104,13 @@ void main() {
   }
 
   final screens = <(String, Widget Function())>[
+    // (377) الخمس تابات كانت برّه الجرد خالص: الجرد كان بيغطي ٢٦ شاشة
+    // فرعية بس، و«١٦٠ عنصر كلهم باسم» كانت حقيقية على الفرعيات بس.
+    ('tab_home', () => HomeScreen(onGo: (_) {})),
+    ('tab_log', () => const LogScreen()),
+    ('tab_reports', () => ReportsScreen(onGo: (_) {})),
+    ('tab_wallets', () => const WalletsScreen()),
+    ('tab_plan', () => const PlanScreen()),
     ('about', () => const AboutScreen()),
     ('appearance', () => const AppearanceScreen()),
     ('adv_colors', () => const AdvancedColorsScreen()),

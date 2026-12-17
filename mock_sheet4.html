@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-400.ttf'); font-weight: 400; }
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-600.ttf'); font-weight: 600; }
+  @font-face { font-family: Cairo; src: url('file:///tmp/work/proj/test/fonts/Cairo-700.ttf'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #DDDDE2; font-family: Cairo, sans-serif; padding: 20px; width: 1736px; }
+  .wrap { display: flex; gap: 28px; align-items: flex-start; }
+  .col { width: 834px; display: flex; flex-direction: column; align-items: center; }
+  .t { font-size: 17px; font-weight: 700; color: #111; height: 28px; line-height: 28px;
+        white-space: nowrap; }
+  .panel { width: 834px; height: 244px; background: #89898C; border-radius: 12px 12px 0 0;
+            overflow: hidden; padding: 24px 24px 0 24px; margin-top: 8px;
+            box-shadow: 0 1px 10px rgba(0,0,0,.20); }
+  .panel img { width: 786px; height: 220px; display: block; }
+  .cap { font-size: 15px; color: #1B1B1F; height: 26px; line-height: 26px; margin-top: 12px;
+          white-space: nowrap; font-weight: 600; }
+  .cap .n { direction: ltr; unicode-bidi: isolate; font-weight: 700; }
+  .ctx { font-size: 13px; color: #3C3C43; height: 22px; line-height: 22px; margin-top: 12px;
+          white-space: nowrap; }
+  .small { width: 300px; border-radius: 8px; overflow: hidden;
+            box-shadow: 0 1px 10px rgba(0,0,0,.20); margin-top: 6px; }
+  .small img { width: 300px; display: block; }
+  .foot { margin: 18px auto 2px; font-size: 14px; color: #1B1B1F; text-align: center;
+           height: 24px; line-height: 24px; white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="col">
+      <div class="t">قبل — زاوية الشيت <span class="n" dir="ltr">28</span></div>
+      <div class="panel"><img src="file:///downloads/sheet_b_zoom.png"></div>
+      <div class="cap">المقبض <span class="n" dir="ltr">36×5</span> · من الحد <span class="n" dir="ltr">8pt</span> · نصف قطر <span class="n" dir="ltr">3</span> · <span class="n" dir="ltr">35%</span></div>
+      <div class="ctx">الشيت كامل — قبل</div>
+      <div class="small"><img src="file:///downloads/sheet_b_small.png"></div>
+    </div>
+    <div class="col">
+      <div class="t">بعد — زاوية الشيت <span class="n" dir="ltr">10</span></div>
+      <div class="panel"><img src="file:///downloads/sheet_a_zoom.png"></div>
+      <div class="cap">المقبض <span class="n" dir="ltr">36×5</span> · من الحد <span class="n" dir="ltr">5pt</span> · نصف قطر <span class="n" dir="ltr">2.5</span> · <span class="n" dir="ltr">26%</span></div>
+      <div class="ctx">الشيت كامل — بعد</div>
+      <div class="small"><img src="file:///downloads/sheet_a_small.png"></div>
+    </div></div>
+  <div class="foot">المقبض <span class="n" dir="ltr">36×5</span> زي ما هو في الحالتين — الحجم مش بيتغير.</div>
+</body>
+</html>

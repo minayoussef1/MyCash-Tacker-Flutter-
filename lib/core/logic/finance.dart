@@ -1,6 +1,9 @@
 import '../models/cats.dart';
 import '../models/models.dart';
 import '../i18n/names.dart';
+import 'plan_logic.dart';
+import 'commit_logic.dart';
+import 'debt_logic.dart';
 
 String _iso(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -190,3 +193,63 @@ num outstandingLoans(List<Tx> tx) {
 
 
 String longDate(DateTime d, String lang) => longDateIn(d, lang);
+
+/// (378) يوم وشهر من غير سنة.
+String dayMonth(DateTime d, String lang) => dayMonthIn(d, lang);
+
+/// (379) حالة الرقم اليومي: عادي، مفيش حاجة النهارده، أو آخر يوم في الشهر.
+enum DailyState { ok, nothing, lastDay, short }
+
+/// (379) «يكفي كام يوم»: المتاح ÷ متوسط الصرف اليومي الفعلي.
+///
+/// النافذة ٣٠ يوم: طويلة كفاية إن أسبوع غالي أو رخيص ما يقلبش الرقم، وقصيرة
+/// كفاية إن الشهر اللي فات ما يمسكش الرقم لشهور. مفيش صرف في النافذة = مفيش
+/// تقدير (null) بدل قسمة على صفر.
+int? runwayDays(num available, num avgDailySpend) {
+  if (available <= 0 || avgDailySpend <= 0) return null;
+  return (available / avgDailySpend).floor();
+}
+
+/// متوسط الصرف اليومي على آخر [days] يوم (المصروف بس، من غير الدخل).
+num avgDailySpend(Iterable<Tx> tx, DateTime now, {int days = 30}) {
+  final from = DateTime(now.year, now.month, now.day)
+      .subtract(Duration(days: days - 1));
+  var sum = 0.0;
+  for (final t in tx) {
+    if (t.type != 'expense') continue;
+    final d = DateTime.tryParse(t.date);
+    if (d == null || d.isBefore(from)) continue;
+    sum += t.amt;
+  }
+  return sum / days;
+}
+
+/// الرقم اليومي في الرئيسية: المتاح ÷ الأيام الفاضلة.
+///
+/// قاعدتين مالهمش استثناء، لأن كل واحدة منهم بتطلع رقم بيضحك لو اتسابت:
+/// - المتاح سالب: الكارت بيوري النقص نفسه (المتاح بالسالب) مش صفر ولا
+///   «مفيش حاجة النهارده» — اللي ناقص ٦٥٠ لازم يشوف الـ٦٥٠.
+/// - الأيام الفاضلة صفر (آخر يوم في الشهر): المتاح كله هو رقم النهارده،
+///   مش قسمة على صفر.
+(num, DailyState) dailyAllowance(num available, int daysLeft) {
+  if (available < 0) return (available, DailyState.short);
+  if (daysLeft <= 0) return (available, DailyState.lastDay);
+  return (available / daysLeft, DailyState.ok);
+}
+
+/// (379) «المتاح» بنفس حساب الرئيسية بالظبط: رصيد الشهر − الديون − الفواتير
+/// الجاية. أي حساب تاني هنا كان هيخلي الكارت والتنبيه يتكلموا بأرقام مختلفة.
+num availableNow(AppData d, DateTime now) {
+  final per = periodOf(d.settings.startDay, now);
+  final L = [
+    for (final x in d.tx)
+      if (x.date.compareTo(per.si) >= 0 && x.date.compareTo(per.ei) <= 0) x
+  ];
+  final sm = sumsOf(L);
+  final plan = PlanData.from(d.rest);
+  final unpaid = [for (final b in plan.bills) if (!billPaid(b, L)) b];
+  final billsDue = unpaid.fold<num>(0, (v, b) => v + b.amt) +
+      gamDueNow(CommitData.from(d.rest).gams, d.tx, now);
+  final debtOut = sumRem(openOf('borrow', d.tx));
+  return sm.bal - debtOut - billsDue;
+}

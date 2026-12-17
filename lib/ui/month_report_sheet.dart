@@ -129,7 +129,7 @@ class MonthReportSheet extends ConsumerWidget {
         Center(
           child: Text('📊 ${t('mr_title')}',
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 2),
         Center(

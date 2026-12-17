@@ -5,16 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ios_list.dart';
-import 'sheet_blur.dart';
 
 import '../core/logic/home_prefs.dart';
-import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/css_color.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
+
+/// مدة حركة الشيت (379): كانت في sheet_blur.dart اللي اتشال مع آخر بقايا
+/// البلور المتجمّد.
+const kSheetMotion = Duration(milliseconds: 340);
+
+/// تعتيم قايمة الضغط المطوّل (379): 42% زي ما كان قبل 379 بالحرف. القايمة
+/// مش شيت — الشيت بقى من غير تعتيم، والقايمة لسه بتعتّم وراها عشان تفضل
+/// باينة إنها فوق الشاشة.
+const kSheetBarrier = .42;
 
 const kStkSwatches = [
   '#3b82f6', '#6366f1', '#10b981', '#06b6d4', '#f43f5e', '#f59e0b',
@@ -51,18 +58,14 @@ const kSheetScaleMode =
 
 /// الشيت النصفي على طريقة iOS (181): بيفتح على ~55% من ارتفاع الشاشة مع مقبض
 /// سحب — الشريط اللي فوق يتشدّ لفوق فيكبّر لـ92%، ولتحت فيرجع/يقفل، والضغط بره
-/// يقفل زي ما كان. وراه بلور خفيف (sigma 8) بيظهر مع فتح الشيت وبيتقفل تمامًا
-/// مع مفتاح «إيقاف التمويه» (Perf.low) — التعتيم والتصغير من _SheetBackdrop (174).
-/// كل الشيتات في التطبيق بتعدي من هنا، فأي شاشة بتاخد الشكل ده تلقائيًا.
-/// مع مفتاح «إيقاف التمويه» (Perf.low) — التصغير من _SheetBackdrop (174).
-/// كل الشيتات في التطبيق بتعدي من هنا، فأي شاشة بتاخد الشكل ده تلقائيًا.
+/// يقفل زي ما كان. كل الشيتات في التطبيق بتعدي من هنا، فأي شاشة بتاخد الشكل ده
+/// تلقائيًا.
 ///
 /// (186) راوت مخصوص بدل showModalBottomSheet عشان الدخول يبقى حركة واحدة
-/// متزامنة زي iOS: الشيت بيطلع من تحت بمقدار ارتفاعه هو بمنحنى easeOut (354)،
-/// والبلور بيتدرّج مع نفس الأنيميشن، والتعتيم في حاجز الراوت نفسه (دايمًا
-/// تحت الشيت، مش فوقه زي ما كان بيحصل)، والشاشة وراه بتصغّر معاه لأن
-/// sheetDepth بينقص أول ما الرجوع يبدأ مش بعد ما يخلص. القفل عكس الفتح
-/// بالظبط، وnoAnim بيخلي كل المدد صفر.
+/// متزامنة زي iOS: الشيت بيطلع من تحت بمقدار ارتفاعه هو بمنحنى easeOut (354).
+/// (379) مفيش بلور متجمّد للصفحة، ولا تصغير للشاشة اللي ورا، ولا تعتيم في
+/// الحاجز: الشيت بيفرّق بسطحه وظله. القفل عكس الفتح بالظبط، وnoAnim بيخلي كل
+/// المدد صفر.
 ///
 /// compact: شيت صغير بيتقاس على محتواه (من غير ارتفاع ثابت 55%)، بنفس المقبض
 /// وبسحبة لتحت بيقفل. للشيتات القصيرة (قيمة واحدة، عجلة، قايمة قصيرة).
@@ -77,14 +80,9 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     VoidCallback? onBlocked,
     bool bare = false,
     bool grouped = false}) {
-  final amt = blurScale;
-  final blurOk = AppScope.of(context).perf != Perf.low && amt > 0;
-  final sigma = 2 * amt;
+  // (379) مفيش بلور متجمّد للخلفية، ولا تصغير للشاشة، ولا تعتيم ثابت:
+  // iOS 26 بيسيب الشاشة اللي ورا زي ما هي، والشيت بيفرّق بسطحه وظله.
   final dur = noAnim ? Duration.zero : kSheetMotion;
-  final snap = blurOk && !kSheetLiveBlur ? SheetSnapshot() : null;
-  // Capture the previous painted scene before the new barrier is added.
-  if (snap != null) unawaited(snap.grab(sigma));
-  sheetDepth.value++;
   // (188) الراوت المخصوص مش بيوفر ستايل نص ولا Material لمحتواه، فالنص جواه
   // كان بيقع على ستايل الفريمورك الافتراضي (أصفر بتحديد مزدوج وحجم كبير كسر
   // التخطيط). بنلتقط ستايل النص والأيقونات من سياق الشاشة اللي بتفتح الشيت
@@ -94,13 +92,6 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
       .style
       .copyWith(decoration: TextDecoration.none);
   final icons = IconTheme.of(context);
-  var closed = false;
-  void markClosed() {
-    if (!closed) {
-      closed = true;
-      sheetDepth.value--;
-    }
-  }
 
   late final PageRouteBuilder<T?> route;
   route = PageRouteBuilder<T?>(
@@ -113,7 +104,7 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     // (336) الموك: الصفحة ورا الشيت بتعتّم 42% وتتبلور 2px، وتظهر في
     // 0.28s ease. التعتيم في الحاجز والبلور جوه المحتوى، والاتنين ثابتين
     // طول ما الشيت مفتوح (مفيش إعادة حساب كل فريم).
-    barrierColor: Colors.black.withValues(alpha: kSheetBarrier),
+    barrierColor: Colors.transparent,
     transitionDuration: dur,
     reverseTransitionDuration: dur,
     pageBuilder: (ctx, anim, __) => PopScope(
@@ -161,26 +152,11 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
         ),
       ),
     ),
-    // (359) مفيش بلور للصفحة اللي ورا: iOS 26 بيعتّم بس. الطبقة المتجمّدة
-    // (SheetBlurLayer) اتشالت، والتعتيم في الحاجز زي ما هو.
+    // (379) مفيش بلور للصفحة اللي ورا ولا تعتيم: الطبقة المتجمّدة اتشالت
+    // والحاجز شفاف.
     transitionsBuilder: (ctx, anim, sec, page) => page,
   );
-  final Future<T?> pushed;
-  try {
-    pushed = Navigator.of(context).push<T?>(route);
-  } catch (_) {
-    markClosed();
-    snap?.dispose();
-    rethrow;
-  }
-  if (snap != null) {
-    unawaited(route.completed.then((_) => snap.dispose()));
-  }
-  // التصغير يرجع مع بداية نزول الشيت مش بعد ما الراوت يتشال.
-  route.animation!.addStatusListener((st) {
-    if (st == AnimationStatus.reverse) markClosed();
-  });
-  return pushed.whenComplete(markClosed);
+  return Navigator.of(context).push<T?>(route);
 }
 
 /// جسم الشيت النصفي: ارتفاعه 55% من الشاشة، وبيتشدّ من شريط المقبض لفوق (92%)
@@ -244,6 +220,52 @@ class _HalfSheetState extends State<_HalfSheet>
     setState(() => _frac = (_frac - delta).clamp(_min, _full));
   }
 
+  /// (375) شد الشيت من جوه القايمة.
+  ///
+  /// iOS: لو القايمة في أولها والسحب لتحت، الشيت هو اللي بيتحرك والقايمة
+  /// بتفضل مكانها؛ وفي أي موضع تاني القايمة هي اللي بتاخد السحب. القايمة
+  /// هنا بتقفل حافتها العلوية (شوف `_SheetTopLockedPhysics`) فبتبعت
+  /// OverscrollNotification بالسحب الزيادة، والشيت بيحوّلها لحركة.
+  bool _sheetDragging = false;
+
+  bool _onListScroll(ScrollNotification n, double h) {
+    // الشريط الأفقي جوّه القايمة بيلعب لوحده: أي إشعار مش رأسي بيتساب.
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (!mounted) return false;
+    if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0 &&
+        n.metrics.pixels <= n.metrics.minScrollExtent) {
+      _sheetDragging = true;
+      final next = (_frac + n.overscroll / h).clamp(_min, _full);
+      setState(() => _frac = next);
+      // القايمة ما بتتحركش: الـphysics بتمنع البكسل من إنه ينزل تحت الصفر.
+      return true;
+    }
+    if (n is ScrollEndNotification && _sheetDragging) {
+      _sheetDragging = false;
+      _onDragEnd(DragEndDetails(
+          primaryVelocity: n.dragDetails?.primaryVelocity ?? 0));
+      return true;
+    }
+    return false;
+  }
+
+  /// الحشو بره السكرول زي ما كان بالحرف (375): أي نقل للحشو جوّه الـ
+  /// SingleChildScrollView بيخلّيه يسكرول مع المحتوى، وده تغيير بصري.
+  Widget _listBody(double h, Widget child, EdgeInsetsGeometry pad) {
+    return Padding(
+      padding: pad,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => _onListScroll(n, h),
+        child: SingleChildScrollView(
+          physics: const _SheetTopLockedPhysics(parent: BouncingScrollPhysics()),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   void _onDragEnd(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
     if (v < -250) {
@@ -305,10 +327,8 @@ class _HalfSheetState extends State<_HalfSheet>
                 ),
               ),
               Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22),
-                  child: SingleChildScrollView(child: widget.child),
-                ),
+                child: _listBody(h, widget.child,
+                    const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22)),
               ),
             ],
           ),
@@ -353,10 +373,8 @@ class _HalfSheetState extends State<_HalfSheet>
               ),
             ),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22),
-                child: SingleChildScrollView(child: widget.child),
-              ),
+              child: _listBody(h, widget.child,
+                  const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22)),
             ),
           ],
         ),
@@ -468,6 +486,9 @@ Future<void> showMenuDialog(
   return showDialog<void>(
     context: context,
     // (336) نفس إحساس الشيت: تعتيم 42% على الصفحة وراه.
+    // (379) القايمة مش شيت: الشيت بقى من غير تعتيم، لكن قايمة الضغط المطوّل
+    // لسه بتعتّم وراها زي قبل 379 بالحرف — من غيرها اللوح الأبيض بيقع على
+    // صفحة بيضا والقايمة مابقتش باينة إنها فوق حاجة.
     barrierColor: Colors.black.withValues(alpha: kSheetBarrier),
     builder: (ctx) {
       final p = AppScope.of(ctx).pal;
@@ -657,7 +678,7 @@ class _PickList extends StatelessWidget {
         Center(
           child: Text(title,
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
@@ -704,7 +725,7 @@ class _HeroPartsSheet extends ConsumerWidget {
         Center(
           child: Text(title,
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 12),
         for (final k in kHeroParts)
@@ -785,7 +806,7 @@ class _ColorPickSheetState extends State<ColorPickSheet> {
         Center(
           child: Text(widget.title,
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
         ),
         const SizedBox(height: 14),
         Wrap(
@@ -892,4 +913,25 @@ class _MenuPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       GlassMenuPanel(glass: glass, radius: 14, solidBorder: true, child: child);
+}
+
+/// (375) فيزياء قايمة الشيت: الحافة العلوية مقفولة والحافة السفلية بترتد.
+///
+/// السبب إن الشيت لازم ياخد السحب لتحت وهو في أول القايمة (زي iOS)، والقايمة
+/// ما تتحركش معاه. القفل بيرجّع OverscrollNotification بالسحب الزيادة بدل ما
+/// يخلي البكسل ينزل تحت الصفر، والشيت بيحوّلها لحركة. تحت لسه ارتداد عادي
+/// (`BouncingScrollPhysics`)، فالقايمة جوّه الشيت بترتد زي أي قايمة تانية.
+class _SheetTopLockedPhysics extends ScrollPhysics {
+  const _SheetTopLockedPhysics({super.parent});
+
+  @override
+  _SheetTopLockedPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SheetTopLockedPhysics(parent: buildParent(ancestor));
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    final over = value - position.pixels;
+    if (over < 0 && position.pixels <= position.minScrollExtent) return over;
+    return 0.0;
+  }
 }
