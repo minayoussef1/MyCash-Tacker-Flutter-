@@ -53,7 +53,7 @@ class BellButton extends ConsumerWidget {
                     shape: BoxShape.circle,
 
                   ),
-            child: Center(child: PngIcon('bell', size: 24, color: p.text)),
+            child: Center(child: AppIcon('bell', size: 24, color: p.text)),
           ),
           if (near > 0)
             Positioned(

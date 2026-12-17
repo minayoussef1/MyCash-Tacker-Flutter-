@@ -92,7 +92,13 @@ void main() {
     // صورة البروفايل كانت AppIcon('person') في دايرة
     final header = find.byKey(const ValueKey('home-header'));
     expect(header, findsOneWidget);
-    expect(find.descendant(of: header, matching: find.byType(AppIcon)),
+    // (404) الشرط هو مفيش صورة بروفايل: جرس التنبيهات بقى AppIcon متجه،
+    // فالبحث عن نوع AppIcon بقى بيلاقيه. الشرط بقى على أيقونة الشخص نفسها.
+    expect(
+        find.descendant(
+            of: header,
+            matching: find.byWidgetPredicate(
+                (w) => w is AppIcon && w.name == 'person')),
         findsNothing);
     expect(find.descendant(of: header, matching: find.byType(BellButton)),
         findsOneWidget);

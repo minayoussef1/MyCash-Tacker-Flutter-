@@ -1033,10 +1033,15 @@ class _SlotState extends State<_Slot> {
       case 0:
         return AppIcon.raw(on ? kHomeFilled : kHomeOutline,
             size: 26, color: c, stroke: 1.7, filled: on);
+      // (404) مسارات متجهة بنفس عائلة الرئيسية والترس: نفس الشبكة 24
+      // ونفس السماكة 1.7، مش أقنعة PNG.
+      // (405) التقارير أعمدة مصمتة في الحالتين: أعمدة بخط 1.7 كانت 754
+      // بكسل مرسوم مقابل 1650 للترس، فكانت أفتح من نص جيرانها.
       case 1:
-        return PngIcon('nav_rep', size: 26, color: c);
+        return AppIcon.raw(kRepSolid, size: 26, color: c, filled: true);
       case 2:
-        return PngIcon('nav_log', size: 26, color: c);
+        return AppIcon.raw(on ? kLogFilled : kLogOutline,
+            size: 26, color: c, stroke: 1.7, filled: on);
       default:
         return AppIcon.raw(on ? kGearFilled : kGearOutline,
             size: 26, color: c, stroke: 1.7, filled: on);

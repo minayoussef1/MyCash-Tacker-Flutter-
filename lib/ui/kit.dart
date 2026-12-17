@@ -122,7 +122,7 @@ class TileIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * .3),
       ),
       child: name == 'mic'
-          ? PngIcon('mic', size: size * .62, color: a.acc[0])
+          ? AppIcon('mic', size: size * .62, color: a.acc[0])
           : AppIcon(name, size: size * .58, color: a.acc[0]),
     );
   }
