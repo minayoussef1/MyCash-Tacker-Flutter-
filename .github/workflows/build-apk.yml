@@ -30,6 +30,37 @@ jobs:
 
       # (300) النسخة اللي بتتعرض في «عن التطبيق» بتتكتب من pubspec.yaml،
       # فمش ممكن تفضل قديمة زي «1.0 · phase 240».
+      - name: Prune files the current tree no longer ships
+        run: |
+          # الـ zip بيضيف ويستبدل بس ومش بيمسح، فالملفات اللي اتشالت من
+          # المشروع بتفضل في الريبو وبتفشّل التحليل. الـ CI هو المكان
+          # الوحيد اللي يقدر يمسح، فبنمسح هنا.
+          for p in \
+            integration_test/sheet_perf_test.dart \
+            lib/ui/customise_screen.dart \
+            lib/ui/home_styles.dart \
+            lib/ui/sheet_blur.dart \
+            test/home_pill_stills.dart \
+            test/home_proposal_stills.dart \
+            test/sheet_snapshot_test.dart \
+            test/today_actions_379_test.dart ; do
+            if [ -e "$p" ]; then echo "pruned (legacy): $p"; rm -f "$p"; fi
+          done
+          if [ -f phase-manifest.txt ]; then
+            echo "phase-manifest.txt present - pruning tests it does not list"
+            for d in test integration_test; do
+              [ -d "$d" ] || continue
+              find "$d" -type f -name '*.dart' | sort | while read -r f; do
+                if ! grep -qxF "$f" phase-manifest.txt; then
+                  echo "pruned (not in manifest): $f"
+                  rm -f "$f"
+                fi
+              done
+            done
+          else
+            echo "no phase-manifest.txt yet - legacy list only"
+          fi
+          echo "=== END PRUNE ==="
       - name: Stamp build info (version shown in About)
         run: |
           python3 - <<'PY'
