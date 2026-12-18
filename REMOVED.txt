@@ -1,0 +1,6 @@
+# Files deleted from the tree. If any of these still exist in your checkout,
+# delete them: an overlaid zip cannot remove a file, it only replaces one.
+# Keeping a dead copy breaks the i18n guard, which scans all of lib/ui.
+
+lib/ui/voice_sheet.dart      removed in phase-441, replaced by lib/ui/add_chooser.dart + lib/ui/voice_composer.dart
+test/voice_rec_still.dart    removed in phase-441, its assertions moved into test/voice_composer_437_test.dart

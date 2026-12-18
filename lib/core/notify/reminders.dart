@@ -179,6 +179,24 @@ class Reminders {
   static bool _ready = false;
   static Timer? _t;
 
+  /// (444) التنبيهات جاهزة؟ واجهات السؤال بتسأل عشان تقول للمستخدم ليه
+  /// السؤال مش هينبّهه، بدل ما تفشل في السكوت.
+  static bool get ready => _ready;
+
+  /// (444) إذن الإشعارات مقبول؟ آخر قراءة معروفة.
+  static bool permOk = true;
+
+  /// (444) بيقرا حالة الإذن من النظام ويحفظها.
+  static Future<bool> refreshPerm() async {
+    try {
+      final st = await ph.Permission.notification.status;
+      permOk = st.isGranted || st.isLimited;
+    } catch (_) {
+      permOk = true;
+    }
+    return permOk;
+  }
+
   static Future<void> init() async {
     try {
       tz_data.initializeTimeZones();
@@ -199,6 +217,7 @@ class Reminders {
         _route(d!.notificationResponse?.payload);
       }
       _ready = true;
+      await refreshPerm();
     } catch (e) {
       lastError = 'init: $e';
     }
@@ -214,7 +233,9 @@ class Reminders {
   static Future<bool> requestPermission() async {
     try {
       final impl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      return (await impl?.requestNotificationsPermission()) ?? false;
+      final r = (await impl?.requestNotificationsPermission()) ?? false;
+      permOk = r;
+      return r;
     } catch (_) {
       return false;
     }

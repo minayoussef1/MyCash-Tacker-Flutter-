@@ -2140,8 +2140,19 @@ class _ReportSegments extends StatelessWidget {
 class ReportPick {
   final DateTime? month;
   final DateTimeRange? range;
-  const ReportPick.month(this.month) : range = null;
-  const ReportPick.range(this.range) : month = null;
+
+  /// (452) «كل الوقت»: مفيش شهر ومفيش فترة.
+  final bool all;
+  const ReportPick.month(this.month)
+      : range = null,
+        all = false;
+  const ReportPick.range(this.range)
+      : month = null,
+        all = false;
+  const ReportPick.all()
+      : month = null,
+        range = null,
+        all = true;
 }
 
 /// (356) شيت واحد للتاريخ في التقارير: عجلة شهر/سنة زي آبل، أو فترة مخصصة
@@ -2149,7 +2160,14 @@ class ReportPick {
 class ReportRangeSheet extends StatefulWidget {
   final DateTimeRange initial;
   final DateTime initialMonth;
-  const ReportRangeSheet({super.key, required this.initial, required this.initialMonth});
+
+  /// (452) صف «كل الوقت» فوق الاختيارين. التقارير مش بتطلبه، السجل بيطلبه.
+  final bool showAll;
+  const ReportRangeSheet(
+      {super.key,
+      required this.initial,
+      required this.initialMonth,
+      this.showAll = false});
 
   @override
   State<ReportRangeSheet> createState() => _ReportRangeSheetState();
@@ -2284,6 +2302,25 @@ class _ReportRangeSheetState extends State<ReportRangeSheet> {
           ]),
         ),
         const SizedBox(height: 6),
+        if (widget.showAll)
+          GestureDetector(
+            key: const ValueKey('report-all-time'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.pop(context, const ReportPick.all()),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Sp.x16, vertical: Sp.x12),
+              child: Row(children: [
+                Text(t('log_all_time'),
+                    style: TextStyle(
+                        fontSize: Fs.body,
+                        fontWeight: FontWeight.w600,
+                        color: p.text)),
+                const Spacer(),
+                Icon(chevIconOf(context, start: false), size: 16, color: p.mut),
+              ]),
+            ),
+          ),
         Seg2<bool>(
           value: _monthMode,
           onChanged: (v) => setState(() {

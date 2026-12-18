@@ -1882,6 +1882,17 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     autoStart: widget.voice,
                     heard: showTranscript ? _transcript : null,
                     note: showTranscript ? _voiceNote : null,
+                    // (446) مربعات العمليات تحت النص قبل ✓ — نفس المحلل اللي
+                    // _voiceDone بيستخدمه، فالمربعات بتقول اللي هيتحفظ فعلًا.
+                    items: (txt) {
+                      final d = ref.read(appProvider);
+                      Map<String, dynamic>? asMap(dynamic v) =>
+                          v is Map ? Map<String, dynamic>.from(v) : null;
+                      final r = parseVoice(txt, d.wallets, d.settings.lang,
+                          learned: asMap(d.rest['vlearn']),
+                          learnedW: asMap(d.rest['vlearnW']));
+                      return r?.items ?? const <VoiceItem>[];
+                    },
                     onDone: _voiceDone,
                     onCancel: () => setState(() {
                       _transcript = '';

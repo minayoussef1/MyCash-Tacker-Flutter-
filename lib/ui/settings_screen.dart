@@ -870,13 +870,33 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
   late String _time = widget.edit?.time ?? '';
 
   @override
+  void initState() {
+    super.initState();
+    // (444) حالة إذن الإشعارات وقت فتح الشيت، عشان سطر «مش هينبّهك» يبقى صح.
+    Reminders.refreshPerm().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// (444) ليه السؤال مش هينبّهه؟ null = هيشتغل.
+  String? _cantFire() {
+    if (!_on) return null;
+    final t = AppScope.of(context).tr.t;
+    final d = ref.read(appProvider);
+    if (!RemPrefs.from(d.rest).on) return t('dq_cant_rem_off');
+    if (!Reminders.ready) return t('dq_cant_not_ready');
+    if (!Reminders.permOk) return t('dq_cant_no_perm');
+    return null;
+  }
+
+  @override
   void dispose() {
     _q.dispose();
     _amt.dispose();
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final q = _q.text.trim();
     final amt = parseAmount(_amt.text) ?? 0;
     if (q.isEmpty || amt <= 0) return;
@@ -898,6 +918,10 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
             if (x.id != item.id) x,
           item,
         ]));
+    // (444) الإذن بيتطلب لحظة ما المستخدم بيقول «عايز السؤال ده ينبّهني»،
+    // مش من صف في الإعدادات.
+    if (_on) await Reminders.requestPermission();
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 
@@ -1003,6 +1027,9 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
     // (438) الحفظ بيتفعّل لما السؤال والمبلغ يبقوا موجودين، زي شاشة الإضافة.
     final canSave = _q.text.trim().isNotEmpty &&
         (parseAmount(_amt.text) ?? 0) > 0;
+
+    // (444) سطر واحد بيقول ليه السؤال مش هينبّهه، لو فيه سبب.
+    final cant = _cantFire();
 
     // (438) كارت أبيض زي كروت الفورم: الفاصل بيبدأ بعد العنوان.
     Widget card(List<Widget> rows) => Container(
@@ -1125,6 +1152,17 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
             ),
           ),
         ]),
+        if (cant != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+                start: Sp.x14, end: Sp.x14, top: Sp.x8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(cant,
+                  style: TextStyle(
+                      fontSize: Fs.small, color: const Color(0xFFFF9F0A))),
+            ),
+          ),
         Padding(
           padding: const EdgeInsetsDirectional.only(
               start: 6, top: Sp.x16, bottom: 6),

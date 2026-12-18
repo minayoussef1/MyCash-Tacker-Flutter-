@@ -125,11 +125,13 @@ void main() {
     await t.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('377 أزرار الأسبوع في السجل ليها أسماء', (t) async {
+  // (451) أسهم التاريخ في السجل بقت بتقلب شهر زي التقارير، فاسمها بقى
+  // السابق/التالي مش أسبوع.
+  testWidgets('377 أسهم التاريخ في السجل ليها أسماء', (t) async {
     await pump(t, const LogScreen());
     final all = taps(t).map((r) => r.$1).toList();
-    expect(all, contains(tr.t('a11y_week_prev')));
-    expect(all, contains(tr.t('a11y_week_next')));
+    expect(all, contains(tr.t('a11y_prev')));
+    expect(all, contains(tr.t('a11y_next')));
     expect(all.where((x) => x.isEmpty), isEmpty,
         reason: 'لسه فيه عنصر في السجل من غير اسم');
   });

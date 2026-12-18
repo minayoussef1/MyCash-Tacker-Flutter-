@@ -17,6 +17,8 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../core/i18n/names.dart';
+import '../core/logic/voice_logic.dart' show VoiceItem;
+import '../core/models/cats.dart' show catLabel;
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
@@ -28,6 +30,67 @@ const Color kVoiceRecCancel = Color(0xFFFF3B30);
 
 /// عدد أعمدة الموجة اللي بتتحفظ. نفس رقم الشيت.
 const int kVoiceSlots = 120;
+
+/// (443) واجهة ضيقة على محرك التعرّف. الجلسة بتتكلم معاها بدل ما تتكلم مع
+/// الباكدج مباشرة، عشان الاختبار يقدر يشغّل تسجيل كامل من غير مايك حقيقي.
+abstract class VoiceEngine {
+  Future<bool> init({
+    required void Function(String code) onError,
+    required void Function(String status) onStatus,
+  });
+
+  Future<void> listen({
+    required void Function(String text, bool isFinal) onResult,
+    required void Function(double level) onLevel,
+    required String localeId,
+  });
+
+  Future<void> stop();
+  Future<void> cancel();
+}
+
+/// المحرك الحقيقي: speech_to_text زي ما كان بالحرف، بس ملفوف.
+class SttVoiceEngine implements VoiceEngine {
+  final SpeechToText _stt = SpeechToText();
+
+  @override
+  Future<bool> init({
+    required void Function(String code) onError,
+    required void Function(String status) onStatus,
+  }) =>
+      _stt.initialize(
+        debugLogging: false,
+        options: [SpeechConfigOption('android', 'noBluetooth', true)],
+        onError: (e) => onError(e.errorMsg),
+        onStatus: onStatus,
+      );
+
+  @override
+  Future<void> listen({
+    required void Function(String text, bool isFinal) onResult,
+    required void Function(double level) onLevel,
+    required String localeId,
+  }) =>
+      _stt.listen(
+        onResult: (SpeechRecognitionResult r) =>
+            onResult(r.recognizedWords.trim(), r.finalResult),
+        onSoundLevelChange: onLevel,
+        localeId: localeId,
+        listenFor: const Duration(minutes: 5),
+        pauseFor: const Duration(seconds: 10),
+        listenOptions: SpeechListenOptions(
+          partialResults: true,
+          cancelOnError: true,
+          listenMode: ListenMode.dictation,
+        ),
+      );
+
+  @override
+  Future<void> stop() => _stt.stop();
+
+  @override
+  Future<void> cancel() => _stt.cancel();
+}
 
 class VoiceComposer extends StatefulWidget {
   /// ✓: النص اللي اتسمع كامل. الشاشة اللي فوق هي اللي بتحلله وتملّي.
@@ -46,6 +109,13 @@ class VoiceComposer extends StatefulWidget {
   /// سطر تحت النص لما التحليل ملقاش عملية.
   final String? note;
 
+  /// (443) محرك بديل للاختبار. التطبيق بيسيبها فاضية.
+  final VoiceEngine? engine;
+
+  /// (446) العمليات اللي المحلل طلّعها من النص. الكومبوزر بيعرضها مربعات
+  /// تحت النص قبل ✓، زي ما كان الشيت القديم بيعمل سطر لكل عملية.
+  final List<VoiceItem> Function(String text)? items;
+
   const VoiceComposer({
     super.key,
     required this.onDone,
@@ -53,6 +123,8 @@ class VoiceComposer extends StatefulWidget {
     this.autoStart = false,
     this.heard,
     this.note,
+    this.engine,
+    this.items,
   });
 
   /// (437) ستيلز بس: حالة مسجّلة جاهزة من غير ما المايك يفتح.
@@ -65,7 +137,9 @@ class VoiceComposer extends StatefulWidget {
 }
 
 class VoiceComposerState extends State<VoiceComposer> {
-  final SpeechToText _stt = SpeechToText();
+  /// (443) المحرك ورا واجهة ضيقة. الافتراضي هو speech_to_text.
+  late final VoiceEngine _engine = widget.engine ?? SttVoiceEngine();
+
   final ValueNotifier<List<double>> _wave =
       ValueNotifier<List<double>>(List<double>.filled(kVoiceSlots, 0));
   final ValueNotifier<String> _clock = ValueNotifier<String>('00:00.00');
@@ -79,6 +153,13 @@ class VoiceComposerState extends State<VoiceComposer> {
   String _said = '';
   String _live = '';
 
+  /// (443) إحنا في نص إعادة فتح المحرك: الستاتس اللي بتيجي من جوه
+  /// إعادة الفتح مش بتعمل واحدة تانية.
+  bool _restarting = false;
+
+  /// (446) العمليات اللي اتلقطت من اللي اتسمع، مربع لكل واحدة.
+  List<VoiceItem> _chips = const [];
+
   final Stopwatch _sw = Stopwatch();
   Timer? _tick;
   Timer? _rel;
@@ -88,7 +169,6 @@ class VoiceComposerState extends State<VoiceComposer> {
   double _phase = 0;
 
   bool get listening => _listening;
-
 
   @override
   void initState() {
@@ -113,7 +193,7 @@ class VoiceComposerState extends State<VoiceComposer> {
     _tick?.cancel();
     _rel?.cancel();
     try {
-      _stt.cancel();
+      _engine.cancel();
     } catch (_) {}
     _wave.dispose();
     _clock.dispose();
@@ -148,13 +228,15 @@ class VoiceComposerState extends State<VoiceComposer> {
 
   // ------------------------------------------------------------- التسجيل
 
+  /// (443) الجلسة بتفضل مفتوحة لحد ✓. محرك أندرويد بيقفل نفسه بعد أول
+  /// نتيجة نهائية أو بعد سكوت، فبنفتحه تاني وبنكمّل تجميع اللي اتسمع.
   Future<void> _start() async {
     if (_listening || _starting) return;
-    final a = AppScope.of(context);
-    final t = a.tr.t;
+    final t = AppScope.of(context).tr.t;
     _starting = true;
     _said = '';
     _live = '';
+    _chips = const [];
     setState(() {
       _listening = true;
       _err = '';
@@ -171,109 +253,155 @@ class VoiceComposerState extends State<VoiceComposer> {
     _wave.value = List<double>.filled(kVoiceSlots, 0);
     _tick?.cancel();
     _tick = Timer.periodic(const Duration(milliseconds: 50), (_) => _tickFn());
+    if (!_ready) _ready = await _initEngine();
+    if (!_ready) {
+      _fail(t('voice_unavailable'));
+      _starting = false;
+      return;
+    }
+    if (!mounted || !_listening) {
+      _starting = false;
+      return;
+    }
+    HapticFeedback.lightImpact();
+    await _listen();
+    _starting = false;
+  }
+
+  Future<bool> _initEngine() async {
     var timedOut = false;
     try {
-      if (!_ready) {
-        _ready = await _stt
-            .initialize(
-              debugLogging: false,
-              options: [SpeechConfigOption('android', 'noBluetooth', true)],
-              onError: (e) {
-                if (mounted) _fail(e.errorMsg);
-              },
-              onStatus: (s) {
-                // المنصة بتبعت نهائي وبعدها بتسكت: بنفتح السماع تاني
-                // بدل ما التسجيل يخلص من غير ما حد يدوس ✓.
-                if ((s == 'done' || s == 'notListening') &&
-                    mounted &&
-                    _listening) {
-                  _restart();
-                }
-              },
-            )
-            .timeout(const Duration(seconds: 60), onTimeout: () {
-          timedOut = true;
-          return false;
-        });
-      }
-      if (!_ready) {
-        debugPrint('voice composer init failed: timeout=$timedOut');
-        _fail(t('voice_unavailable'));
-        return;
-      }
-      final lang = AppScope.of(context).tr.lang;
-      final loc = speechLocale(lang);
-      if (!mounted) return;
-      HapticFeedback.lightImpact();
-      await _stt.listen(
-        onResult: (SpeechRecognitionResult r) {
-          if (!mounted) return;
-          _tickSinceWord = 0;
-          final txt = r.recognizedWords.trim();
-          setState(() {
-            if (r.finalResult) {
-              if (txt.isNotEmpty) _said = '$_said $txt'.trim();
-              _live = '';
-            } else {
-              _live = txt;
-            }
-          });
-          if (r.finalResult && txt.isNotEmpty) _restart();
-        },
-        onSoundLevelChange: (level) {
-          _lvlSeen++;
-          if (level < _lvlMin) _lvlMin = level;
-          if (level > _lvlMax) _lvlMax = level;
-          final span = _lvlMax - _lvlMin;
-          _lvl = span < 0.001
-              ? 0
-              : ((level - _lvlMin) / span).clamp(0.0, 1.0).toDouble();
-        },
-        localeId: loc,
-        listenFor: const Duration(minutes: 5),
-        pauseFor: const Duration(seconds: 10),
-        listenOptions: SpeechListenOptions(
-          partialResults: true,
-          cancelOnError: true,
-          listenMode: ListenMode.dictation,
-        ),
-      );
+      return await _engine
+          .init(onError: _onEngineError, onStatus: _onStatus)
+          .timeout(const Duration(seconds: 60), onTimeout: () {
+        timedOut = true;
+        return false;
+      });
     } catch (e) {
-      // (437) السبب بيتكتب في اللوج، والمستخدم بيشوف جملة واحدة.
-      debugPrint('voice composer start failed: $e');
-      HapticFeedback.heavyImpact();
-      if (mounted) _fail(t('voice_unavailable'));
+      debugPrint('voice composer init failed: $e');
+      return false;
     } finally {
-      _starting = false;
+      if (timedOut) debugPrint('voice composer init failed: timeout=true');
     }
   }
 
-  /// بعد الجملة، السماع بيتقفل وبيتفتح تاني — المنصة بتبعت نهائي واحد
-  /// وبعدها بتسكت.
-  void _restart() {
-    _rel?.cancel();
-    _rel = Timer(const Duration(milliseconds: 300), () async {
-      _rel = null;
-      if (!mounted || !_listening) return;
-      await _stopStt();
-      if (!mounted || !_listening) return;
-      _start();
+  /// نداء واحد للمحرك. مش بيتحقق من _listening: إعادة الفتح بتناديه
+  /// والتسجيل شغّال.
+  Future<void> _listen() async {
+    if (!mounted || !_listening) return;
+    final loc = speechLocale(AppScope.of(context).tr.lang);
+    try {
+      await _engine.listen(
+        localeId: loc,
+        onResult: _onResult,
+        onLevel: _onLevel,
+      );
+    } catch (e) {
+      // (437) السبب بيتكتب في اللوج، والمستخدم بيشوف جملة واحدة.
+      debugPrint('voice composer listen failed: $e');
+      HapticFeedback.heavyImpact();
+      if (mounted) _fail(AppScope.of(context).tr.t('voice_unavailable'));
+    }
+  }
+
+  void _onResult(String text, bool isFinal) {
+    if (!mounted) return;
+    _tickSinceWord = 0;
+    final txt = text.trim();
+    setState(() {
+      if (isFinal) {
+        if (txt.isNotEmpty) _said = '$_said $txt'.trim();
+        _live = '';
+      } else {
+        _live = txt;
+      }
     });
+    // (446) المربعات بتتحسب من اللي اتسمع لحد دلوقتي، مش بعد ✓.
+    if (isFinal) {
+      final f = widget.items;
+      if (f != null) {
+        final txt = '$_said $_live'.trim();
+        try {
+          _chips = txt.isEmpty ? const <VoiceItem>[] : f(txt);
+        } catch (_) {
+          _chips = const <VoiceItem>[];
+        }
+      }
+    }
+    // (443) النتيجة النهائية مش نهاية الجلسة: بنفتح المحرك تاني على طول.
+    if (isFinal) _restart(const Duration(milliseconds: 120));
+  }
+
+  void _onLevel(double level) {
+    _lvlSeen++;
+    if (level < _lvlMin) _lvlMin = level;
+    if (level > _lvlMax) _lvlMax = level;
+    final span = _lvlMax - _lvlMin;
+    _lvl = span < 0.001
+        ? 0
+        : ((level - _lvlMin) / span).clamp(0.0, 1.0).toDouble();
+  }
+
+  /// المنصة بتبعت done / notListening بعد كل جملة: بنفتح السماع تاني
+  /// بدل ما التسجيل يخلص من غير ما حد يدوس ✓.
+  void _onStatus(String s) {
+    if (!mounted || _restarting) return;
+    if ((s == 'done' || s == 'notListening') && _listening) {
+      _restart(const Duration(milliseconds: 120));
+    }
+  }
+
+  /// أخطاء السكوت مش أعطال: معناها إن المحرك سكت، فبنفتحه تاني.
+  /// الأعطال الحقيقية (ميكروفون مرفوض، محرك مش موجود) هي اللي بتوقف.
+  void _onEngineError(String code) {
+    if (!mounted) return;
+    if (_silenceCodes.contains(code)) {
+      if (_listening) _restart(const Duration(milliseconds: 300));
+      return;
+    }
+    _fail(AppScope.of(context).tr.t('voice_unavailable'));
+  }
+
+  static const Set<String> _silenceCodes = {
+    'error_no_match',
+    'error_no_speech',
+    'error_speech_timeout',
+    'error_busy',
+    'error_recognizer_busy',
+  };
+
+  /// إعادة فتح المحرك. الشريط بيفضل في شكل التسجيل، والساعة ما بتوقفش،
+  /// والنص اللي اتسمع بيتجمّع في _said.
+  void _restart(Duration gap) {
+    if (!_listening || _rel != null) return;
+    _restarting = true;
+    _rel = Timer(gap, () async {
+      _rel = null;
+      await _stopEngine();
+      _restarting = false;
+      if (!mounted || !_listening) return;
+      await _listen();
+    });
+  }
+
+  /// بيسكّت المحرك بس. العدّاد والموجة بيفضلوا شغالين.
+  Future<void> _stopEngine() async {
+    if (!_ready) return;
+    try {
+      await _engine.stop();
+    } catch (_) {}
   }
 
   Future<void> _stopStt() async {
     _tick?.cancel();
     _tick = null;
-    if (_ready) {
-      try {
-        await _stt.stop();
-      } catch (_) {}
-    }
+    await _stopEngine();
   }
 
   void _fail(String msg) {
     _tick?.cancel();
     _tick = null;
+    _restarting = false;
     if (!mounted) return;
     setState(() {
       _listening = false;
@@ -289,8 +417,10 @@ class VoiceComposerState extends State<VoiceComposer> {
     _rel = null;
     final was = _listening;
     _listening = false;
+    _restarting = false;
     _said = '';
     _live = '';
+    _chips = const [];
     setState(() => _err = '');
     if (was) await _stopStt();
     widget.onCancel?.call();
@@ -302,6 +432,7 @@ class VoiceComposerState extends State<VoiceComposer> {
     _rel = null;
     final text = '$_said $_live'.trim();
     _listening = false;
+    _restarting = false;
     await _stopStt();
     _said = '';
     _live = '';
@@ -314,6 +445,41 @@ class VoiceComposerState extends State<VoiceComposer> {
     if (!mounted) return;
     setState(() => _err = '');
     widget.onDone(text);
+  }
+
+  /// (446) مربع عملية: النوع والمبلغ، وتحته البند أو اسم الشخص.
+  Widget _chip(AppScope a, Pal p, String Function(String) t, VoiceItem it) {
+    final debt = it.type == 'loan' || it.type == 'borrow';
+    final sub = debt ? it.note : catLabel(it.cat);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x6),
+      decoration: BoxDecoration(
+        color: a.pal.page,
+        borderRadius: BorderRadius.circular(Rd.l),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(t('type_${it.type}'),
+              style: TextStyle(
+                  fontSize: Fs.small,
+                  fontWeight: FontWeight.w700,
+                  color: p.text)),
+          const SizedBox(width: Sp.x6),
+          Text(fmtNum(it.amt),
+              style: TextStyle(
+                  fontSize: Fs.small,
+                  fontWeight: FontWeight.w600,
+                  color: p.text)),
+          if (sub.trim().isNotEmpty) ...[
+            const SizedBox(width: Sp.x6),
+            Text(sub,
+                style: TextStyle(fontSize: Fs.small, color: p.mut)),
+          ],
+        ],
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- الرسم
@@ -361,6 +527,17 @@ class VoiceComposerState extends State<VoiceComposer> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                ],
+                // (446) عملية واحدة مش محتاجة مربع (الفورم بيوريها). من
+                // اتنين وطالع المربعات هي اللي بتقول إن الجملة فيها أكتر من
+                // عملية، وده اللي كان ناقص بعد ٤٤١.
+                if (_chips.length > 1) ...[
+                  const SizedBox(height: Sp.x8),
+                  Wrap(
+                    spacing: Sp.x6,
+                    runSpacing: Sp.x6,
+                    children: [for (final it in _chips) _chip(a, p, t, it)],
+                  ),
                 ],
               ],
             ),

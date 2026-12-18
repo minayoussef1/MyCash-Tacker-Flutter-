@@ -165,6 +165,29 @@ _Num? _numTok(String t) {
   return null;
 }
 
+/// (444) «واحد/واحدة» قبل رقم حقيقي في نفس المقطع مش مبلغ:
+/// «سلفت واحد صاحبي 1000 جنيه» مبلغها 1000 مش 1. بيرجع ماسك بنفس الطول:
+/// true = الكلمة تفضل، false = تتشال.
+List<bool> _demoteWahid(List<String> t) {
+  final keep = List<bool>.filled(t.length, true);
+  for (var i = 0; i < t.length; i++) {
+    final w = t[i];
+    if (w != 'واحد' && w != 'واحده') continue;
+    for (var j = i + 1; j < t.length; j++) {
+      if (_isConnWord(t[j]) || _connectors.contains(t[j])) break;
+      final n = _numTok(t[j]);
+      if (n == null) continue;
+      // «واحد وعشرين» عدد مركّب، مش شخص.
+      if (n.conn) break;
+      if (n.v >= 2) {
+        keep[i] = false;
+        break;
+      }
+    }
+  }
+  return keep;
+}
+
 class _G {
   final int s, e;
   final double val;
@@ -288,6 +311,11 @@ const Set<String> _kNameStop = <String>{
 };
 
 /// (266) مدن شائعة: لو جت بعد الاسم بنقطعه («ماجد اسكندرية» → «ماجد»).
+/// (444) «اسمه عماد»: الكلمة اللي بتعرّف الاسم بتتخطى، والاسم اللي بعدها.
+const Set<String> _kNameLead = <String>{
+  'اسمه', 'اسمها', 'اسمو', 'اسمي', 'اسميه', 'اسمهم',
+};
+
 const Set<String> _kCities = <String>{
   'القاهره', 'اسكندريه', 'الجيزه', 'المنصوره', 'طنطا', 'اسوان', 'الاقصر',
   'بورسعيد', 'السويس', 'الاسماعيليه', 'دمياط', 'الفيوم', 'سوهاج', 'قنا',
@@ -311,6 +339,7 @@ String _personOf(List<String> tk) {
   final out = <String>[];
   for (final x in w.sublist(i)) {
     final n = vNorm(x);
+    if (_kNameLead.contains(n)) continue;
     if (_kNameStop.contains(n) || _kCities.contains(n)) break;
     // (266) «ماجد القهوة»: كلمة معرّفة بـ«ال» بعد الاسم دي مكان أو حاجة، مش اسم.
     if (out.isNotEmpty && n.length > 3 && n.startsWith('ال')) break;
@@ -355,7 +384,12 @@ VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang,
       .where((e) => e.isNotEmpty)
       .toList();
   if (orig.isEmpty) return null;
-  final t = [for (final o in orig) vNorm(o)];
+  final t0 = [for (final o in orig) vNorm(o)];
+  // (444) الماسك بيتشال من t و orig مع بعض، عشان الفهرس يفضل واحد
+  // في الاتنين: _classify بيقرا الكلمة الأصلية بفهرس من t.
+  final keep = _demoteWahid(t0);
+  final t = [for (var i = 0; i < t0.length; i++) if (keep[i]) t0[i]];
+  final org = [for (var i = 0; i < orig.length; i++) if (keep[i]) orig[i]];
   final jn = ' ${t.join(' ')} ';
   var dOff = 0;
   final dUsed = <String>{};
@@ -434,7 +468,7 @@ VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang,
   final items = <VoiceItem>[];
   for (var k = 0; k < gs.length; k++) {
     final idx = [for (var i = bounds[k]; i < bounds[k + 1]; i++) i];
-    final it = _classify(t, orig, idx, gs[k], wUsed, dUsed, k > 0, learned);
+    final it = _classify(t, org, idx, gs[k], wUsed, dUsed, k > 0, learned);
     if (it != null) items.add(it);
   }
   return VoiceResult(items, wid, dOff);
@@ -472,6 +506,9 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
     if (numIdx.contains(i) || _currAll.contains(w) || dUsed.contains(w) || wUsed.contains(w)) continue;
     final sp = ' $w ';
     if (_stopAll.contains(w) || _expV.hasMatch(sp) || _incV.hasMatch(sp)) continue;
+    // (449) فعل في آخر الجملة بادئ بـ«و» («واشتريت») كان بيدخل في الملاحظة.
+    final bsp = ' ${_bareW(w)} ';
+    if (_expV.hasMatch(bsp) || _incV.hasMatch(bsp)) continue;
     if (_isLoanW(w) || _isBorrowW(w) || _kTook.contains(vNorm(_bareW(w)))) continue;
     plain.add(i);
   }

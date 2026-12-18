@@ -3,6 +3,7 @@
 .sheet_src/lib__ui__ios_list.dart
 .sheet_src/lib__ui__stack_menu.dart
 CHANGELOG.md
+REMOVED.txt
 add_probe.py
 anim_head.html
 anim_head_float.html
@@ -72,7 +73,9 @@ lib/core/logic/home_logic.dart
 lib/core/logic/home_prefs.dart
 lib/core/logic/plan_logic.dart
 lib/core/logic/report_logic.dart
+lib/core/logic/voice_batch.dart
 lib/core/logic/voice_dialogue.dart
+lib/core/logic/voice_draft.dart
 lib/core/logic/voice_intent.dart
 lib/core/logic/voice_lexicon.dart
 lib/core/logic/voice_logic.dart
@@ -271,6 +274,7 @@ pubspec.yaml
 shaders/lens.frag
 sheet_spec.py
 test/accent_fill_393_test.dart
+test/ar_count_449_test.dart
 test/backup_stamp_358_test.dart
 test/batch10_test.dart
 test/batch11_test.dart
@@ -300,10 +304,12 @@ test/daily_allowance_379_test.dart
 test/display_zoom_test.dart
 test/dock_335_test.dart
 test/dock_338_test.dart
+test/dock_lens_445_test.dart
 test/dock_stills.dart
 test/dock_transition_clip.dart
 test/dots_guard_test.dart
 test/dq_answers_439_test.dart
+test/dq_gate_444_test.dart
 test/dq_sheet_438_test.dart
 test/dq_sheet_still.dart
 test/dq_time_439_test.dart
@@ -336,6 +342,8 @@ test/large_text_gate_378_test.dart
 test/large_text_sweep_report.dart
 test/ledger_334_test.dart
 test/ledger_379_test.dart
+test/ledger_month_451_test.dart
+test/ledger_month_452_test.dart
 test/ledger_stills.dart
 test/log_date_range_335_test.dart
 test/log_search_filter_356_test.dart
@@ -377,8 +385,13 @@ test/transfer_rows_365_test.dart
 test/version_guard_test.dart
 test/voice355_test.dart
 test/voice_arrangements_still.dart
+test/voice_batch_449_test.dart
+test/voice_chips_446_test.dart
 test/voice_composer_437_test.dart
+test/voice_continuous_443_test.dart
+test/voice_draft_449_test.dart
 test/voice_form_still.dart
+test/voice_parse_449_test.dart
 test/wallets_356_test.dart
 test_driver/sheet_perf_driver.dart
 to_easeout.py

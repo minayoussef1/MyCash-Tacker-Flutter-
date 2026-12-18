@@ -69,8 +69,8 @@ class _ShellState extends ConsumerState<Shell>
   /// switch بيبني التاب النشط بس، فأي تبديل كان بيهد الشاشة ويبنيها من جديد:
   /// السكرول بيرجع لفوق، وفلتر اليوم والبحث في السجل بيضيعوا.
   late final List<Widget> _tabs = [
-    HomeScreen(onGo: (i) => setState(() => _i = i)),
-    ReportsScreen(onGo: (i) => setState(() => _i = i)),
+    HomeScreen(onGo: (i) => setState(() { _i = i; homeTabIndex.value = i; })),
+    ReportsScreen(onGo: (i) => setState(() { _i = i; homeTabIndex.value = i; })),
     const LogScreen(),
     const SettingsScreen(),
     const DebtsScreen(embedded: true),
@@ -209,7 +209,7 @@ class _ShellState extends ConsumerState<Shell>
     remRoute.value = null;
     switch (r.$1) {
       case 'rep':
-        setState(() => _i = 1);
+        setState(() { _i = 1; homeTabIndex.value = 1; });
       case 'add':
         showAddChooser(context);
       case 'bill':
@@ -229,7 +229,7 @@ class _ShellState extends ConsumerState<Shell>
     return PopScope(
       canPop: _i == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _i != 0) setState(() => _i = 0);
+        if (!didPop && _i != 0) setState(() { _i = 0; homeTabIndex.value = 0; });
       },
       child: PageBackground(
         child: Scaffold(
@@ -261,6 +261,7 @@ class _ShellState extends ConsumerState<Shell>
               } else {
                 setState(() {
                   _i = i;
+                  homeTabIndex.value = i;
                   // (343) أول زيارة للتاب بتبنيه، وبعد كده بيفضل عايش.
                   _built.add(i);
                 });

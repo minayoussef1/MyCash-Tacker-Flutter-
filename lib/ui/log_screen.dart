@@ -108,6 +108,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
   String _q = '';
 
+  /// (451) يوم آخر بناء. الشاشة بتقرا الساعة في كل build، بس لو الشاشة
+  /// فاضلة مبنية من غير أي setState (التطبيق في الخلفية أيام) النص بيفضل
+  /// بتاريخ آخر بناء — فبنعيد البناء لما اليوم يتغيّر.
+  String _dayKey = '';
+  Timer? _dayTick;
+
   final TextEditingController _qc = TextEditingController();
   final FocusNode _qfn = FocusNode();
 
@@ -186,12 +192,30 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     // (329) بنسأل مرة واحدة: لو المتعرف مش موجود المايك مايتعرضش
     WidgetsBinding.instance.addPostFrameCallback((_) => _probeMic());
     // (335) لو السجل اتبني بعد ما التقارير طلبت فلتر، نطبقه من الأول
+    // (452) السجل بيفتح على الشهر الحالي: العنوان والشريط والقايمة بيقولوا
+    // نفس الحاجة. اللي عايز أكتر بيختار «كل الوقت» من المنتقي.
+    final n0 = _now;
+    _monthOnly = '${n0.year.toString().padLeft(4, '0')}-'
+        '${n0.month.toString().padLeft(2, '0')}';
+    // (335) لو السجل اتبني بعد ما التقارير طلبت فلتر، نطبقه من الأول
     final f = ref.read(logFocusProvider);
     if (f != null) _applyFocus(f);
+    // (451) دقّة كل دقيقة، والـ setState بس لما اليوم يتغيّر. الاختبارات
+    // بتحقن ساعة، فمفيش مؤقت فيها.
+    _dayKey = isoDay(_now);
+    if (widget.clock == null) {
+      _dayTick = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (!mounted) return;
+        final k = isoDay(_now);
+        if (k == _dayKey) return;
+        setState(() => _dayKey = k);
+      });
+    }
   }
 
   @override
   void dispose() {
+    _dayTick?.cancel();
     _qT?.cancel();
     _qc.dispose();
     _qfn.dispose();
@@ -423,6 +447,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final d = ref.watch(appProvider);
     final cur = d.settings.cur;
     final now = _now;
+    _dayKey = isoDay(now);
 
     // (335) التقارير بتحط طلب هنا وبتودّي على التبويب؛ السجل بيطبقه مرة
     // واحدة لكل طلب ويفضل فلتر عادي يقدر المستخدم يشيله من الشيب.
@@ -668,10 +693,18 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   padding: EdgeInsets.only(bottom: dockBottomPad(context)),
                   child: EmptyState(
                       a: a,
+                      // (452) شهر فاضي مش «مفيش نتائج»: الرسالة بتقول إن
+                      // الشهر ده مفيش فيه حركات، عشان الشهر الجديد بيفتح فاضي.
                       icon: d.tx.isEmpty
                           ? CupertinoIcons.tray
-                          : CupertinoIcons.search,
-                      title: d.tx.isEmpty ? t('empty_log') : t('no_match'),
+                          : (_monthOnlyEmpty
+                              ? CupertinoIcons.tray
+                              : CupertinoIcons.search),
+                      title: d.tx.isEmpty
+                          ? t('empty_log')
+                          : (_monthOnlyEmpty
+                              ? t('mr_empty')
+                              : t('no_match')),
                       settle: d.tx.isEmpty),
                 ))
               else
@@ -863,15 +896,39 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       ? DateTime(now.year, now.month, now.day)
       : DateTime.parse(_weekSel);
 
-  void _shiftWeek(int weeks) {
+  /// (451) أسهم التاريخ بتقلب شهر زي التقارير بالظبط، مش أسبوع: نفس
+  /// المنتقي اللي في `_pickMonth`، بس بالسهم. الشهر اللي بيتقلب بيبقى
+  /// فلتر الشهر على القايمة، والشريط بيروح لأول يوم فيه.
+  void _shiftMonth(int d) {
     final now = _now;
-    final d = _weekAnchorDay(now).add(Duration(days: 7 * weeks));
+    final m = _displayMonth(now);
+    final t = DateTime(m.year, m.month + d, 1);
     setState(() {
-      _weekSel = isoDay(d);
-      _weekDirection = weeks;
       _dayOnly = null;
+      _monthOnly = '${t.year.toString().padLeft(4, '0')}-'
+          '${t.month.toString().padLeft(2, '0')}';
+      _rangeFrom = '';
+      _rangeTo = '';
+      _rangeLabel = '';
+      _weekSel = isoDay(t);
     });
   }
+
+  /// (452) فلتر الشهر لوحده: مفيش بحث ولا أي فلتر تاني شغال.
+  bool get _monthOnlyEmpty =>
+      _monthOnly != null &&
+      _q.trim().isEmpty &&
+      _dayOnly == null &&
+      _f == 'all' &&
+      _w.isEmpty &&
+      _cat.isEmpty &&
+      _payee.isEmpty &&
+      _tag.isEmpty &&
+      _min.isEmpty &&
+      _max.isEmpty &&
+      _rangeFrom.isEmpty &&
+      _rangeTo.isEmpty &&
+      _period == 'all';
 
   void _selectDay(String iso) {
     setState(() {
@@ -892,13 +949,15 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     final sel = isoDay(anchor);
 
     Widget chev(bool earlier, VoidCallback tap) => TapArea(
+          key: ValueKey(earlier ? 'ledger-month-prev' : 'ledger-month-next'),
           // (377) الاسم اتضاف. المساحة نفسها لسه ٢٩×٢٩: الصف اللي فوق
           // شرايط الأيام ارتفاعه ٢٩، ولو كبّرناه ٤٤ الكارت بيطول ١٥ نقطة
           // وشرايط الأيام تنزل معاه — ده تغيير بصري، فمستني قرار.
           onTap: tap,
           minWidth: 29,
           minHeight: 29,
-          label: earlier ? t('a11y_week_prev') : t('a11y_week_next'),
+          // (451) الأسهم بقت شهور، فالاسم بقى السابق/التالي زي التقارير.
+          label: earlier ? t('a11y_prev') : t('a11y_next'),
           child: Padding(
             padding: const EdgeInsets.all(Sp.x6),
             // (379) أسهم الأسبوع من نفس قاعدة kit.dart بدل تيرناري محلي.
@@ -984,19 +1043,35 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         children: [
           Row(
             children: [
-              chev(true, () => _shiftWeek(-1)),
+              chev(true, () => _shiftMonth(-1)),
               Expanded(
-                child: Center(
-                  child: Text(monthYearIn(anchor.month, anchor.year, lang),
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: Fs.body,
-                          height: 1,
-                          fontWeight: FontWeight.w700,
-                          color: p.text)),
+                // (451) نفس التقارير: العنوان نفسه بيفتح منتقي الشهر،
+                // وأيقونة التقويم جنبه بتقول إنه بيتداس.
+                child: GestureDetector(
+                  key: const ValueKey('ledger-month-open'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _pickMonth(now),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                            monthYearIn(anchor.month, anchor.year, lang),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: Fs.body,
+                                height: 1,
+                                fontWeight: FontWeight.w700,
+                                color: p.text)),
+                      ),
+                      const SizedBox(width: 7),
+                      Icon(CupertinoIcons.calendar, size: 15, color: p.text),
+                    ],
+                  ),
                 ),
               ),
-              chev(false, () => _shiftWeek(1)),
+              chev(false, () => _shiftMonth(1)),
             ],
           ),
           const SizedBox(height: Sp.x2),
@@ -1312,12 +1387,20 @@ class _LogScreenState extends ConsumerState<LogScreen> {
               start: DateTime(m.year, m.month, 1),
               end: DateTime(m.year, m.month + 1, 0)),
           initialMonth: m,
+          showAll: true,
         ),
         compact: true);
     if (!mounted || pick == null) return;
     setState(() {
       _dayOnly = null;
-      if (pick.month != null) {
+      if (pick.all) {
+        // (452) «كل الوقت»: بيشيل فلتر الشهر والفترة.
+        _monthOnly = null;
+        _rangeFrom = '';
+        _rangeTo = '';
+        _rangeLabel = '';
+        _weekSel = '';
+      } else if (pick.month != null) {
         final mm = pick.month!;
         _monthOnly = '${mm.year.toString().padLeft(4, '0')}-'
             '${mm.month.toString().padLeft(2, '0')}';

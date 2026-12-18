@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -242,6 +244,10 @@ class HomeScreen extends ConsumerWidget {
       );
     }
 
+    // (444) كارت السؤال اليومي: أول بلوك بعد الهيرو. السؤال بوقته اتبنى
+    // في ٤٣٩ فوق كارت كان متشال من الرئيسية، فمكانش بيظهر في التطبيق خلاص.
+    blocks.insert(3, const _DailyQCard());
+
     // (375) الفيزياء بتيجي من IosScrollBehavior في main.dart — نفس اللي
     // كانت مكتوبة هنا بالحرف، بس في مكان واحد.
     return Stack(
@@ -323,24 +329,85 @@ class HomeScreen extends ConsumerWidget {
 
 /// (336) كارت الهيرو زي الموك: تسمية + شريحة العدّاد + شرايط رأسية + الرقم
 /// + السطر التحتي + فاصل + صف (حلقة النسبة / شريحة المحفظة).
+/// (444) التاب المفتوح في الشل. الكارت بيسأل عنه عشان التايمر يشتغل
+/// والرئيسية هي الظاهرة بس، مش وهو في تاب تاني.
+final ValueNotifier<int> homeTabIndex = ValueNotifier<int>(0);
+
+/// (444) الساعة اللي الكارت بيقرا منها. الاختبار بيحطها عشان يشوف السؤال
+/// بيظهر لما وقته يعدّي والتطبيق مفتوح.
+DateTime Function() homeNow = DateTime.now;
+
 /// كارت السؤال اليومي (182): مرة واحدة في اليوم على الرئيسية —
 /// «آه، سجّلها» بتسجل العملية بالمبلغ والبند، «لأ» بتخفي السؤال للنهارده بس.
-// (244) مش مركّبة على الرئيسية خلاص (مش في أي موك) — الكود باقي عشان
-// ترجع بسهولة لو حبّها في شاشة تانية.
-// ignore: unused_element
-class _DailyQCard extends ConsumerWidget {
+/// (444) رجع على الرئيسية بعد ما كان متشال من ٢٤٤ (كان مش في موك)، وبقى
+/// بيعيد السؤال كل ٢٠ ثانية بدل ما يستنى بناء الشاشة.
+class _DailyQCard extends ConsumerStatefulWidget {
   const _DailyQCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DailyQCard> createState() => _DailyQCardState();
+}
+
+class _DailyQCardState extends ConsumerState<_DailyQCard>
+    with WidgetsBindingObserver {
+  late DateTime _now = _clock();
+  Timer? _tick;
+
+  DateTime _clock() => homeNow();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    homeTabIndex.addListener(_onTab);
+    _arm();
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    homeTabIndex.removeListener(_onTab);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _onTab() {
+    _arm();
+    if (mounted) setState(() => _now = _clock());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    if (st == AppLifecycleState.resumed) {
+      _arm();
+      if (mounted) setState(() => _now = _clock());
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
+  }
+
+  /// (444) تايمر ٢٠ ثانية بيشتغل بس والرئيسية هي التاب المفتوح والتطبيق
+  /// قدام. أسوأ حالة: الكارت بيظهر بعد ٢٠ ثانية من وقته، مش لدقيقة كاملة.
+  void _arm() {
+    _tick?.cancel();
+    _tick = null;
+    if (homeTabIndex.value != 0) return;
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted) return;
+      setState(() => _now = _clock());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
     final d = ref.watch(appProvider);
-    final today = isoDay(DateTime.now());
+    final today = isoDay(_now);
     // (439) السؤال ما بيظهرش قبل وقته. الوقت الافتراضي هو وقت التذكير اليومي.
-    final q = pendingQuestion(
-        d, DateTime.now(), RemPrefs.from(d.rest).time);
+    final q = pendingQuestion(d, _now, RemPrefs.from(d.rest).time);
     if (q == null) return const SizedBox.shrink();
     final qq = q;
     final cur = d.settings.cur;

@@ -176,6 +176,22 @@ String opsWord(bool isAr, num n) => isAr
     ? arPlural(n, 'عملية', 'عمليتان', 'عمليات', 'عملية')
     : (n.abs() == 1 ? 'operation' : 'operations');
 
+/// (449) عدد العمليات في جملة زي «حفظ …»: العملية / العمليتين /
+/// الـ٣ عمليات / الـ١١ عملية.
+///
+/// ليه دالة تانية غير [opsWord]: opsWord بترجّع المثنى مرفوع («عمليتان»)،
+/// وده مابيصحّش بعد فعل زي «حفظ» — الصح «حفظ العمليتين». والقاعدة نفسها
+/// (١ / ٢ / ٣–١٠ / ١١+) بتفضل في [arPlural] لوحدها، فمفيش تكرار.
+String opsCountLabel(num n, {bool isAr = true, String prefix = 'الـ'}) {
+  final v = n.abs();
+  if (!isAr) {
+    return v == 1 ? '${d2a(n)} operation' : '${d2a(n)} operations';
+  }
+  if (v == 1) return 'العملية';
+  if (v == 2) return 'العمليتين';
+  return '$prefix${d2a(n)} ${arPlural(n, 'عملية', 'عمليتين', 'عمليات', 'عملية')}';
+}
+
 /// (286) كلمة معدودة: «٤ عمليات» / «١١ عملية». الرقم بره d2a.
 String arCount(num n, String one, String two, String few, String many) =>
     '${d2a(n)} ${arPlural(n, one, two, few, many)}';
