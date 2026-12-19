@@ -133,6 +133,10 @@ num walletBalance(Wallet w, List<Tx> tx) {
   num v = w.open;
   for (final t in tx) {
     if (t.type == 'transfer') {
+      // (485) تحويل من غير طرف تاني (سجل قديم أو محفظة اتشالت) مابيحركش
+      // فلوس: كان بيسحب من المصدر وما بيضيفش لحد، فالرصيد الكلي كان بيقل
+      // والفلوس بتختفي في السكوت.
+      if (t.w == null || t.w!.isEmpty || t.w2 == null || t.w2!.isEmpty) continue;
       if (t.w == w.id) v -= t.amt;
       if (t.w2 == w.id) v += t.amt;
     } else if (t.w == w.id) {
@@ -155,6 +159,8 @@ num? baseOrNull(Tx t) {
 num netOf(Iterable<Tx> list) {
   num v = 0;
   for (final t in list) {
+    // (485) التحويل بين محفظتين صافيه صفر: بيخرج من محفظة ويدخل التانية.
+    if (t.type == 'transfer') continue;
     if (t.cur.isNotEmpty && t.amtBase == null) continue;
     v += signOf(t.type) * t.base;
   }

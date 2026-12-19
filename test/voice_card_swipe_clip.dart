@@ -19,6 +19,7 @@ import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/home_screen.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
+import 'shot.dart';
 
 String _day(DateTime x) =>
     '${x.year.toString().padLeft(4, '0')}-'
@@ -134,7 +135,7 @@ void main() {
   tearDown(() => VoiceCard.debugEngine = null);
 
   testWidgets('478 كليب: سحب الصف وحذفه', (t) async {
-    final dir = Directory('/downloads/clip_478');
+    final dir = Directory('${shotDir().path}/clip_478');
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
 
@@ -169,7 +170,7 @@ void main() {
       await t.runAsync(() async {
         final img = await b.toImage(pixelRatio: 1.5);
         final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('/downloads/clip_480/f${idx.toString().padLeft(4, '0')}.png')
+        File('${shotDir().path}/clip_480/f${idx.toString().padLeft(4, '0')}.png')
             .writeAsBytesSync(bd!.buffer.asUint8List());
       });
     }

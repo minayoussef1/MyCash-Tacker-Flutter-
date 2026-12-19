@@ -19,6 +19,7 @@ import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/home_screen.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
+import 'shot.dart';
 
 String _today() {
   final n = DateTime.now();
@@ -207,7 +208,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/voice_card_470_keyboard_whole.png')
+      File('${shotDir().path}/voice_card_470_keyboard_whole.png')
           .writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print

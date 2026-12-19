@@ -229,121 +229,126 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       );
     }
 
-    final bodyList = GestureDetector(
-      // (253) سحب أفقي بين الشهور من غير ما يلمس الأسهم
-      onHorizontalDragEnd: _swipe,
-      child: ListView(
-        // (333) الماكيت: حافة الكارت 14pt من حرف الشاشة (كانت 16)
-        padding: EdgeInsets.fromLTRB(14, 8, 14, dockBottomPad(context)),
-        children: [
-          if (_sub.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Sp.x14),
-              child: Row(
-                children: [
-                  IosBackButton(onTap: () => setState(() => _sub = '')),
-                  Expanded(
-                    child: Center(
-                      child: Text(subTitles[_sub]!,
-                          // (323) نفس مقاس شريط التنقل (١٧)
-                          style: TextStyle(
-                              fontSize: Fs.navTitle,
-                              fontWeight: FontWeight.w800,
-                              color: p.text)),
+    // (488) المحتوى بيفوت ورا الدوك: الحشو السفلي جوه الليستة.
+    final bodyList = Padding(
+      padding: EdgeInsets.zero,
+      child: GestureDetector(
+        // (253) سحب أفقي بين الشهور من غير ما يلمس الأسهم
+        onHorizontalDragEnd: _swipe,
+        child: ListView(
+          // (333) الماكيت: حافة الكارت 14pt من حرف الشاشة (كانت 16)
+          padding: EdgeInsets.fromLTRB(
+              Sp.x14, Sp.x8, Sp.x14, dockBottomPad(context) + Sp.x12),
+          children: [
+            if (_sub.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Sp.x14),
+                child: Row(
+                  children: [
+                    IosBackButton(onTap: () => setState(() => _sub = '')),
+                    Expanded(
+                      child: Center(
+                        child: Text(subTitles[_sub]!,
+                            // (323) نفس مقاس شريط التنقل (١٧)
+                            style: TextStyle(
+                                fontSize: Fs.navTitle,
+                                fontWeight: FontWeight.w800,
+                                color: p.text)),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 44),
-                ],
+                    const SizedBox(width: 44),
+                  ],
+                ),
               ),
+            _ReportSegments(
+              mode: _mode,
+              onChanged: (v) {
+                if (v == 'c') {
+                  _pickRange(r);
+                } else if (v != _mode) {
+                  setState(() {
+                    _mode = v;
+                    _off = 0;
+                  });
+                }
+              },
             ),
-          _ReportSegments(
-            mode: _mode,
-            onChanged: (v) {
-              if (v == 'c') {
-                _pickRange(r);
-              } else if (v != _mode) {
-                setState(() {
-                  _mode = v;
-                  _off = 0;
-                });
-              }
-            },
-          ),
-          SizedBox(
-            height: 59,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: Row(
-                children: [
-                  if (_mode != 'c')
-                    // (377) كان IconButton ب٤٨×٤٨ من غير اسم في الشجرة.
-                    TapArea(
-                      onTap: () => _go(-1),
-                      label: t('a11y_prev'),
-                      child: Icon(CupertinoIcons.chevron_left,
-                          size: 17, color: p.mut),
-                    )
-                  else
-                    const SizedBox(width: 48),
-                  Expanded(
-                    child: GestureDetector(
-                      key: const ValueKey('report-month-open'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _pickRange(r),
-                      child: AnimatedSwitcher(
-                        duration: Duration(milliseconds: noAnim ? 0 : 280),
-                        transitionBuilder: (c, an) => _slideFx(_lKey, c, an),
-                        child: Row(
-                          key: ValueKey<String>(_lKey),
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                                child: Text(_mode == 'q' ? t('rep_q') : r.label,
-                                    textDirection: a.tr.isAr
-                                        ? TextDirection.rtl
-                                        : TextDirection.ltr,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: Fs.bodyS,
-                                        height: 1,
-                                        fontWeight: FontWeight.w700,
-                                        color: p.text))),
-                            const SizedBox(width: 7),
-                            Icon(CupertinoIcons.calendar,
-                                size: 15, color: p.text),
-                          ],
+            SizedBox(
+              height: 59,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
+                  children: [
+                    if (_mode != 'c')
+                      // (377) كان IconButton ب٤٨×٤٨ من غير اسم في الشجرة.
+                      TapArea(
+                        onTap: () => _go(-1),
+                        label: t('a11y_prev'),
+                        child: Icon(CupertinoIcons.chevron_left,
+                            size: 17, color: p.mut),
+                      )
+                    else
+                      const SizedBox(width: 48),
+                    Expanded(
+                      child: GestureDetector(
+                        key: const ValueKey('report-month-open'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _pickRange(r),
+                        child: AnimatedSwitcher(
+                          duration: Duration(milliseconds: noAnim ? 0 : 280),
+                          transitionBuilder: (c, an) => _slideFx(_lKey, c, an),
+                          child: Row(
+                            key: ValueKey<String>(_lKey),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                  child: Text(_mode == 'q' ? t('rep_q') : r.label,
+                                      textDirection: a.tr.isAr
+                                          ? TextDirection.rtl
+                                          : TextDirection.ltr,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: Fs.bodyS,
+                                          height: 1,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.text))),
+                              const SizedBox(width: 7),
+                              Icon(CupertinoIcons.calendar,
+                                  size: 15, color: p.text),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (_mode != 'c')
-                    TapArea(
-                      onTap: () => _go(1),
-                      label: t('a11y_next'),
-                      // (379) سهم «التالي» من القاعدة الواحدة: بيشاور على
-                      // الحرف اللي بيقف عليه، فبيقلب في العربي.
-                      child: Icon(chevIconOf(context, start: false),
-                          size: 17, color: p.mut),
-                    )
-                  else
-                    const SizedBox(width: 48),
-                ],
+                    if (_mode != 'c')
+                      TapArea(
+                        onTap: () => _go(1),
+                        label: t('a11y_next'),
+                        // (379) سهم «التالي» من القاعدة الواحدة: بيشاور على
+                        // الحرف اللي بيقف عليه، فبيقلب في العربي.
+                        child: Icon(chevIconOf(context, start: false),
+                            size: 17, color: p.mut),
+                      )
+                    else
+                      const SizedBox(width: 48),
+                  ],
+                ),
               ),
             ),
-          ),
-          if (_sub.isEmpty) ..._perfCards(d, now, cur),
-          AnimatedSwitcher(
-            duration: Duration(milliseconds: noAnim ? 0 : 280),
-            transitionBuilder: (c, an) => _slideFx(_bKey, c, an),
-            layoutBuilder: (cur0, prev) => Stack(
-              alignment: AlignmentDirectional.topStart,
-              children: [...prev, if (cur0 != null) cur0],
+            if (_sub.isEmpty) ..._perfCards(d, now, cur),
+            AnimatedSwitcher(
+              duration: Duration(milliseconds: noAnim ? 0 : 280),
+              transitionBuilder: (c, an) => _slideFx(_bKey, c, an),
+              layoutBuilder: (cur0, prev) => Stack(
+                alignment: AlignmentDirectional.topStart,
+                children: [...prev, if (cur0 != null) cur0],
+              ),
+              child: KeyedSubtree(key: ValueKey<String>(_bKey), child: body),
             ),
-            child: KeyedSubtree(key: ValueKey<String>(_bKey), child: body),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     // (402) صفحة التقارير بقت نفس صفحة التطبيق بالظبط (كانت #F1F2F4، لون

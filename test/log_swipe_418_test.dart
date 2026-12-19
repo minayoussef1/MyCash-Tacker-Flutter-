@@ -75,6 +75,9 @@ void main() {
   testWidgets('418 صف واحد مفتوح: فتح التاني بيقفل الأول', (t) async {
     await t.pumpWidget(_app('ar'));
     await t.pumpAndSettle();
+    // (485) القايمة بقت بتقف فوق شريط الدوك، فمحتاجة سكرول في مساحة التست
+    await t.drag(find.byType(CustomScrollView).last, const Offset(0, -280));
+    await t.pumpAndSettle();
     await t.drag(find.text('مخبز'), const Offset(130, 0));
     await t.pumpAndSettle();
     expect(find.text(const Tr('ar').t('delete')), findsOneWidget);
@@ -87,6 +90,9 @@ void main() {
 
   testWidgets('420 القايمة لما بتتحرك بتقفل الصف المفتوح', (t) async {
     await t.pumpWidget(_app('ar'));
+    await t.pumpAndSettle();
+    // (485) القايمة بقت بتقف فوق شريط الدوك، فمحتاجة سكرول في مساحة التست
+    await t.drag(find.byType(CustomScrollView).last, const Offset(0, -280));
     await t.pumpAndSettle();
     await t.drag(find.text('مخبز'), const Offset(130, 0));
     await t.pumpAndSettle();

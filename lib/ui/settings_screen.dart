@@ -267,8 +267,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       color: p.page,
       child: LargeTitlePage(
       title: t('nav_settings'),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x16, dockBottomPad(context)),
+      // (488) المحتوى بيفوت ورا الدوك: الحشو السفلي جوه الليستة بقيمة
+      // dockClearance، فالآخر بيسكرول لفوق الشريط.
+      body: Padding(
+        padding: EdgeInsets.zero,
+        child: ListView(
+        padding: EdgeInsets.fromLTRB(
+            Sp.x16, Sp.x8, Sp.x16, dockBottomPad(context) + Sp.x12),
         children: [
           SettingsSearchField(
             controller: _q,
@@ -289,6 +294,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           else
             ...shown,
         ],
+      ),
       ),
     ),
     );

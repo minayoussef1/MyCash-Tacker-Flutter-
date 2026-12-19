@@ -20,6 +20,7 @@ import 'package:mycash/ui/cat_picker.dart';
 import 'package:mycash/ui/log_screen.dart';
 import 'package:mycash/ui/plan_screen.dart';
 import 'package:mycash/ui/wallets_screen.dart';
+import 'shot.dart';
 
 AppData _data() {
   final now = DateTime.now();
@@ -78,7 +79,7 @@ Future<void> _shoot(WidgetTester t, GlobalKey key, String name) async {
   await t.runAsync(() async {
     final img = await b.toImage(pixelRatio: 2.0);
     final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('/downloads/e_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
+    File('${shotDir().path}/e_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
   });
   // ignore: avoid_print
   print('EMOJISTILL|$name|${b.size.width}x${b.size.height}');

@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/export/report_pdf.dart';
 import '../core/theme/app_scope.dart';
+import '../core/state/app_state.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
 import 'kit.dart';
@@ -152,7 +153,8 @@ class _BusyCapsuleState extends State<_BusyCapsule>
     return Positioned(
       left: 0,
       right: 0,
-      bottom: dockBottomPad(context) + 14,
+      // (484) نفس قاعدة الدوك: فوق الشريط بفجوة، وفوق الكومبوزر لو ظاهر.
+      bottom: aboveDock(context, extra: dockExtraInset.value),
       child: IgnorePointer(
         child: FadeTransition(
           opacity: alpha,

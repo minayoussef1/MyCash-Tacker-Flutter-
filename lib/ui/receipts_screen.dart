@@ -16,6 +16,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'add_screen.dart';
 import 'app_icons.dart';
+import 'cat_picker.dart' show catColorOf;
 import 'ios_list.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
@@ -243,7 +244,9 @@ class ReceiptsScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Icon(catGlyph(x.cat) ?? CupertinoIcons.tag_fill, size: Fs.p18, color: Colors.white),
+                  // (486) أبيض على لوحة بيضا = مش باين. بلون القسم.
+                  Icon(catGlyph(x.cat) ?? CupertinoIcons.tag_fill,
+                      size: Fs.p18, color: catColorOf(x.cat)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -269,7 +272,9 @@ class ReceiptsScreen extends ConsumerWidget {
                     style: TextStyle(
                         fontSize: Fs.body,
                         fontWeight: FontWeight.w700,
-                        color: signOf(x.type) > 0 ? incText(p) : expText(p)),
+                        color: displaySignOf(x.type) > 0
+                            ? incText(p)
+                            : (displaySignOf(x.type) < 0 ? expText(p) : p.text)),
                   ),
                 ],
               ),

@@ -13,6 +13,7 @@ import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/theme/tokens.dart';
+import 'shot.dart';
 
 Widget _card(AppScope a, {required String label, required String big,
         required String sub}) =>
@@ -127,7 +128,7 @@ void main() {
       await t.runAsync(() async {
         final img = await b.toImage(pixelRatio: 2.0);
         final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('/downloads/$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
+        File('${shotDir().path}/$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
       });
     });
   }

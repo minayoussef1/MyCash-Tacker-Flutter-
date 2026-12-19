@@ -17,6 +17,7 @@ import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/home_screen.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
+import 'shot.dart';
 
 String _today() {
   final n = DateTime.now();
@@ -205,7 +206,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/$file').writeAsBytesSync(bd!.buffer.asUint8List());
+      File('${shotDir().path}/$file').writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print
     print('CARDSTILL|$file|${b.size.width}x${b.size.height}');
@@ -318,7 +319,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/voice_card_465_home_icons.png')
+      File('${shotDir().path}/voice_card_465_home_icons.png')
           .writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print
@@ -363,7 +364,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/voice_card_471_surfaces.png')
+      File('${shotDir().path}/voice_card_471_surfaces.png')
           .writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print
@@ -411,7 +412,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/voice_card_467_edit.png')
+      File('${shotDir().path}/voice_card_467_edit.png')
           .writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print

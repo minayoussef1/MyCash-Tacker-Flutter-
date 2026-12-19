@@ -14,6 +14,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/reminders_screen.dart';
+import 'shot.dart';
 
 AppData _data() => AppData(
       settings: const Settings(cur: 'ج.م', lang: 'ar', done: true, startDay: 1),
@@ -114,7 +115,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/dq_sheet_before.png')
+      File('${shotDir().path}/dq_sheet_before.png')
           .writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print

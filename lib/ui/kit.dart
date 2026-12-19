@@ -47,6 +47,15 @@ Widget chev(BuildContext c, {Color? color, double size = 13}) {
 /// Leave the last row above the dock and its raised Add button.
 double dockBottomPad(BuildContext c) => dockClearance(MediaQuery.viewPaddingOf(c).bottom);
 
+/// (485) ارتفاع شريط الكومبوزر في الرئيسية فوق الدوك: ٤٨ كبسولة + ٨ تحتها.
+/// القايمة في الرئيسية بتقف فوقه، وكل سطح عائم بيتحسب بيه.
+const double kVoiceComposerH = 56;
+
+/// (484) حرف أي سطح عائم بيتثبت تحت: فوق شريط الدوك بفجوة ١٢، وفوق
+/// الكومبوزر كمان لو ظاهر. قاعدة واحدة للشيت وشريط التراجع ورسالة الانتظار.
+double aboveDock(BuildContext c, {double extra = 0}) =>
+    dockBottomPad(c) + extra + Sp.x12;
+
 /// زرار دايري أبيض بحدود (رجوع، التنقل بين الشهور)
 /// (336) ضغطة iOS: العنصر بيصغر وهو متضغوط (0.95 للأزرار، 0.90 للعناصر
 /// الصغيرة زي العين) وبيرجع بحركة 120ms — مش بيقفز.

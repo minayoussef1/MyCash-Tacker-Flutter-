@@ -17,6 +17,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/home_screen.dart';
+import 'shot.dart';
 
 AppData _data({int extra = 0, bool empty = false, bool thin = false}) {
   final now = DateTime.now();
@@ -186,7 +187,7 @@ void main() {
       await t.runAsync(() async {
         final img = await b.toImage(pixelRatio: 2.0);
         final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('/downloads/home_real_v$v.png')
+        File('${shotDir().path}/home_real_v$v.png')
             .writeAsBytesSync(bd!.buffer.asUint8List());
       });
       // ignore: avoid_print
@@ -214,7 +215,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 2.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/home_real_dark.png')
+      File('${shotDir().path}/home_real_dark.png')
           .writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print

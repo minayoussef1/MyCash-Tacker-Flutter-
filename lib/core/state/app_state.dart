@@ -58,6 +58,12 @@ class UndoEntry {
 /// ظاهر لحد أول إجراء تاني (مش ٤ ثواني زي الـ snackbar).
 final ValueNotifier<UndoEntry?> undoEntry = ValueNotifier<UndoEntry?>(null);
 
+/// (484) قد إيه في مساحة زيادة تحت الدوك لازم أي سطح عائم (شريط التراجع،
+/// رسالة الانتظار) يقعد فوقها. الكومبوزر في الرئيسية بياخد ٥٦pt فوق الدوك،
+/// ولو الشريط قعد فوق الدوك بس، مايك الكومبوزر بيطلع من فوقه زي ما اتشاف
+/// على الجهاز. الشل هو اللي بيحدّثها مع التاب، مش أي ودجت أثناء البناء.
+final ValueNotifier<double> dockExtraInset = ValueNotifier<double>(0);
+
 class AppNotifier extends StateNotifier<AppData> {
   AppNotifier(super.state) {
     // (432) مفتاح إخفاء المبالغ بيوصل لكل تنسيق رقم من مكان واحد.

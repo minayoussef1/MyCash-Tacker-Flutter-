@@ -78,15 +78,37 @@ class TxDetailPage extends ConsumerWidget {
     final x = tx;
     final sign = signOf(x.type);
     final col = typeColor(x.type);
-    final title = x.cat.isNotEmpty ? catLabel(x.cat) : t('type_${x.type}');
-    var wn = '';
-    for (final w in d.wallets) {
-      if (w.id == x.w) wn = walletLabel(w.name);
+    // (484) التحويل ليه طرفين: من محفظة إلى محفظة. قبل كده كان بيتعرض
+    // كأنه مصروف: النوع مكتوب مرتين، فئة «-»، ومحفظة واحدة.
+    final isXfer = x.type == 'transfer';
+    String wname(String? id) {
+      for (final w in d.wallets) {
+        if (w.id == id) return walletLabel(w.name);
+      }
+      return '';
     }
+    final wFrom = wname(x.w);
+    final wTo = wname(x.w2);
+    final title = isXfer
+        ? t('type_transfer')
+        : (x.cat.isNotEmpty ? catLabel(x.cat) : t('type_${x.type}'));
+    // السطر التحتاني: للتحويل بيقول الطرفين بدل ما يكرر النوع.
+    final sides = [
+      if (wFrom.isNotEmpty) '${t('from')} $wFrom',
+      if (wTo.isNotEmpty) '${t('to')} $wTo',
+    ].join(' ');
+    final sub = isXfer
+        ? [if (sides.isNotEmpty) sides, _day(ref, t, x.date)].join(' · ')
+        : '${t('type_${x.type}')} · ${_day(ref, t, x.date)}';
     final rows = <(String, String)>[
-      (t('tx_type'), t('type_${x.type}')),
-      (t('category'), x.cat.isEmpty ? '-' : catLabel(x.cat)),
-      (t('wallet'), wn.isEmpty ? '-' : wn),
+      if (isXfer) ...[
+        if (wFrom.isNotEmpty) (t('from'), wFrom),
+        if (wTo.isNotEmpty) (t('to'), wTo),
+      ] else ...[
+        (t('tx_type'), t('type_${x.type}')),
+        if (x.cat.isNotEmpty) (t('category'), catLabel(x.cat)),
+        if (wFrom.isNotEmpty) (t('wallet'), wFrom),
+      ],
       (t('date'), _day(ref, t, x.date)),
       // (283) العملية بعملة تانية: القيمة اللي اتحسبت بيها في الإجماليات
       if (baseLabel(x, cur) != null) (t('tx_base_cur'), baseLabel(x, cur)!),
@@ -141,7 +163,14 @@ class TxDetailPage extends ConsumerWidget {
                       color: col.withValues(alpha: .16),
                       borderRadius: BorderRadius.circular(Rd.xl),
                     ),
-                    child: Icon(catGlyph(x.cat) ?? CupertinoIcons.tag_fill, size: Fs.p26, color: Colors.white),
+                    child: Icon(
+                        isXfer
+                            ? CupertinoIcons.arrow_left_right
+                            : (catGlyph(x.cat) ?? CupertinoIcons.tag_fill),
+                        size: Fs.p26,
+                        // (484) الأيقونة بلون النوع على خلفيته المخففة، مش
+                        // أبيض على أزرق فاتح: كانت بتختفي (أبيض على أبيض).
+                        color: col),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -156,7 +185,7 @@ class TxDetailPage extends ConsumerWidget {
                                 fontWeight: FontWeight.w800,
                                 color: p.text)),
                         const SizedBox(height: 3),
-                        Text('${t('type_${x.type}')} · ${_day(ref, t, x.date)}',
+                        Text(sub,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: Fs.small, color: p.mut)),
@@ -164,11 +193,16 @@ class TxDetailPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('${moneyLabel(x, cur)}',
+                  Text(
+                      isXfer
+                          ? amtText(x.amt, x.cur.isEmpty ? cur : x.cur)
+                          : '${moneyLabel(x, cur)}',
                       style: TextStyle(
                           fontSize: Fs.big,
                           fontWeight: FontWeight.w800,
-                          color: sign > 0 ? incText(p) : expText(p))),
+                          color: isXfer
+                              ? p.text
+                              : (sign > 0 ? incText(p) : expText(p)))),
                 ],
               ),
             ),

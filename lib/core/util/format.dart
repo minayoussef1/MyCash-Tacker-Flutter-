@@ -204,7 +204,7 @@ String arCount(num n, String one, String two, String few, String many) =>
 /// تقعد بعد الأرقام في العربي («115-»). الإشارة بقت جوه التنسيق، فأي شاشة
 /// جديدة بتستدعي الدالة دي بتاخد الشكل الصح من غير ما تفتكر.
 String moneyLabel(Tx t, String baseCur) =>
-    '${signedNum(t.amt, signOf(t.type))} ${t.cur.isEmpty ? baseCur : t.cur}';
+    '${signedNum(t.amt, displaySignOf(t.type))} ${t.cur.isEmpty ? baseCur : t.cur}';
 
 /// (283) نفس المبلغ بالعملة الأساسية، لو العملية بعملة تانية ومعاها سعر
 /// متسجل. null = مفيش حاجة تتعرض (عملية أساسية، أو أجنبية بدون سعر).

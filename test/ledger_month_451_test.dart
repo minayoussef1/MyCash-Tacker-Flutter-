@@ -88,6 +88,9 @@ void main() {
   testWidgets('451 الدوس على يوم بيفلتر وبيرجّع', (t) async {
     await t.pumpWidget(_app());
     await t.pumpAndSettle();
+    // (485) القايمة بقت بتقف فوق شريط الدوك، فمحتاجة سكرول في مساحة التست
+    await t.drag(find.byType(CustomScrollView).last, const Offset(0, -280));
+    await t.pumpAndSettle();
     expect(find.text('مخبز'), findsOneWidget);
     expect(find.text('عشاء'), findsOneWidget);
 

@@ -79,9 +79,13 @@ void main() {
     expect(home.center.dx, lessThan(reports.center.dx));
     expect(reports.center.dx, lessThan(log.center.dx));
     expect(log.center.dx, lessThan(settings.center.dx));
-    // ونفس الخط الرأسي
-    expect(reports.center.dy, closeTo(home.center.dy, .5));
-    expect(settings.center.dy, closeTo(home.center.dy, .5));
+    // (482) ونفس الخط الرأسي — للتابات اللي مش مختارة. التاب المختار
+    // بيتكبّر ١٫١٢ (زي ٤٤٥) في مكانه، فمركز اسمه بينزل ~٢pt عن الخط؛ ده
+    // مقصود مش انحراف.
+    expect(log.center.dy, closeTo(reports.center.dy, .5));
+    expect(settings.center.dy, closeTo(reports.center.dy, .5));
+    expect(home.center.dy, closeTo(reports.center.dy, 4),
+        reason: 'التاب المختار بيتكبّر في مكانه، فاسمه بينزل شوية');
   });
 
   testWidgets('339 in Arabic the same order mirrors', (tester) async {

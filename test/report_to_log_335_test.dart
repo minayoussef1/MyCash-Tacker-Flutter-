@@ -84,6 +84,10 @@ void main() {
   testWidgets(
       '335 a report category opens the ledger filtered by category and period',
       (tester) async {
+    // (485) السجل بيحجز شريط الدوك في آخره، فمساحة ٨٠٠×٦٠٠ بقت ضيقة على الصفوف
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
@@ -116,6 +120,10 @@ void main() {
 
   testWidgets('335 a custom report range carries into the ledger exactly',
       (tester) async {
+    // (485) السجل بيحجز شريط الدوك في آخره، فمساحة ٨٠٠×٦٠٠ بقت ضيقة على الصفوف
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
@@ -163,6 +171,10 @@ void main() {
 
   testWidgets('335 the period chip clears back to the whole ledger',
       (tester) async {
+    // (485) السجل بيحجز شريط الدوك في آخره، فمساحة ٨٠٠×٦٠٠ بقت ضيقة على الصفوف
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     await tester.tap(find.text(catLabel('أكل')).first);
@@ -197,6 +209,10 @@ void main() {
 
   testWidgets('335 the dock still has no Debts tab in the full shell',
       (tester) async {
+    // (485) السجل بيحجز شريط الدوك في آخره، فمساحة ٨٠٠×٦٠٠ بقت ضيقة على الصفوف
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(find.text('Debts'), findsNothing);

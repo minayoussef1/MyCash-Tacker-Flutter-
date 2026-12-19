@@ -559,11 +559,16 @@ class DebtsScreen extends ConsumerWidget {
     if (embedded) {
       return LargeTitlePage(
         title: t('debts_title'),
-        body: ListView(
-          // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
-          padding: EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, dockBottomPad(context)),
-          children: kids,
-        ),
+        body: // (488) المحتوى بيفوت ورا الدوك: الحشو السفلي جوه الليستة.
+              Padding(
+                padding: EdgeInsets.zero,
+                child: ListView(
+            // (310) P2-01: حشو الصفحة 14 زي باقي الشاشات
+            padding: EdgeInsets.fromLTRB(
+                Sp.x14, Sp.x8, Sp.x14, dockBottomPad(context) + Sp.x12),
+            children: kids,
+          ),
+              ),
       );
     }
     return PageBackground(

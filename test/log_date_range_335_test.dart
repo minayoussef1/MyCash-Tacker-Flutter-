@@ -83,6 +83,9 @@ void main() {
     await _pickDate(tester, 'log-range-to', DateTime(2026, 12, 2));
     await _tapInSheet(tester, find.text('OK'));
     await tester.pumpAndSettle();
+    // (485) القايمة بقت بتقف فوق شريط الدوك: الصفوف بقت تحت الفولد في مساحة التست
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -280));
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('afternoon lunch', findRichText: true),
         findsOneWidget);
@@ -151,11 +154,17 @@ void main() {
     await tester.pumpAndSettle();
     await _pickDate(tester, 'log-range-from', DateTime(2026, 12, 2));
     await _tapInSheet(tester, find.text('OK'));
+    // (485) الصفوف بقت تحت الفولد في مساحة التست
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -280));
+    await tester.pumpAndSettle();
     expect(find.textContaining('next day shop', findRichText: true),
         findsOneWidget);
     expect(find.textContaining('afternoon lunch', findRichText: true),
         findsOneWidget);
 
+    // نرجع لفوق عشان شيب الفلتر يبان تاني
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 400));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
     await _tapInSheet(tester, find.byKey(const ValueKey('log-range-from-x')));

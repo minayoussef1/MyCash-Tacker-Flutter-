@@ -56,7 +56,8 @@ class WidgetSync {
     num net = 0;
     Tx? last;
     for (final x in d.tx) {
-      if (x.date == today) net += signOf(x.type) * x.amt;
+      // (485) التحويل بين المحافظ مابيدخلش في صافي اليوم.
+      if (x.date == today && x.type != 'transfer') net += signOf(x.type) * x.amt;
       if (last == null ||
           x.date.compareTo(last.date) > 0 ||
           (x.date == last.date && x.t >= last.t)) {

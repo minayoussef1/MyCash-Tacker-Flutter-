@@ -17,6 +17,7 @@ import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/add_screen.dart';
 import 'package:mycash/ui/salary_screen.dart';
 import 'package:mycash/ui/wallets_screen.dart';
+import 'shot.dart';
 
 AppData _data({bool oneWallet = false}) {
   final now = DateTime.now();
@@ -77,7 +78,7 @@ Future<void> _shoot(WidgetTester t, GlobalKey key, String name) async {
   await t.runAsync(() async {
     final img = await b.toImage(pixelRatio: 2.0);
     final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('/downloads/g_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
+    File('${shotDir().path}/g_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
   });
   // ignore: avoid_print
   print('GUARDSTILL|$name|${b.size.width}x${b.size.height}');

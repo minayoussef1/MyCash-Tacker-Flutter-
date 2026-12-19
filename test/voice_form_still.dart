@@ -17,6 +17,7 @@ import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/add_screen.dart';
 import 'package:mycash/ui/voice_composer.dart';
+import 'shot.dart';
 
 const _said = 'قهوة ٤٠ جنيه من سوبر ماركت';
 
@@ -123,7 +124,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/$file').writeAsBytesSync(bd!.buffer.asUint8List());
+      File('${shotDir().path}/$file').writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print
     print('FORMSTILL|$file|${b.size.width}x${b.size.height}');
@@ -165,7 +166,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/voice_form_b.png').writeAsBytesSync(bd!.buffer.asUint8List());
+      File('${shotDir().path}/voice_form_b.png').writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print
     print('FORMSTILL|voice_form_b.png|${b.size.width}x${b.size.height}');

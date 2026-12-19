@@ -109,6 +109,11 @@ String catIcon(String name) {
   return _extraIcons[name] ?? '•';
 }
 
+/// (485) إشارة العرض: التحويل بين المحافظ مش دخل ولا مصروف، فبيتعرض من غير
+/// إشارة ومن غير لون. الحساب بيفضل على [signOf] لأن التحويل بيتعامل معاه
+/// لوحده في [walletBalance].
+int displaySignOf(String type) => type == 'transfer' ? 0 : signOf(type);
+
 /// +1 بيزوّد الرصيد، -1 بينقصه (نفس SGN في نسخة HTML)
 int signOf(String type) {
   switch (type) {

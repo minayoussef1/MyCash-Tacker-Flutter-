@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mycash/core/theme/app_icons.dart';
 import 'package:mycash/core/theme/fonts.dart';
+import 'shot.dart';
 
 const _bg = Color(0xFFF3F2F7);
 const _ink = Color(0xFF111114);
@@ -645,7 +646,7 @@ void main() {
       await t.runAsync(() async {
         final img = await b.toImage(pixelRatio: 2.0);
         final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('/downloads/home_today_v$v.png')
+        File('${shotDir().path}/home_today_v$v.png')
             .writeAsBytesSync(bd!.buffer.asUint8List());
       });
       // ignore: avoid_print

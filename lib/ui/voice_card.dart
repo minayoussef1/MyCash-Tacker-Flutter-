@@ -314,7 +314,14 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
     // بتتحط في الشجرة بعد أول فريم. القياس نفسه ما بيعملش setState غير لما
     // النتيجة تتغيّر، فمفيش لفّة.
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureOverflow());
-    return IgnorePointer(
+    // (483) أي ضغطة برّه الصف المكشوف (خلفية الكارت، الحد، الجملة) بتقفله —
+    // زي صفوف النظام. الصفوف نفسها ليها معالجتها وبتكسب الضغطة.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () {
+        if (_revealed != null) setState(() => _revealed = null);
+      },
+      child: IgnorePointer(
       ignoring: _closing,
       child: AnimatedSlide(
         offset: _closing ? const Offset(0, .05) : Offset.zero,
@@ -331,6 +338,9 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
             maxHeight: widget.maxHeight ?? double.infinity),
       child: Container(
         key: const ValueKey('voice-card'),
+        // (483) قصّ المحتوى على شكل الكارت: ظل زرار الحفظ والمايك كان
+        // بيطلع برّه الحرف السفلي ويبان نقطة زرقا على الشريط الرمادي.
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           // (471) سطح الكارت بيفضل أبيض: الرمادي المجمّع هو صفحة الرئيسية
           // اللي وراه، والكارت هو القسم الأبيض اللي فوقها. لما الكارت نفسه
@@ -467,6 +477,7 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
       ),
           ),
         ),
+      ),
       ),
       ),
     );
@@ -1060,11 +1071,24 @@ class _SwipeRowState extends State<_SwipeRow> {
     return next;
   }
 
+  /// (483) الجهة اللي السحب بدأ منها. صف مفتوح على «حذف» بيتسحب لورا
+  /// فيقفل — مش يقلب على «تعديل». ده سلوك صفوف النظام.
+  double _startDx = 0;
+
+  void _start(DragStartDetails d) {
+    _startDx = _dx;
+    _raw = 0;
+  }
+
   void _update(DragUpdateDetails d) {
     setState(() {
       _drag = true;
       _raw += d.delta.dx;
-      _dx = _resist(_raw.clamp(-_w * 3, _w * 3));
+      var next = _resist((_startDx + _raw).clamp(-_w * 3, _w * 3));
+      // (483) من صف مفتوح: الاتجاه المضاد بيقفل بس، ما بيعدّيش الصفر.
+      if (_startDx > 0 && next < 0) next = 0;
+      if (_startDx < 0 && next > 0) next = 0;
+      _dx = next;
     });
   }
 
@@ -1074,12 +1098,14 @@ class _SwipeRowState extends State<_SwipeRow> {
     _raw = 0;
     setState(() => _drag = false);
     if (_dx > 0) {
-      // (480) نفس أرقام السجل: السحب الكامل بينفّذ الحذف على طول.
-      if (raw >= _w * 1.25 || (v > 900 && _dx >= _w * .72)) {
+      // (483) القذفة بتتحسب باتجاهها: قذفة للورا = يقفل. قبل كده أي قذفة
+      // أسرع من ٥٠٠ كانت بتفتح تاني، فالصف كان بيفضل مفتوح مهما سحبت لورا.
+      final back = v < -300;
+      if (!back && (raw >= _w * 1.25 || (v > 900 && _dx >= _w * .72))) {
         widget.delete.onTap();
         return;
       }
-      if (_dx > _w * .5 || v > 500) {
+      if (!back && (_dx > _w * .5 || v > 500)) {
         setState(() => _dx = _w);
         widget.onReveal();
       } else {
@@ -1089,15 +1115,15 @@ class _SwipeRowState extends State<_SwipeRow> {
       return;
     }
     if (_dx < 0) {
-      // (480) والسحب الكامل على الشمال بيفتح التعديل على طول — نفس
-      // `_runTrail` في السجل: الفعل بيتنفّذ والصف بيتقفل.
-      if (raw <= -_w * 1.25 || (v < -900 && _dx <= -_w * .72)) {
+      // (483) ونفس الحاجة على الناحية التانية: قذفة لقدام = يقفل.
+      final back = v > 300;
+      if (!back && (raw <= -_w * 1.25 || (v < -900 && _dx <= -_w * .72))) {
         setState(() => _dx = 0);
         widget.onClose();
         widget.edit.onTap();
         return;
       }
-      if (_dx < -_w * .5 || v < -500) {
+      if (!back && (_dx < -_w * .5 || v < -500)) {
         setState(() => _dx = -_w);
         widget.onReveal();
       } else {
@@ -1168,6 +1194,7 @@ class _SwipeRowState extends State<_SwipeRow> {
               transform: Matrix4.translationValues(_dx, 0, 0),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: _start,
                 onHorizontalDragUpdate: _update,
                 onHorizontalDragEnd: _end,
                 onHorizontalDragCancel: () {

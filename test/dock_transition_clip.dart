@@ -14,6 +14,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/dock.dart';
+import 'shot.dart';
 
 Widget _app(bool dark, GlobalKey key, ValueNotifier<int> idx) => RepaintBoundary(
       key: key,
@@ -90,7 +91,7 @@ void main() {
       t.view.viewPadding = const FakeViewPadding(top: 47 * dpr, bottom: 34 * dpr);
       addTearDown(t.view.reset);
       final key = GlobalKey();
-      final dir = Directory('/downloads/clip_$name')
+      final dir = Directory('${shotDir().path}/clip_$name')
         ..createSync(recursive: true);
       for (final f in dir.listSync()) {
         f.deleteSync();

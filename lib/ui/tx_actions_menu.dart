@@ -64,7 +64,8 @@ class _TxActionsState extends ConsumerState<_TxActions>
     final dark = Theme.of(context).brightness == Brightness.dark;
     final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
     final x = widget.tx;
-    final sign = signOf(x.type);
+    // (485) التحويل بين المحافظ من غير إشارة.
+    final sign = displaySignOf(x.type);
     final col = typeColor(x.type);
     final title = x.cat.isNotEmpty ? catLabel(x.cat) : t('type_${x.type}');
 
@@ -139,7 +140,12 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                       color: col.withValues(alpha: .16),
                                       borderRadius: BorderRadius.circular(11),
                                     ),
-                                    child: Icon(catGlyph(x.cat) ?? CupertinoIcons.tag_fill, size: Fs.p18),
+                                    // (486) نفس قاعدة التايل: العلامة بلون القسم.
+                                    child: Icon(
+                                        catGlyph(x.cat) ??
+                                            CupertinoIcons.tag_fill,
+                                        size: Fs.p18,
+                                        color: col),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(

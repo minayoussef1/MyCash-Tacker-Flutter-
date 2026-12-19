@@ -349,8 +349,10 @@ class _Sheet {
     final cap = '${x.date}  ·  ${x.cat.isNotEmpty ? catLabel(x.cat) : typeLabel}';
     final a = _p(cap, 8.5, _mut, false, TextAlign.start, width: box.width - 4);
     a.paint(c, Offset(box.left + 2, box.bottom - 32));
-    final b = _p('${signedNum(x.amt, signOf(x.type))} $cur', 10,
-        signOf(x.type) > 0 ? _inc : _exp, true, TextAlign.start,
+    final b = _p('${signedNum(x.amt, displaySignOf(x.type))} $cur', 10,
+        displaySignOf(x.type) > 0
+            ? _inc
+            : (displaySignOf(x.type) < 0 ? _exp : _ink), true, TextAlign.start,
         width: box.width - 4);
     b.paint(c, Offset(box.left + 2, box.bottom - 21));
   }

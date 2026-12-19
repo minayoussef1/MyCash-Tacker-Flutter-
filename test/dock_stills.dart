@@ -15,6 +15,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/shell.dart';
+import 'shot.dart';
 
 AppData _data() {
   final now = DateTime.now();
@@ -90,7 +91,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 3.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/$file').writeAsBytesSync(bd!.buffer.asUint8List());
+      File('${shotDir().path}/$file').writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print
     print('DOCKSTILL|$file|${b.size.width}x${b.size.height}');

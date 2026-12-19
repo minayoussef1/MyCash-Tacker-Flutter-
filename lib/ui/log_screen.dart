@@ -486,6 +486,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       for (final x in list) {
         (days[x.date] ??= []).add(x);
         // (283) الصافي بالعملة الأساسية، والأجنبية اللي مالهاش سعر بتتساب برة.
+        if (x.type == 'transfer') continue;
         if (x.cur.isNotEmpty && x.amtBase == null) continue;
         net[x.date] = (net[x.date] ?? 0) + signOf(x.type) * x.base;
       }
@@ -507,7 +508,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       child: Listener(
         onPointerDown: _tapOutside,
         child: Stack(children: [
-        NotificationListener<ScrollNotification>(
+        // (488) المحتوى بيفوت ورا شريط الدوك لحد آخر الشاشة: القايمة بقت
+        // واخدة الطول كله، والمساحة اتنقلت حشو جوه القايمة (آخر سلَيفر).
+        Padding(
+          padding: EdgeInsets.zero,
+          child: NotificationListener<ScrollNotification>(
           onNotification: _onListScroll,
           child: CustomScrollView(
             controller: _sc,
@@ -709,8 +714,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 ))
               else
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                      Sp.x16, 0, Sp.x16, dockBottomPad(context)),
+                  padding: const EdgeInsets.fromLTRB(
+                      Sp.x16, 0, Sp.x16, Sp.x12),
                   // (276) قايمة كسولة: كل يوم بيتبني لما يظهر على الشاشة،
                   // مش كل أيام الشهر مرة واحدة قبل أول فريم.
                   sliver: SliverList(
@@ -740,8 +745,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                     ),
                   ),
                 ),
+              // (488) مساحة الشريط جوه القايمة: آخر يوم بيقدر يتسكرول لفوقه،
+              // وباقي الوقت الصفوف بتعدي من وراه.
+              SliverToBoxAdapter(
+                  child: SizedBox(height: dockBottomPad(context) + Sp.x12)),
             ],
           ),
+        ),
         ),
         Positioned(
           top: 0,
@@ -1502,8 +1512,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         txId: f.id,
         child: _TxGroupRow(
         key: ValueKey('$day|$k'),
-        icon: catIcon(f.cat),
-        color: typeColor(f.type),
+        cat: f.cat,
         title: f.note.trim(),
         sub:
             '${f.cat.isNotEmpty ? '${catLabel(f.cat)} - ' : ''}${a.tr.isAr ? arCount(g.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') : t('log_grp_n').replaceFirst('{n}', d2a(g.length))}',
@@ -1549,7 +1558,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
   Widget _row(AppScope a, Tx x, String cur) {
     final p = a.pal;
-    final sign = signOf(x.type);
+    // (485) التحويل من غير إشارة ومن غير أحمر/أخضر.
+    final sign = displaySignOf(x.type);
     final title = x.type == 'transfer'
         ? (x.note.trim().isEmpty ? a.tr.t('type_transfer') : x.note.trim())
         : x.cat.isNotEmpty
@@ -2763,9 +2773,15 @@ class _SwipeRevealState extends State<_SwipeReveal>
       void tapAt(Offset pos) {
         if (_removing || _dx == 0) return;
         if (_dx > 0 && pos.dx <= _wLead) {
-          _fire(pos.dx < _SwipeReveal.actionWidth
-              ? widget.leftAction
-              : widget.duplicateAction);
+          // (485) الترتيب على الشاشة مش زي ترتيب الشجرة: الشريط Row جوه
+          // Directionality عربي، فأول طفل (الحذف الأحمر) بيترسم على يمين
+          // الشريط والتكرار على شماله. الشرط القديم كان بيفترض العكس، فكان
+          // اللي بيدوس «تكرار» بيحذف واللي بيدوس «حذف» بيكرر.
+          final rtl = Directionality.of(context) == TextDirection.rtl;
+          final lead = rtl
+              ? pos.dx >= _SwipeReveal.actionWidth
+              : pos.dx < _SwipeReveal.actionWidth;
+          _fire(lead ? widget.leftAction : widget.duplicateAction);
         } else if (_dx < 0 && pos.dx >= box.maxWidth - _wTrail) {
           _fire(widget.rightAction);
         } else {
@@ -2823,15 +2839,26 @@ class _RevealClip extends CustomClipper<Rect> {
   bool shouldReclip(_RevealClip old) => old.strip != strip || old.left != left;
 }
 
+/// (486) رمز القسم الأبيض جوه المربّع الملوّن — نفس اختيار CategoryChip
+/// بالحرف (أكل ليها رسمها، والباقي catGlyph، وtag_fill لما مفيش مطابقة)،
+/// عشان هيدر المجموعة وصفوفه ما يبقوش نظامين مختلفين.
+Widget _catMark(String cat, {required double size}) {
+  if (cat == kCatFood) return CatMark(kCatFood, size: size, color: Colors.white);
+  if (cat == kCatTransport) {
+    return Icon(CupertinoIcons.bus, size: size, color: Colors.white);
+  }
+  return Icon(catGlyph(cat) ?? CupertinoIcons.tag_fill,
+      size: size, color: Colors.white);
+}
+
 /// (204) صف مجمّع في السجل: بيفتح على العمليات الفردية بالضغط.
 class _TxGroupRow extends StatefulWidget {
-  final String icon, title, sub, badge, amount;
-  final Color color, amountColor;
+  final String cat, title, sub, badge, amount;
+  final Color amountColor;
   final List<Widget> children;
   const _TxGroupRow({
     super.key,
-    required this.icon,
-    required this.color,
+    required this.cat,
     required this.title,
     required this.sub,
     required this.badge,
@@ -2866,10 +2893,10 @@ class _TxGroupRowState extends State<_TxGroupRow> {
               height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: .18),
+                color: catColorOf(widget.cat),
                 borderRadius: BorderRadius.circular(Rd.s),
               ),
-              child: Text(widget.icon, style: const TextStyle(fontSize: Fs.p18)),
+              child: _catMark(widget.cat, size: 19),
             ),
             const SizedBox(width: 12),
             Expanded(

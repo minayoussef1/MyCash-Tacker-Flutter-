@@ -221,8 +221,20 @@ class _ShellState extends ConsumerState<Shell>
     }
   }
 
+  /// (484) الكومبوزر موجود في تاب الرئيسية بس: ٤٨ كبسولة + ٨ تحتيها. أي سطح
+  /// عائم لازم يقعد فوقه، مش فوق الدوك بس. التحديث بعد الفريم، مش أثناء
+  /// البناء، عشان الشريطين اللي بيقروا الرقم ما يعملوش setState في نص بناء.
+  void _syncDockExtra() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final v = _i == 0 ? 56.0 : 0.0;
+      if (dockExtraInset.value != v) dockExtraInset.value = v;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    _syncDockExtra();
     // (206) رجوع أندرويد: من أي تاب غير الرئيسية يرجّع للرئيسية الأول،
     // ويخرج من التطبيق من الرئيسية بس. أي شاشة/شيت مفتوح فوق الشل بيتقفل
     // قبل كده لوحده (Navigator)، فده بيشتغل بس لما الشل هو اللي ظاهر.

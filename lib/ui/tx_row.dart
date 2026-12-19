@@ -64,7 +64,8 @@ class _TxRowState extends State<TxRow> {
     final a = AppScope.of(context);
     final p = a.pal;
     final x = widget.tx;
-    final sign = signOf(x.type);
+    // (485) التحويل بين المحافظ من غير إشارة.
+    final sign = displaySignOf(x.type);
     final col = typeColor(x.type);
     final title = x.cat.isNotEmpty ? catLabel(x.cat) : a.tr.t('type_${x.type}');
     final row = Row(
@@ -77,7 +78,9 @@ class _TxRowState extends State<TxRow> {
             color: col.withValues(alpha: .16),
             borderRadius: BorderRadius.circular(Rd.m),
           ),
-          child: CatMark(x.cat, size: Fs.titleL, color: Colors.white),
+          // (486) العلامة بلون القسم على خلفيته المخففة، مش أبيض عليها:
+          // الأبيض على ١٦٪ كان بيختفي والتايل بيقرا مربع فاضي.
+          child: CatMark(x.cat, size: Fs.titleL, color: col),
         ),
         const SizedBox(width: 12),
         Expanded(

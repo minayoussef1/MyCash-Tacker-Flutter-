@@ -16,6 +16,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
+import 'shot.dart';
 
 const _lines = [
   'سلفت عمر صاحبي 1000 جنيه',
@@ -127,7 +128,7 @@ void main() {
   });
 
   testWidgets('456 نمو الكارت: 0 → 5 عمليات', (t) async {
-    final dir = Directory('/downloads/card_grow_456');
+    final dir = Directory('${shotDir().path}/card_grow_456');
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
     final key = GlobalKey();
@@ -153,7 +154,7 @@ void main() {
       await t.runAsync(() async {
         final img = await b.toImage(pixelRatio: 1.5);
         final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('/downloads/card_grow_456/f${idx.toString().padLeft(3, '0')}.png')
+        File('${shotDir().path}/card_grow_456/f${idx.toString().padLeft(3, '0')}.png')
             .writeAsBytesSync(bd!.buffer.asUint8List());
       });
     }

@@ -20,6 +20,7 @@ import 'package:mycash/ui/add_sheet.dart';
 import 'package:mycash/ui/log_screen.dart';
 import 'package:mycash/ui/reports_screen.dart';
 import 'package:mycash/ui/settings_screen.dart';
+import 'shot.dart';
 
 AppData _data() {
   final now = DateTime.now();
@@ -112,7 +113,7 @@ Future<void> _shoot(WidgetTester t, String name) async {
   await t.runAsync(() async {
     final img = await b.toImage(pixelRatio: 2.0);
     final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('/downloads/s_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
+    File('${shotDir().path}/s_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
   });
   // ignore: avoid_print
   print('SCREENSTILL|$name|${b.size.width}x${b.size.height}');
@@ -202,7 +203,7 @@ void main() {
     await t.runAsync(() async {
       final img = await b.toImage(pixelRatio: 2.0);
       final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('/downloads/s_sheet.png').writeAsBytesSync(bd!.buffer.asUint8List());
+      File('${shotDir().path}/s_sheet.png').writeAsBytesSync(bd!.buffer.asUint8List());
     });
     // ignore: avoid_print
     print('SCREENSTILL|sheet|${b.size.width}x${b.size.height}');

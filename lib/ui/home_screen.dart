@@ -195,9 +195,14 @@ class HomeScreen extends ConsumerWidget {
         for (final x in todayTx)
           TodayEntry(
             id: x.id,
-            title: x.note.isNotEmpty
-                ? x.note
-                : (x.payee.isNotEmpty ? x.payee : x.cat),
+            // (484) التحويل بيتكتب في بياناته من غير ملاحظة ومن غير فئة،
+            // فالسطر كان بيطلع بالمبلغ والوقت بس من غير عنوان — ده اللي
+            // شافه مينا كأنه «صف نصّه اتشال». العنوان بقى الطرفين.
+            title: x.type == 'transfer'
+                ? _xferTitle(d, x, t)
+                : (x.note.isNotEmpty
+                    ? x.note
+                    : (x.payee.isNotEmpty ? x.payee : x.cat)),
             time: hhmm(x.t),
             amount: baseOrNull(x) ?? x.amt,
             type: x.type,
@@ -262,19 +267,31 @@ class HomeScreen extends ConsumerWidget {
     // بيصغّر الجسم، فالكارت بيقعد فوق الكيبورد على طول بدل ما يفضل مربوط
     // بحركة الدوك (اللي بتبقى مستخبية ورا الكيبورد) ويطلع بره الشاشة.
     return LayoutBuilder(builder: (lctx, cons) {
-      final kb = (MediaQuery.sizeOf(lctx).height - cons.maxHeight)
-          .clamp(0.0, 400.0);
-      final cardBottom =
-          kb > 0 ? Sp.x8 : dockBottomPad(lctx) + Sp.x12;
+      // (483) الكيبورد بتتقاس من إنست الكيبورد نفسها، مش من فرق الطول:
+      // جوه الشل الطول بيقل بالدوك والإنست أصلًا، فالفرق كان بيطلع أكبر من
+      // صفر حتى من غير كيبورد — والكارت كان بينزل ٨pt بس ويقع تحت الدوك.
+      final kb = MediaQuery.viewInsetsOf(lctx).bottom;
+      // (483) الدوك شريط محجوز: الكارت بيقعد فوقه + فجوة، ومش موجود لما
+      // الكيبورد تطلع (بيستخبى وراها).
+      final cardBottom = kb > 0 ? Sp.x8 : dockBottomPad(lctx) + Sp.x12;
       final cardRoom = cons.maxHeight - cardBottom - Sp.x8;
+      // ignore: avoid_print
+      print('LB|max=${cons.maxHeight} bottom=$cardBottom room=$cardRoom kb=$kb');
       return Stack(
       children: [
-        CustomScrollView(
+        // (485) القايمة بتقف فوق الكومبوزر مش عند آخر الشاشة: قبل كده
+        // الصفوف كانت بتترسم ورا الشريط وهو شبه شفاف، فالمبلغ والوقت
+        // بيقروا من خلاله. الحافة بتقفل عند حرف الكومبوزر + فجوة، وآخر
+        // صف بيتسحب لفوق لحد ما يبان كامل.
+        Padding(
+          padding:
+              EdgeInsets.only(bottom: dockBottomPad(lctx) + kVoiceComposerH + Sp.x12),
+          child: CustomScrollView(
           slivers: [
             CupertinoSliverRefreshControl(onRefresh: () => _homeRefresh(ref)),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                  Sp.x16, Sp.x8, Sp.x16, dockBottomPad(context) + 136),
+              padding: const EdgeInsets.fromLTRB(
+                  Sp.x16, Sp.x8, Sp.x16, Sp.x12),
               sliver: SliverList(
                 // (412) اتشال: كان أول ٨ بلوكات بتظهر بتلاشي وانزلاق. آبل
                 // مابتدرّجش محتوى أول بناء؛ المحتوى بيظهر مع الشاشة.
@@ -286,6 +303,11 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
         ),
+        ),
+        // (483) الكومبوزر بيختفي والكارت مفتوح: الكارت بيغطي معظمه، بس
+        // آخره كان بيبان ١٢pt تحت حرف الكارت على الشريط الرمادي — دايرة
+        // المايك الزرقا كانت بتطلع برّه الكارت كأنها ظل زرار الحفظ.
+        if (!voiceOpen)
         // (379) الشريط السفلي: سطر الشهر فوق إجراءين متساويين، فوق الدوك.
         Positioned(
           left: 0,
@@ -350,6 +372,25 @@ class HomeScreen extends ConsumerWidget {
       ],
       );
     });
+  }
+
+  /// (484) عنوان سطر التحويل في حركات النهارده: النوع + الطرفين.
+  String _xferTitle(AppData d, Tx x, String Function(String) t) {
+    String name(String? id) {
+      for (final w in d.wallets) {
+        if (w.id == id) return walletLabel(w.name);
+      }
+      return '';
+    }
+
+    final a = name(x.w);
+    final b = name(x.w2);
+    final parts = [
+      t('type_transfer'),
+      if (a.isNotEmpty) '${t('from')} $a',
+      if (b.isNotEmpty) '${t('to')} $b',
+    ];
+    return parts.join(' · ');
   }
 
   /// (379) جسم الرئيسية: هيدر، الكارت اليومي، حركات النهارده. سطر الشهر
@@ -953,6 +994,7 @@ class _Composer extends StatelessWidget {
     // بقت ٤٨ ودايرة المايك ٣٢ جوّاها — ٤ نقط فرق في الارتفاع مش باينة،
     // والهدف زي ما كان.
     return Container(
+      key: const ValueKey('home-composer'),
       height: 48,
       padding: const EdgeInsetsDirectional.fromSTEB(Sp.x14, 0, Sp.x6, 0),
       decoration: BoxDecoration(

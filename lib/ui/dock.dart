@@ -53,40 +53,45 @@ const Cubic _moveCurve = Cubic(0.34, 1.4, 0.5, 1);
 //   _kPress231  = false → القطرة القديمة (عدسة شغالة دايمًا، باند 4/6)
 //   _kSpring231 = false → الحركة القديمة (_moveCurve + تمدد 700ms)
 const bool _kFloat231 = true;
+const bool _kBarMat231 = true;
 const bool _kPress231 = true;
 const bool _kSpring231 = true;
 
-const double _refBarH = 68; // (339) هندسة 217: الشريط 68 مش 64
-const double _refPad = 10; // (345) 0 -> 10: حشو في آخر الشريط
-const double _refRadius = 30; // (339) ركن 217
-const double _refSide = 14; // (339) هامش 217 الجانبي
+const double _refBarH = 64; // .height(64.dp)
+const double _refPad = 4; // .padding(4.dp) → المحتوى 56
+const double _refRadius = 32; // CircleShape على ارتفاع 64
+const double _refSide = 28; // padding(start/end = 28.dp)
 const double _refBottom = 8; // 8 + إنست النظام
 const double _refBottomNoInset = 28; // 28 لما مفيش إنست
+// (488) المادة الجديدة: صبغة ٢٥٪ وبلور ١٤ (كانت ٤٠٪ و٤). التشبع ١٫٥ زي ما هو.
+const double _refBlur = 14; // blur × blurScale
+const double _refSat = 1.5; // vibrancy: saturation 1.5
+const double _refTintA = .25; // (488) ٤٠٪ → ٢٥٪: المحتوى بيبان من وراه
+const double _refShadow = 10; // dropShadow(radius = 10.dp)
+const double _refScrim = .1; // سكريم أسود 10% وقت الراحة
+const double _refBand = 10; // refractionHeight × pressProgress
+const double _refAmount = 14; // refractionAmount × pressProgress
+const double _refDisp = .5; // chromaticAberration
+const double _refPressScale = 64 / 56; // (488) ٧٨/٥٦ → ٦٤/٥٦ = 1.1429
+const double _refTabScale = 1.2; // lerp(1, 1.2, pressProgress)
 
-/// (339) مساحة الدوك تحت أي شاشة: هندسة 217/234 — الإنست + الهامش (8 أو 28)
-/// + الشريط 68 + 10 + 16.
+/// (339/487) مساحة الدوك تحت أي شاشة: الإنست + الهامش (8 أو 28) + الشريط
+/// (64 في هندسة ٢٣١) + 10 + 16.
 double dockClearance(double inset) {
   final bottomPad = inset > 0 ? _refBottom : _refBottomNoInset;
   return inset + bottomPad + _refBarH + 10 + 16;
 }
-// (345) كسر خفيف وقت الراحة: اسم التاب اللي تحت الكبسولة يبان مكسور جواها
-// بدل ما يتغطى بسطح مسطح. 16/5 = انكسار بسيط (idx ≈ 1.03).
-// (339) 234 كان 78/56 = 1.3929. على هندسة 217 الكبسولة 80.25 عند السكون
-// (slot 74.25 + 6)، و1.3929 بتوصلها 111.8 وتخش على تاب الجنب. 1.10 بتوصلها
-// 88.3 وتفضل بعيدة عن أيقونة الجنب.
-const double _refTabScale = 1.2; // lerp(1, 1.2, pressProgress)
 
 /// (231) الحركة: spring(stiffness 1000, dampingRatio 1) يعني تخميد حرج،
 /// مفيش أوفرشوت. دايمبنج = 2 * sqrt(k*m) * ratio.
 final SpringDescription _kPosSpring =
     SpringDescription.withDampingRatio(mass: 1, stiffness: 1000, ratio: 1);
+/// (232) عتبة «وصلت»: 0.5px و40px/ث بدل 0.001px. نفس السبرينج بالظبط،
+/// الفرق إن اللحظة مابتفضلش آخر ٢٠٠ms بتتحرك أقل من نص بكسل.
+const Tolerance _kSettleTol = Tolerance(distance: .5, velocity: 40);
+
 final SpringDescription _kPressSpring =
     SpringDescription.withDampingRatio(mass: 1, stiffness: 1000, ratio: 1);
-
-/// (232) عتبة «وصلت» للسبرينج: 0.5px و40px/ث بدل 0.001px الافتراضية. السبرينج
-/// بيفضل آخر ~0.2 ثانية بيتحرك أقل من نص بكسل، وده اللي كان بيخلي اللحظة كلها
-/// تحس بطيئة. مش تغيير في الصلابة ولا في التخميد — الاتنين زي المرجع.
-const Tolerance _kSettleTol = Tolerance(distance: .5, velocity: 40);
 
 /// الرابر باند بتاع البانل: spring(1, 300, 0.5) — الوحيد المسموح له ينط.
 final SpringDescription _kPanelSpring =
@@ -94,26 +99,10 @@ final SpringDescription _kPanelSpring =
 
 /// (231) مقاسات الكبسولة: في 231 هي عرض تاب واحد × 56 بالظبط، نص القطر 28،
 /// والتكبير وقت الضغط بيجي من _refPressScale مش من مقاس تاني.
-/// (380) الكبسولة بقت ورا الأيقونة بس: 30pt على قد الأيقونة المكبّرة (26 × 1.12
-/// = 29.1) و1pt فاصل قبل النص. كانت 50 ومركزها مركز الشريط، فكانت بتغطي
-/// النص — «الرئيسية» كان بيقع جوه الكبسولة ومقطوع في الدارك.
-/// (380) الكبسولة = الأيقونة المكبّرة (26 × 1.12 = 29.12) + 5pt هوى على كل
-/// ناحية = 39.12 ≈ 39. الرقم ده مربوط بـ_kSlotTop: مركز الكبسولة = مركز
-/// الأيقونة، وقاعها لازم يفضل فوق النص (النص بيبدأ عند 51).
-const double _kPillH = 56;
-const double _dropH = _kFloat231 ? _kPillH : 50;
-// (403) نص القطر بقى متحدّد المركز مع الشريط: الشريط 68 بنص قطر 30،
-// والكبسولة 56 جواه (إنست 6)، فنص قطرها 30-6 = 24. الـ18 كان بيعمل
-// ركن تاني جوه ركن الشريط فبيتقروا كبسولتين.
-const double _dropR = _kFloat231 ? _refRadius - 6 : 18;
+const double _dropH = _kFloat231 ? 56 : 50;
+const double _dropR = _kFloat231 ? 28 : 18;
 
 /// مقاسات 227 القديمة — بتتستخدم بس لو _kPress231 اتقفل.
-/// (380) توزيع التاب عموديًا جوه الشريط (68):
-/// 12.5 فوق + أيقونة 26 + 12.5 فاصل + نص 11 + 6 تحت = 68.
-/// الكبسولة 39 ومركزها مركز الأيقونة (25.5)، فبتقعد 6..45، والنص بيبدأ عند
-/// 51 — 6pt هوى. الأرقام دي مقاسة من الستيل مش مقدّرة.
-const double _kIconGap = 5;
-
 const double _dropHBig = 62;
 const double _dropWBig = 34;
 const double _dropWMax = 108;
@@ -123,21 +112,25 @@ const double _dropWMax = 108;
 /// الباكدج بيحسب الإزاحة من Snell: |refr.xy| = sqrt(1 - 1/n²) وبيضربها في
 /// travel = REFRACTION_DEPTH_LOGICAL_PX (70 في شيدره) × zoneT. يعني أقصى
 /// إزاحة = 70 * sqrt(1 - 1/n²)، ومنها n = 1 / sqrt(1 - (a/70)²).
+double _idxFor(double amountPx) {
+  final a = amountPx.clamp(0.0, 69.0) / 70.0;
+  return 1 / math.sqrt(1 - a * a);
+}
 
 /// (230/231) تشخيص: أرقام الكبسولة زي ما هي في الكود، مش مكتوبة بالإيد.
 String dockLensDiag() =>
-    // (341) الحالة اللي بتقرر إذا كانت العدسة شغالة أصلًا — كانت بتتقفل
-    // بصمت من غير ما حد يعرف ليه.
-    'glass ${liquidGlass ? 'on' : 'off'} · '
-    'shader ${glassShaderOk ? 'loaded' : 'MISSING'} · '
-    'filter ${ImageFilter.isShaderFilterSupported ? 'ok' : 'NO'} · '
-    'why ${glassFailReason.isEmpty ? '-' : glassFailReason} · '
-    // (403) الكبسولة بقت تعبئة مصمتة تحت التابات، مفيش بلور فيها.
-    'pill solid';
+    'band ${_refBand.toStringAsFixed(0)}dp×p · '
+    'amount ${_refAmount.toStringAsFixed(0)}dp×p '
+    '(idx ${_idxFor(_refAmount).toStringAsFixed(3)}) · '
+    'disp ${_refDisp.toStringAsFixed(2)} · '
+    // (488) مادة الشريط: الصبغة والبلور — الحراسة عليهم من التِست.
+    'tint ${(_refTintA * 100).round()}% · '
+    'blur ${_refBlur.toStringAsFixed(0)} · '
+    'scrim ${(_refScrim * 100).round()}% · '
+    'press×${_refPressScale.toStringAsFixed(3)}';
 
 /// (230) هل سحب القطرة متفعّل في الكود؟ (مفتاحين const — مش حالة جهاز)
 bool get dockDragEnabled => _AppDockState._kDropLens && _AppDockState._kDropDrag;
-
 
 class AppDock extends StatefulWidget {
   final int index;
@@ -172,9 +165,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
   /// (228) مفتاح رجوع الشريط: false = بلور عادي (BackdropFilter) من غير أي
   /// انكسار — الشكل اللي مينا طلبه. true = لينس 216 اللي كان (انكسار على
   /// الحرف). القطرة مش بتتأثر بالمفتاح ده.
-  // (339) الشريط بقى عدسة حقيقية بتكبّر اللي وراه (217)، والقطرة من 234
-  // بتكسر اللي جوه الشريط. الطبقتين مع بعض زي ما مينا وصفهم.
-  static const bool _kBarLens = true;
+  static const bool _kBarLens = false;
 
   /// أنيميشن التمطط (0.7s) — بيشتغل عند الوقوف على تاب
   late final AnimationController _liquid = AnimationController(
@@ -219,17 +210,10 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     value: 0,
   );
 
-  /// (232) سرعة السحب بالبكسل/ثانية. بتتستخدم مرتين: تشويه الكبسولة، وكرسعة
-  /// ابتدائية للسبرينج وقت السيب (المرجع بيعمل كده ضمنيًا لأن Animatable بتاعة
-  /// الموضع بتفضل شغالة أثناء السحب؛ إحنا كنا بنصفّر السرعة كل فريم).
-  double _dragVpx = 0;
+  /// (231) سرعة السحب (تاب/ثانية) لتشويه الكبسولة زي المرجع.
+  double _dragV = 0;
   double _lastDragX = 0;
   DateTime _lastDragT = DateTime.now();
-
-  /// (232) هدف الكبسولة الحالي، و«في نص الطريق» (عشان فك الضغط يتعلّق على
-  /// الوصول مش على نهاية الأنيميشن).
-  double _cxTarget = 0;
-  bool _settling = false;
 
   // (227) حالة السحب: مركز القطرة (from -> to بمنحنى _moveCurve)، ومقاسات
   // الشريط اللي بتتحسب في build، والتاب اللي تحت الصباع.
@@ -246,13 +230,8 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     // (231) زي release() في المرجع: الضغط بيفضل شغال لحد ما الكبسولة توصل
     // مكانها، وبعدها بيفك لوحده.
     _cx.addStatusListener((st) {
-      if (st == AnimationStatus.completed) {
-        _settling = false;
-        if (!_dragging) _pressTo(0);
-      }
+      if (st == AnimationStatus.completed && !_dragging) _pressTo(0);
     });
-    // (232) فك الضغط لحظة الوصول الفعلي، مش بعد ما الأنيميشن «يخلص» رسميًا.
-    _cx.addListener(_onCxTick);
   }
 
   @override
@@ -278,17 +257,6 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
         SpringSimulation(_kPressSpring, _press.value, v, _press.velocity));
   }
 
-  /// (232) المرجع بيفك ضغط الكبسولة لما تكون فاضل مسافة 2.5% من مدى التابات
-  /// (٣ تابات) = 7.5% من عرض تاب واحد. مش عند نهاية الأنيميشن: قبلها كان
-  /// الضغط بيفضل شغال لحد ما السبرينج يوصل 0.001px، وده كان بيطوّل اللحظة.
-  void _onCxTick() {
-    if (!_kSpring231 || !_settling || _slotW <= 0) return;
-    if ((_cx.value - _cxTarget).abs() <= .075 * _slotW) {
-      _settling = false;
-      if (!_dragging) _pressTo(0);
-    }
-  }
-
   /// (231) إزاحة البانل: 4px كحد أقصى، بمنحنى easeOut زي المرجع.
   double get _panelOffset {
     if (!_kSpring231 || _barW <= 0) return 0;
@@ -301,7 +269,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
   /// الشريط بقى 4 تابات بس (الـ + بره)، فترتيبهم بيتعكس في العربي.
   int _vis(int tab) => _rtl ? 3 - tab : tab;
 
-  void _select(int i, {bool click = true, double v0 = 0}) {
+  void _select(int i, {bool click = true}) {
     if (i == widget.index) {
       _pop();
       // ضغطة على التاب المفتوح أصلًا بتوصل للشل عشان يلفّ الشاشة لفوق (175)
@@ -313,7 +281,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     _pop();
     // (231) زي activateTab في المرجع: الضغط بيبدأ قبل الحركة وبيفك لما توصل.
     _pressTo(1);
-    _slideTo(i, v0: v0);
+    _slideTo(i);
     widget.onTap(i);
   }
 
@@ -325,30 +293,18 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
               _moveCurve.transform(_move.value.clamp(0.0, 1.0).toDouble());
 
   /// (227) انزلاق القطرة لمركز التاب i. (231) بسبرينج 1000/1 بدل المنحنى.
-  /// (232) v0 = سرعة السيب بالبكسل/ثانية.
-  void _slideTo(int i, {double v0 = 0}) {
+  void _slideTo(int i) {
     if (_slotW <= 0) return;
     final target = _pad + _slotW * (_vis(i) + 0.5);
     if (_kSpring231) {
-      _cxTarget = target;
-      _settling = true;
       if (noAnim) {
         _cx.value = target;
-        _settling = false;
         _pressTo(0);
         return;
       }
-      // لو السرعة بتشاور بعيد عن الهدف بنصفّرها، عشان الكبسولة ما ترتدش لورا.
-      var v = v0;
-      if (v != 0 && (target - _cx.value) * v < 0) v = 0;
-      _cx.animateWith(SpringSimulation(
-        _kPosSpring,
-        _cx.value,
-        target,
-        v,
-        snapToEnd: true,
-        tolerance: _kSettleTol,
-      ));
+      _cx.animateWith(
+          SpringSimulation(_kPosSpring, _cx.value, target, _cx.velocity,
+              tolerance: _kSettleTol));
       return;
     }
     _fromCx = _toCx < 0 ? target : _cxNow;
@@ -382,8 +338,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
       _cx.value = x;
       _lastDragX = x;
       _lastDragT = DateTime.now();
-      _dragVpx = 0;
-      _settling = false;
+      _dragV = 0;
       _pressTo(1);
     } else {
       _grow.forward();
@@ -400,12 +355,12 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     });
     _fromCx = _toCx = x;
     if (_kSpring231) {
-      // (232) سرعة بالبكسل/ثانية، متوسطة عشان ما ترفّش.
+      // سرعة مقاسة من الحركة نفسها، متوسطة عشان ما ترفّش.
       final now = DateTime.now();
       final dt = now.difference(_lastDragT).inMicroseconds / 1e6;
-      if (dt > .001) {
-        final inst = (x - _lastDragX) / dt;
-        _dragVpx = _dragVpx * .6 + inst * .4;
+      if (dt > .001 && _slotW > 0) {
+        final inst = ((x - _lastDragX) / _slotW) / dt;
+        _dragV = _dragV * .6 + inst * .4;
       }
       _lastDragX = x;
       _lastDragT = now;
@@ -421,13 +376,11 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     dragActive = false;
     lastDragAt = DateTime.now();
     final tab = _hover;
-    // (232) سرعة الصباع وقت السيب بتدخل السبرينج كسرعة ابتدائية، فالكبسولة
-    // بتتحرك من أول فريم بدل ما تبدأ من صفر.
-    final v0 = _kSpring231 ? _dragVpx : 0.0;
     setState(() => _dragging = false);
     if (_kSpring231) {
       // الضغط بيفضل شغال لحد ما الكبسولة توصل (زي release() في المرجع)؛
       // الـ listener اللي في initState هو اللي بيفكّه.
+      _dragV = 0;
       _panel.animateWith(
           SpringSimulation(_kPanelSpring, _panel.value, 0, _panel.velocity));
     } else {
@@ -435,11 +388,10 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     }
     // نفس التاب: القطرة ترجع لمكانها بس. تاب تاني: نختاره من غير فيبرا.
     if (tab == widget.index) {
-      _slideTo(tab, v0: v0);
+      _slideTo(tab);
     } else {
-      _select(tab, click: false, v0: v0);
+      _select(tab, click: false);
     }
-    _dragVpx = 0;
   }
 
   void _pop() {
@@ -470,7 +422,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
           height: _barH + 10,
           child: LayoutBuilder(
             builder: (context, box) {
-              // (406) مفيش زرار + خلاص: الشريط بقى بعرض المساحة كلها.
+              // (487) مفيش زرار + جوه الشريط: الشريط بعرض المساحة كلها.
               final barW = box.maxWidth;
               // (231) الكبسولة بتقعد في المساحة الداخلية للشريط بعد حشو 4.
               final pad = _kFloat231 ? _refPad : 0.0;
@@ -491,7 +443,6 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                 _fromCx = _toCx = cx;
                 if (_kSpring231) _cx.value = cx;
               } else if (!_dragging &&
-                  !_settling &&
                   !(_kSpring231 ? _cx.isAnimating : _move.isAnimating) &&
                   ((_kSpring231 ? _cx.value : _toCx) - cx).abs() > .5) {
                 // دوران أو تغيير تاب من بره: بنزامن المركز من غير أنيميشن.
@@ -503,6 +454,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
               // التمويه مش مقفول) ومش في نص سكرول: المحتوى اللي وراه بيبقى
               // مموّه ناعم بدل ما يبان شارب من تحت تعبئة شفافة (الشبح اللي كان
               // بيبان كأنه خط/كتابة غريبة فوق الشريط).
+              final canBlur = perf != Perf.low && blurScale > 0;
               // (213) زجاج سائل حقيقي: شادر انكسار بيقرا اللي ورا الشريط ويعرضه
               // متموّه ومقوّس على الحرف. بيشتغل على Impeller بس
               // (isShaderFilterSupported)، وبيتقفل من مفتاح «زجاج الدوك» أو
@@ -513,8 +465,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
               // شريط رمادي مموّه — نفس الشكل اللي اتشاف على الجهاز.
               // (229) الزجاج مفتاح مستقل عن التمويه: «قفل التمويه» مبيقفلش
               // الزجاج، و«قفل الزجاج» مبيقفلش البلور.
-              // (233) مفتاح الدوك لوحده: الدوك هو السطح الوحيد اللي مينا
-              // عايز الزجاج فيه، فبقى ليه مفتاح مستقل عن باقي الأسطح.
+              // (233) مفتاح الدوك لوحده (const true دلوقتي، سيبه مفتاح إطفاء).
               final glassOn = kGlassDock && liquidGlass;
               final lensOn = glassOn &&
                   glassShaderOk &&
@@ -529,21 +480,49 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
               // أفتح بكتير من 50/84% بتاعتنا، وده اللي بيدّي العدسة حاجة
               // تكسرها. بتشتغل بس لما الزجاج شغال فعلًا؛ غير كده الشكل القديم
               // بالظبط.
-              // (341) لو العدسة مش شغالة (شادر مش متاح أو مش محمّل) الشريط
-              // بيرجع لتعبئة 217 شبه المصمتة — بلور بلا انكسار كان بيبان
-              // «زجاج ناقص» على الجهاز، وده اللي مينا شافه في الفيديو.
-              // (481) الشريط نفسه مش عدسة خلاص: جسم الزجاج (تعبئة + بلور +
-              // حرف + لمعة) ثابت زي ما هو، والعدسة الوحيدة في الدوك هي
-              // كبسولة التاب. قبل كده الشريط كان شادر انكسار، فحرف العدسة
-              // كان بيقطع جسم الشريط وأطرافه المدوّرة — الشريط كان بيبان
-              // مكسور وهو بيعدّي.
-              final barGlass = _GlassBar(
-                radius: _radius,
-                perf: perf,
-                dark: dark,
-                pal: p,
-                blurOn: false,
-              );
+              final Widget? refBar = (_kBarMat231 && lensOn && perf != Perf.low)
+                  ? (widget.scrolling == null
+                      ? _RefBar(
+                          radius: _radius,
+                          dark: dark,
+                          surface: p.panel,
+                          blurOn: canBlur,
+                        )
+                      : ValueListenableBuilder<bool>(
+                          valueListenable: widget.scrolling!,
+                          builder: (context, scrolling, _) => _RefBar(
+                            radius: _radius,
+                            dark: dark,
+                            surface: p.panel,
+                            blurOn: canBlur && !scrolling,
+                          ),
+                        ))
+                  : null;
+              final barGlass = (_kBarLens && lensOn)
+                  ? _LensBar(radius: _radius, dark: dark)
+                  : (refBar ??
+                      (perf == Perf.low
+                          ? _GlassBar(
+                              radius: _radius,
+                              perf: perf,
+                              dark: dark,
+                              pal: p,
+                              blurOn: false,
+                            )
+                          : (widget.scrolling == null
+                              ? _BlurBar(
+                                  radius: _radius,
+                                  dark: dark,
+                                  blurOn: canBlur,
+                                )
+                              : ValueListenableBuilder<bool>(
+                                  valueListenable: widget.scrolling!,
+                                  builder: (context, scrolling, _) => _BlurBar(
+                                    radius: _radius,
+                                    dark: dark,
+                                    blurOn: canBlur && !scrolling,
+                                  ),
+                                ))));
               // (227) سحب الصباع بين التابات رجع. الضغط على تاب لسه شغال
               // (onTap على كل سلوت): مناور السحب بيكسب بس بعد 18px حركة
               // أفقية، فأي ضغطة عادية بتفضل ضغطة.
@@ -553,10 +532,9 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                 onHorizontalDragUpdate: _dragOn ? _dragUpdate : null,
                 onHorizontalDragEnd: _dragOn ? (_) => _dragEnd() : null,
                 onHorizontalDragCancel: _dragOn ? _dragEnd : null,
-                // (453) الصف ثابت: مابيتحركش ومابيتكبّرش ومابيتشالش منه
-                // تاب. _press بقى بيتسمع جوه التاب المختار بس، فالصف
-                // مابيتعادش بناؤه مع كل فريم سحب.
-                child: Row(
+                child: AnimatedBuilder(
+                  animation: _press,
+                  builder: (context, _) => Row(
                     children: [
                       for (var i = 0; i < 4; i++)
                         Expanded(
@@ -572,19 +550,15 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                               i: i,
                               label: t(keys[i]),
                               selected: i == (_dragging ? _hover : widget.index),
-                              // (379) التاب المختار بلون الأكسنت في الوضعين:
-                              // كان بيبقى أبيض في الداكن، فكان بيقرا رمادي
-                              // على الشريط الغامق. لو الأزرق طلع عالي على
-                              // الأسود، الحل درجة أهدى من نفس الأكسنت مش
-                              // إلغاء الصبغة.
                               accent: a.acc[0],
                               onGlass: lensOn,
-                              pressAnim: _kSpring231 ? _press : null,
+                              press: _kSpring231 ? _press.value : 0,
                               onTap: () => _select(i),
                             ),
                           ),
                         ),
-                  ],
+                    ],
+                  ),
                 ),
               );
               // (231) البانل بيروح مع الصباع لحد 4px ويرجع بسبرينج.
@@ -597,37 +571,6 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                     )
                   : tabs;
 
-              // (234) كبسولة واحدة للوضعين: هي هي widget، اللي بيتغيّر رسم
-              // الجسم جوّاها (عدسة أو تعبئة مسطّحة). بتتحط تحت التابات لما
-              // تكون تعبئة (عشان الأيقونات ما تتصبغش) وفوقهم لما تكون عدسة
-              // (عشان تقرا الأيقونات وتكسرها). الحركة من نفس السبرينج دايمًا.
-              final Widget? capsule = _kDropLens
-                  ? _DropLens(
-                      // (453) اللي جوه العدسة نسخة من الصف كله في مكانه،
-                      // مش التاب المختار لوحده. النسخة ثابتة — العدسة هي
-                      // اللي بتمشي فوقها، فالأيقونات بتتكسر وهي بتعدّي
-                      // وبترجع زي ما كانت بعد ما تعدّي.
-                      barW: barW,
-                      slotW: slotW,
-                      barH: _barH,
-                      pad: pad,
-                      dark: dark,
-                      glass: lensOn,
-                      accent: a.acc[0],
-                      listenable: Listenable.merge(_kSpring231
-                          ? <Listenable>[_cx, _press, _panel]
-                          : <Listenable>[_move, _grow, _liquid]),
-                      cxOf: () => _cxNow,
-                      pressOf: () => _kSpring231
-                          ? _press.value
-                          : Curves.easeOutCubic.transform(
-                              _grow.value.clamp(0.0, 1.0).toDouble()),
-                      panelOf: () => _panelOffset,
-                      velOf: () =>
-                          _slotW <= 0 ? 0.0 : _dragVpx / _slotW / 10,
-                      liquid: _liquid,
-                    )
-                  : null;
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -644,11 +587,11 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                       pal: p,
                       lens: _kBarLens && lensOn,
                       glass: barGlass,
-                      // (234) الزجاج مقفول = نفس الكبسولة، تعبئة مسطّحة تحت
-                      // التابات. _Bubble فضلت للرجوع بس (_kDropLens = false).
-                      // (344) التعبئة تحت التابات دايمًا، والعدسة فوقهم لوحدها.
-                      bubble: _kDropLens
-                          ? capsule
+                      // (220) في وضع الزجاج القطرة بقت عدسة حقيقية فوق
+                      // التابات (_DropLens)؛ الفقاعة المطليّة بقت للـfallback
+                      // بس (أداء منخفض / مفتاح الزجاج مقفول / مفيش شادر).
+                      bubble: lensOn && _kDropLens
+                          ? null
                           : _Bubble(
                               tab: widget.index,
                               left: left,
@@ -662,6 +605,26 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                             ),
                       // (227) كبسولة زجاج: ساكنة بمقاس التاب، وبتكبر مع
                       // السحب وبتلزق في الصباع، وترجع تصغر لما يسيب.
+                      drop: lensOn && _kDropLens
+                          ? _DropLens(
+                              barW: barW,
+                              slotW: slotW,
+                              barH: _barH,
+                              pad: pad,
+                              dark: dark,
+                              listenable: Listenable.merge(_kSpring231
+                                  ? <Listenable>[_cx, _press, _panel]
+                                  : <Listenable>[_move, _grow, _liquid]),
+                              cxOf: () => _cxNow,
+                              pressOf: () => _kSpring231
+                                  ? _press.value
+                                  : Curves.easeOutCubic.transform(
+                                      _grow.value.clamp(0.0, 1.0).toDouble()),
+                              panelOf: () => _panelOffset,
+                              velOf: () => _dragV / 10,
+                              liquid: _liquid,
+                            )
+                          : null,
                       tabs: tabsShifted,
                     ),
                   ),
@@ -684,6 +647,8 @@ class _BarShell extends StatelessWidget {
   final Widget glass, tabs;
   /// (220) الفقاعة المطليّة — بتبقى null في وضع الزجاج.
   final Widget? bubble;
+  /// (220) عدسة القطرة — بترسم فوق التابات، وبتبقى null في الـfallback.
+  final Widget? drop;
   /// (213) الزجاج من الشادر: الشادر بيقفل طبقة الـ repaint بنفسه، فمن غير
   /// RepaintBoundary حواليه (كان بيعزل الباكدروب عن الشادر).
   final bool lens;
@@ -695,6 +660,7 @@ class _BarShell extends StatelessWidget {
     required this.glass,
     required this.tabs,
     this.bubble,
+    this.drop,
     this.lens = false,
   });
 
@@ -712,17 +678,9 @@ class _BarShell extends StatelessWidget {
                 // إزاحة (Shadow(radius = 10.dp) في Compose إزاحته صفر).
                 if (_kFloat231)
                   BoxShadow(
-                    // (403) كان ١٢ ضباب و١٢٪ فاتح: هالة رمادية واسعة على
-                    // صفحة فاتحة. بقى ١٠ و١٠٪ زي توكن الظل الواحد.
-                    // (407) إزاحة صفر كانت بتخلي الظل تحت الجسم المصمت
-                    // بالكامل (مفيش هالة إلا من البلور). 3dp تحت + 12%
-                    // عشان الشريط يبان طالع عن الصفحة الفاضية.
-                    // (432) كان ضباب ١٠ وإزاحة ٣ و١٢٪: الظل بيقع كشريط
-                    // رمادي حاد تحت الحرف الشمال. بقى ٢٦ ضباب بإزاحة ٦ و
-                    // ٨٪، فالانحدار ناعم من غير حرف.
-                    color: Colors.black.withValues(alpha: dark ? .30 : .08),
-                    blurRadius: 26,
-                    offset: const Offset(0, 6),
+                    color: Colors.black.withValues(alpha: dark ? .2 : .1),
+                    blurRadius: _refShadow,
+                    offset: Offset.zero,
                   )
                 else
                   BoxShadow(
@@ -735,43 +693,6 @@ class _BarShell extends StatelessWidget {
             ),
           ),
         ),
-        // (403) جسم الشريط: تعبئة شبه مصمتة + حرف رفيع، تحت الزجاج دايمًا.
-        // على الجهاز الشادر بيرسم طبقة شفافة من غير بلور، فالإعدادات كانت
-        // بتتقري من ورا الشريط. القاعدة بقت: الزجاج بيزوّد على جسم مصمت،
-        // مش هو الجسم. من غير شادر الشريط بيفضل شريط، مش خرقة في الصفحة.
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              // (406) الجسم بيتغيّر مع الزجاج: مصمت 91% لما الزجاج مقفول
-              // أو الشادر مش محمّل (عشان الشريط يفضل شريط لو الشادر رجّع
-              // شفاف)، وخفيض 22% لما الزجاج شغال فعلًا عشان الانكسار يبان
-              // والفرق بين on/off يبقى مرئي. الحرف الشعرة في الحالتين.
-              color: lens
-                  ? (dark ? const Color(0x4D000000) : const Color(0x38FFFFFF))
-                  : (dark ? const Color(0xEB1C1C1E) : const Color(0xE8FFFFFF)),
-              borderRadius: BorderRadius.circular(radius),
-            ),
-          ),
-        ),
-        // (456) البلور طبقة لوحده ورا العدسة: اللي ورا الشريط يتموّه في
-        // طبقة BackdropFilter، والعدسة تكسره من غير ما تشيل بلورها.
-        // قبل كده البلور كان جوه ستايل العدسة، فالشريط كان بيتموّه وما
-        // بيكسرش — «اللي تحت ظاهر بلور بس».
-        if (lens)
-          Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              // (456) سيجما ٣٫٥ منطقية (≈١٠ جهاز على 3x) مش ٢٢: ٢٢ كانت
-              // بتمحي بنية الصفحة، فالانكسار مالوش حاجة يكسّرها فيبان
-              // بلور بس. بمحاكاة الشادر: عند ١٠px جهاز الانحناء بيبان
-              // والنص اللي ورا لسه غير مقروء.
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                    sigmaX: _kBarBlurSigma, sigmaY: _kBarBlurSigma),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
         Positioned.fill(
           child: lens
               ? ClipRRect(
@@ -785,80 +706,135 @@ class _BarShell extends StatelessWidget {
                   ),
                 ),
         ),
-        // (407) طبقة المادة: الحرف الشعرة + لمعة الحرف العلوي.
-        // ليه فوق الزجاج؟ لأن الشادر بيرسم جسمه وحرفه بنفسه، فحرف تحته
-        // كان بيتغطى. وليه أصلًا؟ لأن الدوك واقف على الرئيسية اللي وراها
-        // لون واحد: الزجاج فوق حقل ساكن بيعكس نفس اللون اللي بيبنيه، فمفيش
-        // حاجة تتكسر. اللي بيقول «مادة» في الحالة دي أربع حاجات: الحرف،
-        // اللمعة اللي فوق، فرق اللون عن الصفحة، والظل. التلاتة الأولى هنا.
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(radius),
-                border: Border.all(
-                  color: dark
-                      ? const Color(0x3DFFFFFF)
-                      : const Color(0x3D3C3C43),
-                  // (407) 0.5 -> 0.8: عند جسم ٢٢٪ الخط الشعرة كان بيبان
-                  // ٩٪ أغمق من الصفحة بس، مش كفاية يقرا كحرف.
-                  width: 0.8,
-                ),
-              ),
-            ),
-          ),
-        ),
-        // لمعة الحرف العلوي: خط رفيع 1dp + تدرّج 12dp تحته. مش جزء من
-        // الشادر، فبتبان حتى لو الشادر رجّع شفاف.
-        Positioned(
-          left: radius * .6,
-          right: radius * .6,
-          top: 0.5,
-          height: 13,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(radius * .6),
-                ),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.white.withValues(alpha: dark ? .16 : .70),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
         // (216) في وضع الزجاج بنقص الفقاعة على حدود الشريط: ظلها (blur 18)
         // كان بيسيح على بره الشريط ويبان كأنه بقعة فوق الزجاج الشفاف.
-        // (450) مع العدسة الكبسولة بتترسم فوق التابات: الشادر بيقرا اللي
-        // تحته، فلو التابات فوقه مش هيشوفها أبدًا. من غير العدسة تفضل
-        // تحتهم زي ما هي (تعبئة مسطحة).
-        if (bubble != null && !lens)
+        if (bubble != null)
           Positioned.fill(
-            child: bubble!,
+            child: lens
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: bubble!,
+                  )
+                : bubble!,
           ),
-        // (403) التابات فوق الكبسولة دايمًا. الطبقة اللي كانت فوقهم (عدسة
-        // القطرة) كانت بلور + صبغة أبيض ٤٢–٦٢٪، فبتغطّي الأيقونة والنص
-        // المختارين وتخلّيهم لطخة. الكبسولة بقت تعبئة تحتهم، زي أبل.
         Positioned.fill(child: tabs),
-        if (bubble != null && lens)
-          Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: bubble!,
-            ),
-          ),
+        // (220) القطرة فوق التابات: العدسة بتقرا الأيقونة والنص اللي تحتها
+        // فبتكبّرهم وبتكسرهم على حرفها — وده الفرق الأساسي عن 217/219.
+        // (228) IgnorePointer على الطبقة كلها: القطرة شفافة للمس مهما كان
+        // اللي جواها، فالضغط والسحب بيروحوا للتابات تحتها.
+        if (drop != null)
+          Positioned.fill(child: IgnorePointer(child: drop!)),
       ],
     );
   }
 }
 
-/// مصفوفة تشبّع زي saturate() في CSS
+/// (228) شريط ببلور عادي: BackdropFilter على اللي وراه + صبغة خفيفة (عشان
+/// البلور يبان، مش سطح مصمت) + حرف رفيع + لمعة فوق. من غير أي شادر انكسار.
+/// البلور بيتقفل مع «إيقاف التمويه»/الأداء المنخفض زي 189.
+class _BlurBar extends StatelessWidget {
+  final double radius;
+  final bool dark;
+  final bool blurOn;
+  const _BlurBar({required this.radius, required this.dark, this.blurOn = false});
+
+  @override
+  Widget build(BuildContext context) {
+    // من غير بلور، اللي ورا الشريط بيبان حاد — فنرفع الصبغة عشان التابات
+    // تفضل مقروءة (نفس فكرة الشيتات في 226).
+    final a = blurOn ? .50 : .84;
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        color: dark
+            ? const Color(0xFF14141A).withValues(alpha: a)
+            : Colors.white.withValues(alpha: a),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: dark
+              ? Colors.white.withValues(alpha: .22)
+              : Colors.black.withValues(alpha: .07),
+          width: 1,
+        ),
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Container(
+          height: 1.2,
+          margin: EdgeInsets.symmetric(horizontal: radius),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(2),
+            gradient: LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0),
+                Colors.white.withValues(alpha: dark ? .34 : .90),
+                Colors.white.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!blurOn) return content;
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 18 * blurScale, sigmaY: 18 * blurScale),
+      child: content,
+    );
+  }
+}
+
+/// (231) شريط المرجع: سطح @ 0.4 + بلور 4×blurScale + تشبّع 1.5، من غير حرف
+/// مرسوم (اللمعة بس، 0.75). أفتح بكتير من _BlurBar (50%/84%) وده مقصود:
+/// العدسة محتاجة محتوى تكسره.
+class _RefBar extends StatelessWidget {
+  final double radius;
+  final bool dark;
+  final Color surface;
+  final bool blurOn;
+  const _RefBar({
+    required this.radius,
+    required this.dark,
+    required this.surface,
+    this.blurOn = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        color: surface.withValues(alpha: _refTintA),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Container(
+          height: 1.2,
+          margin: EdgeInsets.symmetric(horizontal: radius),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(2),
+            gradient: LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0),
+                Colors.white.withValues(alpha: .75),
+                Colors.white.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!blurOn) return content;
+    // التشبّع جوه سلسلة الباكدروب زي colorControls في miuix: البلور الأول
+    // وبعده مصفوفة التشبّع.
+    return BackdropFilter(
+      filter: ImageFilter.compose(
+        outer: ColorFilter.matrix(_satMatrix(_refSat)),
+        inner: ImageFilter.blur(
+            sigmaX: _refBlur * blurScale, sigmaY: _refBlur * blurScale),
+      ),
+      child: content,
+    );
+  }
+}
 
 /// الزجاج نفسه: تعبئة (شبه معتمة شوية عشان الصفوف ما تبانش) + لمعة فوق + حرف.
 class _GlassBar extends StatelessWidget {
@@ -959,61 +935,95 @@ class _GlassBar extends StatelessWidget {
 /// والتدرجات القديمة مش موجودة هنا لأن الانكسار هو اللي بيعمل الشغل.
 /// من غير child: العدسة بترسم الزجاج بس، والفقاعة والتابات بيتحطوا فوقها في
 /// _BarShell زي ما هما.
-/// (445) عدسة الفقاعة: نفس عدسة الشريط، بمقاس الكبسولة.
-///
-/// الانكسار هو اللي بيكسر اللي ورا الفقاعة. التكبير 1.0 عن قصد: التكبير
-/// (كان 1.18) هو اللي كان بيعيد رسم أسماء التابات جوه الكبسولة فتتقري مرتين
-/// وتتقطّع وانت بتسحب (٣٧٩). الفاصل اللوني صفر، والبلور صفر: اللي ورا
-/// الفقاعة هو زجاج الشريط نفسه، وبلور زيادة عليه بيبقى لبن مش زجاج (٤٠٣).
-@visibleForTesting
-LiquidGlassStyle bubbleLensStyle(double radius, bool dark) => LiquidGlassStyle(
-      shape: LiquidGlassShape.roundedRectangle(cornerRadius: radius),
-      // (450) القطرة بتكبّر وبتكسر اللي جواها فعلاً: المحتوى المختار بيتحط
-      // جوه العدسة كـ child، فالتكبير بقى حقيقي (١٫١٨) والانكسار باند ١٢
-      // والفاصل اللوني ٠٫٦ — ده اللي بيخلي العين تقرا ماء مش زجاج مصنفر.
-      // (455) الانكسار اتظبط على مقاس خانة واحدة. الشادر بيزيح بمقدار
-      // 70px (REFRACTION_DEPTH_LOGICAL_PX) × sin الزاوية، وبـ1.12 كانت
-      // الإزاحة 31px على جهاز 3x — أكبر من سُمك خط الحرف، فالحرف بيتقطّع
-      // قطع. 1.02 مع باند 6pt بيسيب الحرف مقروء وحرفه بيتقوّس.
-      refractionIndex: 1.02,
-      refractionWidth: 6,
-      // (453) التكبير اتشال من المحتوى: القطرة بتكسر الأيقونات وهي بتعدّي،
-      // مش بتكبّرها. 1.0 + الانكسار = ماء، والتكبير كان بيخلّي الأيقونة
-      // تتشد مع الصباع.
-      magnification: 1.0,
-      blur: 0,
-      saturation: 1.06,
-      // (481) الفاصل اللوني وقف: ٠٫٣٥ كانت أعلى من حد «بيتقري مقفول»
-      // (٠٫٦٦) عند الحرف على خلفية فاتحة، واللي كان بيبان لطخة حمرا/برتقالي
-      // جوه العدسة على حرفها. مفيش داعي ندفع قراءة باكدروب زيادة عشان لون.
-      dispersion: 0,
-      color: dark ? const Color(0x331C1C1E) : const Color(0x2EFFFFFF),
-      specular: LiquidGlassLight.specular(
-        thickness: 0.9,
-        sharpness: 0.35,
-        angle: 39,
-        spread: 1.0,
-        intensity: 1.0,
-      ),
-      glow: LiquidGlassLight.glow(
-        thickness: 12,
-        angle: 90,
-        spread: 0.55,
-        intensity: 0.22,
-      ),
+class _LensBar extends StatelessWidget {
+  final double radius;
+  final bool dark;
+  const _LensBar({required this.radius, required this.dark});
+
+  @override
+  Widget build(BuildContext context) {
+    // (216) بعد اللي اتشاف على الجهاز: الانكسار كان قوي والباند عريض لدرجة
+    // إن ألوان اللي ورا الشريط اتلخبطت في الأطراف (باند أحمر في الآخر،
+    // ولطخة زرقا في الحرف التحتاني). التعديل:
+    //  - refractionIndex 1.45 -> 1.2: انحناء باين عند الحرف من غير ما يشدّ
+    //    الألوان جوه الشريط.
+    //  - refractionWidth 34 -> 18: الباند بقى عند الحرف بس، والنص بيسيب
+    //    اللي وراه زي ما هو.
+    //  - dispersion 3.2 -> 0: الفاصل اللوني (أحمر/أزرق) هو نص اللطخات
+    //    الملونة. بيقف خالص، ولو عايزينه يرجع بيبقى 1.5 مش 3.2.
+    //  - blur 2.2 -> 2.0، والصبغة 10% -> 8% أبيض (أقل رمادي).
+    //  - الحرف المضيء والخط الرفيع زي ما هما (طلب: حرف ثابت وواضح).
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        LiquidGlassLens(
+          style: LiquidGlassStyle(
+            shape: LiquidGlassShape.roundedRectangle(cornerRadius: radius),
+            refractionIndex: 1.2,
+            refractionWidth: 18,
+            // (229) بلور اللينس بيتقفل مع مفتاح «التمويه» — التمويه مفتاح
+            // مستقل عن الزجاج، و«مفيش تمويه» معناها مفيش بلور في أي حاجة.
+            blur: blurScale > 0 ? 2.0 : 0,
+            saturation: 1.12,
+            dispersion: 0,
+            // (219) الزجاج دايمًا شفاف: صبغة أبيض/أسود خفيفة جدًا بس، من غير
+            // أي لون — خيار «ملوّن» في شاشة لون الزجاج مش بيوصل للدوك خلاص.
+            color: dark ? const Color(0x140C0C10) : const Color(0x14FFFFFF),
+            specular: LiquidGlassLight.specular(
+              thickness: 2.0,
+              sharpness: 0.55,
+              angle: 39,
+              spread: 0.95,
+              intensity: 1.6,
+            ),
+            glow: LiquidGlassLight.glow(
+              thickness: 12,
+              angle: 90,
+              spread: 0.55,
+              intensity: 0.6,
+            ),
+          ),
+        ),
+        // حرف واضح فوق الشادر: شادر الزجاج بياخد لون اللي وراه، فبيختفي على
+        // خلفية بيضا أو سودا. الخط الرفيع ده هو اللي بيعرّف حدود الشريط في
+        // الحالتين (رمادي غامق شوية في الفاتح، أبيض في الداكن) + لمعة رفيعة
+        // فوق زي شريط آيفون.
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                color: dark
+                    ? Colors.white.withValues(alpha: .22)
+                    : Colors.black.withValues(alpha: .07),
+                width: 1,
+              ),
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              height: 1.2,
+              margin: EdgeInsets.symmetric(horizontal: radius),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(2),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0),
+                    Colors.white.withValues(alpha: dark ? .38 : .92),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
-
-/// (456) بلور مادة الشريط: سيجما منطقية. اتظبطت على محاكاة الشادر — عند
-/// ٢٢ الصفحة بتتمحي والانكسار ما بيبانش، وعند ٣٫٥ (≈١٠px جهاز) الاتنين
-/// موجودين.
-// (481) البلور درجة أخف: ٣٫٥ -> ٢٫٥ (طلب مينا: «التعتيم اللي ورا الشريط
-// تقيل شوية»). السلوك زي ما هو — نفس الطبقة ونفس المكان، شدة أقل بس.
-const double _kBarBlurSigma = 2.5;
-
-/// (481) سيجما بلور الشريط مكشوفة للاختبار: الشادر مش بيشتغل في بيئة
-/// الاختبار، فطبقة البلور نفسها مش بتتبني هناك — الرقم هو اللي يتحرس.
-@visibleForTesting
-double get barBlurSigma => _kBarBlurSigma;
+  }
+}
 
 /// تاب: أيقونة الـ HTML + الاسم. المختار لونه أكسنت وبيقف شوية أكبر (1.12).
 class _Slot extends StatefulWidget {
@@ -1025,10 +1035,8 @@ class _Slot extends StatefulWidget {
   /// (215) على الزجاج الشفاف لون p.mut بيبان باهت جدًا فوق اللي ورا الشريط،
   /// فبنستخدم نص أغمق شوية للتابات اللي مش مختارة. الشريط القديم زي ما هو.
   final bool onGlass;
-
-  /// (453) سبرينج الضغط كـ listenable بدل رقم: التاب بسمعه لوحده، فالصف
-  /// مابيتعادش بناؤه مع كل فريم.
-  final Animation<double>? pressAnim;
+  /// (231) pressProgress من الدوك: الأيقونة بتوصل 1.2 عند الضغط الكامل.
+  final double press;
   const _Slot({
     super.key,
     required this.i,
@@ -1037,7 +1045,7 @@ class _Slot extends StatefulWidget {
     required this.accent,
     required this.onTap,
     this.onGlass = false,
-    this.pressAnim,
+    this.press = 0,
   });
 
   @override
@@ -1052,15 +1060,10 @@ class _SlotState extends State<_Slot> {
       case 0:
         return AppIcon.raw(on ? kHomeFilled : kHomeOutline,
             size: 26, color: c, stroke: 1.7, filled: on);
-      // (404) مسارات متجهة بنفس عائلة الرئيسية والترس: نفس الشبكة 24
-      // ونفس السماكة 1.7، مش أقنعة PNG.
-      // (405) التقارير أعمدة مصمتة في الحالتين: أعمدة بخط 1.7 كانت 754
-      // بكسل مرسوم مقابل 1650 للترس، فكانت أفتح من نص جيرانها.
       case 1:
-        return AppIcon.raw(kRepSolid, size: 26, color: c, filled: true);
+        return PngIcon('nav_rep', size: 26, color: c);
       case 2:
-        return AppIcon.raw(on ? kLogFilled : kLogOutline,
-            size: 26, color: c, stroke: 1.7, filled: on);
+        return PngIcon('nav_log', size: 26, color: c);
       default:
         return AppIcon.raw(on ? kGearFilled : kGearOutline,
             size: 26, color: c, stroke: 1.7, filled: on);
@@ -1086,34 +1089,17 @@ class _SlotState extends State<_Slot> {
         scale: _down && !noAnim ? 0.94 : 1.0,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
-        child: Padding(
-          // (380) العمود بيقعد 1.5pt فوق المركز: نازل النص العربي (زي «الرئيسية»)
-          // بينزل تحت صندوقه، فالهوى تحت كان بيبان أقل من اللي فوق.
-          padding: const EdgeInsets.only(bottom: Sp.x3),
-          child: Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // (231) وقت الضغط: 1.12 → 1.2 (lerp(1, 1.2, pressProgress) في
             // المرجع). وهي ساكنة تفضل 1.12 زي ما هي بالظبط.
-            if (widget.pressAnim != null)
-              AnimatedBuilder(
-                animation: widget.pressAnim!,
+            if (_kPress231 && widget.press > .002)
+              Transform.scale(
+                scale: on
+                    ? 1.12 + (_refTabScale - 1.12) * widget.press
+                    : 1.0,
                 child: _icon(on, c),
-                builder: (c0, child) {
-                  final pv = widget.pressAnim!.value;
-                  if (_kPress231 && pv > .002) {
-                    return Transform.scale(
-                      scale: on ? 1.12 + (_refTabScale - 1.12) * pv : 1.0,
-                      child: child,
-                    );
-                  }
-                  return AnimatedScale(
-                    scale: on && !noAnim ? 1.12 : 1.0,
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOut,
-                    child: child!,
-                  );
-                },
               )
             else
               AnimatedScale(
@@ -1122,13 +1108,13 @@ class _SlotState extends State<_Slot> {
                 curve: Curves.easeOut,
                 child: _icon(on, c),
               ),
-            const SizedBox(height: _kIconGap),
+            const SizedBox(height: 3),
             Text(
               widget.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                // (339) 234 كان 11 بالإيد؛ التوكنز بقت إلزامية من 308.
+                // (487) الاسم ١١pt زي ٢٣١ بالظبط، بس بالتوكن مش رقم بإيدي.
                 fontSize: Fs.cap,
                 height: 1.0,
                 fontWeight: FontWeight.w600,
@@ -1136,7 +1122,6 @@ class _SlotState extends State<_Slot> {
               ),
             ),
           ],
-          ),
         ),
       ),
     );
@@ -1170,34 +1155,63 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     // نفس شكل الكبسولة في كل مستويات الأداء (البلور اللي كان بيفرق اتشال في
     // v6.2، فالمنخفض بقى يقدر يستخدم نفس التدرّج والحرف واللمعة)
-    // (430) الاختيار بقى زجاج أفتح، مش لون: كان تدرّج أبيض .95/.72 + شريط
-    // أبيض .90 على الحرف العلوي + تدرّج لون الأكسنت في الآخر (ده اللي كان
-    // بيعمل المربع الأزرق الباهت والشريط الأفتح فوقه). دلوقتي طبقة أبيض
-    // خفيفة (.18/.10) وحرف .22، واللون الأكسنت فضل على الأيقونة والاسم بس.
-    final Color fillA = dark ? Colors.white.withValues(alpha: .14) : Colors.white.withValues(alpha: .18);
-    final Color fillB = dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .10);
-    final Color rim = dark ? Colors.white.withValues(alpha: .20) : Colors.white.withValues(alpha: .22);
+    final Color fillA = dark ? Colors.white.withValues(alpha: .16) : Colors.white.withValues(alpha: .95);
+    final Color fillB = dark ? Colors.white.withValues(alpha: .06) : Colors.white.withValues(alpha: .72);
+    final Color rim = dark ? Colors.white.withValues(alpha: .34) : Colors.white.withValues(alpha: .90);
 
     final body = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Rd.pill),
+        borderRadius: BorderRadius.circular(999),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [fillA, fillB],
         ),
-        border: Border.all(color: rim, width: 0.5),
+        border: Border.all(color: rim, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? .22 : .08),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: dark ? .30 : .14),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Rd.pill),
-        child: const SizedBox.expand(),
+        borderRadius: BorderRadius.circular(999),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // inset 0 1px 1px rgba(255,255,255,.55)
+            Align(
+              alignment: Alignment.topCenter,
+              child: Container(
+                height: 1.2,
+                margin: const EdgeInsets.symmetric(horizontal: Sp.x12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  color: Colors.white.withValues(alpha: dark ? .40 : .90),
+                ),
+              ),
+            ),
+            // inset 0 -6px 12px rgba(120,150,255,.2)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                height: height * .38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [
+                      accent.withValues(alpha: dark ? .20 : .16),
+                      accent.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -1243,26 +1257,17 @@ class _DropLens extends StatelessWidget {
   /// (231) عرض الشريط، عرض التاب، ارتفاع الشريط، والحشو الداخلي.
   final double barW, slotW, barH, pad;
   final bool dark;
-  /// (234) مفتاح الزجاج: بيحدد رسم الجسم بس (عدسة ولا تعبئة مسطّحة).
-  /// الحركة كلها — السبرينج والضغط والتمطط والهندسة — واحدة في الحالتين.
-  final bool glass;
-  /// لون الأكسنت للتعبئة المسطّحة (زي accentColor.copy(alpha=.15) في المرجع).
-  final Color accent;
   /// اللي الكبسولة بتسمعه: في 231 (cx + press + panel)، وفي القديم
   /// (move + grow + liquid).
   final Listenable listenable;
   final double Function() cxOf, pressOf, panelOf, velOf;
   final AnimationController liquid;
-
-
   const _DropLens({
     required this.barW,
     required this.slotW,
     required this.barH,
     required this.pad,
     required this.dark,
-    required this.glass,
-    required this.accent,
     required this.listenable,
     required this.cxOf,
     required this.pressOf,
@@ -1280,9 +1285,17 @@ class _DropLens extends StatelessWidget {
   // لوني، من غير بلور، ومن غير تكبير خالص (1.0).
   // (227) بقى فيها حالتين: ساكنة = باند 4px من غير فاصل لوني خالص (هدوء)،
   // ومسحوبة = باند 6px + فاصل 0.8 (اللينس الكامل زي الصورة اللي بعتها).
+  static const double _mag = 1.0; // 1.18 -> 1.0 (من غير تكبير: النص حاد)
+  static const double _refrIdx = 1.2; // 1.6 -> 1.2 (نفس قوة كسر الشريط)
+  static const double _refrW = 6; // 22 -> 8 -> 6 (باند رفيع عند الحرف)
+  static const double _refrWRest = 4; // ساكنة: أرفع، فتبان هادية
+  static const double _disp = 0.8; // 2.5 -> 0 -> 0.8 (بس وقت السحب)
+  static const double _blur = 0; // 0.6 -> 0 (العدسة بتكبّر مش بتضبب)
 
   // (230) الصبغة زي ما هي بالظبط (alpha 6/255 ≈ 2.4%)، بس بقت const عشان
   // سطر التشخيص يقرا نفس الرقم بدل ما نكتبه بالإيد تاني.
+  static const Color _tintLight = Color(0x06FFFFFF);
+  static const Color _tintDark = Color(0x060C0C10);
 
   @override
   Widget build(BuildContext context) {
@@ -1295,28 +1308,37 @@ class _DropLens extends StatelessWidget {
             final t = pressOf();
             final cx = cxOf() + panelOf();
             // (231) الكبسولة = عرض تاب واحد بالظبط × 56، مش بتكبر في العرض.
-            // (344) أصغر من الخانة بـ6pt بدل ما تساويها، عشان تبان كبسولة
-            // جوه التاب مش غطا على التاب اللي جنبه.
-            // (453) عرض الكبسولة = خانة واحدة ناقص حشو، ثابت. مش بيتقاس
-            // على أوسع ليبل، فمش بيبلع التاب اللي جنبه.
             final w = _kFloat231
-                ? slotW - 6
+                ? slotW
                 : math.min(slotW + _dropWBig * t, _dropWMax);
             final h = _kFloat231 ? _dropH : _dropH + (_dropHBig - _dropH) * t;
-            // (380) مركز الكبسولة = مركز الأيقونة مش مركز الشريط. التابات
-            // عبارة عن عمود (أيقونة 26 + 3 + نص 11) متوسّط في الشريط، فمركز
-            // الأيقونة أعلى من النص، والكبسولة لازم توقف فوق النص مش تحته.
-            // (380) الكبسولة بقت مستطيل مدوّر حوالين الأيقونة والنص مع بعض
-            // (زي رسم أبل)، فمركزها مركز الشريط زي العمود بالظبط.
             final edge = pad + 1;
             final left = math.max(edge, math.min(barW - w - edge, cx - w / 2));
+            double sx, sy;
+            if (_kFloat231) {
+              // (231) تكبير الضغط 1.393 (78/56) × تشويه السرعة، زي layerBlock
+              // في المرجع: بتتمطط في اتجاه الحركة وتتضغط في العمودي.
+              final sc = 1 + (_refPressScale - 1) * t;
+              final v = velOf();
+              sx = sc / (1 - (v * .75).clamp(-.2, .2));
+              sy = sc * (1 - (v * .25).clamp(-.2, .2));
+            } else {
+              final sq = _liquidScale(liquid.value);
+              sx = sq.$1;
+              sy = sq.$2;
+            }
             return Positioned(
               left: left,
               top: (barH - h) / 2,
               width: w,
               height: h,
               child: IgnorePointer(
-                  child: _body(t)),
+                child: Transform.scale(
+                  scaleX: sx,
+                  scaleY: sy,
+                  child: _body(t),
+                ),
+              ),
             );
           },
         ),
@@ -1326,105 +1348,81 @@ class _DropLens extends StatelessWidget {
 
   /// (231) جسم الكبسولة. وقت الراحة: سكريم مسطّح بس، مفيش عدسة ولا حرف ولا
   /// لمعة ولا فاصل لوني. كل البصريات بتبدأ مع الضغط.
-  ///
-  /// (234) الزجاج مقفول = نفس الكبسولة بالظبط (نفس السبرينج ونفس الضغط ونفس
-  /// التمطط) بتعبئة مسطّحة 15% أكسنت — نفس background(accentColor.copy(alpha
-  /// = 0.15f)) في الفرع التاني من FloatingBottomBar.kt بتاع المرجع. مفيش
-  /// عدسة ومفيش سكريم ومفيش لمعة: الجسم ده هو الحاجة الوحيدة اللي بتتغيّر.
   Widget _body(double p) {
-    // (379) مادة واحدة للكبسولة في الراحة والضغط: سطح مصنفر (بلور + صبغة)
-    // وحرف رفيع على طبقة لوحده وظل ناعم من غير spread. مفيش عدسة انكسار
-    // خالص: الانكسار كان بيعيد رسم صف التابات جوه الكبسولة، فالأسماء كانت
-    // بتترسم مرتين وبتتقطّع وانت بتسحب.
-    //
-    // التمدد وقت الضغط بقى على الحرف والظل (أوضح وأسمك شوية)، مش على هندسة
-    // الزجاج: تكبير الحرف لوحده كان هيفصله عن الجسم، وتكبير الزجاج هو
-    // بالظبط اللي كان بيخلق التشقق.
-    // (430) حرف رفيع: كان 1 + .5p بشدة .28+.22p — حلقة بيضا سميكة.
-    // (432) على صفحة بيضا الشكل كان بيختفي: حرف ٠٫٧٥px بشدة ٢٠٪ مش بيتشاف.
-    // الحرف بقى ١px بشدة ٣٠٪ رمادي فاتح (مش أبيض على أبيض)، والتعبئة بقت
-    // رمادي ٥٪ بدل أبيض ١٦٪ — زجاج أغمق شوية من الشريط، مش لون.
-    final rimA = .30 + .10 * p;
-    final rimW = 1.0;
-    // (403) مفيش ظل على الكبسولة: جوه شريط أبيض الظل بيتقري كوسخ مش كرفعة.
-    // اللي بيعرّفها الصبغة والحرف.
-    return DecoratedBox(
-      key: const ValueKey('dock-lens-body'),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(_dropR),
-        // (432) رفعة خفيفة: ظل ٨ ضباب ٦٪ بيفصل الكبسولة عن الشريط الأبيض
-        // من غير ما يتقري كوسخ.
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? .18 : .06),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+    if (!_kPress231) return _lens(p);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: (dark ? Colors.white : Colors.black)
+                .withValues(alpha: _refScrim * (1 - p)),
+            borderRadius: BorderRadius.circular(_dropR),
           ),
-        ],
+        ),
+        if (p > .002) Positioned.fill(child: _lensPressed(p)),
+      ],
+    );
+  }
+
+  /// (231) عدسة الضغط: باند 10×p، إزاحة 14×p (بتتحوّل لـ index)، فاصل 0.5×p،
+  /// لمعة شفافيتها = p، من غير صبغة (السكريم هو اللي بيرسم الجسم).
+  Widget _lensPressed(double p) {
+    return LiquidGlassLens(
+      style: LiquidGlassStyle(
+        shape: LiquidGlassShape.roundedRectangle(cornerRadius: _dropR),
+        refractionIndex: _idxFor(_refAmount * p),
+        refractionWidth: _refBand * p,
+        // depthEffect في المرجع بيلوي النص كمان؛ هنا التكبير البسيط هو أقرب
+        // حاجة ليه في الباكدج.
+        magnification: 1 + .02 * p,
+        dispersion: _refDisp * p,
+        saturation: 1.08,
+        blur: 0,
+        color: const Color(0x00000000),
+        specular: LiquidGlassLight.specular(
+          thickness: 1,
+          sharpness: .72,
+          angle: 39,
+          spread: .95,
+          intensity: 2 * p,
+        ),
+        glow: LiquidGlassLight.glow(
+          thickness: 5,
+          angle: 90,
+          spread: .5,
+          intensity: .28 * p,
+        ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_dropR),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // (403) السطح: تعبئة مصمتة، من غير BackdropFilter. الكبسولة
-            // بقت تحت الأيقونة والنص، فأي بلور هنا كان هيغطّيهم (وده اللي
-            // كان بيعمل اللطخة الزرقا مكان الأيقونة). وفي نفس الوقت
-            // «زجاج من غير بلور» ممنوع، فالتعبئة مصمتة مش شفافة.
-            // (445) الزجاج شغال = عدسة انكسار مكان التعبئة المصمتة، بنفس
-            // ستايل الشريط. الزجاج مقفول (أو الشادر مش متاح على الجهاز)
-            // = التعبئة المصمتة زي ما هي، عشان الفقاعة ما تختفيش.
-            if (glass) ...[
-              // (481) مفيش نسخة تانية من الصف جوه الكبسولة: العدسة بتقرا
-              // اللي وراها — واللي وراها هو الصف الحقيقي (الأيقونات والأسماء
-              // مرسومين تحت الكبسولة). النسخة اللي كانت هنا هي اللي كانت
-              // بتخلي اسم التاب يتقري مرتين: مرة متكسّر جوه العدسة ومرة
-              // في مكانه، والمكبّرة كانت بتطلع فوق الأيقونة لأن صندوق
-              // الكبسولة أقصر من الشريط.
-              LiquidGlassLens(style: bubbleLensStyle(_dropR, dark)),
-            ] else
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  // (430) الاختيار زجاج مش لون: كان لمسة أكسنت ١٣٪ فاتح /
-                  // ٢٢٪ غامق، وده اللي كان بيعمل المربع الأزرق الباهت.
-                  // (432) أبيض ١٦٪ على شريط أبيض = مش باين. بقى رمادي ٥٪
-                  // فاتح / أبيض ١٢٪ غامق، وده اللي بيعرّف الشكل.
-                  color: dark
-                      ? Colors.white.withValues(alpha: .12)
-                      : Colors.black.withValues(alpha: .05),
-                ),
-              ),
-            // الحرف على طبقة لوحده: رفيع، فاتح، وبيكبر شوية مع الضغط.
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(_dropR),
-                border: Border.all(
-                  color: dark
-                      ? Colors.white.withValues(alpha: rimA)
-                      : Colors.black.withValues(alpha: .10 + .06 * p),
-                  width: rimW,
-                ),
-              ),
-            ),
-            // لمعة داخلية تحت الحرف العلوي: بتدّي إحساس المادة، من غير
-            // ما ترسم أي حاجة من اللي ورا.
-            Align(
-              alignment: Alignment.topCenter,
-              child: Container(
-                height: 2,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withValues(alpha: .14 + .10 * p),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+    );
+  }
+
+  /// العدسة نفسها: نص القطر = نص الارتفاع، فجنابها مستقيمة وطرفيها مدوّرين.
+  Widget _lens(double t) {
+    return LiquidGlassLens(
+      style: LiquidGlassStyle(
+        shape: LiquidGlassShape.roundedRectangle(cornerRadius: _dropR),
+        refractionIndex: _refrIdx,
+        refractionWidth: _refrWRest + (_refrW - _refrWRest) * t,
+        magnification: _mag,
+        dispersion: _disp * t,
+        saturation: 1.08,
+        blur: _blur,
+        // صبغة شبه صفر: القطرة عدسة مش زجاج ملوّن. (223) 6% بدل 10% لأن
+        // القطرة فوق الشريط، فبتقرا زجاج فوق زجاج وبتتقلب لبن.
+        color: dark ? _tintDark : _tintLight,
+        specular: const LiquidGlassLight.specular(
+          thickness: 1.6,
+          sharpness: 0.72,
+          angle: 39,
+          spread: 0.95,
+          intensity: 1.9,
+        ),
+        glow: const LiquidGlassLight.glow(
+          thickness: 5,
+          angle: 90,
+          spread: 0.5,
+          intensity: 0.28,
         ),
       ),
     );
@@ -1448,4 +1446,18 @@ class _DropLens extends StatelessWidget {
   }
   final k = (v - 0.78) / 0.22;
   return (1.03 + (1 - 1.03) * k, 0.98 + (1 - 0.98) * k);
+}
+
+/// (231) مصفوفة تشبّع زي saturate() في CSS (4×5، 20 قيمة) — نفس أرقام
+/// luminance بتاعة CSS، وبتتستخدم في _RefBar جوه سلسلة الباكدروب.
+List<double> _satMatrix(double s) {
+  final r = (1 - s) * .213;
+  final g = (1 - s) * .715;
+  final b = (1 - s) * .072;
+  return <double>[
+    r + s, g, b, 0, 0, //
+    r, g + s, b, 0, 0, //
+    r, g, b + s, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ];
 }

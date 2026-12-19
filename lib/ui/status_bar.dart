@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +17,9 @@ import 'stack_menu.dart';
 /// ١) فوق: حالة التخزين — «مش قادر أحفظ» أو «مش قادر أقرا الملف»، وكل واحد
 ///    فيه زرار يعمل حاجة (جرّب دلوقتي / استرجاع من نسخة). قبل كده الحفظ الفاشل
 ///    كان بيتاكل في سكوت، والملف التالف كان بيفتح تطبيق فاضي من غير كلمة.
-/// ٢) فوق الدوك: شريط التراجع — بيفضل ظاهر لحد أول إجراء تاني، مش ٤ ثواني.
+/// ٢) فوق الدوك: شريط التراجع — بيفضل خمس ثواني وبعدها بيقفل لوحده.
+///    (484) قبل كده كان قرار مكتوب إنه يفضل لحد أول إجراء تاني، وده اللي
+///    خلاه يقعد على الشاشة ويغطي الدوك عند مينا.
 ///
 /// وكمان بيفرّغ أي كتابة مستنية لما التطبيق يخرج من المقدمة (paused/inactive)
 /// عشان القفل ٧٠٠ مللي ما يضيّعش آخر تعديل لو اتنطبق من الـ recents.
@@ -71,14 +75,20 @@ class _StatusOverlaysState extends State<StatusOverlays>
             ),
           ),
         ),
-        Positioned(
-          left: 14,
-          right: 14,
-          bottom: dockBottomPad(context) - 16,
-          child: ValueListenableBuilder<UndoEntry?>(
-            valueListenable: undoEntry,
-            builder: (ctx, u, _) =>
-                u == null ? const SizedBox.shrink() : _undoBar(ctx, u),
+        // (484) شريط التراجع كان بيتحط على dockBottomPad - 16، يعني جوّه
+        // شريط الدوك بـ16pt: بيغطي نص الدوك والتابات اللي وراه. بقى فوق
+        // الدوك بفجوة، وفوق الكومبوزر كمان لما يكون ظاهر.
+        ValueListenableBuilder<double>(
+          valueListenable: dockExtraInset,
+          builder: (c, extra, _) => Positioned(
+            left: 14,
+            right: 14,
+            bottom: aboveDock(context, extra: extra),
+            child: ValueListenableBuilder<UndoEntry?>(
+              valueListenable: undoEntry,
+              builder: (ctx, u, _) =>
+                  u == null ? const SizedBox.shrink() : _undoBar(ctx, u),
+            ),
           ),
         ),
       ],
@@ -221,9 +231,42 @@ class _StatusOverlaysState extends State<StatusOverlays>
   }
 
   /// شريط التراجع: كبسولة غامقة فوق الدوك، نص + «تراجع».
-  Widget _undoBar(BuildContext context, UndoEntry u) {
-    return Consumer(builder: (ctx, ref, _) {
-      final a = AppScope.of(ctx);
+  Widget _undoBar(BuildContext context, UndoEntry u) => _UndoBar(entry: u);
+}
+
+/// (484) شريط التراجع بيفضل خمس ثواني وبعدها بيقفل لوحده. قبل كده ما كانش
+/// ليه أي مؤقت خالص: بيفضل على الشاشة لحد أول تغيير في البيانات، وده اللي
+/// خلاه «مش بيمشي» في إيده. المؤقت جوه الودجت عشان يتلغي معاها.
+class _UndoBar extends ConsumerStatefulWidget {
+  const _UndoBar({required this.entry});
+  final UndoEntry entry;
+
+  @override
+  ConsumerState<_UndoBar> createState() => _UndoBarState();
+}
+
+class _UndoBarState extends ConsumerState<_UndoBar> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      if (identical(undoEntry.value, widget.entry)) undoEntry.value = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    {
+      final a = AppScope.of(context);
       final t = a.tr.t;
       return Container(
         padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x8, Sp.x8),
@@ -240,7 +283,7 @@ class _StatusOverlaysState extends State<StatusOverlays>
           children: [
             Expanded(
               child: Text(
-                t(u.label),
+                t(widget.entry.label),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -271,6 +314,6 @@ class _StatusOverlaysState extends State<StatusOverlays>
           ],
         ),
       );
-    });
+    }
   }
 }

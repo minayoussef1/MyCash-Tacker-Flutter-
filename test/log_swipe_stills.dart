@@ -14,6 +14,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/log_screen.dart';
+import 'shot.dart';
 
 AppData _data() => const AppData(
       settings: Settings(lang: 'ar', weekStart: 1),
@@ -50,7 +51,7 @@ Future<void> _shoot(WidgetTester t, GlobalKey key, String name,
   await t.runAsync(() async {
     final img = await b.toImage(pixelRatio: 2.0);
     final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('/downloads/sw_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
+    File('${shotDir().path}/sw_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
   });
   // ignore: avoid_print
   print('SWIPESTILL|$name|${b.size.width}x${b.size.height}');

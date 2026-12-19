@@ -49,6 +49,10 @@ Finder get _bar => find.byWidgetPredicate((w) => '${w.runtimeType}' == '_BarShel
 /// وتعبئة مسطّحة تحتهم لما يتقفل. الفرق هو `glass` جواها.
 Finder get _capsule =>
     find.byWidgetPredicate((w) => '${w.runtimeType}' == '_DropLens');
+
+/// (487) فقاعة ٢٣١ — اللي بترجع مكان الكبسولة لما الزجاج يتقفل.
+Finder get _bubble =>
+    find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Bubble');
 bool _isGlass(Widget w) => (w as dynamic).glass == true;
 
 void main() {
@@ -113,9 +117,10 @@ void main() {
     expect(tapped, isNot(-1), reason: 'السحب لازم يختار تاب');
   });
 
+  // (487) ٢٣١ مالهاش كبسولة تعبئة مسطّحة: من غير شادر بترجع الفقاعة
+  // المطليّة (_Bubble) ومفيش _DropLens خالص.
   testWidgets('338 without the shader the bar still lays out every tab',
       (tester) async {
-    // الشادر مش متاح: الدوك لازم يرجع لشريط عادي بدل ما يقع
     glassShaderOk = false;
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
@@ -123,8 +128,8 @@ void main() {
     for (final label in ['Home', 'Reports', 'Log', 'Settings']) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(_capsule, findsOneWidget);
-    expect(_isGlass(tester.widget(_capsule)), isFalse);
+    expect(_bubble, findsOneWidget);
+    expect(_capsule, findsNothing);
   });
 
   testWidgets('338 the drop lens is there when the glass is on',
@@ -133,9 +138,10 @@ void main() {
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
     if (!ImageFilter.isShaderFilterSupported) {
-      // بيئة الاختبار من غير شادر: الكبسولة بترجع تعبئة مسطّحة، والزجاج
-      // الحقيقي بيتشاف على الجهاز بس
-      expect(_isGlass(tester.widget(_capsule)), isFalse);
+      // بيئة الاختبار من غير شادر: ٢٣١ بترجع للفقاعة، والعدسة الحقيقية
+      // بتتشال على الجهاز بس.
+      expect(_bubble, findsOneWidget);
+      expect(_capsule, findsNothing);
       return;
     }
     expect(_isGlass(tester.widget(_capsule)), isTrue);
@@ -147,7 +153,8 @@ void main() {
     liquidGlass = false;
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
-    expect(_isGlass(tester.widget(_capsule)), isFalse);
+    expect(_capsule, findsNothing);
+    expect(_bubble, findsOneWidget);
     expect(_bar, findsOneWidget);
   });
 }
