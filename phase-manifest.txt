@@ -204,6 +204,7 @@ lib/ui/tx_actions.dart
 lib/ui/tx_actions_menu.dart
 lib/ui/tx_detail.dart
 lib/ui/tx_row.dart
+lib/ui/voice_card.dart
 lib/ui/voice_composer.dart
 lib/ui/voice_memory_screen.dart
 lib/ui/wallet_accounts.dart
@@ -304,6 +305,7 @@ test/daily_allowance_379_test.dart
 test/display_zoom_test.dart
 test/dock_335_test.dart
 test/dock_338_test.dart
+test/dock_481_stills.dart
 test/dock_lens_445_test.dart
 test/dock_stills.dart
 test/dock_transition_clip.dart
@@ -386,12 +388,21 @@ test/version_guard_test.dart
 test/voice355_test.dart
 test/voice_arrangements_still.dart
 test/voice_batch_449_test.dart
+test/voice_card_456_test.dart
+test/voice_card_audit_test.dart
+test/voice_card_dim_clip.dart
+test/voice_card_grow_still.dart
+test/voice_card_keyboard_test.dart
+test/voice_card_motion_clip.dart
+test/voice_card_still.dart
+test/voice_card_swipe_clip.dart
 test/voice_chips_446_test.dart
 test/voice_composer_437_test.dart
 test/voice_continuous_443_test.dart
 test/voice_draft_449_test.dart
 test/voice_form_still.dart
 test/voice_parse_449_test.dart
+test/voice_payee_454_test.dart
 test/wallets_356_test.dart
 test_driver/sheet_perf_driver.dart
 to_easeout.py

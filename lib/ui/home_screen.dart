@@ -25,6 +25,7 @@ import 'kit.dart';
 import 'motion.dart';
 import 'add_screen.dart';
 import 'today_actions.dart';
+import 'voice_card.dart';
 import 'tx_detail.dart';
 import 'today_card.dart';
 import 'wallet_accounts.dart';
@@ -48,6 +49,9 @@ Future<void> _homeRefresh(WidgetRef ref) async {
 
 
 final _homePeriod = Memo<List<Tx>>();
+
+/// (472) نسبة تعتيم الخلفية ورا كارت الصوت — ١٨٪: الرئيسية لسه بتتقري.
+const double kVoiceScrim = .18;
 
 class HomeScreen extends ConsumerWidget {
   final ValueChanged<int> onGo;
@@ -248,9 +252,22 @@ class HomeScreen extends ConsumerWidget {
     // في ٤٣٩ فوق كارت كان متشال من الرئيسية، فمكانش بيظهر في التطبيق خلاص.
     blocks.insert(3, const _DailyQCard());
 
+    // (462) كارت الصوت مثبّت من تحت (المايك هو المرساة) وبيعلى لفوق مع
+    // الصفوف — مش بلوك في القايمة بيكبر لتحت. بيترسم فوق القايمة جوه الـStack.
+    final voiceOpen = ref.watch(voiceCardOpen);
+
     // (375) الفيزياء بتيجي من IosScrollBehavior في main.dart — نفس اللي
     // كانت مكتوبة هنا بالحرف، بس في مكان واحد.
-    return Stack(
+    // (468) الكارت بيعرف المساحة المتاحة له من هنا: لما الكيبورد تطلع الشيل
+    // بيصغّر الجسم، فالكارت بيقعد فوق الكيبورد على طول بدل ما يفضل مربوط
+    // بحركة الدوك (اللي بتبقى مستخبية ورا الكيبورد) ويطلع بره الشاشة.
+    return LayoutBuilder(builder: (lctx, cons) {
+      final kb = (MediaQuery.sizeOf(lctx).height - cons.maxHeight)
+          .clamp(0.0, 400.0);
+      final cardBottom =
+          kb > 0 ? Sp.x8 : dockBottomPad(lctx) + Sp.x12;
+      final cardRoom = cons.maxHeight - cardBottom - Sp.x8;
+      return Stack(
       children: [
         CustomScrollView(
           slivers: [
@@ -286,7 +303,12 @@ class HomeScreen extends ConsumerWidget {
                     // الصوت. القايمة لسه موجودة من الإعدادات.
                     // (437) وبيفتح الفورم والتسجيل شغال في الكومبوزر بتاعه
                     // (الترتيب اللي اتختار)، مش شيت الصوت.
-                    onSpeak: () => openAddScreen(context, voice: true),
+                    // (456) المايك بيفتح كارت صوت صغير على الرئيسية، مش
+                    // شاشة الإضافة. «+» هي اللي بتفتح الفورم الفاضي.
+                    // (458) الكارت بيترسم جوه الرئيسية تحت كارت الرصيد،
+                    // فالمفتاح state مش شيت.
+                    onSpeak: () =>
+                        ref.read(voiceCardOpen.notifier).state = true,
                     // والكتابة بتفتح شيت الإضافة على المبلغ في التركيز،
                     // مش على شاشة اختيار.
                     onWrite: () => openAddScreen(context, focusAmount: true),
@@ -295,8 +317,39 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
         ),
+        // (472) تعتيم خفيف ورا الشيت على طريقة iOS: الكارت أبيض وبيقطع صف
+        // أبيض في الرئيسية، ومن غير التعتيم مفيش حد بيبان. ١٨٪ بس — الرئيسية
+        // لسه بتتقري وراه. لو اتشال: احذف البلوك ده وبس، مفيش أي حاجة تانية
+        // بتعتمد عليه.
+        if (voiceOpen)
+          Positioned.fill(
+            // (472) بيطلع بتلاشي ١٨٠ms مع طلوع الكارت، مش نقلة واحدة.
+            child: IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: kVoiceScrim),
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                builder: (c, v, _) => ColoredBox(
+                  key: const ValueKey('voice-scrim'),
+                  color: Colors.black.withValues(alpha: v),
+                ),
+              ),
+            ),
+          ),
+        // (462) كارت الصوت: المايك مرساة تحت، والكارت بيعلى لفوق.
+        if (voiceOpen)
+          Positioned(
+            left: Sp.x12,
+            right: Sp.x12,
+            bottom: cardBottom,
+            child: VoiceCard(
+              maxHeight: cardRoom,
+              onClose: () => ref.read(voiceCardOpen.notifier).state = false,
+            ),
+          ),
       ],
-    );
+      );
+    });
   }
 
   /// (379) جسم الرئيسية: هيدر، الكارت اليومي، حركات النهارده. سطر الشهر

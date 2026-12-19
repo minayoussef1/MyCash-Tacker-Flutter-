@@ -116,6 +116,21 @@ class VoiceComposer extends StatefulWidget {
   /// تحت النص قبل ✓، زي ما كان الشيت القديم بيعمل سطر لكل عملية.
   final List<VoiceItem> Function(String text)? items;
 
+  /// (456) كارت الرئيسية: كل عملية بتظهر مرقّمة، حتى لو واحدة.
+  final bool numbered;
+
+  /// (458) الكارت بيرسم صفوفه بنفسه، فالكومبوزر بيبلّغه بالنص بدل ما يرسم
+  /// مربعات، وشريط التحكم بيبقى صف عادي مش كبسولة حقل.
+  final void Function(String text)? onText;
+  final bool bare;
+
+  /// (461) شريط سفلي فيه المايك والموجة بس (من غير ✕/✓) — الكارت بيحط
+  /// أزراره فوق، فالثم اللي بيلمسه تحت يبقى المايك.
+  final bool micBar;
+
+  /// (462) زرار الحفظ في نفس صف المايك — اللي صباعه عليه تحت.
+  final Widget? micTrailing;
+
   const VoiceComposer({
     super.key,
     required this.onDone,
@@ -125,6 +140,11 @@ class VoiceComposer extends StatefulWidget {
     this.note,
     this.engine,
     this.items,
+    this.numbered = false,
+    this.onText,
+    this.bare = false,
+    this.micBar = false,
+    this.micTrailing,
   });
 
   /// (437) ستيلز بس: حالة مسجّلة جاهزة من غير ما المايك يفتح.
@@ -304,6 +324,15 @@ class VoiceComposerState extends State<VoiceComposer> {
     }
   }
 
+  /// (458) الكارت بيدير المايك من الهيدر بتاعه.
+  void toggleMic() {
+    if (_listening) {
+      _done();
+    } else {
+      _start();
+    }
+  }
+
   void _onResult(String text, bool isFinal) {
     if (!mounted) return;
     _tickSinceWord = 0;
@@ -316,6 +345,8 @@ class VoiceComposerState extends State<VoiceComposer> {
         _live = txt;
       }
     });
+    // (458) الكارت بيرسم صفوفه، فبياخد النص كامل.
+    if (isFinal) widget.onText?.call('$_said $_live'.trim());
     // (446) المربعات بتتحسب من اللي اتسمع لحد دلوقتي، مش بعد ✓.
     if (isFinal) {
       final f = widget.items;
@@ -448,9 +479,14 @@ class VoiceComposerState extends State<VoiceComposer> {
   }
 
   /// (446) مربع عملية: النوع والمبلغ، وتحته البند أو اسم الشخص.
-  Widget _chip(AppScope a, Pal p, String Function(String) t, VoiceItem it) {
+  Widget _chip(AppScope a, Pal p, String Function(String) t, VoiceItem it,
+      {int? number}) {
     final debt = it.type == 'loan' || it.type == 'borrow';
-    final sub = debt ? it.note : catLabel(it.cat);
+    // (458) كلمته هو الأول: «بنزين» تفضل «بنزين» مش «مواصلات». البند
+    // بيتعرض بس لما مفيش كلمة منه.
+    final sub = debt
+        ? it.note
+        : (it.note.isNotEmpty ? it.note : catLabel(it.cat));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Sp.x10, vertical: Sp.x6),
       decoration: BoxDecoration(
@@ -461,6 +497,26 @@ class VoiceComposerState extends State<VoiceComposer> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (number != null) ...[
+            // (456) رقم الصف: العمليات بتيجي واحد ورا التاني وهو بيتكلم.
+            // الرقم في دايرة من غير نقطة — قاعدة ٣١٣: مفيش نص بيخلص بنقطة.
+            Container(
+              width: 16,
+              height: 16,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.inp,
+                shape: BoxShape.circle,
+              ),
+              child: Text('$number',
+                  style: TextStyle(
+                      fontSize: Fs.cap,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: p.mut)),
+            ),
+            const SizedBox(width: Sp.x4),
+          ],
           Text(t('type_${it.type}'),
               style: TextStyle(
                   fontSize: Fs.small,
@@ -494,6 +550,12 @@ class VoiceComposerState extends State<VoiceComposer> {
         ? ('$_said $_live'.trim().isEmpty ? t('voice_listening') : '$_said $_live'.trim())
         : (heard ?? '');
     final note = _listening ? null : (_err.isNotEmpty ? _err : widget.note);
+    // (471) «بيسمع…» بس هي اللي رمادية. أول ما يبقى فيه كلام اتسمع، النص
+    // بياخد نفس لون تسميات الصفوف — مش أفتح منها.
+    final waiting = _listening &&
+        heard == null &&
+        _said.trim().isEmpty &&
+        _live.trim().isEmpty;
     final showBar = line.isNotEmpty || note != null;
 
     return Column(
@@ -502,25 +564,47 @@ class VoiceComposerState extends State<VoiceComposer> {
       children: [
         if (showBar) ...[
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: Sp.x14, vertical: Sp.x10),
-            decoration: BoxDecoration(
-              color: p.inp,
-              borderRadius: BorderRadius.circular(Rd.l),
-              border: Border.all(color: p.line),
-            ),
+            padding: EdgeInsets.symmetric(
+                horizontal: Sp.x14, vertical: widget.bare ? Sp.x6 : Sp.x10),
+            // (471) جوه الكارت الجملة مش صندوق: هي تأكيد إن التطبيق سمع،
+            // فنص تانوي على سطح الكارت. الصندوق الرمادي كان بينافس الصفوف
+            // وهو أضعف حاجة في الكارت. بره الكارت (شاشة الإضافة) بيفضل
+            // صندوق زي ما هو.
+            decoration: widget.bare
+                ? null
+                : BoxDecoration(
+                    color: p.inp,
+                    borderRadius: BorderRadius.circular(Rd.l),
+                    border: Border.all(color: p.line),
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (line.isNotEmpty)
-                  Text(line,
-                    maxLines: 3,
+                  // (479) على أكبر حجم خط الجملة بتتقصّ على سطرين بنقط،
+                  // والنص الكامل بيفضل مقروء للقارئ. سكرول جوه سكرول في
+                  // كارت بالحجم ده أسوأ من سطر مقصوص.
+                  Semantics(
+                    label: line,
+                    child: Text(line,
+                    // (472) فقرة من أول السطر (يمين في RTL)، مش في النص.
+                    textAlign: TextAlign.start,
+                    maxLines:
+                        MediaQuery.textScalerOf(context).scale(1) > 1.25
+                            ? 2
+                            : 3,
                     overflow: TextOverflow.ellipsis,
+                    // (471) في الكارت الجملة أصغر وأخف وزنًا من الصفوف
+                    // (١٤ مقابل ١٥٫٥، ووزن ٤٠٠ مقابل ٦٠٠) — الترتيب من الحجم
+                    // والوزن، واللون لسه نفس سواد تسميات الصفوف مش أفتح.
                     style: TextStyle(
-                        fontSize: Fs.p15_5,
+                        fontSize: widget.bare ? Fs.bodyS : Fs.p15_5,
                         height: 1.35,
-                        fontWeight: FontWeight.w600,
-                        color: _listening && heard == null ? p.mut : p.text)),
+                        fontWeight: widget.bare
+                            ? FontWeight.w400
+                            : FontWeight.w600,
+                        color: waiting ? p.mut : p.text)),
+                  ),
                 if (note != null) ...[
                   const SizedBox(height: Sp.x4),
                   Text(note,
@@ -531,12 +615,19 @@ class VoiceComposerState extends State<VoiceComposer> {
                 // (446) عملية واحدة مش محتاجة مربع (الفورم بيوريها). من
                 // اتنين وطالع المربعات هي اللي بتقول إن الجملة فيها أكتر من
                 // عملية، وده اللي كان ناقص بعد ٤٤١.
-                if (_chips.length > 1) ...[
+                if (!widget.bare &&
+                    (widget.numbered
+                        ? _chips.isNotEmpty
+                        : _chips.length > 1)) ...[
                   const SizedBox(height: Sp.x8),
                   Wrap(
                     spacing: Sp.x6,
                     runSpacing: Sp.x6,
-                    children: [for (final it in _chips) _chip(a, p, t, it)],
+                    children: [
+                      for (var i = 0; i < _chips.length; i++)
+                        _chip(a, p, t, _chips[i],
+                            number: widget.numbered ? i + 1 : null)
+                    ],
                   ),
                 ],
               ],
@@ -544,7 +635,11 @@ class VoiceComposerState extends State<VoiceComposer> {
           ),
           const SizedBox(height: Sp.x8),
         ],
-        if (_listening) _recStrip(a, p) else _restStrip(a, p, t('voice_composer_hint')),
+        // (458) الكارت بيرسم أزراره بنفسه، فالكومبوزر بيسيب النص بس.
+        if (widget.micBar)
+          _micStrip(a, p)
+        else if (!widget.bare)
+          if (_listening) _recStrip(a, p) else _restStrip(a, p, t('voice_composer_hint')),
       ],
     );
   }
@@ -584,15 +679,82 @@ class VoiceComposerState extends State<VoiceComposer> {
         ),
       );
 
+  /// (461) شريط المايك: دايرة المايك في الطرف والموجة جنبها بتتحرك مع
+  /// الكلام. مفيش ✕ ولا ✓ هنا — دول فوق في الكارت.
+  Widget _micStrip(AppScope a, Pal p) => Padding(
+        // (462) حشو الكارت: الموجة ما تلمسش حرف الكارت.
+        padding: const EdgeInsets.fromLTRB(Sp.x12, Sp.x2, Sp.x12, Sp.x2),
+        child: SizedBox(
+        height: 52,
+        child: Row(children: [
+          Semantics(
+            button: true,
+            label: AppScope.of(context).tr.t('today_speak'),
+            child: GestureDetector(
+              key: const ValueKey('voice-card-mic'),
+              behavior: HitTestBehavior.opaque,
+              onTap: toggleMic,
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _listening
+                      ? a.acc[0]
+                      : a.acc[0].withValues(alpha: .14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                    _listening ? CupertinoIcons.stop_fill : CupertinoIcons.waveform,
+                    size: 20,
+                    color: _listening ? Colors.white : a.acc[0]),
+              ),
+            ),
+          ),
+          const SizedBox(width: Sp.x10),
+          Expanded(
+            child: ValueListenableBuilder<List<double>>(
+              valueListenable: _wave,
+              builder: (c, w, _) => Row(
+                children: [
+                  // كل عمود في Expanded: الشريط بيتقاس على العرض المتاح،
+                  // فمفيش overflow على أي مقاس.
+                  for (var i = 0; i < w.length; i++)
+                    Expanded(
+                      child: Center(
+                        child: Container(
+                          width: 3,
+                          height: 3 + 21 * w[i].clamp(0.0, 1.0),
+                          decoration: BoxDecoration(
+                            color: a.acc[0].withValues(alpha: .55),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.micTrailing != null) ...[
+            const SizedBox(width: Sp.x10),
+            widget.micTrailing!,
+          ],
+        ]),
+      ));
+
   /// حالة التسجيل: ✕ / الموجة / ✓ في نفس الكبسولة.
   Widget _recStrip(AppScope a, Pal p) => Container(
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: Sp.x6),
-        decoration: BoxDecoration(
-          color: p.inp,
-          borderRadius: BorderRadius.circular(Rd.xxl),
-          border: Border.all(color: p.line),
-        ),
+        // (458) في الكارت الشريط صف مش حقل: من غير تعبئة ولا إطار.
+        decoration: widget.bare
+            ? null
+            : BoxDecoration(
+                color: p.inp,
+                borderRadius: BorderRadius.circular(Rd.xxl),
+                border: Border.all(color: p.line),
+              ),
         child: Row(
           children: [
             Semantics(

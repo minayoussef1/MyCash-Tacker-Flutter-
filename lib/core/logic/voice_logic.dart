@@ -263,7 +263,8 @@ List<_G> _groups(List<String> t) {
 final _expV = RegExp(r'(^| )(صرفت|دفعت|اشتريت|جبت|شريت|سددت|اتصرف|دفع|صرف)( |$)');
 final _incV = RegExp(r'(^| )(قبضت|استلمت|كسبت|جالي|جاني|جتلي|دخلي|دخل|ربحت|ايراد|اتحاسبت|قبض)( |$)');
 final _sal = RegExp(r'(^| )(مرتب|راتب|ماهيه|المرتب|الراتب)( |$)');
-final _loanV = RegExp(r'^(سلفت|سلفتله|سلفتها|سلفتهم|اقرضت|اقرضته|دينت|سلفني)$');
+final _loanV = RegExp(
+    r'^(سلفت|سلفتله|سلفتها|سلفتهم|اقرضت|اقرضته|دينت|سلفني|سلمت|سلمته|سلمتها)$');
 final _borV = RegExp(r'^(استلفت|استلفتها|اتسلفت|اقترضت|استدنت)$');
 
 /// (266) «وسلفت» في نص الجملة: الواو بتلزق في الفعل، فكانت السلفة التانية
@@ -273,9 +274,15 @@ String _bareW(String w) {
   return (v.length > 3 && v[0] == 'و') ? w.substring(1) : w;
 }
 
+/// (454) السلفة كاسم مش فعل: «مسلفة عماد ٥٠٠» كانت بتتقرا مصروف في أخرى
+/// لأن الفعل «سلفت» مش موجود، والكلمة «مسلفه» اسم.
+const Set<String> _loanNouns = <String>{'مسلفه', 'مسلف', 'سلفه', 'سلف'};
+
 bool _isLoanW(String w) {
   final n = vNorm(_bareW(w));
-  return _loanV.hasMatch(n) || (n.startsWith('سلفت') && !n.startsWith('استلفت'));
+  return _loanV.hasMatch(n) ||
+      _loanNouns.contains(n) ||
+      (n.startsWith('سلفت') && !n.startsWith('استلفت'));
 }
 
 bool _isBorrowW(String w) => _borV.hasMatch(vNorm(_bareW(w)));
@@ -323,7 +330,13 @@ const Set<String> _kCities = <String>{
   'مدينه', 'مصر',
 };
 
-/// (266) اسم الشخص في السلفة أو الدين.
+/// (454) اسم الشخص في السلفة أو الدين — من اللي **بعد الفعل** بس.
+///
+/// القاعدة اللي اتكسرت قبل كده: الدالة كانت بتاخد كل الكلام الفاضي في
+/// الجملة، فجملة فيها «اهو دوست على المايك... سلفت عمر صاحبي» كانت بتطلّع
+/// «اهو دوست» اسم. دلوقتي اللي بيتنادى عليها هو التوكنز اللي بعد الفعل،
+/// وكلمات القرابة بتقفل الاسم («عمر صاحبي» → «عمر»)، ولو مفيش اسم بعد
+/// الفعل بترجع فاضية — سؤال في المسودة أحسن من اسم مخترع.
 String _personOf(List<String> tk) {
   final w = <String>[
     for (final x in tk)
@@ -334,14 +347,14 @@ String _personOf(List<String> tk) {
       (_relAll.contains(vNorm(w[i])) || _kNameStop.contains(vNorm(w[i])))) {
     i++;
   }
-  // كله قرابة ومفيش اسم بعدها: بنسيبها هي نفسها («سلفت أخويا»).
-  if (i >= w.length) i = 0;
   final out = <String>[];
   for (final x in w.sublist(i)) {
     final n = vNorm(x);
     if (_kNameLead.contains(n)) continue;
+    if (_numTok(x) != null || _currAll.contains(n)) continue;
+    // (454) قرابة بعد الاسم = نهاية الاسم: «عمر صاحبي» → «عمر».
+    if (_relAll.contains(n)) break;
     if (_kNameStop.contains(n) || _kCities.contains(n)) break;
-    // (266) «ماجد القهوة»: كلمة معرّفة بـ«ال» بعد الاسم دي مكان أو حاجة، مش اسم.
     if (out.isNotEmpty && n.length > 3 && n.startsWith('ال')) break;
     out.add(x);
     if (out.length == 2) break;
@@ -519,7 +532,24 @@ VoiceItem? _classify(List<String> t, List<String> orig, List<int> idx, _G g,
   }
   final amt = (g.val * 100).round() / 100;
   if (kind == 'loan' || kind == 'borrow') {
-    final person = _personOf(noteTk);
+    // (454) الشخص بيتقرا من اللي بعد الفعل، مش من أول الجملة: الكلام اللي
+    // قبل «سلفت» سياق، ومش اسم.
+    var vAt = -1;
+    for (var j = 0; j < seg.length; j++) {
+      final isV = kind == 'loan' ? _isLoanW(seg[j]) : _isBorrowW(seg[j]);
+      if (isV) {
+        vAt = j;
+        break;
+      }
+    }
+    final plainAfter = <String>[
+      for (var j = 0; j < idx.length; j++)
+        if (plain.contains(idx[j]) &&
+            (vAt < 0 || j > vAt) &&
+            (vAt >= 0 || !numIdx.contains(idx[j])))
+          orig[idx[j]]
+    ];
+    final person = _personOf(plainAfter);
     return VoiceItem(kind, 'الديون', amt, person, needsPerson: person.isEmpty);
   }
   final seg0 = seg.join(' ');

@@ -65,6 +65,49 @@ void main() {
     expect(find.textContaining('+'), findsNothing);
   });
 
+  // (465) التسمية مش محفوظة: نفس الكارت بيتحسب من الأرقام اللي جواه كل مرة.
+  // الأرقام دي من كليب الحركة: قبل الحفظ ٢٦٤٠÷١٣ = ٢٠٣ والمسروف ٣٦٠،
+  // وبعد الحفظ ١٩٨٠÷١٣ = ١٥٢ والمسروف ٥٢٠.
+  testWidgets('465 التسمية بتتغيّر مع الأرقام، مش ثابتة', (t) async {
+    await pump(
+        t,
+        TodayCard(
+            daily: 2640 / 13,
+            state: DailyState.ok,
+            spentToday: 360,
+            available: 2640,
+            cur: 'ج.م'));
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(find.text('تعدّيت ميزانية النهارده'), findsOneWidget);
+    expect(find.text('\u2066-157\u2069'), findsOneWidget);
+    expect(find.text('المتاح: 2,640 ج.م'), findsOneWidget);
+
+    await pump(
+        t,
+        TodayCard(
+            daily: 1980 / 13,
+            state: DailyState.ok,
+            spentToday: 520,
+            available: 1980,
+            cur: 'ج.م'));
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(find.text('تعدّيت ميزانية النهارده'), findsOneWidget);
+    expect(find.text('\u2066-368\u2069'), findsOneWidget);
+    expect(find.text('المتاح: 1,980 ج.م'), findsOneWidget);
+
+    await pump(
+        t,
+        TodayCard(
+            daily: 1980 / 13,
+            state: DailyState.ok,
+            spentToday: 100,
+            available: 1980,
+            cur: 'ج.م'));
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(find.text('تقدر تصرف النهارده'), findsOneWidget);
+    expect(find.text('تعدّيت ميزانية النهارده'), findsNothing);
+  });
+
   testWidgets('385 صفر بالظبط: «خلصت ميزانية النهارده» ورقم صفر',
       (t) async {
     await pump(

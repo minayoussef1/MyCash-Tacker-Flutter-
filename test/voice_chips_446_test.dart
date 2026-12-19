@@ -119,7 +119,9 @@ void main() {
     expect(find.text(tr.t('type_expense')), findsOneWidget);
     // اسم الشخص والبند، مش النص كله
     expect(find.text('عماد'), findsOneWidget);
-    expect(find.text('أكل'), findsOneWidget);
+    // (458) كلمته هو الأول: «اكل» زي ما قالها، مش «أكل» من قاموس البنود.
+    // البند بيتعرض بس لما مفيش كلمة منه.
+    expect(find.text('اكل'), findsOneWidget);
     await unmount(t);
   });
 

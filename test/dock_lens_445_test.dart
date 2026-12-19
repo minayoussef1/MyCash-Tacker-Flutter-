@@ -43,20 +43,53 @@ void main() {
     glassShaderOk = false;
   });
 
-  // (450) العقد اتغيّر بقرار مينا: القطرة لازم تكبّر اللي جواها وتكسر حرفه،
-  // مش تصبغ الحرف بس. التكبير بقى حقيقي، والفاصل اللوني رجع خفيف.
-  test('450 عدسة الفقاعة: تكبير وانكسار وفاصل لوني، من غير بلور', () {
+  // (453) العقد اتغيّر بقرار مينا: القطرة ماء فوق الأيقونات بتكسرها وهي
+  // بتعدّي، مش عدسة بتكبّر تاب مختار. التكبير اتشال من المحتوى، والانكسار
+  // والفاصل اللوني فضلوا.
+  test('453 عدسة الفقاعة: انكسار بيكسر المحتوى من غير تكبير', () {
     final st = bubbleLensStyle(20, false);
     expect(st.refractionIndex, greaterThan(1.0),
-        reason: 'الانكسار هو اللي بيكسر اللي جوه الفقاعة');
-    expect(st.refractionWidth, greaterThanOrEqualTo(10),
-        reason: 'باند رفيع جدًا مش بيتشاف على الجهاز');
-    expect(st.magnification, greaterThan(1.05),
-        reason: 'الماء بيكبّر اللي وراه');
-    expect(st.dispersion, greaterThan(0),
-        reason: 'الفاصل اللوني هو اللي بيخلي العين تقرا ماء');
+        reason: 'الانكسار هو اللي بيكسر الأيقونات اللي تحت القطرة');
+    // (455) الباند بقى 6pt: باند 12pt على كبسولة خانة واحدة كان بيقطّع
+    // الحرف، لأن الشادر بيزيح لحد 70px عند الحرف.
+    expect(st.refractionWidth, lessThanOrEqualTo(8),
+        reason: 'باند واسع على كبسولة صغيرة بيقطّع الحرف');
+    expect(st.magnification, lessThanOrEqualTo(1.05),
+        reason: 'التكبير بيسحب الأيقونة مع الصباع بدل ما يكسّرها');
+    // (481) الفاصل اللوني وقف: ٠٫٣٥ كانت فوق حد «بيتقري مقفول» عند حرف
+    // العدسة على خلفية فاتحة، وده اللي كان بيبان لطخة حمرا/برتقالي.
+    expect(st.dispersion, 0,
+        reason: 'أي فاصل لوني بيرجّع اللطخة الحمرا على حرف العدسة');
     expect(st.blur, 0,
         reason: 'اللي ورا الفقاعة زجاج مبلور أصلًا؛ بلور زيادة = لبن');
+  });
+
+  // (453) الكبسولة خانة واحدة: مش بتتقاس على أوسع ليبل، فمش بتغطي التاب
+  // اللي جنبها وهي بتعدّي.
+  testWidgets('453 عرض الكبسولة خانة واحدة', (t) async {
+    await t.pumpWidget(_dock());
+    await t.pump();
+    final slot = t.getSize(find.byKey(const ValueKey('dock-slot-0'))).width;
+    final capsule =
+        t.getSize(find.byKey(const ValueKey('dock-lens-body'))).width;
+    expect(capsule, lessThanOrEqualTo(slot + 2),
+        reason: 'الكبسولة عدّت الخانة، فبتغطي التاب اللي جنبها');
+    expect(capsule, greaterThanOrEqualTo(slot - 12),
+        reason: 'الكبسولة بقت أضيق من الخانة بكتير');
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
+  });
+
+  // (453) الصف بيفضل أربع تابات: مفيش تاب بيتشال من الصف لما القطرة تكون
+  // شغالة. القطرة بتمشي فوقهم، مش بدلهم.
+  testWidgets('453 الصف أربع تابات والشادر مقفول', (t) async {
+    await t.pumpWidget(_dock());
+    await t.pump();
+    final slots = find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Slot');
+    expect(slots, findsNWidgets(4),
+        reason: 'الصف لازم يرسم الأربعة دايمًا');
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
   });
 
   testWidgets('445 الشادر مش متاح: الفقاعة تعبئة مصمتة، مش عدسة فاضية',
@@ -73,5 +106,39 @@ void main() {
     expect((t.widget(capsule) as dynamic).glass, isFalse);
     await t.pumpWidget(const SizedBox());
     await t.pump();
+  });
+
+  // (481) الشريط مش عدسة: الكبسولة هي العدسة الوحيدة في الدوك.
+  //
+  // الشادر مش بيشتغل في بيئة الاختبار (isShaderFilterSupported = false)،
+  // ففي الاختبار عدد العدسات ٠. الحراسة هنا على السقف: عمره ما يبقى أكتر
+  // من عدسة واحدة — التانية معناها إن حرف عدسة رجع على جسم الشريط.
+  testWidgets('481 عدسة واحدة على الأكثر', (t) async {
+    await t.pumpWidget(_dock());
+    await t.pump();
+    expect(find.byType(LiquidGlassLens).evaluate().length,
+        lessThanOrEqualTo(1),
+        reason: 'أكتر من عدسة = حرف عدسة بيقطع جسم الشريط');
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
+  });
+
+  // (481) اسم كل تاب بيتقري مرة واحدة — مفيش نسخة جوه العدسة.
+  testWidgets('481 اسم التاب مرة واحدة', (t) async {
+    await t.pumpWidget(_dock());
+    await t.pump();
+    for (final k in ['nav_home', 'nav_reports', 'nav_log', 'nav_settings']) {
+      final label = const Tr('en').t(k);
+      expect(find.text(label), findsOneWidget,
+          reason: 'اسم «$label» مرسوم أكتر من مرة');
+    }
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
+  });
+
+  // (481) بلور الشريط درجة أخف: ٣٫٥ -> ٢٫٥. الرقم مكشوف للاختبار لأن
+  // طبقة البلور نفسها مش بتتبني في بيئة من غير شادر.
+  test('481 بلور الشريط ٢٫٥', () {
+    expect(barBlurSigma, 2.5, reason: 'البلور لسه على ٣٫٥');
   });
 }
