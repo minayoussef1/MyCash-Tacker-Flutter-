@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
+import '../core/logic/home_logic.dart';
 import '../core/models/cats.dart';
 import '../core/logic/report_logic.dart';
 import '../core/models/models.dart';
@@ -147,6 +148,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     // (376) فترة مفيهاش ولا حركة: مفيش تصدير، والإجراء هو تسجيل حركة.
     final emptyPeriod = L.isEmpty && _sub.isEmpty;
     final sm = sumsOf(L);
+    // (522) توقع نهاية الشهر انتقل من الرئيسية هنا: نفس الحساب بالحرف
+    // (forecast على شهر النهارده مش على فترة التقرير)، فمفيش نسخة تانية.
+    final perNow = periodOf(s.startDay, now);
+    final monthL = [
+      for (final x in d.tx)
+        if (x.date.compareTo(perNow.si) >= 0 && x.date.compareTo(perNow.ei) <= 0) x
+    ];
+    final monthSm = sumsOf(monthL);
+    final fc = forecast(d, perNow, monthL, daysLeftIn(perNow, now), monthSm.bal, now);
     String money(num v) => '${_amount2(v)} $cur'.trim();
     // (271) العملات: الأرقام فوق كلها بالعملة الأساسية، وبنقول بأي سعر
     // اتحوّلت، ولو فيه عمليات من غير سعر بنقول إنها مش داخلة في الأرقام.
@@ -225,6 +235,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             const SizedBox(height: 12),
           ],
           _heroCard(a, sm, L, cur, label, money, t),
+          // (522) كارت التوقع: مكانه في التقرير بعد الهيرو.
+          if (fc.kind == 'ok' && fc.end > 0) ...[
+            const SizedBox(height: 12),
+            _proposalCard(context, a, p,
+                icon: CupertinoIcons.calendar,
+                title: '${t('fc_title')}: ${amtText(fc.end.round(), cur)}',
+                sub: t('month_left_sub')
+                    .replaceFirst('{pct}', fmtNum(20))
+                    .replaceFirst(
+                        '{alt}', amtText((fc.end + monthSm.income * 20 / 100).round(), cur)),
+                tap: false),
+          ],
           if (fxLine.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.x6, Sp.x8, Sp.x6, 0),
@@ -2484,3 +2506,62 @@ class _ReportRangeSheetState extends State<ReportRangeSheet> {
     );
   }
 }
+
+Widget _proposalCard(BuildContext c, AppScope a, Pal p,
+        {required IconData icon,
+        required String title,
+        required String sub,
+        bool tap = true}) =>
+    Container(
+      margin: const EdgeInsets.only(bottom: Sp.x12),
+      padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x12, Sp.x12, Sp.x12),
+      decoration: BoxDecoration(
+        color: p.panel,
+        borderRadius: BorderRadius.circular(Rd.l),
+        // (402) مربّع مستقل على الرئيسية، فبيرتفع بتوكن الظل الواحد.
+        // (الكروت المجمّعة جوه القوايم لأ — الفاصل هو اللي بيفصلها.)
+        boxShadow: cardShadowOf(p),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: a.acc[0].withValues(alpha: .14),
+              borderRadius: BorderRadius.circular(Rd.s),
+            ),
+            child: Icon(icon, size: 17, color: a.acc[0]),
+          ),
+          const SizedBox(width: Sp.x10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: Fs.body,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                        color: p.text)),
+                const SizedBox(height: 2),
+                Text(sub,
+                    maxLines: 2,
+                    style: TextStyle(
+                        fontSize: Fs.sub, height: 1.3, color: p.mut)),
+              ],
+            ),
+          ),
+          if (tap) ...[
+            const SizedBox(width: Sp.x6),
+            chev(c, size: 14),
+          ],
+        ],
+      ),
+    );
+
+/// (383) شرائح المحافظ بقت بيانات حقيقية بدل أرقام الموك: كل محفظة واسمها
+/// ورصيدها من walletBalance. لو مفيش محافظ الشرايط مش بتترسم خالص.

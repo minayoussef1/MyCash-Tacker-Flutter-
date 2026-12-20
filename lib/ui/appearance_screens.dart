@@ -29,13 +29,18 @@ String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(
 // (312) P3-12: سطر صغير رمادي تحت عنوان الشاشة.
 // (369) العنوان بقى على الناف بار المشترك، والسطر فضل أول سطر في المحتوى
 // تحت البار — نفس النص ونفس الستايل، مكانه بس اللي اتحرك.
+/// (521) سطر الشرح تحت العنوان الكبير: محاذي لحرف المحتوى (يمين في RTL)،
+/// ١٣ رمادي — أبل مش بتسنتر سطر شرح تحت عنوان شاشة.
 Widget _subLine(AppScope a, String sub) => sub.isEmpty
     ? const SizedBox.shrink()
     : Padding(
         padding: const EdgeInsets.only(bottom: Sp.x18),
-        child: Text(sub,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: Fs.sub, color: a.pal.mut)),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(sub,
+              textAlign: TextAlign.start,
+              style: TextStyle(fontSize: Fs.sub, color: a.pal.mut)),
+        ),
       );
 
 /// صف اختيار iOS: عنوان + سطر وصف اختياري + علامة صح عادية (بدون دايرة) على المختار
@@ -122,6 +127,22 @@ Widget _card(AppScope a, List<Widget> kids) => Padding(
       ),
     );
 
+/// (519) سطر شرح تحت الكارت — ١٣ نقطة، رمادي ثانوي، على حرف الكارت مش في
+/// النص، و٧ نقطة فوقه. مفيش نص شرح جوه كارت في iOS.
+/// (519) سطر شرح ملزوق تحت كارته: محاذي لحرف الكارت (يمين في RTL)،
+/// ٧ فوقه و١٢ تحته. المحاذاة صريحة بـAlign — لو اتسابت للوراثة السطر
+/// بيتوسّط على الشاشة.
+Widget _foot(AppScope a, String s) => Padding(
+      padding: const EdgeInsetsDirectional.only(
+          start: Sp.x14, end: Sp.x14, top: 7, bottom: 12),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(s,
+            textAlign: TextAlign.start,
+            style: TextStyle(fontSize: Fs.sub, color: a.pal.mut, height: 1.35)),
+      ),
+    );
+
 Widget _cardLabel(AppScope a, String s) => Padding(
       padding: const EdgeInsets.only(bottom: Sp.x14, top: Sp.x2),
       child: Text(s, style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w600, color: a.pal.mut)),
@@ -149,6 +170,8 @@ class _Swatch extends StatelessWidget {
     final a = AppScope.of(context);
     final g = kAccents[k]!;
     final dot = Container(
+      width: 36,
+      height: 36,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
@@ -166,24 +189,36 @@ class _Swatch extends StatelessWidget {
       label: '${_name(a.tr.isAr)}، ${d2a(pos)} ${a.tr.isAr ? 'من' : 'of'} ${d2a(_accOrder.length)}',
       child: GestureDetector(
       onTap: onTap,
-      child: selected
-          ? Container(
-              padding: const EdgeInsets.all(Sp.x3),
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: a.acc[0], width: 2.5)),
-              child: dot,
-            )
-          : dot,
+      child: SizedBox(
+        height: 44,
+        child: Center(
+          child: selected
+              ? Container(
+                  padding: const EdgeInsets.all(Sp.x2),
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: a.acc[0], width: 2)),
+                  child: dot,
+                )
+              : dot,
+        ),
+      ),
       ),
     );
   }
 }
 
-Widget _swatchGrid(String? selectedKey, ValueChanged<String> onPick) => GridView.count(
-      crossAxisCount: 6,
+Widget _swatchGrid(String? selectedKey, ValueChanged<String> onPick) => GridView(
+      // (519) ٦ في الصف (٣ صفوف كاملة)، الدواير ٣٦ جوه خلية ٤٤ عشان حلقة
+      // الاختيار تطلع برّه الدايرة من غير ما تتقص، والمسافات ١٢.
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 14,
-      crossAxisSpacing: 14,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 6,
+        mainAxisExtent: 44,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+      ),
       children: [
         for (final k in _accOrder) _Swatch(k: k, selected: selectedKey == k, onTap: () => onPick(k)),
       ],
@@ -618,7 +653,6 @@ class _ColorsScreenState extends ConsumerState<ColorsScreen> {
           title: t('ap_colors_cust'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
           children: [
-            _subLine(a, t('cc_sub')),
             _card(a, [
               // (374) الصف والمفتاح عقدة واحدة.
               MergeSemantics(child: Row(
@@ -673,36 +707,34 @@ class _ColorsScreenState extends ConsumerState<ColorsScreen> {
                       ),
                     ],
                   ],
-                )
-              else
-                Container(
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: pair[0],
-                    borderRadius: BorderRadius.circular(30),
-                  ),
                 ),
-              if (mix) ...[
-                const SizedBox(height: 10),
-                Container(
-                  height: 38,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: pair),
-                    borderRadius: BorderRadius.circular(19),
+              // (519) اللون والسلايدر على سطر واحد: color well ٤٤×٤٤ بحواف
+              // ١٠ على الحرف، والسلايدر بياخد الباقي.
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: pair[0],
+                      borderRadius: BorderRadius.circular(Rd.s),
+                    ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 22),
-              _HueSlider(
-                hue: _hue,
-                onChanged: (h) {
-                  setState(() => _hue = h);
-                  _apply(mix);
-                },
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _HueSlider(
+                      hue: _hue,
+                      onChanged: (h) {
+                        setState(() => _hue = h);
+                        _apply(mix);
+                      },
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              Text(t('cc_note'), style: TextStyle(fontSize: Fs.bodyS, color: p.mut, height: 1.6)),
             ]),
+            _foot(a, t('cc_note')),
             _card(a, [
               _cardLabel(a, t('ap_colors')),
               _swatchGrid(s.accent == 'custom' ? null : s.accent, (k) {
@@ -716,6 +748,7 @@ class _ColorsScreenState extends ConsumerState<ColorsScreen> {
                 }
               }),
             ]),
+            _foot(a, t('cc_sub')),
           ],
         ),
       ),
@@ -943,11 +976,15 @@ class CardColourScreen extends ConsumerWidget {
           title: t('cust_card_color'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
           children: [
+            // (521) نفس قاعدة سطر الشرح: محاذي للحرف مش في النص.
             Padding(
               padding: const EdgeInsets.only(bottom: Sp.x18),
-              child: Text(t('cust_card_hint'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(t('cust_card_hint'),
+                    textAlign: TextAlign.start,
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              ),
             ),
             IosGroup(rows: [
               Padding(

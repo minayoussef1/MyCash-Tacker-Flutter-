@@ -175,4 +175,5 @@ class Mot {
 
   /// (402) أقل مدة بيقعدها سبينر السحب-لتحت عشان الإيماءة تتقري.
   static const Duration refreshMin = Duration(milliseconds: 350);
+
 }

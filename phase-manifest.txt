@@ -414,6 +414,7 @@ test/stills_484.dart
 test/stills_485.dart
 test/stills_486.dart
 test/store_health_test.dart
+test/tap522_test.dart
 test/theme_356_test.dart
 test/today_card_379_test.dart
 test/tokens_guard_test.dart

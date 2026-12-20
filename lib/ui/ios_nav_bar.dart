@@ -140,9 +140,11 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
                           key: const ValueKey('nav-compact-title'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          // (520) عنوان الشريط الصغير: ١٧ semi-bold — نفس
+                          // Headline في جدول أبل (17/22/Semibold).
                           style: TextStyle(
                               fontSize: Fs.navTitle,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: pal.text),
                         ),
                         ),
@@ -150,15 +152,19 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
                     ),
                   ),
                 ),
-                const PositionedDirectional(
-                  start: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(start: Sp.x8),
-                    child: IosBackButton(),
+                // (519) زرار الرجوع بيظهر بس لما فين حاجة نرجع لها
+                // (`canPop`) — على حرف بداية المحتوى (يمين في RTL)، ٤٤×٤٤،
+                // والعنوان محجوز له ٦٤ من الطرفين فمش بيتصادم معاه.
+                if (Navigator.of(context).canPop())
+                  const PositionedDirectional(
+                    start: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(start: Sp.x8),
+                      child: IosBackButton(),
+                    ),
                   ),
-                ),
                 // (500) أزرار الشريط على الطرف التاني — بتفضل ظاهرة
                 // والعنوان الكبير واقف، زي شريط iOS.
                 if (actions.isNotEmpty)
@@ -192,9 +198,12 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
                   key: const ValueKey('nav-large-title'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  // (520) العنوان الكبير: ٣٤ bold، ارتفاع السطر ٤١ —
+                  // Large Title في جدول أبل (34/41/Emphasized: Bold).
                   style: TextStyle(
-                      fontSize: Fs.big,
-                      fontWeight: FontWeight.w800,
+                      fontSize: Fs.largeTitle,
+                      fontWeight: FontWeight.w700,
+                      height: 41 / 34,
                       color: pal.text),
                   ),
                 ),

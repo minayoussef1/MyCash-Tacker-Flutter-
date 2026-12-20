@@ -171,6 +171,10 @@ void main() {
       const dpr = 3.0;
       t.view.devicePixelRatio = dpr;
       t.view.physicalSize = const Size(393, 852) * dpr;
+      // (522) نفس inset الآيفون الحقيقي في الفاتح والغامق: قرار layout
+      // بيتقرأ من صورة لازم يتحسب على ٤٧ فوق و٣٤ تحت، مش على صفر.
+      t.view.padding = const FakeViewPadding(top: 47 * dpr, bottom: 34 * dpr);
+      t.view.viewPadding = const FakeViewPadding(top: 47 * dpr, bottom: 34 * dpr);
       addTearDown(t.view.reset);
       final key = GlobalKey();
       await t.pumpWidget(RepaintBoundary(key: key, child: const SizedBox()));

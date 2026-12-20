@@ -52,13 +52,18 @@ Widget _app(AppData d) => ProviderScope(
               ),
             ),
           ),
-          home: DriveBackupScreen(
+          initialRoute: '/backup',
+          onGenerateRoute: (st) => MaterialPageRoute<void>(
+            builder: (_) => st.name == '/'
+                ? const Scaffold()
+                : DriveBackupScreen(
             debugEmail: 'mena.maximos2025@gmail.com',
             debugFiles: [
               DriveFile('f1', 'a.enc.json', DateTime.now().toIso8601String(), 50176),
               DriveFile('f2', 'b.enc.json',
                   DateTime.now().subtract(const Duration(days: 1)).toIso8601String(), 49152),
             ],
+          ),
           ),
         ),
       ),

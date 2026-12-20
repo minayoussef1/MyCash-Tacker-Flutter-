@@ -34,6 +34,9 @@ class TodayCard extends StatelessWidget {
   /// (392) ميزانية الشهر جوه الكارت: اللي اتصرف واللي دخل.
   final num monthSpent, monthIncome;
 
+  /// (522) سطر ميزانية الشهر بيفتح الخطة. الكارت نفسه مش بيتداس.
+  final VoidCallback? onPlanTap;
+
   /// (379) «يكفي كام يوم» — بيتحسب في الشاشة من المتاح ومتوسط الصرف،
   /// وبيظهر بس لما المدة تبقى قصيرة. مفيش رقم = مفيش كلام.
   final int? runway;
@@ -49,6 +52,7 @@ class TodayCard extends StatelessWidget {
     this.runway,
     this.monthSpent = 0,
     this.monthIncome = 0,
+    this.onPlanTap,
   });
 
   /// تحت كده المدة قصيرة: أسبوع. فوق كده الرقم بيتكلم لوحده.
@@ -217,13 +221,17 @@ class TodayCard extends StatelessWidget {
             ),
           ),
           if (monthIncome > 0) ...[
-            const SizedBox(height: Sp.x8),
+            // (522) المسافة فوق السطر بتتصفّر لما السطر يبقى زرار: منطقة
+            // الدوس ٤٤ بتملاها، فالكارت بيكبر بأقل قدر ممكن.
+            SizedBox(height: onPlanTap == null ? Sp.x8 : 0),
             // (414) سطر ميزانية الشهر: المصروف بيتحرّك لما يتغيّر، والميزانية
             // ثابتة. القالب واحد والعدّاد بيدخل مكان {a} بس.
             Builder(builder: (context) {
               final parts = t('card_month_budget').split('{a}');
               final tail = parts.length > 1 ? parts[1].split('{b}') : <String>[];
-              return Row(
+              // (522) السطر كله منطقة دوس ٤٤، والسهم على الطرف بلون أبيض
+              // خفيف — الكارت نفسه مش بيتداس، السطر بس.
+              final line = Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(parts.first,
@@ -246,8 +254,42 @@ class TodayCard extends StatelessWidget {
                             fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
                 ],
               );
+              if (onPlanTap == null) return line;
+              // (522) سلوت الشمال الفاضي — جاهز لبند تاني.
+              const Widget leftSlot = SizedBox.shrink();
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onPlanTap,
+                child: SizedBox(
+                  height: 44,
+                  child: Row(
+                    children: [
+                      // (522) السطر بقى سلوتين زي صفوف iOS:
+                      // سلوت البداية (يمين في RTL): «ميزانية الشهر» — بيتداس.
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onPlanTap,
+                        child: line,
+                      ),
+                      const SizedBox(width: Sp.x8),
+                      // سلوت النهاية (الشمال): محجوز لبند تاني (مثال: «فاضل
+                      // كام يوم»). فاضي دلوقتي لكنه بياخد مساحته فعلاً، فالسهم
+                      // بيقعد على حرف الصف. لما يدخل بند: حطّه في [leftSlot]
+                      // وهو بيقعد جنب السهم من غير أي تغيير تاني.
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: leftSlot,
+                        ),
+                      ),
+                      Icon(CupertinoIcons.chevron_left,
+                          size: 12, color: Colors.white.withValues(alpha: .55)),
+                    ],
+                  ),
+                ),
+              );
             }),
-            const SizedBox(height: 5),
+            SizedBox(height: onPlanTap == null ? 5 : 0),
             ClipRRect(
               borderRadius: BorderRadius.circular(Rd.pill),
               child: Stack(

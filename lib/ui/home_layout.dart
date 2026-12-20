@@ -33,7 +33,7 @@ class HomeSectionSpec {
 /// بعدها «الجاي» (الفاتورة الجاية لوحدها بسطرها وتاريخها)، بعدها «أرقام»
 /// (الديون، ملخص الأسبوع، توقع آخر الشهر). الأرقام صفوف مش بلوكات.
 const kHomeLayout = <HomeSectionSpec>[
-  HomeSectionSpec('quick_look', HomeSectionKind.rows, ['days', 'income']),
+  HomeSectionSpec('quick_look', HomeSectionKind.rows, ['days', 'income', 'plan']),
   HomeSectionSpec('home_next', HomeSectionKind.rows, ['upcoming']),
   HomeSectionSpec('home_numbers', HomeSectionKind.rows,
       ['debts', 'week', 'forecast']),

@@ -8,7 +8,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/display_prefs.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
-import 'package:mycash/ui/shell.dart';
+import 'package:mycash/ui/reports_screen.dart';
 
 // (386/387) كارت الشهر: العنوان بيقول التوقع، والسطر تحته بيقول نفس الرقم
 // زائد نسبة من الدخل — فالسطرين فكرة واحدة. اللي بيتأكد هنا هو القاعدة
@@ -65,7 +65,9 @@ Widget _app(AppData d) => ProviderScope(
             child: w!,
           ),
         ),
-        home: const Shell(),
+        // (522) كارت «توقع نهاية الشهر» انتقل من الرئيسية للتقرير، فالتست
+        // بقى يفتح التقارير بدل الشل.
+        home: const ReportsScreen(onGo: _noop),
       ),
     );
 
@@ -83,6 +85,8 @@ String _textOf(WidgetTester t, String contains) {
   }
   fail('مفيش نص فيه «$contains»');
 }
+
+void _noop(int _) {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/finance.dart';
-import '../core/logic/home_logic.dart';
 import '../core/logic/daily_questions.dart';
 import '../core/notify/reminders.dart';
 import '../core/models/cats.dart';
@@ -31,6 +30,7 @@ import 'wallet_accounts.dart';
 import 'wallets_screen.dart';
 import 'reminders_screen.dart';
 import '../core/theme/tokens.dart';
+import 'plan_screen.dart' show openPlan;
 import '../core/theme/display_prefs.dart';
 
 
@@ -170,6 +170,7 @@ class HomeScreen extends ConsumerWidget {
     String hhmm(int ms) => clockLabel(ms, ar: a.tr.isAr);
 
     final todayCard = TodayCard(
+      onPlanTap: () => openPlan(context),
       daily: daily,
       state: dailyState,
       spentToday: spentToday,
@@ -222,34 +223,14 @@ class HomeScreen extends ConsumerWidget {
       blocks.insert(3, _walletChipsReal(context, a, p, d.wallets, bal, cur));
     }
 
-    // (384) كارت الشهر: رقم حقيقي — المتاح آخر الشهر، ونفس الرقم لو صرف
-    // أقل بـ٢٠٪ (٢٠٪ من دخل الشهر، وهو اللي بيطلع أرقام الموك بالحرف:
-    // ٤٩٨ + ٢٨٤ = ٧٨٢ على دخل ١٤٢٠). بيتشاف بس لو فيه دخل الشهر ده.
-    // (386) كارت الشهر ما يكررش رقم الكارت الأزرق: الرقم اللي فوق هو
-    // «المتاح»، فالكارت ده بيقول التوقع على سرعة الصرف الحالية — Forecast.end
-    // — وسطر الـ٢٠٪ محسوب على نفس الأساس عشان السطرين فكرة واحدة.
-    final fc = forecast(d, per, L, left, sm.bal, now);
-    if (fc.kind == 'ok' && fc.end > 0) {
-      const pct = 20;
-      final alt = fc.end + sm.income * pct / 100;
-      blocks.insert(
-        d.wallets.isEmpty ? 3 : 4,
-        _proposalCard(context, a, p,
-            icon: CupertinoIcons.calendar,
-            // العنوان المركّب: تسمية معتمدة + الرقم. جملة fc_ok كاملة
-            // طويلة على سطر واحد في الكارت (كانت بتتقطع بـ«...»).
-            title:
-                '${t('fc_title')}: ${amtText(fc.end.round(), cur)}',
-            sub: t('month_left_sub')
-                .replaceFirst('{pct}', fmtNum(pct))
-                .replaceFirst('{alt}', amtText(alt.round(), cur)),
-            tap: false),
-      );
-    }
+    // (522) كارت «توقع نهاية الشهر» انتقل لشاشة التقارير — مكانه الطبيعي.
 
     // (444) كارت السؤال اليومي: أول بلوك بعد الهيرو. السؤال بوقته اتبنى
     // في ٤٣٩ فوق كارت كان متشال من الرئيسية، فمكانش بيظهر في التطبيق خلاص.
     blocks.insert(3, const _DailyQCard());
+
+    // (522) باب الخطة والجمعيات: سطر «ميزانية الشهر» جوه الكارت الأزرق هو
+    // المدخل — بيتداس ويفتح `openPlan`. مفيش صف ولا كارت جديد في الرئيسية.
 
     // (462) كارت الصوت مثبّت من تحت (المايك هو المرساة) وبيعلى لفوق مع
     // الصفوف — مش بلوك في القايمة بيكبر لتحت. بيترسم فوق القايمة جوه الـStack.
@@ -647,64 +628,6 @@ class _EyeCircle extends StatelessWidget {
 /// (379) معاينة: كارت انتباه بشكل iOS — مستطيل مدوّر على الخلفية المجمّعة،
 /// أيقونة في مربع صبغة عند حرف البداية، سطر عريض، سطر رمادي، وسهم لو
 /// الضغط بيعمل حاجة.
-Widget _proposalCard(BuildContext c, AppScope a, Pal p,
-        {required IconData icon,
-        required String title,
-        required String sub,
-        bool tap = true}) =>
-    Container(
-      margin: const EdgeInsets.only(bottom: Sp.x12),
-      padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x12, Sp.x12, Sp.x12),
-      decoration: BoxDecoration(
-        color: p.panel,
-        borderRadius: BorderRadius.circular(Rd.l),
-        // (402) مربّع مستقل على الرئيسية، فبيرتفع بتوكن الظل الواحد.
-        // (الكروت المجمّعة جوه القوايم لأ — الفاصل هو اللي بيفصلها.)
-        boxShadow: cardShadowOf(p),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: a.acc[0].withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(Rd.s),
-            ),
-            child: Icon(icon, size: 17, color: a.acc[0]),
-          ),
-          const SizedBox(width: Sp.x10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: Fs.body,
-                        height: 1.25,
-                        fontWeight: FontWeight.w700,
-                        color: p.text)),
-                const SizedBox(height: 2),
-                Text(sub,
-                    maxLines: 2,
-                    style: TextStyle(
-                        fontSize: Fs.sub, height: 1.3, color: p.mut)),
-              ],
-            ),
-          ),
-          if (tap) ...[
-            const SizedBox(width: Sp.x6),
-            chev(c, size: 14),
-          ],
-        ],
-      ),
-    );
-
-/// (383) شرائح المحافظ بقت بيانات حقيقية بدل أرقام الموك: كل محفظة واسمها
-/// ورصيدها من walletBalance. لو مفيش محافظ الشرايط مش بتترسم خالص.
 Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
     Map<String, num> bal, String cur) {
   if (ws.isEmpty) return const SizedBox.shrink();
