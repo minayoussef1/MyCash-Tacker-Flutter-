@@ -13,6 +13,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/main.dart';
 import 'package:mycash/ui/add_screen.dart';
+import 'package:mycash/ui/app_icons.dart';
 import 'package:mycash/ui/salary_screen.dart';
 import 'package:mycash/ui/ios_list.dart';
 import 'package:mycash/ui/stack_menu.dart';
@@ -235,10 +236,14 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('375 شريط التصنيفات الحقيقي في شاشة الإضافة موجود', (t) async {
+  testWidgets('489 شريط شرائح البنود اتشال من شاشة الإضافة', (t) async {
     await pumpScreen(t, const AddScreen());
-    // (437) الهيدر والكومبوزر بقوا في تخطيط الصفحة، فمساحة الفورم قصرت
-    // والشريط (آخر الفورم) مش مبني وهو فوق. بنسكرول لآخر الفورم زي المستخدم.
+    // (489) قرار مينا: صف الشرائح اللي تحت «خيارات إضافية» (مرتب / شغل إضافي
+    // / هدية / أخرى) كان بيكرر الفئة اللي متحددة فوق في صف «الفئة»، فاتشال من
+    // غير بديل والمساحة اتقفلت. يعني مفيش شريط أفقي في الفورم خلاص، وعلامة
+    // الفئة بتترسم مرة واحدة في صفها فوق.
+    expect(find.byType(CatMark), findsOneWidget,
+        reason: 'علامة الفئة في صف «الفئة» بس');
     final form = find.byKey(const Key('addFormScroll'));
     for (var i = 0; i < 4; i++) {
       await t.drag(form, const Offset(0, -400));
@@ -247,8 +252,8 @@ void main() {
     final hList = find.byWidgetPredicate(
         (w) => w is ListView && w.scrollDirection == Axis.horizontal);
     // ignore: avoid_print
-    print('ADD strip=${hList.evaluate().length} rect=${hList.evaluate().isEmpty ? "-" : t.getRect(hList.first)}');
-    expect(hList, findsWidgets);
+    print('ADD strip=${hList.evaluate().length}');
+    expect(hList, findsNothing, reason: 'شريط الشرائح لسه في الفورم');
   });
 
   // ---- الشيت: مين بياخد السحب (375) ----

@@ -85,16 +85,48 @@ void main() {
     expect(calls.contains('clear'), isTrue);
   });
 
-  test('seen apps are recorded even without any text', () async {
+  // (489) القايمة بقت بتتسجل من الإشعار اللي شكله فلوس بس. قبل كده كان أي
+  // تطبيق بعت إشعار بيتسجل، فظهرت Screenshot وGallery في القايمة.
+  test('489: تطبيق إشعاره مش فلوس مش بيتسجل في القايمة', () async {
     mock(seen: [
-      {'pkg': 'com.other.app', 'app': 'تطبيق تاني'},
+      {'pkg': 'com.android.systemui', 'app': 'System UI'},
+    ], drain: [
+      {'pkg': 'com.android.systemui', 'app': 'Screenshot', 'body': 'Screenshot saved to Gallery'},
+    ]);
+    final d = _data(on: true);
+    final n = AppNotifier(d);
+    await NotifCapture.sync(d, n, force: true);
+    final seen = n.state.rest['notifSeen'] as List?;
+    expect(seen ?? const [], isEmpty,
+        reason: 'إشعار مش فلوس مايتسجلش كتطبيق');
+  });
+
+  test('489: تطبيق إشعاره اتقرى كحركة فلوس بيتسجل', () async {
+    mock(drain: [
+      {
+        'pkg': 'com.bank.alex',
+        'app': 'ALEXBANK',
+        'body': 'تم خصم 505.00 ج.م من حسابك المنتهي 1234. الرصيد 561.89 ج.م',
+      },
     ]);
     final d = _data(on: true);
     final n = AppNotifier(d);
     await NotifCapture.sync(d, n, force: true);
     final seen = n.state.rest['notifSeen'] as List;
     expect(seen.length, 1);
-    expect((seen.first as Map)['pkg'], 'com.other.app');
-    expect((seen.first as Map).containsKey('body'), isFalse);
+    expect((seen.first as Map)['pkg'], 'com.bank.alex');
   });
+
+  test('489: تطبيق نظام مش بيتسجل حتى لو نصه اتقرى كحركة', () async {
+    final d = _data(on: true);
+    final apps = NotifCapture.appsOfMoney([
+      {
+        'pkg': 'com.android.systemui',
+        'app': 'System UI',
+        'body': 'تم خصم 120.00 ج.م من حسابك',
+      },
+    ], d);
+    expect(apps, isEmpty);
+  });
+
 }

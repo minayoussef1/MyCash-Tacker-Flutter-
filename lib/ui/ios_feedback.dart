@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -10,10 +9,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/export/report_pdf.dart';
 import '../core/theme/app_scope.dart';
-import '../core/state/app_state.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
-import 'kit.dart';
 import 'stack_menu.dart';
 
 /// عناصر واجهة آيفون الموحّدة (178):
@@ -47,153 +44,46 @@ class BusyHandle {
   }
 }
 
-BusyHandle _showBusy(OverlayState ov, String msg) {
+BusyHandle _showBusy(OverlayState ov) {
   final h = BusyHandle._();
   late OverlayEntry e;
   e = OverlayEntry(
-    builder: (_) => _BusyCapsule(msg: msg, closing: h.closing, onGone: h._remove),
+    builder: (_) => _BusySpinner(closing: h.closing, onGone: h._remove),
   );
   h._entry = e;
   ov.insert(e);
   return h;
 }
 
-/// سبينر آيفون رفيع في كبسولة؛ بيفضل شغال لحد ما يتقفل بالمقبض.
-BusyHandle showBusy(BuildContext c, String msg) =>
-    showBusyOv(Overlay.of(c, rootOverlay: true), msg);
+/// (495) سبينر مركزي بيقفل بالمقبض. مفيش نص ولا كبسولة.
+BusyHandle showBusy(BuildContext c) =>
+    showBusyOv(Overlay.of(c, rootOverlay: true));
 
-BusyHandle showBusyOv(OverlayState ov, String msg) => _showBusy(ov, msg);
+BusyHandle showBusyOv(OverlayState ov) => _showBusy(ov);
 
-class _BusyCapsule extends StatefulWidget {
-  final String msg;
+/// (495) التحميل بقى سبينر مركزي زي UIActivityIndicator: من غير كبسولة، من
+/// غير نص، ومن غير أي سطح عائم فوق الصفحة. الحاجز شفاف وبياخد اللمس لحد ما
+/// الشغل يخلص.
+class _BusySpinner extends StatelessWidget {
   final ValueNotifier<bool> closing;
   final VoidCallback onGone;
-  const _BusyCapsule(
-      {required this.msg, required this.closing, required this.onGone});
-
-  @override
-  State<_BusyCapsule> createState() => _BusyCapsuleState();
-}
-
-class _BusyCapsuleState extends State<_BusyCapsule>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this,
-      duration: noAnim ? Duration.zero : const Duration(milliseconds: 360),
-      reverseDuration: noAnim ? Duration.zero : const Duration(milliseconds: 200));
-  bool _reversing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _c.forward();
-    widget.closing.addListener(_onClose);
-  }
-
-  void _onClose() {
-    if (_reversing || !mounted) return;
-    _reversing = true;
-    _c.reverse().then((_) => widget.onGone());
-  }
-
-  @override
-  void dispose() {
-    widget.closing.removeListener(_onClose);
-    _c.dispose();
-    super.dispose();
-  }
+  const _BusySpinner({required this.closing, required this.onGone});
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final blurOn = blurScale > 0;
-    final fill = dark
-        ? Color(blurOn ? 0xEB3A3A3C : 0xFF3A3A3C)
-        : Color(blurOn ? 0xEBF9F9FB : 0xFFF9F9FB);
-    final textCol = dark ? Colors.white : Colors.black;
-    final fade = CurvedAnimation(
-        parent: _c, curve: Curves.easeOut, reverseCurve: Curves.easeIn);
-    final alpha = CurvedAnimation(parent: _c, curve: Curves.easeOut);
-    final radius = BorderRadius.circular(26);
-    final body = Semantics(
-      liveRegion: true,
-      container: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x10),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: radius,
-          border: Border.all(
-              color: dark ? const Color(0x28FFFFFF) : const Color(0x12000000),
-              width: .5),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CupertinoActivityIndicator(radius: 10, color: textCol),
-            const SizedBox(width: Sp.x10),
-            Flexible(
-              child: Text(
-                widget.msg,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: textCol,
-                    fontSize: Fs.body,
-                    fontWeight: FontWeight.w600,
-                    decoration: TextDecoration.none),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return Positioned(
-      left: 0,
-      right: 0,
-      // (484) نفس قاعدة الدوك: فوق الشريط بفجوة، وفوق الكومبوزر لو ظاهر.
-      bottom: aboveDock(context, extra: dockExtraInset.value),
-      child: IgnorePointer(
-        child: FadeTransition(
-          opacity: alpha,
-          child: AnimatedBuilder(
-            animation: fade,
-            builder: (_, child) => Transform.translate(
-                offset: Offset(0, 24 * (1 - fade.value)), child: child),
-            child: Center(
-              child: ConstrainedBox(
-                constraints:
-                    BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 48),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      boxShadow: [
-                        BoxShadow(
-                            color: Color(dark ? 0x4D000000 : 0x2E000000),
-                            blurRadius: 20,
-                            offset: const Offset(0, 6))
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: radius,
-                      child: blurOn
-                          ? BackdropFilter(
-                              filter: ImageFilter.blur(
-                                  sigmaX: 12 * blurScale, sigmaY: 12 * blurScale),
-                              child: body)
-                          : body,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+    return Stack(
+      children: [
+        const ModalBarrier(dismissible: false, color: Colors.transparent),
+        Center(
+          child: Semantics(
+            liveRegion: true,
+            label: AppScope.of(context).tr.t('pdf_busy'),
+            child: CupertinoActivityIndicator(
+                radius: 14, color: dark ? Colors.white : const Color(0xFF8E8E93)),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -403,7 +293,7 @@ Future<void> showShareSheet(BuildContext c,
               Navigator.pop(c);
               // (276) فشل المشاركة بقى له «جرّب تاني» جوه الكبسولة نفسها
               Future<void> run() async {
-                final h = showBusyOv(ov, t('pdf_busy'));
+                final h = showBusyOv(ov);
                 try {
                   final bytes = await build();
                   final dir = await getTemporaryDirectory();
@@ -428,7 +318,7 @@ Future<void> showShareSheet(BuildContext c,
             _shareAction(a, CupertinoIcons.folder, t('save_to_files'), () async {
               Navigator.pop(c);
               Future<void> run() async {
-                final h = showBusyOv(ov, t('pdf_busy'));
+                final h = showBusyOv(ov);
                 try {
                   final bytes = await build();
                   final ok = await ReportPdf.save(bytes, name);

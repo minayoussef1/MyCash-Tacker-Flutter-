@@ -257,13 +257,17 @@ class AccountFace extends StatelessWidget {
 }
 
 /// شيت إضافة/تعديل حساب: النوع بيغيّر الخيارات الظاهرة
-Future<void> openAccountSheet(BuildContext context, {Wallet? edit, num? bal}) =>
-    showAppSheet(context, _AccountSheet(edit: edit, bal: bal ?? 0));
+/// (489) kind: النوع اللي بيتقدّم في شيت الإضافة. «بنك مش في القائمة» في
+/// شاشة رسائل البنك بيفتحه بـ'bank'، فالمستخدم بيلاقي النوع متحدد له.
+Future<void> openAccountSheet(BuildContext context,
+        {Wallet? edit, num? bal, String? kind}) =>
+    showAppSheet(context, _AccountSheet(edit: edit, bal: bal ?? 0, kind: kind));
 
 class _AccountSheet extends ConsumerStatefulWidget {
   final Wallet? edit;
   final num bal;
-  const _AccountSheet({this.edit, required this.bal});
+  final String? kind;
+  const _AccountSheet({this.edit, required this.bal, this.kind});
 
   @override
   ConsumerState<_AccountSheet> createState() => _AccountSheetState();
@@ -292,7 +296,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     _c = w != null
         ? accCountryOf(w)
         : accCountryForCur(d.settings.cur);
-    _kind = w == null ? 'wallet' : accKind(w);
+    _kind = w == null ? (widget.kind ?? 'wallet') : accKind(w);
     if (_kind.isEmpty) _kind = 'wallet';
     _brand = w == null
         ? (_c.brands.isEmpty ? 'visa' : _c.brands.first.id)

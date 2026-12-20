@@ -2296,7 +2296,8 @@ class _FilterSheetState extends State<_FilterSheet> {
             Padding(
               padding:
                   const EdgeInsets.fromLTRB(Sp.x10, Sp.x10, Sp.x10, Sp.x10),
-              child: Seg2<String>(
+              child: IosSeg<String>(
+                keyPrefix: 'log-seg',
                 value: _period,
                 onChanged: (v) => setState(() => _period = v),
                 items: [

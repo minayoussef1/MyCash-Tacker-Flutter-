@@ -46,13 +46,22 @@ class ReportsScreen extends ConsumerStatefulWidget {
   /// (362) لما الرئيسية تفتح التقارير على فترة محددة (أسبوع «ملخص الأسبوع»)،
   /// الشاشة بتبدأ على الوضع المخصص بنفس الفترة بدل شهر كامل.
   final DateTimeRange? initialRange;
-  const ReportsScreen({super.key, required this.onGo, this.initialRange});
+
+  /// (490) الشاشات الفرعية (حسب البند / خلال الوقت / مقارنة / تحليل /
+  /// المستحق / الجهة / الوسم) بقت راوت حقيقي فوق التقارير، مش تبديل جوه نفس
+  /// الراوت: السحب من الحافة وزرار الرجوع النظامي بيرجعوا للتقارير،
+  /// والصفحة اللي وراها بتبان أثناء السحب.
+  final String initialSub;
+  const ReportsScreen(
+      {super.key, required this.onGo, this.initialRange, this.initialSub = ''});
 
   @override
   ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
+  /// (493) مقبض زر الفلاتر — القايمة بتتلزق فيه زي UIMenu.
+  final GlobalKey _filterKey = GlobalKey();
   String _mode = 'm';
 
   @override
@@ -63,6 +72,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       _mode = 'c';
       _custom = r;
     }
+    _sub = widget.initialSub;
   }
   int _off = 0;
   DateTimeRange? _custom;
@@ -70,6 +80,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   /// (253) اتجاه السحب: 1 = الشهر الأقدم جاي من اليمين
   int _dir = 1;
+
+  /// (490) خطوة فرعية = راوت حقيقي فوق التقارير.
+  void _openSub(String sub) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ReportsScreen(
+              onGo: widget.onGo,
+              initialRange: widget.initialRange,
+              initialSub: sub,
+            )));
+  }
 
   /// (335) ضغطة على بند في التقارير بتفتح تبويب السجل مفلتر على البند
   /// والفترة اللي التقرير واقف عليها. الرقم 2 = تبويب السجل في الشل.
@@ -245,7 +265,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 padding: const EdgeInsets.only(bottom: Sp.x14),
                 child: Row(
                   children: [
-                    IosBackButton(onTap: () => setState(() => _sub = '')),
+                    IosBackButton(onTap: () => Navigator.of(context).maybePop()),
                     Expanded(
                       child: Center(
                         child: Text(subTitles[_sub]!,
@@ -370,6 +390,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             // (329) زر التحكم: بيجمع التحليلات اللي الماكيت مش بيعرضها في الشاشة
             // الرئيسية (التاجر/الوسم/صافي الثروة) — مفيش زر ميّت.
             RoundBtn(
+              key: _filterKey,
               size: 38,
               onTap: _moreMenu,
               child: Icon(CupertinoIcons.slider_horizontal_3,
@@ -429,6 +450,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   // ---------- (329) الشكل الجديد ----------
 
+  /// (493) مستطيل الزرار في إحداثيات الشاشة، عشان القايمة تتلزق فيه.
+  Rect? _anchorOf(GlobalKey k) {
+    final ctx = k.currentContext;
+    if (ctx == null) return null;
+    final box = ctx.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   void _moreMenu() {
     final a = AppScope.of(context);
     final t = a.tr.t;
@@ -437,13 +467,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         null,
         [
           MenuRow(t('rep_payee'), CupertinoIcons.briefcase_fill,
-              () => setState(() => _sub = 'payee')),
+              () => _openSub('payee')),
           MenuRow(t('rep_tag'), CupertinoIcons.tag_fill,
-              () => setState(() => _sub = 'tag')),
+              () => _openSub('tag')),
           MenuRow(t('rep_netw_s'), CupertinoIcons.chart_pie_fill,
-              () => setState(() => _sub = 'worth')),
+              () => _openSub('worth')),
         ],
-        header: t('rep_more'));
+        header: t('rep_more'),
+        anchor: _anchorOf(_filterKey));
   }
 
   /// (356) شيت واحد للتاريخ: عجلة شهر/سنة، أو فترة مخصصة بعجلة تحت كل طرف.
@@ -781,7 +812,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _sub = 'cat'),
+              onTap: () => _openSub('cat'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                     horizontal: Sp.x6, vertical: Sp.x4),
@@ -919,7 +950,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     : 'rep_time_d'),
         sub: t(_mode == 'm' ? 'rep_day_sub' : 'rep_range_sub'),
         trailing: _MiniBars(bars: bars, max: maxV),
-        onTap: () => setState(() => _sub = 'time'),
+        onTap: () => _openSub('time'),
       ),
       sep(),
       row(
@@ -929,7 +960,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         sub: '${cm.label} ${t('rep_vs')} ${pm.label}${pctTxt == null ? '' : ' ($pctTxt)'}',
         trailing:
             pill('↗ ${cm.label.split(' ').first}', const Color(0xFF34C759)),
-        onTap: () => setState(() => _sub = 'cmp'),
+        onTap: () => _openSub('cmp'),
       ),
       sep(),
       row(
@@ -938,7 +969,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         title: t('rep_ins'),
         sub: t('rep_ins_sub'),
         trailing: warn ? pill(t('rep_alert'), const Color(0xFFF59E0B)) : null,
-        onTap: () => setState(() => _sub = 'ins'),
+        onTap: () => _openSub('ins'),
       ),
     ]);
   }
@@ -2185,68 +2216,196 @@ class _ReportRangeSheetState extends State<ReportRangeSheet> {
       DateTime(widget.initialMonth.year, widget.initialMonth.month);
   bool _monthMode = true;
 
-  /// مين طرف الفترة اللي عجلته مفتوحة: true = «من»، false = «إلى»، null = مقفول.
-  bool? _openBound;
-
   void _apply() => Navigator.pop(
       context,
       _monthMode
           ? ReportPick.month(_month)
           : ReportPick.range(DateTimeRange(start: _start, end: _end)));
 
-  Widget _boundRow(AppScope a, bool start, String Function(String) t) {
+  /// (493) قايمة الشهور: بدون أي تلاشي، صف ٤٤، والمختار عليه شريط رمادي
+  /// مدوّر radius ١٠ وعلى شماله عدد عمليات الشهر.
+  Widget _monthList(AppScope a, String Function(String) t) {
     final p = a.pal;
-    final date = start ? _start : _end;
-    final open = _openBound == start;
-    final other = start ? _end : _start;
-    return Column(children: [
-      GestureDetector(
-        key: ValueKey(start ? 'report-range-start' : 'report-range-end'),
+    final now = DateTime.now();
+    final rows = <DateTime>[
+      for (var i = 0; i < 24; i++) DateTime(now.year, now.month - i),
+    ];
+    return Consumer(builder: (c, ref, _) {
+      final d = ref.watch(appProvider);
+      int countOf(DateTime m) => d.tx
+          .where((x) =>
+              x.date.startsWith('${m.year.toString().padLeft(4, '0')}-'
+                  '${m.month.toString().padLeft(2, '0')}'))
+          .length;
+      return SizedBox(
+        height: 44.0 * 6 + 8,
+        child: ListView.builder(
+          key: const ValueKey('report-month-list'),
+          padding: EdgeInsets.zero,
+          itemCount: rows.length,
+          itemBuilder: (c, i) {
+            final m = rows[i];
+            final on = m.year == _month.year && m.month == _month.month;
+            final n = countOf(m);
+            return GestureDetector(
+              key: ValueKey('report-month-${m.year}-${m.month}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _month = m),
+              child: Container(
+                height: 44,
+                margin: const EdgeInsets.only(bottom: Sp.x4),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
+                decoration: BoxDecoration(
+                  color: on ? const Color(0x1F767680) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(Rd.s),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(monthYearIn(m.month, m.year, a.tr.lang),
+                          style: TextStyle(
+                              fontSize: Fs.body,
+                              fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                              color: p.text)),
+                    ),
+                  ),
+                  if (on && n > 0)
+                    Text('$n ${t('ops')}',
+                        style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                ]),
+              ),
+            );
+          },
+        ),
+      );
+    });
+  }
+
+  /// (493) الفترة المخصصة: تقويم شهر كامل، المدى شريط متصل بارتفاع ٣٤
+  /// والطرفين دواير مليانة بالأكسنت.
+  Widget _calendar(AppScope a, String Function(String) t) {
+    final p = a.pal;
+    final lang = a.tr.lang;
+    final acc = a.acc[0];
+    final first = DateTime(_month.year, _month.month, 1);
+    final daysIn = DateTime(_month.year, _month.month + 1, 0).day;
+    // أسبوع بيبدأ بالسبت: ترتيب wdNames بيبدأ بالاثنين.
+    final wd = wdNames(lang, short: true);
+    const order = [5, 6, 0, 1, 2, 3, 4];
+    final lead = (first.weekday - 1 + 7 - 5) % 7;
+    final cells = <Widget>[
+      for (var i = 0; i < lead; i++) const SizedBox.expand(),
+    ];
+    DateTime d0(int d) => DateTime(_month.year, _month.month, d);
+    for (var d = 1; d <= daysIn; d++) {
+      final day = d0(d);
+      final inRange = !day.isBefore(_start) && !day.isAfter(_end);
+      final edge = _sameDay(day, _start) || _sameDay(day, _end);
+      cells.add(GestureDetector(
+        key: ValueKey('report-day-$d'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _openBound = open ? null : start),
-        child: Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
+        onTap: () => setState(() {
+          if (_start != _end || _sameDay(day, _start)) {
+            _start = day;
+            _end = day;
+          } else if (day.isBefore(_start)) {
+            _start = day;
+          } else {
+            _end = day;
+          }
+        }),
+        child: LayoutBuilder(builder: (c, box) {
+          final isStart = _sameDay(day, _start);
+          final isEnd = _sameDay(day, _end);
+          // (494) الشريط بيقف عند حرف الدايرة: نص الخانة من ناحية المدى بس،
+          // فمفيش شريط بيعدّي برّه دايرة البداية أو النهاية.
+          final l = isEnd ? box.maxWidth / 2 : 0.0;
+          final r = isStart ? box.maxWidth / 2 : 0.0;
+          return Stack(alignment: Alignment.center, children: [
+          if (inRange && !(isStart && isEnd))
+            Positioned(
+              left: l,
+              right: r,
+              top: 3,
+              bottom: 3,
+              child: ColoredBox(color: acc.withValues(alpha: .14)),
+            ),
+          if (edge)
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: acc, shape: BoxShape.circle),
+            ),
+          Text('$d',
+              style: TextStyle(
+                  fontSize: Fs.body,
+                  fontWeight: edge ? FontWeight.w600 : FontWeight.w400,
+                  color: edge ? Colors.white : p.text)),
+          ]);
+        }),
+      ));
+    }
+    final rows = ((cells.length + 6) ~/ 7);
+    return Column(children: [
+      Row(children: [
+        GestureDetector(
+          key: const ValueKey('report-cal-prev'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() =>
+              _month = DateTime(_month.year, _month.month - 1)),
+          child: Icon(chevIconOf(context, start: true), size: 20, color: acc),
+        ),
+        const Spacer(),
+        Text(monthYearIn(_month.month, _month.year, lang),
+            style: TextStyle(
+                fontSize: Fs.title,
+                fontWeight: FontWeight.w600,
+                color: p.text)),
+        const Spacer(),
+        GestureDetector(
+          key: const ValueKey('report-cal-next'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() =>
+              _month = DateTime(_month.year, _month.month + 1)),
+          child: Icon(chevIconOf(context, start: false), size: 20, color: acc),
+        ),
+      ]),
+      const SizedBox(height: Sp.x8),
+      Row(children: [
+        for (final i in order)
+          Expanded(
+            child: Center(
+              child: Text(wd[i],
+                  style: TextStyle(fontSize: Fs.cap, color: p.mut)),
+            ),
+          ),
+      ]),
+      const SizedBox(height: Sp.x4),
+      for (var r = 0; r < rows; r++)
+        SizedBox(
+          height: 40,
           child: Row(children: [
-            Text(t(start ? 'from' : 'to'),
-                style: TextStyle(
-                    fontSize: Fs.body,
-                    fontWeight: FontWeight.w600,
-                    color: p.text)),
-            const Spacer(),
-            Text(longDateIn(date, a.tr.lang),
-                style: TextStyle(
-                    fontSize: Fs.bodyS, color: open ? a.acc[0] : p.mut)),
-            const SizedBox(width: Sp.x6),
-            Icon(CupertinoIcons.calendar,
-                size: 16, color: open ? a.acc[0] : p.mut),
+            for (var c = 0; c < 7; c++)
+              Expanded(
+                child: r * 7 + c < cells.length
+                    ? cells[r * 7 + c]
+                    : const SizedBox(),
+              ),
           ]),
         ),
+      const SizedBox(height: Sp.x6),
+      Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Text(
+            '${t('from')} ${longDateIn(_start, lang)} ${t('to')} ${longDateIn(_end, lang)}',
+            style: TextStyle(fontSize: Fs.small, color: p.mut)),
       ),
-      if (open)
-        SizedBox(
-          height: 216,
-          child: CupertinoDatePicker(
-            key: ValueKey(start ? 'report-wheel-start' : 'report-wheel-end'),
-            mode: CupertinoDatePickerMode.date,
-            dateOrder: DatePickerDateOrder.dmy,
-            initialDateTime: date,
-            minimumDate:
-                start ? null : DateTime(other.year, other.month, other.day),
-            maximumDate:
-                start ? DateTime(other.year, other.month, other.day) : null,
-            onDateTimeChanged: (d) => setState(() {
-              final day = DateTime(d.year, d.month, d.day);
-              if (start) {
-                _start = day;
-              } else {
-                _end = day;
-              }
-            }),
-          ),
-        ),
     ]);
   }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
   Widget build(BuildContext context) {
@@ -2326,30 +2485,18 @@ class _ReportRangeSheetState extends State<ReportRangeSheet> {
               ]),
             ),
           ),
-        Seg2<bool>(
+        // (493) السجمنت بشكل آبل: مسار رمادي ١٢٪، ارتفاع ٣٢، radius ٨،
+        // والمختار كتلة بيضا بظل خفيف.
+        IosSeg<bool>(
+          keyPrefix: 'report-seg',
           value: _monthMode,
           onChanged: (v) => setState(() {
             _monthMode = v;
-            _openBound = null;
           }),
           items: [(true, t('log_p_month')), (false, t('rep_custom_title'))],
         ),
-        const SizedBox(height: 8),
-        if (_monthMode)
-          SizedBox(
-            height: 216,
-            child: CupertinoDatePicker(
-              key: const ValueKey('report-month-wheel'),
-              mode: CupertinoDatePickerMode.monthYear,
-              initialDateTime: _month,
-              onDateTimeChanged: (d) =>
-                  setState(() => _month = DateTime(d.year, d.month)),
-            ),
-          )
-        else ...[
-          _boundRow(a, true, t),
-          _boundRow(a, false, t),
-        ],
+        const SizedBox(height: Sp.x8),
+        if (_monthMode) _monthList(a, t) else _calendar(a, t),
       ],
     );
   }

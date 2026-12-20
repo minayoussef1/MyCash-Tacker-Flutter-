@@ -10,6 +10,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'backup_screen.dart';
+import 'dock.dart' show glassFilter;
 import 'kit.dart';
 import 'stack_menu.dart';
 
@@ -80,10 +81,11 @@ class _StatusOverlaysState extends State<StatusOverlays>
         // الدوك بفجوة، وفوق الكومبوزر كمان لما يكون ظاهر.
         ValueListenableBuilder<double>(
           valueListenable: dockExtraInset,
+          // (490) ١٦ من الجناب و١٦ فوق الدوك (القاعدة المشتركة ١٢ للباقي).
           builder: (c, extra, _) => Positioned(
-            left: 14,
-            right: 14,
-            bottom: aboveDock(context, extra: extra),
+            left: Sp.x16,
+            right: Sp.x16,
+            bottom: aboveDock(context, extra: extra, gap: Sp.x16),
             child: ValueListenableBuilder<UndoEntry?>(
               valueListenable: undoEntry,
               builder: (ctx, u, _) =>
@@ -268,50 +270,61 @@ class _UndoBarState extends ConsumerState<_UndoBar> {
     {
       final a = AppScope.of(context);
       final t = a.tr.t;
-      return Container(
-        padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x8, Sp.x8),
-        decoration: BoxDecoration(
-          color: const Color(0xF21C1C1E),
-          borderRadius: BorderRadius.circular(Rd.xxl),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 6)),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Expanded(
-              child: Text(
-                t(widget.entry.label),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: Fs.p14_5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white),
+      final p = a.pal;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      // (490) قرار مينا: «تراجع» بيتبع الوضع — أخضر في الفاتح وأزرق في الغامق،
+      // من نفس توكنز الأكسنت (أخضر #22c55e / أزرق الغامق #0A84FF).
+      // (490) مادة HUD زي آبل: بلور الدوك نفسه (١٤ + تشبع ١.٥) وقاعدة غامقة
+      // شفافة في الوضعين — الشريط ده سطح طاير فوق المحتوى، والفاتح على فاتح
+      // كان بيكاد يختفي. النص أبيض، و«تراجع» بلون الأكسنت. من غير ظل،
+      // وحدود hairline في الغامق بس.
+      return Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: BackdropFilter(
+            filter: glassFilter(),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1C1C1E).withValues(alpha: .82),
+                borderRadius: BorderRadius.circular(22),
+                border: dark ? Border.all(color: p.line, width: .5) : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      t(widget.entry.label),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: Fs.body,
+                          fontWeight: FontWeight.w400,
+                          color: Colors.white,
+                          decoration: TextDecoration.none),
+                    ),
+                  ),
+                  const SizedBox(width: Sp.x16),
+                  GestureDetector(
+                    onTap: () => ref.read(appProvider.notifier).undoLast(),
+                    child: Text(
+                      t('undo_action'),
+                      style: TextStyle(
+                          fontSize: Fs.body,
+                          fontWeight: FontWeight.w600,
+                          color: dark
+                              ? hexColor(kAccents['blue']![1])
+                              : hexColor(kAccents['green']![0]),
+                          decoration: TextDecoration.none),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: Sp.x6),
-            GestureDetector(
-              onTap: () => ref.read(appProvider.notifier).undoLast(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 7),
-                decoration: BoxDecoration(
-                  color: const Color(0x33FFFFFF),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  t('undo_action'),
-                  style: const TextStyle(
-                      fontSize: Fs.bodyS,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF64D2FF)),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       );
     }

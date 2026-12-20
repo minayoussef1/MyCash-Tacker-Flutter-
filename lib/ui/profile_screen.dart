@@ -12,10 +12,8 @@ import '../core/i18n/strings.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
-import '../core/util/backup_stamp.dart';
 import '../core/util/format.dart';
-import 'backup_screen.dart';
+import 'country_sheet.dart';
 import 'cats_screen.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
@@ -51,12 +49,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
             ? wdNames(a.tr.lang, short: true)[salaryRecs.first.day.clamp(1, 7).toInt() - 1]
             : d2a(salaryRecs.first.day);
 
-    // (357) النسخ الاحتياطي: بقى مكان واحد في التطبيق كله — هنا.
-    final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
-    final lastDt = last == null ? null : DateTime.tryParse(last);
-    final staleBk = d.tx.isNotEmpty &&
-        (lastDt == null || DateTime.now().difference(lastDt).inDays > 14);
-    final lastLabel = backupWhenLabel(last, t, a.tr.lang);
+    // (490) النسخ السحابي اتشال من الشاشة دي: مكانه «النسخ والبيانات».
 
     // شهور الاستخدام من أول عملية
     final months = _monthsUsed(d);
@@ -193,19 +186,41 @@ class ProfileSettingsScreen extends ConsumerWidget {
               ),
             ]),
 
-            // (357) النسخ الاحتياطي: ده بابه الرئيسي — بيوصل لهَب النسخ على
-            // درايف (openBackup).
-            // (369) وفي باب تاني في «التنبيهات والبيانات» بيعمل حاجة تانية خالص:
-            // نقل البيانات من النسخة القديمة (openTransfer). مش تكرار للنسخ.
-            IosGroupHeader(title: t('bk_title')),
+            // (490) صفوف «العامة» الأربعة نزلت هنا من الضبط: العملة وبداية
+            // الشهر وأول يوم في الأسبوع والبلد — نفس الصفوف ونفس الأبواب.
+            IosGroupHeader(title: t('set_g_general')),
             IosGroup(rows: [
               SettingsRow(
-                icon: CupertinoIcons.cloud_fill,
-                color: const Color(0xFF5AC8FA),
-                label: t('bk_title'),
-                value: lastLabel,
-                valueColor: staleBk ? Sem.exp : null,
-                onTap: () => openBackup(context),
+                icon: CupertinoIcons.creditcard_fill,
+                color: a.acc[0],
+                label: t('set_cur'),
+                value: curLabel(s.cur, a.tr.isAr),
+                onTap: () =>
+                    showAppSheet(context, const CurrencySheet(), compact: true),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.calendar_today,
+                color: const Color(0xFF007AFF),
+                label: t('set_startday'),
+                value: d2a(s.startDay),
+                onTap: () => editStepperSheet(context, t('set_startday'),
+                    s.startDay, n.setStartDay, 1, 31, 1),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.time,
+                color: const Color(0xFF007AFF),
+                label: t('set_weekstart'),
+                value: wdNames(a.tr.lang)[s.weekStart.clamp(1, 7) - 1],
+                onTap: () =>
+                    showAppSheet(context, const WeekStartSheet(), compact: true),
+              ),
+              SettingsRow(
+                icon: CupertinoIcons.globe,
+                color: const Color(0xFF34C759),
+                label: t('country'),
+                value: accCountry('${d.rest['country'] ?? 'eg'}').name(a.tr.isAr),
+                onTap: () => openCountrySheet(
+                    context, ref, '${d.rest['country'] ?? 'eg'}'),
               ),
             ]),
 

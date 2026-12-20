@@ -53,8 +53,8 @@ const double kVoiceComposerH = 56;
 
 /// (484) حرف أي سطح عائم بيتثبت تحت: فوق شريط الدوك بفجوة ١٢، وفوق
 /// الكومبوزر كمان لو ظاهر. قاعدة واحدة للشيت وشريط التراجع ورسالة الانتظار.
-double aboveDock(BuildContext c, {double extra = 0}) =>
-    dockBottomPad(c) + extra + Sp.x12;
+double aboveDock(BuildContext c, {double extra = 0, double gap = Sp.x12}) =>
+    dockBottomPad(c) + extra + gap;
 
 /// زرار دايري أبيض بحدود (رجوع، التنقل بين الشهور)
 /// (336) ضغطة iOS: العنصر بيصغر وهو متضغوط (0.95 للأزرار، 0.90 للعناصر
@@ -215,46 +215,75 @@ class MenuGroup extends StatelessWidget {
 }
 
 /// أزرار اختيار على طريقة iOS: حاوية رمادي والمختار أبيض بظل
-class Seg2<T> extends StatelessWidget {
+/// (495) السجمنت بشكل آبل (UISegmentedControl): مسار رمادي ١٢٪، ارتفاع ٣٢،
+/// radius ٨، والمختار كتلة بيضا بظل خفيف. بيستخدم في شيت التاريخ وفلتر السجل.
+/// (494) كان اسمه _IosSeg جوه reports_screen وSeg2 هنا بشكل تاني — بقى واحد.
+class IosSeg<T> extends StatelessWidget {
   final List<(T, String)> items;
   final T value;
   final ValueChanged<T> onChanged;
-  const Seg2({super.key, required this.items, required this.value, required this.onChanged});
+  final String keyPrefix;
+  const IosSeg(
+      {super.key,
+      required this.items,
+      required this.value,
+      required this.onChanged,
+      this.keyPrefix = 'seg'});
 
   @override
   Widget build(BuildContext context) {
     final p = AppScope.of(context).pal;
-    final bg = (p.brightness == Brightness.light && !p.glassy) ? const Color(0xFFECEEF3) : p.inp;
     return Container(
-      padding: const EdgeInsets.all(Sp.x4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
-      child: Row(
-        children: [
-          for (final it in items)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(it.$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: it.$1 == value
-                      ? BoxDecoration(
-                          color: (p.text.computeLuminance() > 0.5 ? Colors.white.withValues(alpha: .08) : Colors.white),
-                          borderRadius: BorderRadius.circular(Rd.l),
-                          boxShadow: [BoxShadow(color: p.shadowColor, blurRadius: 6, offset: const Offset(0, 2))],
-                        )
+      key: ValueKey('$keyPrefix-track'),
+      height: 32,
+      padding: const EdgeInsets.all(Sp.x2),
+      decoration: BoxDecoration(
+        color: const Color(0x1F767680),
+        borderRadius: BorderRadius.circular(Rd.xs),
+      ),
+      child: Row(children: [
+        for (final it in items)
+          Expanded(
+            child: GestureDetector(
+              key: ValueKey('$keyPrefix-${it.$1}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(it.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                decoration: BoxDecoration(
+                  color: it.$1 == value ? (p.card ?? Colors.white) : null,
+                  borderRadius: BorderRadius.circular(Rd.xs - 1),
+                  boxShadow: it.$1 == value
+                      ? const [
+                          BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 4,
+                              offset: Offset(0, 1))
+                        ]
                       : null,
-                  child: Text(it.$2,
-                      style: TextStyle(
-                          fontSize: Fs.body,
-                          fontWeight: FontWeight.w600,
-                          color: it.$1 == value ? p.text : p.mut)),
+                ),
+                alignment: Alignment.center,
+                // (495) أربع شرائح في السجل: النص ما يتقصّش ولا يلف — بيصغر
+                // شوية لو مش فاضي، زي ما UISegmentedControl بيعمل.
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(it.$2,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                            fontSize: Fs.sub,
+                            fontWeight: it.$1 == value
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: p.text)),
+                  ),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ]),
     );
   }
 }

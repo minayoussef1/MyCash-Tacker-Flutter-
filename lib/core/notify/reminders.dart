@@ -15,6 +15,7 @@ import '../logic/dq_answers.dart';
 import '../logic/debt_logic.dart';
 import '../logic/plan_logic.dart';
 import '../models/models.dart';
+import '../theme/palette.dart' show accentPair;
 import '../util/format.dart';
 
 /// وجهة بتتفتح لما تدوس على إشعار (to, ref). الـ Shell بيسمعها.
@@ -460,7 +461,8 @@ class Reminders {
               : next.add(const Duration(days: 1)));
       await _plugin.zonedSchedule(
         id,
-        tr.t('app_name'),
+        // (491) عنوان الإشعار «سؤال اليوم»، مش اسم التطبيق.
+        tr.t('dq_notif_title'),
         q.q,
         tz.TZDateTime.from(at, tz.local),
         NotificationDetails(
@@ -470,6 +472,10 @@ class Reminders {
             channelDescription: 'My Cash reminders',
             importance: Importance.high,
             priority: Priority.high,
+            // (491) لون الإشعار = أكسنت التطبيق، والأيقونة الصغيرة رمز أبيض
+            // أحادي (ic_stat_q) مش أيقونة التطبيق الملوّنة.
+            color: accentPair(d.settings)[0],
+            icon: 'ic_stat_q',
             actions: [
               AndroidNotificationAction('dq_yes', tr.t('dq_yes'),
                   showsUserInterface: false, cancelNotification: false),

@@ -265,7 +265,24 @@ class _ShellState extends ConsumerState<Shell>
               ],
             ),
           ),
-          bottomNavigationBar: AppDock(
+          // (493) قاعدة آبل الرابعة: الكيبورد بيرفع الشريط مش بيغطيه.
+          // (494) الـTransform بيتحط وقت الكيبورد بس: أي Transform — حتى
+          // بإزاحة صفر — بيعمل layer جديد، وBackdropFilter بتاع زجاج الدوك
+          // بياخد اللي مرسوم تحته في نفس الـlayer، فالزجاج كان بيبان مصمت.
+          bottomNavigationBar: _kbUp(context)
+              ? Transform.translate(
+                  offset: Offset(0, -MediaQuery.viewInsetsOf(context).bottom),
+                  child: _dock(),
+                )
+              : _dock(),
+        ),
+      ),
+    );
+  }
+
+  bool _kbUp(BuildContext c) => MediaQuery.viewInsetsOf(c).bottom > 0;
+
+  Widget _dock() => AppDock(
             index: _i,
             onTap: (i) {
               if (i == _i) {
@@ -274,14 +291,9 @@ class _ShellState extends ConsumerState<Shell>
                 setState(() {
                   _i = i;
                   homeTabIndex.value = i;
-                  // (343) أول زيارة للتاب بتبنيه، وبعد كده بيفضل عايش.
                   _built.add(i);
                 });
               }
             },
-          ),
-        ),
-      ),
-    );
-  }
+          );
 }

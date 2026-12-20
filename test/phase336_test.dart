@@ -12,6 +12,7 @@ import 'package:mycash/core/theme/display_prefs.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/appearance_screens.dart';
+import 'package:mycash/ui/profile_screen.dart';
 import 'package:mycash/ui/settings_screen.dart';
 import 'package:mycash/ui/home_screen.dart';
 import 'package:mycash/ui/stack_carousel.dart';
@@ -86,9 +87,24 @@ void main() {
   });
 
   // (379) صفوف «العامة» بتقول اللي هي: اسم مش رمز، وعربي مش كلمتين مش متوصلين.
-  testWidgets('379 عامة: أسماء كاملة مش رموز', (t) async {
+  // (490) والصفوف دي نفسها اتنقلت لشاشة «الحساب الشخصي»، وقسم «العامة» اتشال
+  // من الضبط — فالتست بيتأكد من المكانين.
+  testWidgets('379/490 عامة: أسماء كاملة مش رموز، ومكانها الحساب الشخصي',
+      (t) async {
     await t.pumpWidget(_app(_data(), const SettingsScreen()));
     await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('بداية الشهر'), findsNothing,
+        reason: 'قسم «العامة» اتشال من الضبط');
+    expect(find.text('البلد'), findsNothing);
+  });
+
+  testWidgets('490 صفوف العامة الأربعة جوه الحساب الشخصي', (t) async {
+    await t.pumpWidget(_app(_data(), const ProfileSettingsScreen()));
+    await t.pump(const Duration(milliseconds: 400));
+    // الصفوف تحت الطية في الشاشة دي، فبننزل لها زي المستخدم
+    await t.scrollUntilVisible(find.text('بداية الشهر'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await t.pump(const Duration(milliseconds: 200));
     expect(find.text('بداية الشهر'), findsOneWidget);
     expect(find.text('أول يوم في الأسبوع'), findsOneWidget);
     expect(find.textContaining('جنيه مصري'), findsOneWidget);

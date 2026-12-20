@@ -86,8 +86,18 @@ class NotifAppsScreen extends ConsumerWidget {
                 },
               ),
             ]),
+            // (490) «كل التطبيقات» شغال: القايمة بتختفي وسطر رمادي واحد
+            // مكانها. صفوف بمفاتيح مقفولة تحت مفتاح شغال شكلها معطّل.
+            if (all)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                    start: 17, end: 17, top: 7),
+                child: Text(t('notif_apps_all_on'),
+                    style: TextStyle(
+                        fontSize: Fs.small, color: p.mut, height: 1.6)),
+              )
             // (307) نفس الحالة الفاضية الموحّدة
-            if (apps.isEmpty)
+            else if (apps.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: Sp.x20),
                 child: EmptyState(
@@ -106,14 +116,9 @@ class NotifAppsScreen extends ConsumerWidget {
                     title: app.name,
                     letter: app.name.isEmpty ? '?' : app.name.characters.first,
                     icon: app.icon,
-                    on: picked != null && picked.contains(app.pkg),
+                    on: picked.contains(app.pkg),
                     onTap: () {
-                      final next = {...?picked};
-                      if (all) {
-                        NotifSources.setPicked(n, [app.pkg]);
-                        NotifCapture.pushConfig(ref.read(appProvider));
-                        return;
-                      }
+                      final next = {...picked};
                       if (next.contains(app.pkg)) {
                         next.remove(app.pkg);
                       } else {
@@ -125,12 +130,12 @@ class NotifAppsScreen extends ConsumerWidget {
                   ),
               ]),
             ],
-            const SizedBox(height: 4),
+            const SizedBox(height: 14),
+            // (490) «امسح كل اللي اتخزن» طلعت من المجموعة وبقت كارت لوحدها
+            // بنص أحمر في النص (شكل آبل للحذف)، والتأكيد بييجي بعدها.
             IosGroup(rows: [
-              IosRow(
-                icon: CupertinoIcons.delete_left_fill,
-                color: const Color(0xFFFF3B30),
-                label: t('notif_wipe'),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () async {
                   await NotifBridge.clear();
                   n.setRest(NotifSources.seenKey, const <String>[]);
@@ -138,6 +143,16 @@ class NotifAppsScreen extends ConsumerWidget {
                   SmsUnread.clear(n);
                   if (!context.mounted) return;
                 },
+                child: SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Text(t('notif_wipe'),
+                        style: TextStyle(
+                            fontSize: Fs.body,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFFFF3B30))),
+                  ),
+                ),
               ),
             ]),
           ],
@@ -371,10 +386,12 @@ class _Row extends StatelessWidget {
           child: Image.memory(base64Decode(icon!), width: 34, height: 34),
         );
       } catch (_) {
-        lead = _avatar(context);
+        lead = _neutral(context);
       }
     } else if (letter != null) {
-      lead = _avatar(context);
+      // (490) مفيش حرف أول: الرمز الرمادي المحايد لحد ما أيقونة التطبيق
+      // الحقيقية (من PackageManager عن طريق البرديج) توصل.
+      lead = _neutral(context);
     } else {
       lead = Container(
         width: 34,
@@ -409,7 +426,7 @@ class _Row extends StatelessWidget {
     );
   }
 
-  Widget _avatar(BuildContext context) {
+  Widget _neutral(BuildContext context) {
     final p = AppScope.of(context).pal;
     return Container(
       width: 34,
@@ -419,8 +436,7 @@ class _Row extends StatelessWidget {
         color: p.inp,
         borderRadius: BorderRadius.circular(Rd.s),
       ),
-      child: Text(letter ?? '?',
-          style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+      child: Icon(CupertinoIcons.app, size: 19, color: p.mut),
     );
   }
 }

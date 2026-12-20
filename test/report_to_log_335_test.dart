@@ -130,22 +130,11 @@ void main() {
     // نطاق مخصص: يوم ٢ بس
     await tester.tap(find.byKey(const ValueKey('report-period-c')));
     await tester.pumpAndSettle();
-    // (356) تاب «الفترة المخصصة» جوه نفس الشيت، والعجلة تحت كل طرف.
+    // (493) تاب «الفترة المخصصة» جوه نفس الشيت، والتقويم تحته.
     await tester.tap(find.text('Custom date range'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('report-range-start')));
-    await tester.pumpAndSettle();
-    tester
-        .widget<CupertinoDatePicker>(
-            find.byKey(const ValueKey('report-wheel-start')))
-        .onDateTimeChanged(DateTime(y, m, 2));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('report-range-end')));
-    await tester.pumpAndSettle();
-    tester
-        .widget<CupertinoDatePicker>(
-            find.byKey(const ValueKey('report-wheel-end')))
-        .onDateTimeChanged(DateTime(y, m, 2));
+    // يوم ٢ بس: ضغطة واحدة = البداية والنهاية نفس اليوم
+    await tester.tap(find.byKey(const ValueKey('report-day-2')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('report-range-apply')));
     await tester.pumpAndSettle();

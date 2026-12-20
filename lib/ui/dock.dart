@@ -411,10 +411,13 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     // (231) الهامش السفلي = 8 + إنست النظام، و28 لو مفيش إنست (زي المرجع).
     // الـ SafeArea تحت بتضيف الإنست نفسه، فإحنا بنزود 8 فوقه بس.
     final insetB = MediaQuery.paddingOf(context).bottom;
+    // (493) الكيبورد بيرفع الشريط: الإنست السفلي بيتشال وقتها عشان ما يبقاش
+    // فيه فراغ ٣٤ بين الشريط وحرف الكيبورد.
+    final kbUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     final sidePad = _kFloat231 ? _refSide : 14.0;
     final bottomPad =
         _kFloat231 ? (insetB > 0 ? _refBottom : _refBottomNoInset) : 8.0;
-    return SafeArea(
+    final bar = SafeArea(
       top: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(sidePad, 0, sidePad, bottomPad),
@@ -635,6 +638,11 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
         ),
       ),
     );
+    // (494) الإنست السفلي بيتشال وقت الكيبورد بس، ومن غير أي Transform أو
+    // حاوية بتعمل layer: الزجاج لازم يفضل في نفس layer المحتوى.
+    if (!kbUp) return bar;
+    return MediaQuery.removePadding(
+        context: context, removeBottom: true, child: bar);
   }
 }
 
@@ -1450,6 +1458,18 @@ class _DropLens extends StatelessWidget {
 
 /// (231) مصفوفة تشبّع زي saturate() في CSS (4×5، 20 قيمة) — نفس أرقام
 /// luminance بتاعة CSS، وبتتستخدم في _RefBar جوه سلسلة الباكدروب.
+/// (490) مادة الزجاج في مكان واحد: شريط التراجع بياخد نفس البلور والتشبع
+/// والتنت بتاعة الدوك بدل لون ثابت (اللون الثابت هو شكل snackbar أندرويد).
+const double kGlassBlur = _refBlur;
+const double kGlassSat = _refSat;
+const double kGlassTintA = _refTintA;
+
+ImageFilter glassFilter({double blurScale = 1}) => ImageFilter.compose(
+      outer: ColorFilter.matrix(_satMatrix(_refSat)),
+      inner: ImageFilter.blur(
+          sigmaX: _refBlur * blurScale, sigmaY: _refBlur * blurScale),
+    );
+
 List<double> _satMatrix(double s) {
   final r = (1 - s) * .213;
   final g = (1 - s) * .715;

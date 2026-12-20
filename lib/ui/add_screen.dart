@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import '../core/theme/tokens.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -94,16 +96,6 @@ const bool kHeaderSave = true;
 /// 2) شكل زرار الهيدر: false = نص أكسنت عادي (اللي iOS بيعمله فعلًا)،
 ///    true = كبسولة مليانة زي الرسمة بالحرف. الرجوع للكبسولة سطر واحد.
 const bool kHeaderSavePill = false;
-/// 3) شرائح البنود: لما true بتحط البند، ولما false بتسيب الشكل بس من غير
-///    أي تصرف.
-const bool kChipsPickCategory = true;
-
-/// (328) ألوان شرائح البنود: systemGray6 في الفاتح بكلام #1C1C1E، وفي الداكن
-/// #2C2C2E بكلام أبيض — لازم يبانوا على سطح الكارت (أبيض / #1C1C1E).
-const Color chipLiteBg = Color(0xFFEFEFF4);
-const Color chipLiteFg = Color(0xFF1C1C1E);
-const Color chipDarkBg = Color(0xFF2C2C2E);
-
 /// شاشة الإضافة الكاملة: أنواع، شريط الأيام، فئة، محفظة، تقسيم، قوالب، تسجيل سريع.
 class AddScreen extends ConsumerStatefulWidget {
   final String? preType, preCat, preNote, preW;
@@ -172,6 +164,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   bool _imgBusy = false;
   final AudioRecorder _rec = AudioRecorder();
   bool _recOn = false;
+  /// (493) عدّاد مدة التسجيل ومرحلة الموجة الحية: تيك كل ٦٠ms.
+  final ValueNotifier<int> _recMs = ValueNotifier<int>(0);
+  Timer? _recTick;
   final Map<String, TextEditingController> _sp = {};
 
   // (437) الكومبوزر: النص اللي اتسمع، وبصمة الفورم وقت ما وصل. النص بيفضل
@@ -241,6 +236,10 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
   @override
   void dispose() {
+    // (493) الخروج من الشاشة أثناء التسجيل = كنسل، زي زر الإلغاء بالظبط.
+    _stopTick();
+    if (_recOn) _rec.cancel();
+    _recMs.dispose();
     _amt.dispose();
     _amtFn.dispose();
     _note.dispose();
@@ -565,9 +564,23 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     }
   }
 
+  void _startTick() {
+    _recMs.value = 0;
+    _recTick?.cancel();
+    _recTick = Timer.periodic(const Duration(milliseconds: 60), (_) {
+      if (mounted) _recMs.value += 60;
+    });
+  }
+
+  void _stopTick() {
+    _recTick?.cancel();
+    _recTick = null;
+  }
+
   Future<void> _toggleRec() async {
     if (_recOn) {
       final p = await _rec.stop();
+      _stopTick();
       if (mounted) setState(() {
         _recOn = false;
         _voice = p;
@@ -581,6 +594,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     }
     final path = await newAttachPath('voice', 'm4a');
     await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+    _startTick();
     if (mounted) setState(() => _recOn = true);
   }
 
@@ -992,7 +1006,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final isDebt = _type == 'loan' || _type == 'borrow';
     final isT = _type == 'transfer';
     final spl = _type == 'income' && _split && ws.length > 1;
-    final cats = _type == 'income' ? kIncomeCats : kExpenseCats;
     final wObj = ws.where((w) => w.id == _w).isEmpty
         ? (ws.isEmpty ? null : ws.first)
         : ws.firstWhere((w) => w.id == _w);
@@ -1479,6 +1492,47 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             onTap: () => setState(() => _editRow = 'note'),
             chev: false,
           ),
+          // (493) الملاحظة الصوتية نزلت هنا تحت صف الملاحظة على طول، بنفس
+          // شروطها القديمة (مع «خيارات إضافية» بس، ومش للديون ولا التحويلات).
+          if (_more && !isDebt && _type != 'transfer')
+            iconRow(
+              _recOn
+                  ? CupertinoIcons.stop_circle_fill
+                  : (_voice == null
+                      ? CupertinoIcons.mic_fill
+                      : CupertinoIcons.play_circle_fill),
+              _voice != null && !_recOn ? a.acc[0] : const Color(0xFFE5484D),
+              _recOn ? t('att_stop') : t('att_voice'),
+              _recOn
+                  ? _RecLive(ms: _recMs, accent: a.acc[0])
+                  : (_voice == null
+                      ? val('—')
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(t('att_done'),
+                              style: TextStyle(
+                                  fontSize: Fs.sub,
+                                  fontWeight: FontWeight.w600,
+                                  color: a.acc[0])),
+                          const SizedBox(width: Sp.x8),
+                          _RecDelete(onTap: () {
+                            _stopTick();
+                            setState(() {
+                              _voice = null;
+                              _recMs.value = 0;
+                            });
+                          }),
+                        ])),
+              onTap: _recOn
+                  ? _toggleRec
+                  : () {
+                      if (_voice == null) {
+                        _toggleRec();
+                      } else {
+                        playVoiceFile(_voice!);
+                      }
+                    },
+              chev: false,
+            ),
           iconRow(
             _more ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
             a.acc[0],
@@ -1619,16 +1673,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               onTap: _imgBusy ? null : () => _pickImg(false),
               chev: false,
             ),
-          if (_more && !isDebt && _type != 'transfer')
-            iconRow(
-              _recOn ? CupertinoIcons.stop_circle_fill : CupertinoIcons.mic_fill,
-              const Color(0xFFE5484D),
-              t(_recOn ? 'att_stop' : 'att_voice'),
-              val(_voice == null ? '—' : t('att_done'), c: a.acc[0]),
-              onTap: _toggleRec,
-              chev: false,
-            ),
-          // (326) حفظ الفورم كقالب: كان شريحة تحت شرائح البنود، بقى صف هنا
+          // (326) حفظ الفورم كقالب: كان شريحة تحت الفورم، بقى صف هنا
           // بقرار مينا. تصرف فوري مش بيفتح شاشة، فمن غير شيفرون.
           if (_more && !isT)
             iconRow(
@@ -1711,63 +1756,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           ]),
         ),
 
-      // ---------- شرائح البنود (إيموجي) ----------
-      // (438) الشرائح على حرف الشاشة: مفيش كارت حواليها، فالشريحة اللي بره
-      // بتتقص عند حرف الشاشة (زي رفوف آبل) — مش عند حرف كارت داخلي، اللي كان
-      // بيخلي آخر شريحة تبان كبسولة مكسورة. أول شريحة على هوامش محتوى الكروت
-      // (28)، وآخر الشريط بيسيب 14.
-      const SizedBox(height: Sp.x14),
-      SizedBox(
-        height: 38 + Sp.x12 * 2,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsetsDirectional.only(
-              start: Sp.x28, end: Sp.x14, top: Sp.x12, bottom: Sp.x12),
-          children: [
-                for (final c in cats)
-                  GestureDetector(
-                    onTap:
-                        kChipsPickCategory ? () => setState(() => _cat = c.$2) : null,
-                    child: Container(
-                      margin: c == cats.last
-                          ? null
-                          : const EdgeInsetsDirectional.only(end: Sp.x6),
-                      padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        // (328) المختار: أكسنت مليان وكلام أبيض. غيره:
-                        // systemGray6 الفاتح (#EFEFF4) بكلام #1C1C1E، وفي
-                        // الداكن #2C2C2E بكلام أبيض — الاتنين بيقروا على سطح
-                        // الكارت (أبيض / #1C1C1E).
-                        color: _cat == c.$2 ? a.acc[0] : (dark ? chipDarkBg : chipLiteBg),
-                        borderRadius: BorderRadius.circular(Rd.pill),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CatMark(c.$2,
-                              size: 13,
-                              color: _cat == c.$2
-                                  ? Colors.white
-                                  : (dark ? Colors.white : chipLiteFg)),
-                          const SizedBox(width: 5),
-                          Text(catLabel(c.$2),
-                          style: TextStyle(
-                              fontSize: Fs.bodyS,
-                              fontWeight: FontWeight.w600,
-                              color: _cat == c.$2
-                                  ? Colors.white
-                                  : (dark ? Colors.white : chipLiteFg))),
-                        ],
-                      ),
-                    ),
-                  ),
-          ],
-        ),
-      ),
-
-      // (326) قوالب محفوظة: تحت شرائح البنود. لو مفيش قوالب محفوظة البلوك
-      // مابيتعرضش خالص، فالشاشة بتخلص على شرائح البنود.
+      // (326) قوالب محفوظة: آخر حاجة في الفورم. لو مفيش قوالب محفوظة
+      // البلوك مابيتعرضش خالص، فالشاشة بتخلص على آخر صف في الكارت.
       if (!isT && tpls.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x6),
@@ -1985,6 +1975,70 @@ class _TplManager extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// (493) مؤشر الموجة الحية + عدّاد المدة أثناء التسجيل.
+class _RecLive extends StatelessWidget {
+  final ValueNotifier<int> ms;
+  final Color accent;
+  const _RecLive({required this.ms, required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: ms,
+      builder: (c, v, _) {
+        final secs = v ~/ 1000;
+        final label =
+            '${(secs ~/ 60).toString().padLeft(1, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
+        // ٥ أعمدة، ارتفاعها بيتحرك مع الوقت زي موجات الصوت.
+        final phase = v / 260.0;
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < 5; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              child: Container(
+                width: 3,
+                height: 4 + 10 * (0.5 + 0.5 * math.sin(phase + i * 1.1)),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: .75),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          const SizedBox(width: Sp.x8),
+          Text(label,
+              style: TextStyle(
+                  fontSize: Fs.sub,
+                  fontWeight: FontWeight.w600,
+                  color: accent)),
+        ]);
+      },
+    );
+  }
+}
+
+/// (493) حذف الملاحظة الصوتية من الصف.
+class _RecDelete extends StatelessWidget {
+  final VoidCallback onTap;
+  const _RecDelete({required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Semantics(
+      button: true,
+      label: AppScope.of(context).tr.t('delete'),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x2),
+          child: Icon(CupertinoIcons.xmark_circle_fill,
+              size: 18, color: p.mut.withValues(alpha: .8)),
+        ),
+      ),
     );
   }
 }

@@ -7,8 +7,8 @@
 /// pubspec.yaml عن طريق خطوة «Stamp build info» في workflow البناء، فمش
 /// بيتغلطوا مع الدفعات. ولو حد بنى محليًا من غير الـworkflow،
 /// `test/build_info_test.dart` بيمسك أي فرق بينهم قبل ما يتحوّل لزيب.
-const String kAppVersion = '1.1.12';
-const int kBuildNumber = 391;
+const String kAppVersion = '1.1.16';
+const int kBuildNumber = 397;
 
 /// نفس الرقم بشكل نصّي، لسطر التشخيص.
 const String kBuildPhase = '$kAppVersion+$kBuildNumber';

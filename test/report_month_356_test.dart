@@ -43,19 +43,17 @@ void main() {
     await t.tap(find.byKey(const ValueKey('report-month-open')));
     await t.pumpAndSettle();
 
-    // شيت واحد: عجلة شهر/سنة + تاب الفترة المخصصة + تطبيق
-    expect(find.byKey(const ValueKey('report-month-wheel')), findsOneWidget);
+    // (493) شيت واحد: قايمة شهور + تاب الفترة المخصصة + تطبيق
+    expect(find.byKey(const ValueKey('report-month-list')), findsOneWidget);
     expect(find.text('Custom date range'), findsOneWidget);
     expect(find.byKey(const ValueKey('report-range-apply')), findsOneWidget);
-    // ومفيش شيت تاني فوقه
-    expect(find.byType(CupertinoDatePicker), findsOneWidget);
+    // مفيش عجلة خلاص: الشهور قايمة والتاريخ تقويم
+    expect(find.byType(CupertinoDatePicker), findsNothing);
 
-    // نختار شهر قبل الحالي بشهرين
+    // نختار شهر قبل الحالي بشهرين من القايمة
     final target = DateTime(now.year, now.month - 2);
-    t
-        .widget<CupertinoDatePicker>(
-            find.byKey(const ValueKey('report-month-wheel')))
-        .onDateTimeChanged(target);
+    await t.tap(
+        find.byKey(ValueKey('report-month-${target.year}-${target.month}')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('report-range-apply')));
     await t.pumpAndSettle();

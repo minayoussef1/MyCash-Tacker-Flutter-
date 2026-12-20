@@ -249,6 +249,7 @@ native/voice/install.py
 native/widget/MyCashWidgetProvider.kt
 native/widget/WidgetBridge.kt
 native/widget/install.py
+native/widget/res/drawable/ic_stat_q.xml
 native/widget/res/drawable/mycash_w_bg.xml
 native/widget/res/drawable/mycash_w_pill.xml
 native/widget/res/layout/mycash_w_medium.xml
@@ -310,10 +311,12 @@ test/dock_335_test.dart
 test/dock_338_test.dart
 test/dock_481_stills.dart
 test/dock_clip_487.dart
+test/dock_rules_493_test.dart
 test/dock_stills.dart
 test/dock_transition_clip.dart
 test/dots_guard_test.dart
 test/dq_answers_439_test.dart
+test/dq_card_492_test.dart
 test/dq_gate_444_test.dart
 test/dq_sheet_438_test.dart
 test/dq_sheet_still.dart
@@ -358,6 +361,7 @@ test/log_search_filter_356_test.dart
 test/log_swipe_418_test.dart
 test/log_swipe_stills.dart
 test/low_balance_379_test.dart
+test/menu_anchor_493_test.dart
 test/menu_real_stills.dart
 test/month_card_386_test.dart
 test/more_still.dart
@@ -379,11 +383,13 @@ test/report_range_333_test.dart
 test/report_to_log_335_test.dart
 test/screens_stills.dart
 test/scroll_physics_375_test.dart
+test/seg_busy_495_test.dart
 test/semantics_audit_371_test.dart
 test/settings_real_stills.dart
 test/sheet_motion_414_test.dart
 test/sheet_real_stills.dart
 test/shot.dart
+test/sms_banks_489_test.dart
 test/startup_boot_402_test.dart
 test/stills_484.dart
 test/stills_485.dart
@@ -396,6 +402,7 @@ test/touch_targets_377_test.dart
 test/transfer_rows_365_test.dart
 test/transfer_totals_485_test.dart
 test/tx_detail_transfer_484_test.dart
+test/undo_bar_490_test.dart
 test/version_guard_test.dart
 test/voice355_test.dart
 test/voice_arrangements_still.dart

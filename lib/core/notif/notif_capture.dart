@@ -46,12 +46,14 @@ class NotifCapture {
     }
     _last = now;
     if (!await NotifBridge.available()) return 0;
-    // التطبيقات اللي ظهرت (اسم بس) بتتسجل حتى لو النص مش مسموح
-    final seen = await NotifBridge.seen();
-    if (seen.isNotEmpty) NotifSources.remember(d, n, appsOf(seen));
+    // (489) طابور «ظهر إشعار» بيتسحب ومش بيتسجل: القايمة بقت من الإشعار اللي
+    // شكله فلوس، بس الطابور مايتكوّمش في الجانب الأندرويدي.
+    await NotifBridge.seen();
     final msgs = await NotifBridge.drain();
     if (msgs.isEmpty) return 0;
-    NotifSources.remember(d, n, appsOf(msgs));
+    // (489) القايمة بتتسجل من الإشعار اللي شكله فلوس بس: Screenshot وGallery
+    // وSystem UI إشعاراتهم مش بتتقرى كحركة، فمش بيدخلوا القايمة خلاص.
+    NotifSources.remember(d, n, appsOfMoney(msgs, d));
     final parsed = parseAll(msgs, d);
     if (parsed.isEmpty) return 0;
     return n.smsAdd(parsed);
@@ -64,6 +66,40 @@ class NotifCapture {
     for (final m in msgs) {
       final pkg = '${m['pkg'] ?? ''}'.trim();
       if (pkg.isEmpty || !seen.add(pkg)) continue;
+      final name = '${m['app'] ?? ''}'.trim();
+      final icon = m['icon'] == null ? null : '${m['icon']}';
+      out.add(NotifApp(pkg, name.isEmpty ? pkg : name, icon: icon));
+    }
+    return out;
+  }
+
+  /// (489) تطبيقات النظام اللي عمرها ما بتبعت حركة فلوس. الإشعار نفسه مش
+  /// بيتقرى كحركة أصلًا، والقايمة دي شبكة تانية تحتها.
+  static const Set<String> systemPkgs = {
+    'android',
+    'com.android.systemui',
+    'com.android.settings',
+    'com.android.gallery3d',
+    'com.android.documentsui',
+    'com.google.android.apps.photos',
+    'com.google.android.apps.screenshot',
+  };
+
+  /// (489) التطبيقات اللي إشعارها اتقرى كحركة فلوس. دي اللي بتتسجل في
+  /// قايمة «التطبيقات اللي أسجل إشعاراتها»، مش كل تطبيق بعت إشعار.
+  static List<NotifApp> appsOfMoney(List<Map<String, dynamic>> msgs, AppData d,
+      {DateTime? now}) {
+    final out = <NotifApp>[];
+    final seen = <String>{};
+    for (final m in msgs) {
+      final pkg = '${m['pkg'] ?? ''}'.trim();
+      if (pkg.isEmpty || !seen.add(pkg)) continue;
+      if (systemPkgs.contains(pkg.toLowerCase())) continue;
+      if (!NotifSources.allows(d, pkg)) continue;
+      final body = '${m['body'] ?? ''}'.trim();
+      if (body.isEmpty) continue;
+      final app = '${m['app'] ?? m['pkg'] ?? ''}';
+      if (parseOne(body, app, d, now: now) == null) continue;
       final name = '${m['app'] ?? ''}'.trim();
       final icon = m['icon'] == null ? null : '${m['icon']}';
       out.add(NotifApp(pkg, name.isEmpty ? pkg : name, icon: icon));

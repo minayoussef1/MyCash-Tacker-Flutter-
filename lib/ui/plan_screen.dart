@@ -183,7 +183,11 @@ class _AnimatedBarState extends State<_AnimatedBar>
 
 /// شاشة الخطة: ميزانيات + فواتير + أهداف (+ رابط المحافظ).
 class PlanScreen extends ConsumerStatefulWidget {
-  const PlanScreen({super.key});
+  /// (490) الخطوات الفرعية (ميزانيات / فواتير / اشتراكات / مرتب / أقساط /
+  /// أهداف / قاعدة) بقت راوت حقيقي فوق الخطة، فالسحب من الحافة وزرار الرجوع
+  /// النظامي بيرجعوا للخطة زي أي شاشة جوه شاشة.
+  final String initialSub;
+  const PlanScreen({super.key, this.initialSub = ''});
 
   @override
   ConsumerState<PlanScreen> createState() => _PlanScreenState();
@@ -191,6 +195,16 @@ class PlanScreen extends ConsumerStatefulWidget {
 
 class _PlanScreenState extends ConsumerState<PlanScreen> {
   String _sub = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.initialSub;
+  }
+
+  /// (490) خطوة فرعية = راوت حقيقي فوق الخطة.
+  void _openSub(String sub) => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PlanScreen(initialSub: sub)));
 
   /// لون الأيقونة المربعة على طريقة iOS حسب نوع الصف
   Color _iosTile(IconData ic) {
@@ -514,23 +528,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           _group(a, t('fixed_title'), [const FixedCard(showTitle: false)]),
           _group(a, t('plan_planning'), [
             _menuRow(a, CupertinoIcons.flag_fill, t('plan_bud'),
-                plan.budgets.isEmpty ? '' : d2a(plan.budgets.length), () => setState(() => _sub = 'bud')),
+                plan.budgets.isEmpty ? '' : d2a(plan.budgets.length), () => _openSub('bud')),
             _menuRow(a, CupertinoIcons.chart_bar_fill, t('rule_title'),
-                ruleM['on'] == true ? '50/30/20' : '', () => setState(() => _sub = 'rule')),
+                ruleM['on'] == true ? '50/30/20' : '', () => _openSub('rule')),
           ]),
           _group(a, t('plan_commit'), [
             _menuRow(a, CupertinoIcons.doc_text_fill, t('plan_bills'),
-                plan.bills.isEmpty ? '' : d2a(plan.bills.length), () => setState(() => _sub = 'bills')),
+                plan.bills.isEmpty ? '' : d2a(plan.bills.length), () => _openSub('bills')),
             _menuRow(a, CupertinoIcons.tv, t('plan_subs'),
-                cd.subs.isEmpty ? '' : d2a(cd.subs.length), () => setState(() => _sub = 'subs')),
+                cd.subs.isEmpty ? '' : d2a(cd.subs.length), () => _openSub('subs')),
             _menuRow(a, CupertinoIcons.arrow_2_squarepath, t('plan_rec'),
-                cd.recs.isEmpty ? '' : d2a(cd.recs.length), () => setState(() => _sub = 'rec')),
+                cd.recs.isEmpty ? '' : d2a(cd.recs.length), () => _openSub('rec')),
             _menuRow(a, CupertinoIcons.person_2_fill, t('plan_gam'),
-                cd.gams.isEmpty ? '' : d2a(cd.gams.length), () => setState(() => _sub = 'gam')),
+                cd.gams.isEmpty ? '' : d2a(cd.gams.length), () => _openSub('gam')),
           ]),
           _group(a, t('plan_goals_w'), [
             _menuRow(a, CupertinoIcons.star_circle_fill, t('plan_goals'),
-                plan.goals.isEmpty ? '' : d2a(plan.goals.length), () => setState(() => _sub = 'goals')),
+                plan.goals.isEmpty ? '' : d2a(plan.goals.length), () => _openSub('goals')),
             _menuRow(a, CupertinoIcons.creditcard_fill, t('plan_wal'),
                 d2a(d.wallets.length), () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const WalletsScreen()))),
@@ -543,12 +557,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       );
     }
 
-    return PopScope(
-      canPop: _sub.isEmpty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _sub = '');
-      },
-      child: PageBackground(
+    // (490) مفيش PopScope بيبلع الرجوع: كل خطوة راوت، فالسحب من الحافة
+    // بيرجع خطوة واحدة زي النظام.
+    return PageBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(
@@ -558,7 +569,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               children: [
                 Row(
                   children: [
-                    PressScale(onTap: () => _sub.isEmpty ? Navigator.of(context).pop() : setState(() => _sub = ''), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: BackChevron(color: AppScope.of(context).acc[0]))),
+                    PressScale(onTap: () => Navigator.of(context).maybePop(), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: BackChevron(color: AppScope.of(context).acc[0]))),
                     Expanded(
                       // (393) عنوان الشاشة عقدة عنوان لقارئ الشاشة.
                       child: Semantics(
@@ -579,7 +590,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 }

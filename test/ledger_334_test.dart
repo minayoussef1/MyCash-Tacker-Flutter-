@@ -98,11 +98,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ledger-month-picker')));
     await tester.pumpAndSettle();
-    // (379) السجل بياخد نفس منتقي التقارير: عجلة شهر، وبعدها «تمام».
-    final wheel = find.byKey(const ValueKey('report-month-wheel'));
-    expect(wheel, findsOneWidget, reason: 'منتقي التقارير المشترك');
-    // نلف العجلة لشهر لورا
-    await tester.drag(wheel, const Offset(0, 44));
+    // (493) السجل بياخد نفس منتقي التقارير: قايمة شهور، وبعدها «تمام».
+    expect(find.byKey(const ValueKey('report-month-list')), findsOneWidget,
+        reason: 'منتقي التقارير المشترك');
+    // نختار الشهر اللي فات من القايمة
+    final prev = DateTime(DateTime.now().year, DateTime.now().month - 1);
+    await tester.tap(
+        find.byKey(ValueKey('report-month-${prev.year}-${prev.month}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('report-range-apply')));
     await tester.pumpAndSettle();

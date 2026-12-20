@@ -529,13 +529,19 @@ class MenuRow {
 /// null في القايمة = فاصل بين مجموعتين (239): كل مجموعة لوح لوحده بمسافة
 /// 8 بينهم، والمجموعة الأولى بتاخد عنوان اختياري (اسم الكارت) فوقها بسطر
 /// شعرة — تشريح قايمة iOS بالظبط زي الماكيت اللي مينا اختاره.
+/// (493) القايمة بقت قايمة آبل الحقيقية: ملزوقة في الزرار اللي فتحتها،
+/// من غير تعتيم للخلفية، بخامة زجاجية (نفس عدسة الدوك) وحواف مدورة كبيرة،
+/// وبتظهر بحركة سبرينج صغيرة من الزرار.
+///
+/// المصدر: HIG «Menus» — «Prefer displaying a menu near the content it
+/// controls.»؛ وWWDC20 «iOS Pickers, Menus, and Actions» — «the menu appears
+/// right next to where you tapped»، «it doesn't dim the background».
+///
+/// [anchor] مستطيل الزرار في إحداثيات الشاشة (بتجيبه من GlobalKey)،
+/// و[at] نقطة اللمس لقوايم الضغط المطوّل. الاتنين فاضيين = أعلى الشاشة.
 Future<void> showMenuDialog(
     BuildContext context, Widget? preview, List<MenuRow?> rows,
-    {String? header}) {
-  // (224) الزجاج بيفتح بتعتيم أخف: تعتيم 54% كان بيجبر اللوح يبقى أبيض 35%
-  // عشان الكلام يبان، وده اللي كان بيخلي اللوح لبني. مع الزجاج التعتيم 30%.
-  // (233) القوايم لسه زجاج — دي الحاجة الوحيدة مع الدوك اللي مينا طلبها.
-  final glass = kGlassMenus && glassUiOn(context);
+    {String? header, Rect? anchor, Offset? at}) {
   // (239) تقسيم الصفوف على الفواصل: كل مجموعة لوح مستقل.
   final groups = <List<MenuRow>>[];
   var cur = <MenuRow>[];
@@ -550,88 +556,208 @@ Future<void> showMenuDialog(
     }
   }
   if (cur.isNotEmpty) groups.add(cur);
-  return showDialog<void>(
+
+  // (493) الزجاج بقى على القوايم زي الدوك: المفتاح هو مفتاح «الزجاج السائل»
+  // بتاع المستخدم (glassUiOn)، مش المفتاح المقفول القديم kGlassMenus.
+  final glass = glassUiOn(context);
+  final anchorRect = anchor ??
+      (at == null ? null : Rect.fromLTWH(at.dx, at.dy, 0, 0));
+  final mq = MediaQuery.of(context);
+  final safe = mq.padding;
+  // القايمة بتكبر من الحرف اللي جنب الزرار: تحت الزرار = من فوق يمين،
+  // فوق الزرار = من تحت يمين.
+  final below = anchorRect == null || anchorRect.center.dy < mq.size.height / 2;
+  final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
+
+  return showGeneralDialog<void>(
     context: context,
-    // (336) نفس إحساس الشيت: تعتيم 42% على الصفحة وراه.
-    // (379) القايمة مش شيت: الشيت بقى من غير تعتيم، لكن قايمة الضغط المطوّل
-    // لسه بتعتّم وراها زي قبل 379 بالحرف — من غيرها اللوح الأبيض بيقع على
-    // صفحة بيضا والقايمة مابقتش باينة إنها فوق حاجة.
-    barrierColor: Colors.black.withValues(alpha: kSheetBarrier),
-    builder: (ctx) {
-      final p = AppScope.of(ctx).pal;
-      // (221) لوح القايمة زجاج لما «الزجاج السائل» شغال.
-      final glassOn = glass;
-      Widget rowOf(MenuRow r) => PressHighlight(
-            onTap: () {
-              Navigator.pop(ctx);
-              r.onTap();
-            },
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(r.label,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: r.red ? Sem.exp : p.text)),
-                  ),
-                  Icon(r.icon, size: 20, color: r.red ? Sem.exp : p.mut),
-                ],
-              ),
-            ),
-          );
-      return Center(
-        child: Material(
-          color: Colors.transparent,
-          child: SizedBox(
-            width: 300,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (preview != null) ...[
-                  SizedBox(width: 210, height: 120, child: preview),
-                  const SizedBox(height: 14),
-                ],
-                for (var i = 0; i < groups.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  _MenuPanel(
-                    glass: glassOn,
-                    child: Column(
-                      children: [
-                        if (i == 0 && header != null && header.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x12, Sp.x16, 9),
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Text(header,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: Fs.sub,
-                                      fontWeight: FontWeight.w600,
-                                      color: p.mut)),
-                            ),
-                          ),
-                          Divider(height: 1, color: glassDivider(p, glassOn)),
-                        ],
-                        for (var j = 0; j < groups[i].length; j++) ...[
-                          if (j > 0)
-                            Divider(height: 1, color: glassDivider(p, glassOn)),
-                          rowOf(groups[i][j]),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    // (493) مفيش تعتيم: القايمة بتفرّق بسطحها وظلها وظل الزجاج.
+    barrierColor: Colors.transparent,
+    transitionDuration: dur,
+    pageBuilder: (ctx, anim, sec) => CustomSingleChildLayout(
+      delegate: _MenuPlacement(anchorRect, safe),
+      child: Material(
+        color: Colors.transparent,
+        child: _MenuBody(
+          key: const ValueKey('app-menu-body'),
+          glass: glass,
+          preview: preview,
+          groups: groups,
+          header: header,
+        ),
+      ),
+    ),
+    transitionBuilder: (ctx, anim, sec, child) {
+      final curve = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeIn,
+      );
+      final fade = CurvedAnimation(parent: anim, curve: Curves.easeOut);
+      return Opacity(
+        opacity: fade.value,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: .92, end: 1).animate(curve),
+          alignment: below ? Alignment.topRight : Alignment.bottomRight,
+          child: child,
         ),
       );
     },
   );
+}
+
+/// موضع القايمة: ملزوقة في الزرار، هامش ٨ من حدود الشاشة، ولو مفيش مساحة
+/// تحته تطلع فوقه.
+class _MenuPlacement extends SingleChildLayoutDelegate {
+  final Rect? anchor;
+  final EdgeInsets safe;
+  const _MenuPlacement(this.anchor, this.safe);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => BoxConstraints.loose(
+      Size(c.maxWidth - 16 < 260 ? c.maxWidth - 16 : 260, c.maxHeight));
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    const m = 8.0;
+    final a = anchor;
+    double x;
+    double y;
+    if (a == null) {
+      x = size.width - child.width - m;
+      y = safe.top + 56;
+    } else {
+      // RTL: القايمة بتتحاذى مع حرف الزرار اليمين، زي UIMenu. لو طلعت برة
+      // الشاشة بتتقلب فتتحاذى مع حرفه الشمال (UIMenu بيعمل كده) بدل ما تتقص.
+      x = a.right - child.width;
+      if (x < m) x = a.left;
+      if (x + child.width > size.width - m) x = size.width - m - child.width;
+      if (x < m) x = m;
+      final belowY = a.bottom + m;
+      final aboveY = a.top - m - child.height;
+      if (belowY + child.height <= size.height - safe.bottom - m) {
+        y = belowY;
+      } else if (aboveY >= safe.top + m) {
+        y = aboveY;
+      } else {
+        y = size.height - safe.bottom - m - child.height;
+        if (y < safe.top + m) y = safe.top + m;
+      }
+    }
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_MenuPlacement old) =>
+      old.anchor != anchor || old.safe != safe;
+}
+
+/// (493) صفوف القايمة بمقاس UIMenu: صف ٤٤، الأيقونة ٢٠ على حرف البداية
+/// وملزوقة في النص، والفاصل شعرة بتبدأ من عند النص مش من حرف اللوح.
+/// الأرقام دي تنفيذ للشكل الموصوف، مش مقاسة من آبل.
+class _MenuBody extends StatelessWidget {
+  final bool glass;
+  final Widget? preview;
+  final List<List<MenuRow>> groups;
+  final String? header;
+  const _MenuBody({
+    super.key,
+    required this.glass,
+    required this.preview,
+    required this.groups,
+    required this.header,
+  });
+
+  /// لون الفاصل: خفيف جدًا زي فاصل UIMenu، مش خط الصفوف العادي.
+  static Color _sep(Pal p) => p.brightness == Brightness.dark
+      ? const Color(0x24FFFFFF)
+      : const Color(0x1F3C3C43);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    final ctx = context;
+    final h = header;
+    Widget rowOf(MenuRow r) => PressHighlight(
+          onTap: () {
+            Navigator.pop(ctx);
+            r.onTap();
+          },
+          child: SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+              child: Row(
+                children: [
+                  Icon(r.icon, size: 20, color: r.red ? Sem.exp : p.mut),
+                  const SizedBox(width: Sp.x12),
+                  Expanded(
+                    child: Text(r.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: Fs.body,
+                            fontWeight: FontWeight.w400,
+                            color: r.red ? Sem.exp : p.text)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+    // الفاصل شعرة بتبدأ من عند النص (١٦ من حرف البداية) ومش بتروح للطرف.
+    Widget sep() => Container(
+          height: .5,
+          margin: const EdgeInsetsDirectional.only(start: Sp.x16),
+          color: _sep(p),
+        );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (preview != null) ...[
+          SizedBox(width: 210, height: 120, child: preview),
+          const SizedBox(height: 14),
+        ],
+        for (var i = 0; i < groups.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _MenuPanel(
+            glass: glass,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Sp.x4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // (493) العنوان caption صغير رمادي فوق المجموعة، من غير
+                  // فاصل تحته (الفاصل كان بيتكرر مع فاصل أول صف).
+                  if (i == 0 && h != null && h.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                          Sp.x16, 8, Sp.x16, 4),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(h,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: Fs.cap,
+                                fontWeight: FontWeight.w400,
+                                color: p.mut)),
+                      ),
+                    ),
+                  for (var j = 0; j < groups[i].length; j++) ...[
+                    if (j > 0) sep(),
+                    rowOf(groups[i][j]),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// قايمة الضغط المطوّل على كارت في الستاك
@@ -976,7 +1102,7 @@ class _MenuPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      GlassMenuPanel(glass: glass, radius: 14, solidBorder: true, child: child);
+      GlassMenuPanel(glass: glass, radius: 22, solidBorder: true, child: child);
 }
 
 /// (375) فيزياء قايمة الشيت: الحافة العلوية مقفولة والحافة السفلية بترتد.

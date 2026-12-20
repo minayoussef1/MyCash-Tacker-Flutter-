@@ -148,7 +148,7 @@ void main() {
   testWidgets('484ج رسالة الانتظار', (t) async {
     final key = await boot(t);
     final ctx = t.element(find.byType(Shell));
-    final h = showBusy(ctx, 'جاري الحفظ…');
+    final h = showBusy(ctx);
     await t.pump(const Duration(milliseconds: 120));
     await t.pump(const Duration(milliseconds: 200));
     await shoot(t, key, 'hud_484.png');

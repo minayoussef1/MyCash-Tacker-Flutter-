@@ -530,8 +530,20 @@ class MyCashApp extends ConsumerWidget {
               tr: tr,
               perf: noBlur ? Perf.low : Perf.high,
               acc: accentPair(s),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: pal.text),
+              // (490) الجذر بيعرّف الستايل كامل، مش merge بلون بس: أي سطح
+              // بيترسم بره Material (زي شريط التراجع) كان بيورث ستايل خطأ
+              // الفريمورك (أحمر ٤٨ monospace بتحتيه خط أصفر مزدوج)، والـmerge
+              // كان بيغيّر اللون لوحده فالتحديد الأصفر كان بيفضل ظاهر.
+              child: DefaultTextStyle(
+                style: TextStyle(
+                  color: pal.text,
+                  fontFamily: family,
+                  fontFamilyFallback: kMockFontFallback,
+                  fontSize: Fs.body,
+                  decoration: TextDecoration.none,
+                  decorationColor: Colors.transparent,
+                  decorationStyle: TextDecorationStyle.solid,
+                ),
                 child: ScrollConfiguration(
                     behavior: const IosScrollBehavior(),
                     child: SmsWatcher(

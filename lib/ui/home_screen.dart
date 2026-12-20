@@ -18,7 +18,6 @@ import '../core/theme/palette.dart';
 import '../core/util/memo.dart';
 import '../core/util/format.dart';
 import '../core/theme/app_icons.dart';
-import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'app_icons.dart';
 import 'kit.dart';
@@ -493,6 +492,24 @@ class _DailyQCardState extends ConsumerState<_DailyQCard>
     });
   }
 
+  /// (492) زرار نص في صف الأكشن: نص بلون الأكسنت، ٤٤ لمس، ونص المسافة.
+  Widget _dqAction(AppScope a, String label, VoidCallback onTap) => Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: Fs.body,
+                      fontWeight: FontWeight.w500,
+                      color: a.acc[0])),
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -569,15 +586,16 @@ class _DailyQCardState extends ConsumerState<_DailyQCard>
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            // (492) حوار آبل جوه كارت: خط hairline أفقي، وتحته صف أكشن من
+            // زرارين نص متساويين بلون الأكسنت، من غير أي خلفية مليانة،
+            // ومساحة لمس ٤٤ لكل واحد. «لأ» على اليمين و«أيوه» على الشمال.
+            const SizedBox(height: Sp.x12),
+            Container(height: .5, color: p.line),
             Row(
               children: [
-                Expanded(
-                    child: primaryBtn(a, t('dq_yes'), () => answer(true))),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: primaryBtn(a, t('dq_no'), () => answer(false),
-                        primary: false)),
+                _dqAction(a, t('dq_no'), () => answer(false)),
+                Container(width: .5, height: 22, color: p.line),
+                _dqAction(a, t('dq_yes'), () => answer(true)),
               ],
             ),
           ],

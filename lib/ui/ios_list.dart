@@ -1215,7 +1215,9 @@ class IosSubHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: Sp.x14),
       child: Row(
         children: [
-          const IosBackButton(),
+          // (489) الهيدر عنوان قسم، مش شاشة: مش بيرسم زرار رجوع. مسافة ٤٤
+          // على الجهتين زي الـtrailing الافتراضي، فالعنوان بيفضل في نص السطر.
+          const SizedBox(width: 44),
           Expanded(
             child: Center(
               child: Text(title,

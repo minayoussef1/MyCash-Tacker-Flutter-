@@ -27,7 +27,6 @@ import 'about_screen.dart';
 import 'appearance_screens.dart';
 import 'backup_screen.dart';
 import '../core/data/accounts_data.dart';
-import 'country_sheet.dart';
 import 'wallets_screen.dart';
 import 'help_screen.dart';
 import 'month_report_sheet.dart';
@@ -53,7 +52,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 /// (379) اسم العملة من جدول العملات، ومعاه الرمز لو لقيناه.
-String _curLabel(String cur, bool ar) {
+String curLabel(String cur, bool ar) {
   for (final c in kCurrencies) {
     if (c.sym == cur || c.code == cur) {
       return ar ? '${c.nameAr} · ${c.sym}' : '${c.nameEn} · ${c.sym}';
@@ -100,48 +99,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // (379) الضبط اتعاد ترتيبه على ترتيب آبل: الحساب فوق، بعده اللي
     // بيتغيّر كتير، وبعده الباقي، و«حول» آخر مجموعة. الصفوف أبواب بتفتح
     // مكان الإعداد نفسه — مفيش كنترول تاني لنفس القيمة هنا.
-    final lowBal = d.rest['lowBal'] is int ? d.rest['lowBal'] as int : 0;
-    final countryCode = '${d.rest['country'] ?? 'eg'}';
     final groups = <(String, List<(String, Widget)>)>[
       (t('set_h_account'), [
-        (t('set_profile_sub'), SettingsRow(
+        // (490) «الحساب الشخصي» بس: النسخ السحابي مكانه «النسخ والبيانات»،
+        // والسطر التحتي اسم الحساب من غير تاريخ ولا عملة.
+        (t('set_profile_account'), SettingsRow(
           icon: CupertinoIcons.person_fill,
           color: const Color(0xFF007AFF),
-          label: t('set_profile_sub'),
-          sub: '$profileLabel · ${s.cur} · $lastLabel',
+          label: t('set_profile_account'),
+          sub: profileLabel,
           onTap: () => push(const ProfileSettingsScreen()),
-        )),
-      ]),
-      (t('set_g_general'), [
-        (t('set_cur'), SettingsRow(
-          icon: CupertinoIcons.creditcard_fill,
-          color: a.acc[0],
-          label: t('set_cur'),
-          // (379) اسم العملة مش رمزها: الرمز لوحده مش اسم.
-          value: _curLabel(s.cur, a.tr.isAr),
-          onTap: () => showAppSheet(context, const CurrencySheet(), compact: true),
-        )),
-        (t('set_startday'), SettingsRow(
-          icon: CupertinoIcons.calendar_today,
-          color: const Color(0xFF007AFF),
-          label: t('set_startday'),
-          value: d2a(s.startDay),
-          onTap: () => editStepperSheet(
-              context, t('set_startday'), s.startDay, n.setStartDay, 1, 31, 1),
-        )),
-        (t('set_weekstart'), SettingsRow(
-          icon: CupertinoIcons.time,
-          color: const Color(0xFF007AFF),
-          label: t('set_weekstart'),
-          value: wdNames(a.tr.lang)[s.weekStart.clamp(1, 7) - 1],
-          onTap: () => showAppSheet(context, const WeekStartSheet(), compact: true),
-        )),
-        (t('country'), SettingsRow(
-          icon: CupertinoIcons.globe,
-          color: const Color(0xFF34C759),
-          label: t('country'),
-          value: accCountry(countryCode).name(a.tr.isAr),
-          onTap: () => openCountrySheet(context, ref, countryCode),
         )),
       ]),
       (t('set_h_look'), [
@@ -162,16 +129,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onTap: () => push(const NotifDataScreen(initial: 0)),
         )),
         // (379) الوحيد الجديد في الشاشة: حد التنبيه. صفر = مقفول.
-        (t('set_lowbal'), SettingsRow(
-          // أيقونة فلوس بتنزل، مش جرس: الصف ده عن المتاح مش عن الإشعارات.
-          icon: CupertinoIcons.arrow_down_right,
-          color: const Color(0xFFFF9500),
-          label: t('set_lowbal'),
-          value: lowBal <= 0 ? t('set_lowbal_off') : '${fmtNum(lowBal)} ${s.cur}',
-          onTap: () => editStepperSheet(
-              context, t('set_lowbal'), lowBal <= 0 ? 0 : lowBal,
-              n.setLowBal, 0, 10000, 100),
-        )),
       ]),
       (t('set_g_data'), [
         (t('bk_title'), SettingsRow(
@@ -1451,6 +1408,7 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
         (d.rest['vlearnW'] is Map ? (d.rest['vlearnW'] as Map).length : 0);
     final smsPend = SmsInbox.pending(d).length;
     final notifApps = NotifSources.known(d).length;
+    final lowBal = d.rest['lowBal'] is int ? d.rest['lowBal'] as int : 0;
 
     void push(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
@@ -1481,6 +1439,19 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
                 sub: t('nd_sms_sub'),
                 value: smsPend == 0 ? '' : d2a(smsPend),
                 onTap: () => openBankSms(context),
+              ),
+              // (490) حد التنبيه نزل هنا من الضبط: صف رقمي بنفس سلوكه
+              // (القيمة أو «مقفول» + شيت الإدخال). صفر = مقفول.
+              SettingsRow(
+                icon: CupertinoIcons.arrow_down_right,
+                color: const Color(0xFFFF9500),
+                label: t('set_lowbal'),
+                value: lowBal <= 0
+                    ? t('set_lowbal_off')
+                    : '${fmtNum(lowBal)} ${d.settings.cur}',
+                onTap: () => editStepperSheet(
+                    context, t('set_lowbal'), lowBal <= 0 ? 0 : lowBal,
+                    ref.read(appProvider.notifier).setLowBal, 0, 10000, 100),
               ),
               SettingsRow(
                 icon: CupertinoIcons.bell_fill,

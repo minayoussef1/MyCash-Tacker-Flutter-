@@ -20,6 +20,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
+import 'kit.dart';
 import 'wallet_accounts.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
@@ -332,62 +333,50 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
     );
   }
 
-  /// مصادر ربط المحفظة: كل مصدر بنك أو محفظة (المضاف والمعروف) من غير تكرار.
-  List<SmsSource> _walletSources(AppData d) =>
-      [for (final c in SmsRoute.choices(d)) if (c.type != 'bills') c];
-
-  /// صف محفظة: مفتاح متابعة رصيد البنك + الرصيد المتوقع + الفرق لو فيه.
-  Widget _walletTile(AppScope a, AppData d, Wallet w) {
+  /// (489) صف محفظة واحد: ٤٤، اسم المحفظة والبنك المربوط جنبها، والسهم
+  /// بيفتح ليستة البنوك. الاختيار واحد لكل محفظة (مش مفتاح لكل بنك)، ومفيش
+  /// خيار «مش متابعة» في الشاشة — المحفظة اللي مش مربوطة بتقول «من غير بنك».
+  Widget _walletRow(BuildContext context, AppScope a, AppData d, Wallet w) {
     final t = a.tr.t;
     final p = a.pal;
-    final cur = d.settings.cur;
     final src = SmsInbox.sourceOf(d, w.id);
-    final bal = src == null ? null : SmsInbox.bankBalance(d, w.id);
-    final note = src == null ? null : SmsInbox.noteOf(d, w.id);
-    final diff = note == null ? null : note['diff'];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(walletGlyph(w.ico), size: Fs.p18, color: p.text),
-              const SizedBox(width: Sp.x8),
-              Expanded(
-                child: Text(walletLabel(w.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
-              ),
-              const SizedBox(width: Sp.x8),
-            ],
-          ),
-          const SizedBox(height: Sp.x8),
-          Seg<String>(
-            value: src ?? '',
-            onChanged: (v) => ref
-                .read(appProvider.notifier)
-                .setWalletSource(w.id, v.isEmpty ? null : v),
-            items: [
-              ('', t('sms_src_none')),
-              for (final sc in _walletSources(d)) (SmsRoute.keyFor(sc.name), sc.name),
-            ],
-          ),
-          if (src != null) ...[
-            const SizedBox(height: Sp.x6),
-            Text(
-                bal == null
-                    ? t('sms_no_bal')
-                    : '${t('sms_bank_bal')} ${fmtNum(bal)} $cur',
-                style: TextStyle(fontSize: Fs.small, color: p.mut)),
-            if (diff is num)
-              Text('${t('sms_diff')} ${fmtNum(diff.abs())} $cur',
-                  style: TextStyle(fontSize: Fs.small, color: Sem.exp)),
-          ],
-        ],
+    final bank = src == null ? null : _sourceName(d, src);
+    return PressHighlight(
+      onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => SmsBanksScreen(walletId: w.id))),
+      child: ConstrainedBox(
+        key: ValueKey('smsWallet-${w.id}'),
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: Sp.x14, end: Sp.x10),
+          child: Row(children: [
+            Icon(walletGlyph(w.ico), size: Fs.p18, color: p.text),
+            const SizedBox(width: Sp.x8),
+            Expanded(
+              child: Text(walletLabel(w.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+            ),
+            const SizedBox(width: Sp.x8),
+            Text(bank ?? t('sms_no_bank'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
+            const SizedBox(width: 6),
+            chev(context, size: 13),
+          ]),
+        ),
       ),
     );
+  }
+
+  /// اسم المصدر من مفتاحه (ALEXBANK / VF-Cash).
+  String? _sourceName(AppData d, String key) {
+    for (final c in SmsRoute.choices(d)) {
+      if (SmsRoute.keyFor(c.name) == key) return c.name;
+    }
+    return key.isEmpty ? null : key;
   }
 
   @override
@@ -501,7 +490,9 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     style: TextStyle(fontSize: Fs.sub, color: p.mut)),
               )
             else
-              IosGroup(rows: [for (final w in d.wallets) _walletTile(a, d, w)]),
+              IosGroup(rows: [
+                for (final w in d.wallets) _walletRow(context, a, d, w)
+              ]),
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
               child: Text('${t('sms_pending')} · ${d2a(pend.length)}',
@@ -613,5 +604,161 @@ class _PickSheet extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// (489) ليستة البنوك لمحفظة واحدة: اختيار واحد بس، ✓ على المختار، والرجوع
+/// بيحفظ (الاختيار بيتحفظ على طول، فمفيش زرار حفظ). آخر صف بيضيف بنك مش في
+/// القائمة من نفس شاشة إضافة المحفظة والنوع «بنك» مقدّم.
+class SmsBanksScreen extends ConsumerWidget {
+  final String walletId;
+  const SmsBanksScreen({super.key, required this.walletId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+    final d = ref.watch(appProvider);
+    final cur = d.settings.cur;
+    Wallet? w;
+    for (final x in d.wallets) {
+      if (x.id == walletId) w = x;
+    }
+    final src = SmsInbox.sourceOf(d, walletId);
+    final bal = src == null ? null : SmsInbox.bankBalance(d, walletId);
+    final note = src == null ? null : SmsInbox.noteOf(d, walletId);
+    final diff = note == null ? null : note['diff'];
+    final banks = [for (final c in SmsRoute.choices(d)) if (c.type != 'bills') c];
+    return PageBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: IosNavPage(
+          title: w == null ? t('sms_wallets') : walletLabel(w.name),
+          children: [
+            if (src != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        bal == null
+                            ? t('sms_no_bal')
+                            : '${t('sms_bank_bal')} ${fmtNum(bal)} $cur',
+                        style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                    if (diff is num)
+                      Text('${t('sms_diff')} ${fmtNum(diff.abs())} $cur',
+                          style: TextStyle(fontSize: Fs.small, color: Sem.exp)),
+                  ],
+                ),
+              ),
+            IosGroup(rows: [
+              for (final b in banks)
+                _bankRow(context, a, p, b,
+                    src == SmsRoute.keyFor(b.name), () {
+                  ref
+                      .read(appProvider.notifier)
+                      .setWalletSource(walletId, SmsRoute.keyFor(b.name));
+                }),
+              _newBankRow(context, a, p, ref),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bankRow(BuildContext context, AppScope a, Pal p, SmsSource b, bool on,
+      VoidCallback onTap) {
+    return PressHighlight(
+      onTap: onTap,
+      child: ConstrainedBox(
+        key: ValueKey('smsBank-${b.name}'),
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: Sp.x14, end: Sp.x12),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: a.acc[0].withValues(alpha: .15),
+                borderRadius: BorderRadius.circular(Rd.s),
+              ),
+              child: Icon(
+                  b.type == 'wallet'
+                      ? CupertinoIcons.creditcard
+                      : CupertinoIcons.building_2_fill,
+                  size: 18,
+                  color: a.acc[0]),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(b.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+            ),
+            if (on)
+              Icon(CupertinoIcons.checkmark, size: 18, color: a.acc[0]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _newBankRow(BuildContext context, AppScope a, Pal p, WidgetRef ref) {
+    final t = a.tr.t;
+    return PressHighlight(
+      onTap: () => _addBank(context, ref),
+      child: ConstrainedBox(
+        key: const ValueKey('smsBankNew'),
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: Sp.x14, end: Sp.x10),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.inp,
+                borderRadius: BorderRadius.circular(Rd.s),
+              ),
+              child: Icon(CupertinoIcons.plus, size: 18, color: p.mut),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(t('sms_bank_new'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+            ),
+            const SizedBox(width: 6),
+            chev(context, size: 13),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// (489) «بنك مش في القائمة»: نفس شيت إضافة المحفظة والنوع «بنك» مقدّم.
+  /// بعد الحفظ البنك بيتسجل مصدر، وبيتحدد للمحفظة، فبيرجع في القايمة معلّم ✓.
+  Future<void> _addBank(BuildContext context, WidgetRef ref) async {
+    final before = {for (final x in ref.read(appProvider).wallets) x.id};
+    await openAccountSheet(context, kind: 'bank');
+    if (!context.mounted) return;
+    final d = ref.read(appProvider);
+    final fresh = [for (final x in d.wallets) if (!before.contains(x.id)) x];
+    if (fresh.isEmpty) return;
+    final name = fresh.first.name.trim();
+    if (name.isEmpty) return;
+    final n = ref.read(appProvider.notifier);
+    final exists = SmsInbox.sources(d)
+        .any((s) => s.name.toLowerCase() == name.toLowerCase());
+    if (!exists) n.addSmsSource(SmsSource(name, 'bank'));
+    n.setWalletSource(walletId, SmsRoute.keyFor(name));
   }
 }

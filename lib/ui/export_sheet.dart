@@ -1,6 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-
 import '../core/export/report_docx.dart';
 import '../core/export/report_pdf.dart';
 import '../core/i18n/strings.dart';
@@ -11,11 +9,9 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/fonts.dart';
 import '../core/util/format.dart';
-import 'flight.dart';
 import 'ios_feedback.dart';
 import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
-
 /// اختيار صيغة التصدير: Word أو PDF أو Excel — وتلاتتهم بس.
 /// [off] عدد الشهور للخلف (٠ = الشهر الحالي)، بيستخدمه تقرير آخر الشهر.
 /// [from] مستطيل زرار «تصدير» — كارت الملف بيطلع منه وينزل في الصيغة المختارة (٢٥٨).
@@ -24,9 +20,7 @@ Future<void> openExportSheet(BuildContext c,
   final a = AppScope.of(c);
   final t = a.tr.t;
   final day = isoDay(DateTime.now());
-
   final data = range == null ? d : d.copyWith(tx: inRange(d.tx, range));
-
   Future<void> run(String kind) async {
     if (kind == 'word') {
       await showShareSheet(c,
@@ -46,125 +40,41 @@ Future<void> openExportSheet(BuildContext c,
                   font: resolvePdfFont(d.rest['font']), off: off, period: range));
     }
   }
-
   await showAppSheet(
     c,
     _ExportSheet(from: from, run: run),
     compact: true,
   );
 }
-
 class _ExportSheet extends StatefulWidget {
   final Rect? from;
   final Future<void> Function(String kind) run;
   const _ExportSheet({required this.from, required this.run});
-
   @override
   State<_ExportSheet> createState() => _ExportSheetState();
 }
-
 class _ExportSheetState extends State<_ExportSheet> {
-  final Map<String, GlobalKey> _keys = {};
-  Rect? _rest; // مكان استقرار الكارت في نص الشاشة
   String? _chosen;
-
-  static const double _w = 104, _h = 130;
-
-  @override
-  void initState() {
-    super.initState();
-    final from = widget.from;
-    if (noAnim || from == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final s = MediaQuery.sizeOf(context);
-      final r = Rect.fromLTWH((s.width - _w) / 2, s.height * .42 - _h / 2, _w, _h);
-      _rest = r;
-      flyItem(context, from: from, to: r, arc: 24, child: _card());
-    });
-  }
-
-  /// كارت الملف — مفيش عليه أي كلام، لون الأكسنت وثلاث سطور.
-  Widget _card() => Container(
-        width: _w,
-        height: _h,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(Rd.m),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: .16),
-                blurRadius: 18,
-                offset: const Offset(0, 8)),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              height: _h * .27,
-              margin: const EdgeInsets.all(Sp.x10),
-              decoration: BoxDecoration(
-                color: AppScope.of(context).acc[0],
-                borderRadius: BorderRadius.circular(Rd.xs),
-              ),
-            ),
-            for (var i = 0; i < 3; i++)
-              Container(
-                height: 5,
-                margin: EdgeInsets.fromLTRB(Sp.x10, 0, Sp.x10 + Sp.x14 * i, Sp.x6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD2D2D8),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-          ],
-        ),
-      );
-
+  // (490) كارت الورقة الطاير اتشال بالكامل: الشيت بيطلع من تحت بسلاسة
+  // (showAppSheet زي ما هو)، والاختيار بيعلّم الصف ويقفل، وبعدها شير شيت.
   void _pick(String kind) {
-    final box = _keys[kind]?.currentContext?.findRenderObject() as RenderBox?;
-    final rest = _rest;
-    if (noAnim || box == null || !box.hasSize || rest == null) {
-      Navigator.pop(context);
-      widget.run(kind);
-      return;
-    }
-    flyItem(
-      context,
-      from: rest,
-      to: box.localToGlobal(Offset.zero) & box.size,
-      arc: 0,
-      overshoot: false,
-      duration: const Duration(milliseconds: 300),
-      child: _card(),
-      onLand: () {
-        if (!mounted) return;
-        setState(() => _chosen = kind);
-        Future.delayed(const Duration(milliseconds: 280), () {
-          if (!mounted) return;
-          Navigator.pop(context);
-          widget.run(kind);
-        });
-      },
-    );
+    if (_chosen != null) return;
+    setState(() => _chosen = kind);
+    Navigator.pop(context);
+    widget.run(kind);
   }
-
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
-
     Widget opt(String label, String note, IconData icon, String kind) {
-      final key = _keys.putIfAbsent(kind, () => GlobalKey());
       final on = _chosen == kind;
       return Padding(
         padding: const EdgeInsets.only(bottom: Sp.x8),
         child: GestureDetector(
           onTap: _chosen == null ? () => _pick(kind) : null,
           child: AnimatedContainer(
-            key: key,
             duration: Duration(milliseconds: noAnim ? 0 : 180),
             padding: const EdgeInsets.symmetric(vertical: Sp.x12, horizontal: Sp.x14),
             decoration: BoxDecoration(
@@ -197,7 +107,6 @@ class _ExportSheetState extends State<_ExportSheet> {
         ),
       );
     }
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

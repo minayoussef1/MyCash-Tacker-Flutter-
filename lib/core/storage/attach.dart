@@ -24,6 +24,12 @@ Future<String> saveAttachment(String src, String sub, String ext) async {
 
 final AudioPlayer _player = AudioPlayer();
 
+/// (493) تشغيل ملاحظة صوتية من أي مكان (صف «إضافة عملية» وصف المعاملة).
+Future<void> playVoiceFile(String path) async {
+  await _player.stop();
+  await _player.play(DeviceFileSource(path));
+}
+
 /// أيقونات صغيرة في صف المعاملة: الإيصال يتفتح، والملاحظة الصوتية تتشغّل.
 class AttachIcons extends StatelessWidget {
   final Map<String, dynamic> extra;
@@ -50,10 +56,7 @@ class AttachIcons extends StatelessWidget {
             () => showDialog(context: context, builder: (_) => ImgView(path: img))),
       if (voice != null)
         _btn(CupertinoIcons.play_circle_fill, lbl('a11y_voice', 'Play the voice note'),
-            () async {
-          await _player.stop();
-          await _player.play(DeviceFileSource(voice));
-        }),
+            () => playVoiceFile(voice)),
     ]);
   }
 
