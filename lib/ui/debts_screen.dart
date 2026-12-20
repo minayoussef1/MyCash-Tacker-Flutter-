@@ -20,6 +20,7 @@ import 'stack_group.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 void openDebts(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const DebtsScreen()));
@@ -55,7 +56,7 @@ class _OpenRow extends StatelessWidget {
     final p = a.pal;
     final l = it.tx;
     final debt = l.type == 'borrow';
-    final col = debt ? const Color(0xFFF59E0B) : const Color(0xFF8B5CF6);
+    final col = debt ? Sys.warningLight : Sys.purpleLight;
     final today = isoDay(DateTime.now());
     final old = periodStart.isNotEmpty && l.date.compareTo(periodStart) < 0;
     final late = it.due != null && it.due!.compareTo(today) < 0;
@@ -175,7 +176,7 @@ class _PersonRow extends StatelessWidget {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
-    final col = debt ? const Color(0xFFF59E0B) : const Color(0xFF8B5CF6);
+    final col = debt ? Sys.warningLight : Sys.purpleLight;
     final today = isoDay(DateTime.now());
     final nd = person.nearestDue;
     final late = nd != null && nd.compareTo(today) < 0;
@@ -429,10 +430,10 @@ class DebtCards extends ConsumerWidget {
           Expanded(
             child: Column(
               children: [
-                if (loans.isNotEmpty) row(t('owed_to_me'), loans, const Color(0xFF34C759)),
+                if (loans.isNotEmpty) row(t('owed_to_me'), loans, Sys.incomeLight),
                 if (loans.isNotEmpty && debts.isNotEmpty)
                   Divider(height: 1, thickness: .5, color: p.line),
-                if (debts.isNotEmpty) row(t('i_owe'), debts, const Color(0xFFFF3B30)),
+                if (debts.isNotEmpty) row(t('i_owe'), debts, Sys.expenseLight),
               ],
             ),
           ),
@@ -526,9 +527,9 @@ class DebtsScreen extends ConsumerWidget {
     final kids = <Widget>[
               Row(
                 children: [
-                  total(t('total_loans'), sumRem(loans), const Color(0xFF8B5CF6)),
+                  total(t('total_loans'), sumRem(loans), Sys.purpleLight),
                   const SizedBox(width: 10),
-                  total(t('total_debts'), sumRem(debts), const Color(0xFFF59E0B)),
+                  total(t('total_debts'), sumRem(debts), Sys.warningLight),
                 ],
               ),
               if (loans.isNotEmpty || debts.isNotEmpty) ...[

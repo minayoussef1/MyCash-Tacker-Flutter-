@@ -634,7 +634,7 @@ void main() {
             brightness: Brightness.light,
             useMaterial3: true,
             fontFamily: 'PingAR',
-            fontFamilyFallback: kMockFontFallback,
+            fontFamilyFallback: kAppFontFallback,
           ),
           home: Scaffold(backgroundColor: _bg, body: TodayMock(variant: v)),
         ),

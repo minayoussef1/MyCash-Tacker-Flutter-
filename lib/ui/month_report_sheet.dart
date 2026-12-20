@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'export_sheet.dart';
 import '../core/logic/finance.dart';
-import '../core/logic/report_logic.dart' show monthName;
+import '../core/i18n/names.dart';
 import '../core/models/cats.dart';
 import '../core/security/app_lock.dart';
 import '../core/state/app_state.dart';
@@ -62,7 +62,7 @@ class MonthReportSheet extends ConsumerWidget {
         if (x.date.compareTo(prev.si) >= 0 && x.date.compareTo(prev.ei) <= 0) x
     ];
     final pp = sumsOf(prevL);
-    final label = '${monthName(r.s.month, d.settings.lang)} ${r.s.year}';
+    final label = monthYearIn(r.s.month, fmtNum(r.s.year), d.settings.lang);
 
     final by = <String, num>{};
     for (final x in L) {

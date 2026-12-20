@@ -98,7 +98,7 @@ class TodayEntries extends StatelessWidget {
                           height: 40,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: Color(kCatColors[entries[i].cat] ?? 0xFF94A3B8),
+                            color: Color(kCatTints[entries[i].cat] ?? 0xFF8E8E93),
                             borderRadius: BorderRadius.circular(12.5),
                           ),
                           child: Icon(

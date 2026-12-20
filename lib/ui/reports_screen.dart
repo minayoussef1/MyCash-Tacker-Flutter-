@@ -23,9 +23,10 @@ import 'ios_feedback.dart';
 import 'ios_list.dart';
 import 'kit.dart';
 import 'stack_menu.dart';
+import '../core/theme/sys.dart';
 
 /// (398) لون الفئة من جدول cats، والمخصصة اللي مالهاش لون بتاخد الرمادي.
-Color _catColorOf(String c) => Color(kCatColors[c] ?? 0xFF94A3B8);
+Color _catColorOf(String c) => Color(kCatTints[c] ?? 0xFF8E8E93);
 
 /// (335) مقطع معزول من الشمال لليمين: النسبة والمبلغ الموقّع بيتقروا 65% و-288
 /// زي المرجع، بدل ما الـbidi ينقل العلامة على الشمال.
@@ -33,11 +34,11 @@ String _ltr(String s) => '$s\u200e';
 
 /// (335) مبلغ بمنزلتين عشريتين دايمًا زي كارت المرجع: 288 -> 288.00، والسالب
 /// بعلامته من fmtNum (بيطلع ورا الأرقام في العربي زي السجل).
-String _amount2(num v) {
-  final a = fmtNum(v.abs());
-  final s = a.contains('.') ? a : '$a.${d2a(0)}${d2a(0)}';
-  return v < 0 ? '-$s' : s;
-}
+String _amount2(num v) => fmtMoney(v);
+
+/// (516) «آخر ٣ أشهر» برقم اللغة: الحرف الثابت كان فيه 3 لاتيني.
+String _qLabel(String Function(String) t) =>
+    t('rep_q').replaceFirst('{n}', fmtNum(3));
 
 /// التقارير: ملخص + حسب البند + خلال الوقت + مقارنة الشهور + تحليل.
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -214,7 +215,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       body = _groupBody(a, expenseByTag(L), sm.expense, cur, t('rep_no_tag'));
     } else {
       // (329) الشكل الجديد: هيرو + «أين تذهب أموالك؟» + «تحليل وإحصاءات متقدمة»
-      final label = r.label.isEmpty ? t('rep_q') : r.label;
+      final label = r.label.isEmpty ? _qLabel(t) : r.label;
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -322,7 +323,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Flexible(
-                                  child: Text(_mode == 'q' ? t('rep_q') : r.label,
+                                  child: Text(_mode == 'q' ? _qLabel(t) : r.label,
                                       textDirection: a.tr.isAr
                                           ? TextDirection.rtl
                                           : TextDirection.ltr,
@@ -409,7 +410,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       d: d,
                       tr: a.tr,
                       range: ReportRange(r.s, r.e, r.si, r.ei,
-                          r.label.isEmpty ? t('rep_q') : r.label),
+                          r.label.isEmpty ? _qLabel(t) : r.label),
                       from: box != null && box.hasSize
                           ? box.localToGlobal(Offset.zero) & box.size
                           : null,
@@ -569,7 +570,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final rest = byCat.skip(5).fold<num>(0, (x, e) => x + e.value);
     final parts = <(Color, double)>[
       for (final e in shown) (_catColorOf(e.key), e.value.toDouble()),
-      if (rest > 0) (const Color(0xFF94A3B8), rest.toDouble()),
+      if (rest > 0) (Sys.grayLight, rest.toDouble()),
     ];
     final total = parts.fold<double>(0, (s, e) => s + e.$2);
     Widget legend(String txt, Color c, IconData ic) => Container(
@@ -650,17 +651,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           children: [
             Expanded(
               child: legend('${t('rep_inc_s')}: ${pillMoney(sm.income, 1)}',
-                  const Color(0xFF34C759), CupertinoIcons.arrow_up_right),
+                  Sys.incomeLight, CupertinoIcons.arrow_up_right),
             ),
             const SizedBox(width: Sp.x4),
             Expanded(
               child: legend('${t('rep_exp_s')}: ${pillMoney(sm.expense, -1)}',
-                  const Color(0xFFFF3B30), CupertinoIcons.arrow_down_left),
+                  Sys.expenseLight, CupertinoIcons.arrow_down_left),
             ),
             const SizedBox(width: Sp.x4),
             Expanded(
               child: legend('${t('rep_loan_s')}: ${pillMoney(loans, 0)}',
-                  const Color(0xFFAF52DE), CupertinoIcons.person_fill),
+                  Sys.purpleLight, CupertinoIcons.person_fill),
             ),
           ],
         ),
@@ -939,20 +940,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       sep(),
       row(
         icon: CupertinoIcons.arrow_left_right,
-        col: const Color(0xFF5856D6),
+        col: Sys.indigoLight,
         title: t('rep_cmp'),
         sub: '${cm.label} ${t('rep_vs')} ${pm.label}${pctTxt == null ? '' : ' ($pctTxt)'}',
         trailing:
-            pill('↗ ${cm.label.split(' ').first}', const Color(0xFF34C759)),
+            pill('↗ ${cm.label.split(' ').first}', Sys.incomeLight),
         onTap: () => _openSub('cmp'),
       ),
       sep(),
       row(
         icon: CupertinoIcons.lightbulb_fill,
-        col: const Color(0xFF30B0C7),
+        col: Sys.tealLight,
         title: t('rep_ins'),
         sub: t('rep_ins_sub'),
-        trailing: warn ? pill(t('rep_alert'), const Color(0xFFF59E0B)) : null,
+        trailing: warn ? pill(t('rep_alert'), Sys.warningLight) : null,
         onTap: () => _openSub('ins'),
       ),
     ]);
@@ -1118,8 +1119,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       inc += m.income;
       exp += m.expense;
     }
-    const green = Color(0xFF34C759);
-    const red = Color(0xFFFF3B30);
+    const green = Sys.incomeLight;
+    const red = Sys.expenseLight;
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1132,7 +1133,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       fontWeight: FontWeight.w800,
                       color: p.text)),
               const Spacer(),
-              Text('$year', style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              Text(fmtNum(year), style: TextStyle(fontSize: Fs.sub, color: p.mut)),
             ],
           ),
           const SizedBox(height: 12),
@@ -1412,7 +1413,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             icon: light
                 ? CupertinoIcons.arrow_down_right
                 : CupertinoIcons.arrow_up_right,
-            color: light ? const Color(0xFF34C759) : const Color(0xFFFF9500),
+            color: light ? Sys.incomeLight : Sys.warningLight,
             title: t(light ? 'rp_lighter' : 'rp_heavier'),
             line: t(light ? 'rp_line_below' : 'rp_line_above')
                 .replaceFirst('{amt}', fmtNum(curExp))
@@ -1439,7 +1440,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         if (prevHad == 2) {
           out.add(_perfRow(
             icon: CupertinoIcons.bell_fill,
-            color: const Color(0xFF30B0C7),
+            color: Sys.tealLight,
             title: t('rp_no_bills_t'),
             line: t('rp_no_bills_l'),
           ));
@@ -1540,7 +1541,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           const SizedBox(height: 6),
           for (final it in topItems(L))
             line(it.name, fmtNum(it.v.round()),
-                sub: t('rep_times').replaceFirst('{n}', '${it.n}')),
+                sub: t('rep_times').replaceFirst('{n}', fmtNum(it.n))),
         ],
       ),
     );
@@ -2253,7 +2254,7 @@ class _ReportRangeSheetState extends State<ReportRangeSheet> {
                     ),
                   ),
                   if (on && n > 0)
-                    Text('$n ${t('ops')}',
+                    Text('${fmtNum(n)} ${t('ops')}',
                         style: TextStyle(fontSize: Fs.small, color: p.mut)),
                 ]),
               ),

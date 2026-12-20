@@ -50,7 +50,7 @@ void main() {
     final decoration =
         t.widget<Container>(boxFinder).decoration as BoxDecoration;
     // (500) اللون الممتلئ = لون الفئة نفسه، مش لون القسم ولا شفافية.
-    expect(decoration.color, Color(kCatColors['أكل']!));
+    expect(decoration.color, Color(kCatTints['أكل']!));
     expect(decoration.borderRadius, BorderRadius.circular(12.5));
     final glyph = t.widget<Icon>(icon);
     expect(glyph.size, 19);

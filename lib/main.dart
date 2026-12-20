@@ -417,10 +417,11 @@ class MyCashApp extends ConsumerWidget {
     // شكل الأرقام العربي للعربي بس (171): أي لغة تانية = أرقام غربية دايمًا،
     // والتفضيل المحفوظ في rest['digits'] ما بيتمسش فبيرجع مع الرجوع للعربي.
     // s متتابَع فوق، فتغيير اللغة بيأثر فورًا بدون إعادة تشغيل.
-    digitStyle = s.lang == 'ar' &&
-            ref.watch(appProvider.select((d) => d.rest['digits'])) == 'arabic'
-        ? 'arabic'
-        : 'western';
+    // (514) الافتراضي بقى عربي لما اللغة عربي: مينا اختار أرقام عربية في
+    // المظهر، وطلب إن كل رقم في التطبيق يتبع اختياره. لو اختار «غربي» بنفسه
+    // الاختيار بتاعه يكسب (القيمة المحفوظة 'western').
+    final digitPref = ref.watch(appProvider.select((d) => d.rest['digits']));
+    digitStyle = s.lang == 'ar' && digitPref != 'western' ? 'arabic' : 'western';
     noAnim = ref.watch(appProvider.select((d) => d.rest['noAnim'])) == true;
     stackOpen = ref.watch(appProvider.select((d) => d.rest['stackOpen'])) == true;
     // (213) زجاج الدوك: شغال افتراضيًا (المفتاح مش موجود = شغال)، وبس المستخدم

@@ -15,6 +15,7 @@ import 'ios_nav_bar.dart';
 import 'legal_screen.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 void openAbout(BuildContext c) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
@@ -145,7 +146,7 @@ class AboutScreen extends StatelessWidget {
               ),
               IosRow(
                 icon: CupertinoIcons.play_rectangle_fill,
-                color: const Color(0xFFFF3B30),
+                color: Sys.expenseLight,
                 label: t('about_youtube'),
                 onTap: () => openAboutLink(aboutYoutubeUrl),
               ),
@@ -163,7 +164,7 @@ class AboutScreen extends StatelessWidget {
               ),
               IosRow(
                 icon: CupertinoIcons.time,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('about_changelog'),
                 onTap: () => openChangelog(context),
               ),

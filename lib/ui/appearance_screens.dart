@@ -15,12 +15,13 @@ import 'look_widgets.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'widgets.dart';
+import '../core/theme/sys.dart';
 
 /// ترتيب الألوان زي القديم (من اليمين لليسار في RTL)
 const _accOrder = [
-  'blue', 'sky', 'indigo', 'violet', 'purple2', 'pink2',
-  'rose', 'red2', 'orange2', 'amber', 'lime', 'green2',
-  'emerald', 'teal2', 'cyan', 'slate', 'graphite', 'brown',
+  'blue', 'blueDeep', 'teal', 'tealDeep', 'indigo', 'indigoDeep',
+  'purple', 'purpleDeep', 'pink', 'pinkDeep', 'red', 'redDeep',
+  'orange', 'orangeDeep', 'yellow', 'yellowDeep', 'green', 'greenDeep',
 ];
 
 String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
@@ -257,7 +258,7 @@ class AppearanceScreen extends ConsumerWidget {
               ),
               IosRow(
                 icon: CupertinoIcons.globe,
-                color: const Color(0xFF30B0C7),
+                color: Sys.tealLight,
                 label: t('language'),
                 value: langName,
                 onTap: () => pickLang(context, ref),
@@ -281,7 +282,7 @@ class AppearanceScreen extends ConsumerWidget {
                         selected: s.accent == k,
                         label: '${_accLabel(k, a.tr.isAr)}، '
                             '${d2a(_accOrder.take(6).toList().indexOf(k) + 1)} '
-                            '${a.tr.isAr ? 'من' : 'of'} ${d2a(6)}',
+                            '${a.tr.isAr ? 'من' : 'of'} ${d2a(18)}',
                         child: GestureDetector(
                         onTap: () => n.setAccent(k),
                         child: Container(
@@ -307,7 +308,7 @@ class AppearanceScreen extends ConsumerWidget {
             IosGroup(header: t('sec_size'), rows: [
               ScaleRow(
                 icon: CupertinoIcons.textformat_size,
-                color: const Color(0xFF007AFF),
+                color: Sys.blueLight,
                 label: t('look_font_scale'),
                 value: fontScale,
                 min: 0.85,
@@ -316,7 +317,7 @@ class AppearanceScreen extends ConsumerWidget {
               ),
               ScaleRow(
                 icon: CupertinoIcons.arrow_down_right_arrow_up_left,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('look_ui_zoom'),
                 value: uiZoom,
                 min: 0.85,
@@ -338,7 +339,7 @@ class AppearanceScreen extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: Sp.x12, vertical: Sp.x6),
                     child: Text(
-                      t('look_reset'),
+                      t('look_reset').replaceFirst('{n}', fmtNum(100)),
                       style: TextStyle(
                           fontSize: Fs.body,
                           fontWeight: FontWeight.w600,
@@ -354,7 +355,7 @@ class AppearanceScreen extends ConsumerWidget {
               // اتشالوا: التلاتة كانوا بيكتبوا في متغيرين مختلفين.
               IosRow(
                 icon: CupertinoIcons.square_grid_2x2,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('ap_widgets'),
                 value: hw.onCount == 0
                     ? t('ap_widgets_off')
@@ -363,16 +364,16 @@ class AppearanceScreen extends ConsumerWidget {
               ),
               // (351) مفاتيح الرئيسية انتقلت هنا من شاشة «الرئيسية» القديمة:
               // باب واحد لشكل الرئيسية بدل اتنين.
-              _switchRow(a, CupertinoIcons.sun_max_fill, const Color(0xFFFF9500),
+              _switchRow(a, CupertinoIcons.sun_max_fill, Sys.warningLight,
                   t('tg_verdict'), d.rest['showVerdict'] != false,
                   (v) => n.setRest('showVerdict', v)),
-              _switchRow(a, CupertinoIcons.chart_bar_fill, const Color(0xFF5856D6),
+              _switchRow(a, CupertinoIcons.chart_bar_fill, Sys.indigoLight,
                   t('tg_forecast'), d.rest['showForecast'] != false,
                   (v) => n.setRest('showForecast', v)),
-              _switchRow(a, CupertinoIcons.creditcard_fill, const Color(0xFFFF3B30),
+              _switchRow(a, CupertinoIcons.creditcard_fill, Sys.expenseLight,
                   t('tg_debts'), d.rest['showDebts'] != false,
                   (v) => n.setRest('showDebts', v)),
-              _switchRow(a, CupertinoIcons.calendar, const Color(0xFF34C759),
+              _switchRow(a, CupertinoIcons.calendar, Sys.incomeLight,
                   t('home_monthrep'), d.rest['monthRep'] != false,
                   (v) => n.setRest('monthRep', v)),
             ]),
@@ -384,7 +385,7 @@ class AppearanceScreen extends ConsumerWidget {
                 // (373) الصف والمفتاح عقدة واحدة.
                 child: MergeSemantics(child: Row(children: [
                   Icon(CupertinoIcons.drop_fill,
-                      size: 17, color: const Color(0xFF0A84FF)),
+                      size: 17, color: Sys.blueDark),
                   const SizedBox(width: Sp.x12),
                   Expanded(
                     child: Text(t('perf_glass'),
@@ -404,7 +405,7 @@ class AppearanceScreen extends ConsumerWidget {
               ),
               IosRow(
                 icon: CupertinoIcons.circle_grid_hex,
-                color: const Color(0xFF30B0C7),
+                color: Sys.tealLight,
                 label: t('ap_blur'),
                 value: !blurOn
                     ? t('ap_off')
@@ -431,7 +432,7 @@ class AppearanceScreen extends ConsumerWidget {
                 // (373) الصف والمفتاح عقدة واحدة.
                 child: MergeSemantics(child: Row(children: [
                   Icon(CupertinoIcons.bolt_slash_fill,
-                      size: 17, color: const Color(0xFFFF9500)),
+                      size: 17, color: Sys.warningLight),
                   const SizedBox(width: Sp.x12),
                   Expanded(
                     child: Text(t('perf_no_anim'),
@@ -531,7 +532,7 @@ class AdvancedColorsScreen extends ConsumerWidget {
                     horizontal: Sp.x14, vertical: Sp.x4),
                 child: Row(children: [
                   Icon(CupertinoIcons.rectangle,
-                      size: 17, color: const Color(0xFF30B0C7)),
+                      size: 17, color: Sys.tealLight),
                   const SizedBox(width: Sp.x12),
                   Text(t('cust_corners'),
                       style: TextStyle(
@@ -837,13 +838,13 @@ class WidgetsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, 40),
           children: [
             IosGroup(rows: [
-              _switchRow(a, CupertinoIcons.chat_bubble_fill, const Color(0xFF0A84FF),
+              _switchRow(a, CupertinoIcons.chat_bubble_fill, Sys.blueDark,
                   t('w_sms'), hw.sms, (v) => n.setHomeWidget('sms', v),
                   sub: t('w_note_sms')),
               _switchRow(a, CupertinoIcons.question_circle, const Color(0xFFA56E3C),
                   t('w_daily'), hw.daily, (v) => n.setHomeWidget('daily', v),
                   sub: t('w_note_daily')),
-              _switchRow(a, CupertinoIcons.bell_fill, const Color(0xFFFF9500),
+              _switchRow(a, CupertinoIcons.bell_fill, Sys.warningLight,
                   t('w_subs'), hw.subs, (v) => n.setHomeWidget('subs', v),
                   sub: t('w_note_subs')),
             ]),

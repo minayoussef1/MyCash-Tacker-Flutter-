@@ -13,6 +13,7 @@ import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
+import '../core/theme/sys.dart';
 
 /// عناصر واجهة آيفون الموحّدة (178):
 /// showBusy/showBusyOv: كبسولة فيها سبينر آيفون رفيع، وتفضل ظاهرة لحد ما
@@ -81,7 +82,7 @@ class _BusySpinner extends StatelessWidget {
             liveRegion: true,
             label: AppScope.of(context).tr.t('pdf_busy'),
             child: CupertinoActivityIndicator(
-                radius: 14, color: dark ? Colors.white : const Color(0xFF8E8E93)),
+                radius: 14, color: dark ? Colors.white : Sys.grayLight),
           ),
         ),
       ],

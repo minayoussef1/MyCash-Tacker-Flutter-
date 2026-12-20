@@ -15,6 +15,7 @@ import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
+import '../core/theme/sys.dart';
 
 /// (292) تصنيفات المستخدم: إضافة وتعديل وحذف. المدمجة بتفضل زي ما هي،
 /// واللي بيتحفظ في rest['cats'] هو اللي المستخدم عمله.
@@ -107,7 +108,7 @@ class _CatsScreenState extends ConsumerState<CatsScreen> {
                   ),
                 IosRow(
                   icon: CupertinoIcons.add_circled,
-                  color: const Color(0xFF34C759),
+                  color: Sys.incomeLight,
                   label: t('cat_add'),
                   showChevron: false,
                   onTap: () => _edit(context, null),
@@ -200,7 +201,7 @@ class _CatsScreenState extends ConsumerState<CatsScreen> {
                   onPressed: () => showAppSheet(
                       context, CatDeleteSheet(name: cat.name)),
                   child: const Icon(CupertinoIcons.minus_circle_fill,
-                      size: 22, color: Color(0xFFFF3B30)),
+                      size: 22, color: Sys.expenseLight),
                 ),
                 Container(
                   width: Ic.tile,
@@ -462,7 +463,7 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
                 alignment: Alignment.center,
                 child: Text(t('cat_del'),
                     style: const TextStyle(
-                        fontSize: Fs.body, fontWeight: FontWeight.w700, color: Color(0xFFFF3B30))),
+                        fontSize: Fs.body, fontWeight: FontWeight.w700, color: Sys.expenseLight)),
               ),
             ),
           ),
@@ -573,7 +574,7 @@ class _CatDeleteSheetState extends ConsumerState<CatDeleteSheet> {
               height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFFFF3B30),
+                color: Sys.expenseLight,
                 borderRadius: BorderRadius.circular(Rd.l),
               ),
               child: Text(t('cat_del_go'),

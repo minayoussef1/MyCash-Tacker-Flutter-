@@ -241,7 +241,7 @@ class HomeScreen extends ConsumerWidget {
             title:
                 '${t('fc_title')}: ${amtText(fc.end.round(), cur)}',
             sub: t('month_left_sub')
-                .replaceFirst('{pct}', '$pct')
+                .replaceFirst('{pct}', fmtNum(pct))
                 .replaceFirst('{alt}', amtText(alt.round(), cur)),
             tap: false),
       );

@@ -30,6 +30,7 @@ import 'sms_sheets.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import '../core/theme/sys.dart';
 
 void openBankSms(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const BankSmsScreen()));
@@ -157,7 +158,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
           for (var i = 0; i < list.length; i++)
             (
               list[i].type == 'wallet' ? CupertinoIcons.money_dollar_circle : CupertinoIcons.creditcard,
-              const Color(0xFF007AFF),
+              Sys.blueLight,
               list[i].name,
               '$i'
             ),
@@ -280,7 +281,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                         style: const TextStyle(
                             fontSize: Fs.p11_5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFFFF9500))),
+                            color: Sys.warningLight)),
                   ),
               ],
             ),
@@ -424,7 +425,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               if (unread.isNotEmpty)
                 IosRow(
                   icon: CupertinoIcons.question_diamond,
-                  color: const Color(0xFFFF9500),
+                  color: Sys.warningLight,
                   label: t('sms_unread_row'),
                   value: d2a(unread.length),
                   onTap: () => Navigator.of(context).push(
@@ -441,7 +442,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                       height: Sp.x30,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                          color: const Color(0xFF34C759),
+                          color: Sys.incomeLight,
                           borderRadius: BorderRadius.circular(Rd.xs)),
                       child: const Icon(CupertinoIcons.chat_bubble_text_fill,
                           size: 17, color: Colors.white),

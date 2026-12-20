@@ -5,7 +5,6 @@ import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
-import 'package:mycash/core/theme/fonts.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/retry.dart';
 import 'package:mycash/ui/cats_screen.dart';

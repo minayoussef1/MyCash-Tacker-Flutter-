@@ -87,6 +87,24 @@ String dayMonthIn(DateTime d, String lang) {
   return d2a(lang == 'ar' ? '$wd ${d.day} $mo' : '$wd, $mo ${d.day}');
 }
 
+/// (514) تاريخ قصير للصفوف: «اليوم» / «أمس» / «٢٠ ديسمبر» — من غير اسم
+/// اليوم، ومن غير السنة لو نفس السنة الحالية. الشكل ده اللي بيدخل في مساحة
+/// صف واحد من غير قص، زي ما أبل بتعمل في صفوف التاريخ.
+String shortDateIn(DateTime d, String lang, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  final day = DateTime(d.year, d.month, d.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return lang == 'ar' ? 'اليوم' : 'Today';
+  if (diff == 1) return lang == 'ar' ? 'أمس' : 'Yesterday';
+  final mo = monthNames(lang)[d.month - 1];
+  final body = lang == 'ar' ? '${d.day} $mo' : '$mo ${d.day}';
+  final sameYear = d.year == n.year;
+  final zh = lang == 'zh' || lang == 'ja';
+  if (zh) return d2a('${d.month}月${d.day}日${sameYear ? '' : '، ${d.year}'}');
+  return d2a(sameYear ? body : '$body ${d.year}');
+}
+
 /// شهر + سنة (سنة ممكن تكون نص أو رقم).
 String monthYearIn(int month, Object year, String lang) {
   final m = month <= 0 ? 1 : (month > 12 ? 12 : month);
@@ -98,11 +116,19 @@ String monthYearIn(int month, Object year, String lang) {
 /// مش نصه. الأسماء اللي مش في الخريطة بتترجع باسمها اللاتيني.
 const Map<String, (String ar, String en)> kAccNames = {
   'blue': ('أزرق', 'Blue'),
+  'blueDeep': ('أزرق غامق', 'Deep blue'),
+  'yellow': ('أصفر', 'Yellow'),
+  'yellowDeep': ('أصفر غامق', 'Deep yellow'),
   'teal': ('تركوازي', 'Teal'),
+  'tealDeep': ('تركوازي غامق', 'Deep teal'),
   'green': ('أخضر', 'Green'),
-  'purple': ('بنفسجي وردي', 'Purple pink'),
+  'greenDeep': ('أخضر غامق', 'Deep green'),
+  'purple': ('بنفسجي', 'Purple'),
+  'purpleDeep': ('بنفسجي غامق', 'Deep purple'),
   'pink': ('وردي', 'Pink'),
-  'red': ('أحمر برتقالي', 'Red orange'),
+  'pinkDeep': ('وردي غامق', 'Deep pink'),
+  'red': ('أحمر', 'Red'),
+  'redDeep': ('أحمر غامق', 'Deep red'),
   'orange': ('برتقالي', 'Orange'),
   'sky': ('سماوي', 'Sky'),
   'indigo': ('نيلي', 'Indigo'),

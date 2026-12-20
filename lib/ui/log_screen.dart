@@ -36,6 +36,7 @@ import 'tx_detail.dart';
 import 'row_drop.dart';
 import 'motion.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 Color _logExpenseInk(Pal p) => p.brightness == Brightness.dark
     ? const Color(0xFFF08E8D)
@@ -1370,10 +1371,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  legend(const Color(0xFFFF3B30), _logExpenseInk(p),
+                  legend(Sys.expenseLight, _logExpenseInk(p),
                       a.tr.t('log_expenses'), sm.expense, '-'),
                   const SizedBox(height: Sp.x6),
-                  legend(const Color(0xFF34C759), incText(p),
+                  legend(Sys.incomeLight, incText(p),
                       a.tr.t('type_income'), sm.income, '+'),
                 ],
               )),
@@ -1558,10 +1559,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     return from.isEmpty ? base : '$base · $from';
   }
 
-  String _logAmount(num amount) {
-    final value = fmtNum(amount.abs());
-    return amount == amount.truncate() ? '$value.${d2a(0)}${d2a(0)}' : value;
-  }
+  // (516) المبلغ بمنزلتين من المنسّق المشترك، مش «.00» مكتوبة بإيدنا —
+  // كانت بتطلع «٦٠.٠٠» بنقطة إنجليزي جوه واجهة عربية.
+  String _logAmount(num amount) => fmtMoney(amount.abs());
 
   Widget _row(AppScope a, Tx x, String cur) {
     final p = a.pal;

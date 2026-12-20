@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/models.dart';
 import 'tokens.dart';
+import '../../core/theme/sys.dart';
 
 Color hexColor(String h) {
   var x = h.replaceFirst('#', '');
@@ -11,26 +12,45 @@ Color hexColor(String h) {
 
 /// ألوان التمييز (نفس ACC في نسخة HTML)
 const Map<String, List<String>> kAccents = {
-  // (402) systemBlue من CupertinoColors: #007AFF في الفاتح و#0A84FF في الغامق.
-  // كان #4f7cff، أخف وبيلمّ للبنفسجي.
-  'blue': ['#007AFF', '#0A84FF'], 'teal': ['#06b6d4', '#3b82f6'],
-  'green': ['#22c55e', '#14b8a6'], 'purple': ['#8b5cf6', '#d946ef'],
-  'pink': ['#ec4899', '#f43f5e'], 'red': ['#ef4444', '#f97316'],
-  'orange': ['#f59e0b', '#ef4444'], 'sky': ['#0ea5e9', '#38bdf8'],
-  'indigo': ['#4f46e5', '#6366f1'], 'violet': ['#7c3aed', '#8b5cf6'],
-  'purple2': ['#9333ea', '#a855f7'], 'pink2': ['#ec4899', '#f472b6'],
-  'rose': ['#f43f5e', '#fb7185'], 'red2': ['#dc2626', '#ef4444'],
-  'orange2': ['#f97316', '#fb923c'], 'amber': ['#f59e0b', '#fbbf24'],
-  'lime': ['#65a30d', '#84cc16'], 'green2': ['#16a34a', '#22c55e'],
-  'emerald': ['#059669', '#10b981'], 'teal2': ['#0d9488', '#14b8a6'],
-  'cyan': ['#0891b2', '#22d3ee'], 'slate': ['#475569', '#64748b'],
-  'graphite': ['#1f2937', '#374151'], 'brown': ['#92400e', '#b45309'],
-  'sunset': ['#f97316', '#ec4899'], 'ocean': ['#06b6d4', '#6366f1'],
-  'aurora': ['#22c55e', '#3b82f6'], 'berry': ['#9333ea', '#ef4444'],
-  'mint': ['#10b981', '#06b6d4'], 'flame': ['#ef4444', '#f59e0b'],
-  'candy': ['#ec4899', '#8b5cf6'], 'gold': ['#f59e0b', '#84cc16'],
-  'midnight': ['#1e3a8a', '#7c3aed'], 'peach': ['#fb7185', '#fdba74'],
-  'lagoon': ['#14b8a6', '#8b5cf6'], 'cherry': ['#be123c', '#f43f5e'],
+  // (518) ١٨ لون من عيلة أبل: تسعة ألوان نظام، كل واحد بنسختين (الأساسية
+  // ونسخة أغمق للوضع الفاتح). مفيش لونين متطابقين، ومفيش Tailwind هنا.
+  'blue': ['#007AFF', '#0A84FF'],
+  'blueDeep': ['#0064D1', '#086CD1'],
+  'green': ['#34C759', '#30D158'],
+  'greenDeep': ['#2BA349', '#27AB48'],
+  'red': ['#FF3B30', '#FF453A'],
+  'redDeep': ['#D13027', '#D13930'],
+  'orange': ['#FF9500', '#FF9F0A'],
+  'orangeDeep': ['#D17A00', '#D18208'],
+  'yellow': ['#FFCC00', '#FFD60A'],
+  'yellowDeep': ['#D1A700', '#D1AF08'],
+  'purple': ['#AF52DE', '#BF5AF2'],
+  'purpleDeep': ['#9043B6', '#9D4AC6'],
+  'teal': ['#30B0C7', '#64D2FF'],
+  'tealDeep': ['#2790A3', '#52ACD1'],
+  'indigo': ['#5856D6', '#5E5CE6'],
+  'indigoDeep': ['#4847AF', '#4D4BBD'],
+  'pink': ['#FF2D55', '#FF375F'],
+  'pinkDeep': ['#D12546', '#D12D4E'],
+
+  // أسماء قديمة محفوظة في إعدادات المستخدمين — بترجع لأقرب لون أبل، مش
+  // بتتشال، عشان اللي اختار لون قبل كده ما يتغيّرش عليه من غير ما يدوس.
+  'sky': ['#30B0C7', '#64D2FF'],
+  'violet': ['#5856D6', '#5E5CE6'],
+  'purple2': ['#AF52DE', '#BF5AF2'],
+  'pink2': ['#FF2D55', '#FF375F'],
+  'rose': ['#FF2D55', '#FF375F'],
+  'red2': ['#FF3B30', '#FF453A'],
+  'orange2': ['#FF9500', '#FF9F0A'],
+  'amber': ['#FF9500', '#FF9F0A'],
+  'lime': ['#34C759', '#30D158'],
+  'green2': ['#34C759', '#30D158'],
+  'emerald': ['#34C759', '#30D158'],
+  'teal2': ['#30B0C7', '#64D2FF'],
+  'cyan': ['#30B0C7', '#64D2FF'],
+  'slate': ['#8E8E93', '#8E8E93'],
+  'graphite': ['#48484A', '#48484A'],
+  'brown': ['#A2845E', '#A2845E'],
 };
 
 List<Color> accentPair(Settings s) {
@@ -98,14 +118,14 @@ Color accentTextOn(Pal p, Color accent) =>
 
 /// ألوان معنوية ثابتة
 class Sem {
-  static const inc = Color(0xFF22C55E);
-  static const exp = Color(0xFFEF4444);
-  static const loan = Color(0xFF8B5CF6);
+  static const inc = Sys.incomeLight;
+  static const exp = Sys.expenseLight;
+  static const loan = Sys.purpleLight;
   static const rep = Color(0xFF06B6D4);
 
   /// (420) systemGray من آبل (#8E8E93، نفس القيمة في الفاتح والداكن) — للأكشن
   /// المحايد في سحب الصفوف. مش لون مخترع.
-  static const gray = Color(0xFF8E8E93);
+  static const gray = Sys.grayLight;
 }
 
 // (244) الخيار أ (اتقبل): حد الكارت وفاصل الصفوف في الفاتح.

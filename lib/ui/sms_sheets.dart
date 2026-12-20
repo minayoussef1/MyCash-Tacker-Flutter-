@@ -21,11 +21,11 @@ import 'ios_select.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart';
+import '../core/theme/sys.dart';
 
-String smsStamp(DateTime d) {
-  String two(int v) => v.toString().padLeft(2, '0');
-  return d2a('${d.year}/${two(d.month)}/${two(d.day)} ${two(d.hour)}:${two(d.minute)}');
-}
+// (516) التاريخ بمنسّق اللغة: كان «2026/12/18 14:05» بشرطات إنجليزي حتى
+// مع الأرقام العربية.
+String smsStamp(DateTime d) => fmtDateTime(d, 'y/M/d H:mm');
 
 InputDecoration smsDec(AppScope a, String label) => fieldDec(a, label);
 
@@ -248,7 +248,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
           Center(
             child: Text('${t('sms_cur_note')}: ${b.currency}',
                 style: const TextStyle(
-                    fontSize: Fs.p12_5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
+                    fontSize: Fs.p12_5, fontWeight: FontWeight.w700, color: Sys.warningLight)),
           ),
         ],
         if (b.guess) ...[
@@ -256,7 +256,7 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
           Center(
             child: Text(t('sms_look'),
                 style: const TextStyle(
-                    fontSize: Fs.p12_5, fontWeight: FontWeight.w700, color: Color(0xFFFF9500))),
+                    fontSize: Fs.p12_5, fontWeight: FontWeight.w700, color: Sys.warningLight)),
           ),
         ],
         if (b.fee != null) ...[

@@ -14,6 +14,7 @@ import 'ios_nav_bar.dart';
 import 'kit.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 /// هب النسخ الاحتياطي: حالة النسخة + مكان النسخ + النسخ السابقة + النسخ التلقائي
 class BackupHubScreen extends ConsumerStatefulWidget {
@@ -24,9 +25,9 @@ class BackupHubScreen extends ConsumerStatefulWidget {
 }
 
 class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
-  static const _blue = Color(0xFF0A84FF);
-  static const _green = Color(0xFF34C759);
-  static const _grey = Color(0xFF8E8E93);
+  static const _blue = Sys.blueDark;
+  static const _green = Sys.incomeLight;
+  static const _grey = Sys.grayLight;
 
   bool _loading = true;
   List<DriveFile> _files = const [];

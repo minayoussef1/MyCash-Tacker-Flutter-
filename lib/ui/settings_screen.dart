@@ -42,6 +42,7 @@ import 'notif_apps_screen.dart';
 import 'sms_screen.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
+import '../core/theme/sys.dart';
 
 /// الإعدادات: شاشة واحدة على طريقة iOS - الصفوف بنفس مقاسات صفوف التقارير (IosRow)
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -105,7 +106,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         // والسطر التحتي اسم الحساب من غير تاريخ ولا عملة.
         (t('set_profile_account'), SettingsRow(
           icon: CupertinoIcons.person_fill,
-          color: const Color(0xFF007AFF),
+          color: Sys.blueLight,
           label: t('set_profile_account'),
           sub: profileLabel,
           onTap: () => push(const ProfileSettingsScreen()),
@@ -114,7 +115,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       (t('set_h_look'), [
         (t('set_look'), IosRow(
           icon: CupertinoIcons.paintbrush,
-          color: const Color(0xFFAF52DE),
+          color: Sys.purpleLight,
           label: t('set_look'),
           value: '${t('mode_$mode')}${t('sep_comma')}$langName',
           onTap: () => push(const AppearanceScreen()),
@@ -123,7 +124,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       (t('set_g_alerts'), [
         (t('nd_manage'), SettingsRow(
           icon: CupertinoIcons.bell_fill,
-          color: const Color(0xFFFF3B30),
+          color: Sys.expenseLight,
           label: t('nd_manage'),
           value: rem.on ? t('set_on') : t('set_off'),
           onTap: () => push(const NotifDataScreen(initial: 0)),
@@ -140,7 +141,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         )),
         (t('fx_title'), SettingsRow(
           icon: CupertinoIcons.arrow_left_right,
-          color: const Color(0xFF5856D6),
+          color: Sys.indigoLight,
           label: t('fx_title'),
           onTap: () => push(const WalletsScreen()),
         )),
@@ -148,7 +149,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         // مكانهم مع النسخ والأسعار، مش مدفونين مستوى تحت.
         (t('set_transfer'), SettingsRow(
           icon: CupertinoIcons.device_phone_portrait,
-          color: const Color(0xFF5856D6),
+          color: Sys.indigoLight,
           label: t('set_transfer'),
           onTap: () => openTransfer(context),
         )),
@@ -193,7 +194,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         )),
         (t('tour_title'), SettingsRow(
           icon: CupertinoIcons.sparkles,
-          color: const Color(0xFF5856D6),
+          color: Sys.indigoLight,
           label: t('tour_title'),
           onTap: () => showTour(context),
         )),
@@ -505,9 +506,9 @@ class LockSettingsScreen extends ConsumerWidget {
                 opt('none', const Icon(CupertinoIcons.lock_open_fill, size: Ic.glyph, color: Colors.white),
                     a.acc[0], t('lock_none')),
                 opt('pin', const Icon(CupertinoIcons.number, size: 18, color: Colors.white),
-                    const Color(0xFF007AFF), t('lock_pin')),
+                    Sys.blueLight, t('lock_pin')),
                 opt('bio', const FingerprintIcon(size: 18, color: Colors.white),
-                    const Color(0xFF34C759), t('lock_bio')),
+                    Sys.incomeLight, t('lock_bio')),
               ]),
               if (cur != 'none') ...[
                 IosGroup(header: t('lock_auto'), rows: [
@@ -1024,7 +1025,7 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
                     padding: const EdgeInsets.symmetric(vertical: Sp.x8),
                     child: Text(t('cancel'),
                         style: const TextStyle(
-                            fontSize: Fs.title, color: Color(0xFFFF3B30))),
+                            fontSize: Fs.title, color: Sys.expenseLight)),
                   ),
                 ),
               ),
@@ -1188,7 +1189,7 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
                     style: const TextStyle(
                         fontSize: Fs.bodyL,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFFF3B30))),
+                        color: Sys.expenseLight)),
               ),
             ),
           ]),
@@ -1322,7 +1323,7 @@ class _TtsSheetState extends State<_TtsSheet> {
               style: TextStyle(
                   fontSize: Fs.small,
                   color: _checked && _st != TtsStatus.ok && _st != TtsStatus.noLanguage
-                      ? const Color(0xFFFF3B30)
+                      ? Sys.expenseLight
                       : p.mut,
                   height: 1.7)),
         ),
@@ -1335,7 +1336,7 @@ class _TtsSheetState extends State<_TtsSheet> {
             padding: const EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x6),
             child: Row(children: [
               const Icon(CupertinoIcons.mic_fill,
-                  size: 18, color: Color(0xFFFF9500)),
+                  size: 18, color: Sys.warningLight),
               const SizedBox(width: Sp.x8),
               Text(t('set_voice'),
                   style: TextStyle(fontSize: Fs.body, color: p.text)),
@@ -1414,7 +1415,7 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
             IosGroup(rows: [
               SettingsRow(
                 icon: CupertinoIcons.bell_fill,
-                color: const Color(0xFFFF3B30),
+                color: Sys.expenseLight,
                 label: t('set_reminders'),
                 sub: t('nd_rem_sub'),
                 value: rem.on ? t('set_on') : t('set_off'),
@@ -1422,7 +1423,7 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
               ),
               SettingsRow(
                 icon: CupertinoIcons.chat_bubble_text_fill,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('sms_title'),
                 sub: t('nd_sms_sub'),
                 value: smsPend == 0 ? '' : d2a(smsPend),
@@ -1432,7 +1433,7 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
               // (القيمة أو «مقفول» + شيت الإدخال). صفر = مقفول.
               SettingsRow(
                 icon: CupertinoIcons.arrow_down_right,
-                color: const Color(0xFFFF9500),
+                color: Sys.warningLight,
                 label: t('set_lowbal'),
                 value: lowBal <= 0
                     ? t('set_lowbal_off')
@@ -1467,7 +1468,7 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
               // (350) تقرير الشهر فضل هنا زي ما هو — متحوّلش للتقارير في البيلد ده.
               SettingsRow(
                 icon: CupertinoIcons.chart_bar_fill,
-                color: const Color(0xFF007AFF),
+                color: Sys.blueLight,
                 label: t('mr_row'),
                 onTap: () => openMonthReport(context),
               ),

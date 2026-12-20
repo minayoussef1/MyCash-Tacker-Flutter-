@@ -16,6 +16,26 @@ String type(List<String> keys) {
   return v.text;
 }
 
+String paste(String existing, String clip) {
+  const f = NumberGroupFormatter();
+  final old = TextEditingValue(text: existing);
+  return f
+      .formatEditUpdate(
+          old,
+          TextEditingValue(
+              text: existing + clip,
+              selection: TextSelection.collapsed(offset: existing.length + clip.length)))
+      .text;
+}
+
+String digitsOf(String typed, {int? max}) {
+  final f = DigitsOnlyFormatter(maxLength: max);
+  return f
+      .formatEditUpdate(const TextEditingValue(text: ''),
+          TextEditingValue(text: typed, selection: TextSelection.collapsed(offset: typed.length)))
+      .text;
+}
+
 void main() {
   test('512 الخانات بتتجمّع وأنت بتكتب', () {
     expect(type(['1', '2', '3', '4', '5', '6', '7']), '1,234,567');
@@ -41,5 +61,21 @@ void main() {
 
   test('512 السالب بيتحفظ', () {
     expect(type(['-', '1', '2', '3', '4']), '-1,234');
+  });
+
+  test('513 اللصق: النص الملزوق بيتقرا صح', () {
+    expect(paste('', '1,234,567.89'), '1,234,567.89');
+    expect(paste('', '1234567'), '1,234,567');
+    expect(paste('12', '3,456'), '123,456');
+    expect(paste('', 'EGP 1,234.50'), '1,234.50');
+    expect(paste('', '١٬٢٣٤'), '1,234');
+  });
+
+  test('513 حقل الأرقام (كود/PIN): أرقام بس', () {
+    expect(digitsOf('12ab34'), '1234');
+    expect(digitsOf('1.5'), '15');
+    expect(digitsOf('-12'), '12');
+    expect(digitsOf('١٢٣٤'), '1234');
+    expect(digitsOf('123456', max: 4), '1234');
   });
 }

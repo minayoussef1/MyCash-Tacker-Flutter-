@@ -19,6 +19,7 @@ import 'ios_list.dart';
 import 'kit.dart';
 import 'sms_screen.dart' show openBankSms;
 import 'stack_menu.dart';
+import '../core/theme/sys.dart';
 
 void showAddChooser(BuildContext context) {
   final a = AppScope.of(context);
@@ -133,7 +134,7 @@ void showAddChooser(BuildContext context) {
                   margin: const EdgeInsetsDirectional.only(end: 8),
                   padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x2),
                   decoration: BoxDecoration(
-                      color: const Color(0xFFFF3B30),
+                      color: Sys.expenseLight,
                       borderRadius: BorderRadius.circular(Rd.s)),
                   child: Text(badge,
                       style: const TextStyle(
@@ -170,12 +171,12 @@ void showAddChooser(BuildContext context) {
                 Navigator.pop(context);
                 openAddScreen(context, openTypes: true);
               }),
-    row(CupertinoIcons.person_2_fill, const Color(0xFF34C759), t('chooser_debt'), () {
+    row(CupertinoIcons.person_2_fill, Sys.incomeLight, t('chooser_debt'), () {
       Navigator.pop(context);
       openAddScreen(context, openTypes: true);
     }),
     if (smsPend > 0)
-      row(CupertinoIcons.chat_bubble_fill, const Color(0xFF0A84FF), t('chooser_sms'), () {
+      row(CupertinoIcons.chat_bubble_fill, Sys.blueDark, t('chooser_sms'), () {
         Navigator.pop(context);
         openBankSms(context);
       }, badge: d2a(smsPend)),

@@ -119,7 +119,7 @@ void main() {
           brightness: Brightness.light,
           useMaterial3: true,
           fontFamily: 'PingAR',
-          fontFamilyFallback: kMockFontFallback,
+          fontFamilyFallback: kAppFontFallback,
           splashFactory: NoSplash.splashFactory,
         ),
         locale: const Locale('ar'),

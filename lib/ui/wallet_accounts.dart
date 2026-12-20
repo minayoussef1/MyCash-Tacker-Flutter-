@@ -655,6 +655,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           IosField(
             controller: _last4,
             keyboardType: TextInputType.number,
+            // (513) آخر ٤ أرقام: سلسلة أرقام، مش مبلغ.
+            numFormat: NumFormat.digits,
             maxLength: 4,
             style: TextStyle(color: p.text),
             decoration: _dec(a, t('acc_last4'), hint: '••••'),
@@ -679,7 +681,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           controller: _balC,
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
-          numFormat: true,
+          numFormat: NumFormat.money,
           decoration: _dec(a, t('acc_balance'), hint: '0'),
         ),
         const SizedBox(height: 16),

@@ -21,6 +21,7 @@ import 'ios_nav_bar.dart';
 import 'kit.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 Future<void> openDriveBackup(BuildContext c, {bool autoBackup = false, DriveFile? restore}) =>
     Navigator.of(c, rootNavigator: true).push(MaterialPageRoute<void>(
@@ -513,7 +514,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                             ? CupertinoIcons.checkmark_square_fill
                             : CupertinoIcons.square,
                         size: 22,
-                        color: v ? const Color(0xFF34C759) : a.pal.mut),
+                        color: v ? Sys.incomeLight : a.pal.mut),
                   ),
                   const SizedBox(width: 8),
                   Expanded(

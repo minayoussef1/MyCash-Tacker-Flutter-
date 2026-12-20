@@ -24,10 +24,11 @@ import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
+import '../core/theme/sys.dart';
 
 /// (438) ألوان الشريط: ✕ أحمر المصروف، و✓ بلون التمييز من الثيم نفسه —
 /// الأزرق في التطبيق مصدره واحد (accentPair)، مفيش أزرق مكتوب بالإيد هنا.
-const Color kVoiceRecCancel = Color(0xFFFF3B30);
+const Color kVoiceRecCancel = Sys.expenseLight;
 
 /// عدد أعمدة الموجة اللي بتتحفظ. نفس رقم الشيت.
 const int kVoiceSlots = 120;

@@ -20,6 +20,7 @@ import 'app_icons.dart';
 import 'kit.dart';
 import 'debts_screen.dart' show openDebts;
 import '../core/i18n/names.dart';
+import '../core/theme/sys.dart';
 
 
 Widget _head(AppScope a, String s) => Padding(
@@ -103,7 +104,7 @@ class UpcomingRow extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                          '${wds[it.at.weekday - 1]} ${it.at.day} ${monthName(it.at.month, d.settings.lang)}',
+                          '${wds[it.at.weekday - 1]} ${fmtNum(it.at.day)} ${monthName(it.at.month, d.settings.lang)}',
                           style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ],
                   ),
@@ -159,11 +160,11 @@ class ForecastCard extends ConsumerWidget {
         body = [
           TextSpan(
             text: t('fc_run')
-                .replaceFirst('{d}', '${f.day}')
+                .replaceFirst('{d}', fmtNum(f.day))
                 .replaceFirst('{m}', monthName(f.month, d.settings.lang)),
             style: TextStyle(color: expText(p), fontWeight: FontWeight.w800),
           ),
-          TextSpan(text: ' — ${t('fc_before').replaceFirst('{n}', '${f.daysBefore}')}'),
+          TextSpan(text: ' — ${t('fc_before').replaceFirst('{n}', fmtNum(f.daysBefore))}'),
         ];
       }
     }
@@ -327,10 +328,10 @@ class VerdictCard extends StatelessWidget {
             ? t('verdict_care')
             : t('verdict_ok').replaceFirst('{v}', amtText(safe.round(), cur));
     final c = danger
-        ? const Color(0xFFFF3B30)
+        ? Sys.expenseLight
         : care
-            ? const Color(0xFFFF9500)
-            : const Color(0xFF34C759);
+            ? Sys.warningLight
+            : Sys.incomeLight;
     return IosCard(
       child: Row(
         children: [
@@ -512,7 +513,7 @@ class HomeQuickRows extends ConsumerWidget {
           value: v,
           maxValue: 190,
           icon: CupertinoIcons.money_dollar,
-          iconColor: const Color(0xFF10B981),
+          iconColor: Sys.incomeLight,
           onTap: () => openDebts(context)));
     }
 
@@ -532,7 +533,7 @@ class HomeQuickRows extends ConsumerWidget {
           value: v,
           maxValue: 190,
           icon: CupertinoIcons.calendar_today,
-          iconColor: const Color(0xFF3B82F6)));
+          iconColor: Sys.blueLight));
     }
 
     // 3) توقع نهاية الشهر
@@ -548,13 +549,13 @@ class HomeQuickRows extends ConsumerWidget {
         c = expText(a.pal);
       } else if (f.kind == 'run') {
         v = d2a('${f.day}/${f.month}');
-        c = const Color(0xFFFF9500);
+        c = Sys.warningLight;
       }
       rows.add(row(t('fc_title'),
           value: v,
           valueColor: c,
           icon: CupertinoIcons.chart_bar_alt_fill,
-          iconColor: const Color(0xFF8B5CF6)));
+          iconColor: Sys.purpleLight));
     }
 
     // 4) الفواتير والخطة
@@ -564,7 +565,7 @@ class HomeQuickRows extends ConsumerWidget {
     rows.add(row(t('plan_cta'),
         value: plan.bills.isEmpty ? '' : d2a(plan.bills.length),
         icon: CupertinoIcons.scope,
-        iconColor: const Color(0xFFF59E0B),
+        iconColor: Sys.warningLight,
         onTap: onPlan));
 
     final up = remItems(d, a.tr, now).where((i) => !i.key.startsWith('daily')).toList();
@@ -668,7 +669,7 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
                   height: Sp.x28,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                      color: const Color(0xFF3B82F6),
+                      color: Sys.blueLight,
                       borderRadius: BorderRadius.circular(Rd.xs)),
                   child: const Icon(CupertinoIcons.calendar,
                       size: 16, color: Colors.white),
@@ -687,7 +688,7 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
                         const EdgeInsets.symmetric(horizontal: 7, vertical: Sp.x2),
                     decoration: BoxDecoration(
                         color: pal.line, borderRadius: BorderRadius.circular(Rd.s)),
-                    child: Text('$n',
+                    child: Text(fmtNum(n),
                         style: TextStyle(
                             fontSize: Fs.small,
                             fontWeight: FontWeight.w700,
@@ -724,7 +725,7 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
                                   TextStyle(fontSize: Fs.bodyS, color: pal.text)),
                         ),
                         const SizedBox(width: 8),
-                        Text('${it.at.day}/${it.at.month}',
+                        Text('${fmtNum(it.at.day)}/${fmtNum(it.at.month)}',
                             style: TextStyle(fontSize: Fs.sub, color: pal.mut)),
                       ]),
                     ),

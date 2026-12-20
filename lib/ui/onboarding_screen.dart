@@ -15,6 +15,7 @@ import 'ios_list.dart';
 import 'country_sheet.dart';
 import '../core/theme/tokens.dart';
 import 'kit.dart';
+import '../core/theme/sys.dart';
 
 /// بوابة أول تشغيل:
 /// اللغة والبلد ← الموافقة على الخصوصية والشروط ← الشكل ← عرض متحرك سريع للتطبيق.
@@ -166,7 +167,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          badge(CupertinoIcons.textformat_abc, const Color(0xFF007AFF)),
+          badge(CupertinoIcons.textformat_abc, Sys.blueLight),
           const SizedBox(height: 14),
           title(t('ob_lang_title')),
           sub(t('ob_lang_sub')),
@@ -175,7 +176,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             for (final l in Tr.langs)
               _OptRow(
                 icon: CupertinoIcons.textformat_abc,
-                color: const Color(0xFF007AFF),
+                color: Sys.blueLight,
                 label: l.$2,
                 on: lang == l.$1,
                 onTap: () => ref.read(appProvider.notifier).setLang(l.$1),
@@ -185,7 +186,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           IosGroup(rows: [
             _OptRow(
               icon: CupertinoIcons.globe,
-              color: const Color(0xFF34C759),
+              color: Sys.incomeLight,
               label: '${country.flag}  ${country.name(a.tr.isAr)} · ${country.cur}',
               on: false,
               onTap: () => _pickCountry(country.code),
@@ -207,7 +208,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          badge(CupertinoIcons.paintbrush_fill, const Color(0xFF5856D6)),
+          badge(CupertinoIcons.paintbrush_fill, Sys.indigoLight),
           const SizedBox(height: 14),
           title(t('ob_look_title')),
           sub(t('ob_look_sub')),
@@ -215,14 +216,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           IosGroup(header: t('sec_theme'), rows: [
             _OptRow(
               icon: CupertinoIcons.sun_max_fill,
-              color: const Color(0xFFFF9500),
+              color: Sys.warningLight,
               label: t('ob_light'),
               on: th == 'glasslight',
               onTap: () => ref.read(appProvider.notifier).setMode('light'),
             ),
             _OptRow(
               icon: CupertinoIcons.moon_fill,
-              color: const Color(0xFF5856D6),
+              color: Sys.indigoLight,
               label: t('ob_dark'),
               on: th == 'glass' || th == 'dark',
               onTap: () => ref.read(appProvider.notifier).setMode('dark'),
@@ -255,19 +256,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 (
                   CupertinoIcons.mic_fill,
-                  const Color(0xFF34C759),
+                  Sys.incomeLight,
                   t('ob_what_2_t'),
                   t('ob_what_2_l'),
                 ),
                 (
                   CupertinoIcons.chat_bubble_fill,
-                  const Color(0xFF007AFF),
+                  Sys.blueLight,
                   t('ob_what_3_t'),
                   t('ob_what_3_l'),
                 ),
                 (
                   CupertinoIcons.arrow_up_doc,
-                  const Color(0xFF5856D6),
+                  Sys.indigoLight,
                   t('ob_what_4_t'),
                   t('ob_what_4_l'),
                 ),

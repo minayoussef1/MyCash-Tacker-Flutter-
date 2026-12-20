@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import '../models/cats.dart';
 import '../models/models.dart';
 
@@ -41,9 +43,7 @@ String d2a(Object s) {
 /// بتحافظ على الكسر عشان الزكاة 2.5٪ ما تتحولش 2.
 String fmtPctNum(num v) {
   final x = (v * 10).round() / 10;
-  final s = x == x.truncate() ? x.toInt().toString() : x.toStringAsFixed(1);
-  final out = d2a(s);
-  return digitStyle == 'arabic' ? out.replaceAll('.', '٫') : out;
+  return x == x.truncate() ? _numFmt(0).format(x) : _numFmt(1).format(x);
 }
 
 String fmtPct(num v) => '${fmtPctNum(v)}%';
@@ -72,26 +72,26 @@ const String kMask = '••••';
 String amtText(num v, String cur) =>
     kAmtHidden ? kMask : (cur.isEmpty ? fmtNum(v) : '${fmtNum(v)} $cur');
 
-/// 12345.5 -> "12,345.50" ، 1200 -> "1,200"
+/// (514) منسّق واحد لكل رقم في التطبيق، بلغة واحدة: ar_EG لما الأرقام عربية
+/// (فاصل ٬ وكسر ٫) وen_US لما غربية. مفتاح واحد (digitStyle) بيقلبهم كلهم.
+NumberFormat _numFmt(int decimals) => NumberFormat.decimalPatternDigits(
+    locale: digitStyle == 'arabic' ? 'ar_EG' : 'en_US',
+    decimalDigits: decimals);
+
+/// 12345.5 -> "12,345.50" ، 1200 -> "1,200" (وبالعربي "١٢٬٣٤٥٫٥٠" و"١٬٢٠٠")
 String fmtNum(num v) {
   if (kAmtHidden) return kMask;
   final neg = v < 0;
   final x = v.abs();
-  final s = x == x.truncate() ? x.toInt().toString() : x.toStringAsFixed(2);
-  final parts = s.split('.');
-  final i = parts[0];
-  final b = StringBuffer();
-  for (var k = 0; k < i.length; k++) {
-    if (k > 0 && (i.length - k) % 3 == 0) b.write(',');
-    b.write(i[k]);
-  }
-  final out = parts.length > 1 ? '$b.${parts[1]}' : b.toString();
+  final out = x == x.truncate()
+      ? _numFmt(0).format(x)
+      : _numFmt(2).format(x);
   // (402) السالب بيتقري بعلامة في الأول في كل التطبيق. (379) كان بيحط LRM
   // قبل العلامة، وده مش كفاية مع الأرقام العربية-الهندية: العلامة كانت لسه
   // بتقعد بين الرقم والعملة («115- ج.م»)، يعني بتتقري شرطة. الحل جزيرة LTR
   // (U+2066…U+2069) حوالين «الإشارة + الأرقام»: جوّاها الاتجاه LTR بالظبط،
   // فالعلامة تقعد شمال الأرقام زي أي رقم سالب.
-  return d2a(neg ? '\u2066-$out\u2069' : out);
+  return neg ? '\u2066-$out\u2069' : out;
 }
 
 /// (402) رقم بإشارة من برّه، والإشارة جوه نفس الجزيرة اللي فيها الأرقام.
@@ -105,6 +105,25 @@ String signedNum(num v, int sign) {
   if (sign < 0) return fmtNum(-v.abs());
   if (sign > 0) return d2a('\u2066+${fmtNum(v.abs())}\u2069');
   return fmtNum(v);
+}
+
+/// (516) تاريخ/وقت بأرقام اللغة وفواصلها: نفس المفتاح (digitStyle) بيقلب
+/// الأرقام والفاصل مع بعض، بدل ما كل شاشة تبني التاريخ بإيدها.
+String fmtDateTime(DateTime d, String pattern) => DateFormat(
+        pattern, digitStyle == 'arabic' ? 'ar_EG' : 'en_US')
+    .format(d);
+
+/// (516) نسبة قاعدة التقسيم بأرقام اللغة: «٥٠/٣٠/٢٠» أو "50/30/20".
+String ruleRatio() => '${fmtNum(50)}/${fmtNum(30)}/${fmtNum(20)}';
+
+/// (516) مبلغ بمنزلتين عشريتين دائمًا — «٦٠٫٠٠» / "60.00". غير [fmtNum] اللي
+/// بيشيل الكسر لو الرقم صحيح. أي مبلغ بيتعرض كفلوس يعدي من هنا، عشان الفاصل
+/// العشري يبقى فاصل اللغة (٫ عربي، . غربي) مش نقطة إنجليزي في واجهة عربية.
+String fmtMoney(num v) {
+  if (kAmtHidden) return kMask;
+  final neg = v < 0;
+  final out = _numFmt(2).format(v.abs());
+  return neg ? '\u2066-$out\u2069' : out;
 }
 
 /// (402) نسبة مئوية: النسبة و«%» في جزيرة LTR واحدة، عشان «%» ما تقفزش

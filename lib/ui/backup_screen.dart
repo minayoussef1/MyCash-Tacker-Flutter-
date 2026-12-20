@@ -23,6 +23,7 @@ import 'ios_nav_bar.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 void openBackup(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const BackupHubScreen()));
@@ -279,20 +280,20 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             IosGroup(rows: [
               IosRow(
                 icon: CupertinoIcons.square_arrow_up,
-                color: const Color(0xFF007AFF),
+                color: Sys.blueLight,
                 label: t('bk_file_save'),
                 onTap: _saveFile,
               ),
               IosRow(
                 icon: CupertinoIcons.square_arrow_down,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('bk_file_pick'),
                 onTap: _pickFile,
               ),
               if (_hasPrev)
                 IosRow(
                   icon: CupertinoIcons.arrow_uturn_left,
-                  color: const Color(0xFFFF9500),
+                  color: Sys.warningLight,
                   label: t('bk_undo'),
                   onTap: () async {
                     final x = await Backup.readPrev();
@@ -306,13 +307,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             IosGroup(header: t('bk_section_auto'), rows: [
               _SwitchRow(
                 title: t('bk_auto'),
-                sub: t('bk_auto_sub'),
+                sub: t('bk_auto_sub').replaceFirst('{n}', fmtNum(3)),
                 value: autoOn,
                 onChanged: (v) => ref.read(appProvider.notifier).setRest('autoBak', v),
               ),
               IosRow(
                 icon: CupertinoIcons.clock,
-                color: const Color(0xFF5856D6),
+                color: Sys.indigoLight,
                 label: t('bk_now'),
                 onTap: () async {
                   await Backup.saveAuto(ref.read(appProvider));
@@ -373,7 +374,7 @@ class _SwitchRow extends StatelessWidget {
             width: Ic.tile,
             height: Ic.tile,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0xFF34C759), borderRadius: BorderRadius.circular(Rd.xs)),
+            decoration: BoxDecoration(color: Sys.incomeLight, borderRadius: BorderRadius.circular(Rd.xs)),
             child: const Icon(CupertinoIcons.arrow_2_circlepath, size: Ic.glyph, color: Colors.white),
           ),
           const SizedBox(width: 12),
@@ -416,7 +417,7 @@ class TransferScreen extends ConsumerWidget {
             IosGroup(rows: [
               IosRow(
                 icon: CupertinoIcons.square_arrow_down,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('bk_copy'),
                 onTap: () async {
                   await Clipboard.setData(
@@ -426,7 +427,7 @@ class TransferScreen extends ConsumerWidget {
               ),
               IosRow(
                 icon: CupertinoIcons.square_arrow_up,
-                color: const Color(0xFF0A84FF),
+                color: Sys.blueDark,
                 label: t('bk_restore_text'),
                 onTap: () {
                   showAppSheet(

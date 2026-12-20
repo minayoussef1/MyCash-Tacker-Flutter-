@@ -16,10 +16,8 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/shell.dart';
-import 'package:mycash/ui/dock.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
-import 'shot.dart';
 
 AppData _data() {
   final now = DateTime.now();

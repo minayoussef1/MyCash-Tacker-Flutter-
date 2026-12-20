@@ -13,6 +13,7 @@ import 'kit.dart';
 import '../core/theme/display_prefs.dart';
 import 'motion.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 /// مجموعة صفوف على طريقة iOS Settings: كارت أبيض مستدير، وفاصل بيبدأ بعد الأيقونة.
 class IosGroup extends StatelessWidget {
@@ -175,7 +176,13 @@ class IosRow extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             if (trailing != null) ...[const SizedBox(width: 6), trailing!],
-            if (onTap != null && showChevron) chev(context, size: 13),
+            // (514) مساحة السهم محجوزة في كل صف، فيبقى حرف القيمة على خط
+            // واحد في الصفوف اللي فيها سهم واللي من غيره.
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 13,
+              child: (onTap != null && showChevron) ? chev(context, size: 13) : null,
+            ),
           ],
         ),
       ),
@@ -1079,7 +1086,7 @@ class IosSwitch extends StatelessWidget {
               height: 31,
               padding: const EdgeInsets.all(Sp.x2),
               decoration: BoxDecoration(
-                color: value ? const Color(0xFF34C759) : const Color(0x33787880),
+                color: value ? Sys.incomeLight : const Color(0x33787880),
                 borderRadius: BorderRadius.circular(Rd.xl),
               ),
               child: AnimatedAlign(

@@ -3,11 +3,9 @@
 // bottomNavigationBar وبيغطي جسم الشاشة (extendBody).
 //   flutter test test/voice_dock_metrics_test.dart
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +19,6 @@ import 'package:mycash/ui/shell.dart';
 import 'package:mycash/ui/dock.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
-import 'shot.dart';
 
 AppData _data() {
   final now = DateTime.now();
@@ -153,7 +150,6 @@ void main() {
     // والحالة التانية: الكيبورد مفتوح
     t.view.viewInsets = const FakeViewPadding(bottom: 300);
     await t.pump(const Duration(milliseconds: 400));
-    final dock2 = t.getRect(find.byType(AppDock));
     final card2 = t.getRect(find.byKey(const ValueKey('voice-card')));
     expect(card2.bottom, lessThanOrEqualTo(852 - 300 + 1),
         reason: 'الكارت لازم يقف فوق الكيبورد');

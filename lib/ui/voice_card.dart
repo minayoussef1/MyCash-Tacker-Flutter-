@@ -30,6 +30,7 @@ import 'category_symbols.dart'
 import 'field_dec.dart';
 import 'ios_list.dart';
 import 'voice_composer.dart';
+import '../core/theme/sys.dart';
 
 /// (467) ارتفاع حقلين التحرير اللي بيفتحوا تحت الصف (٤٠ لكل حقل + حشو).
 const double kVoiceEditH = 90;
@@ -682,7 +683,7 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
                     : Icon(categorySymbolOf(it.cat),
                         size: Ic.glyph, color: Colors.white);
     final Color col = income
-        ? const Color(0xFF34C759)
+        ? Sys.incomeLight
         : debt
             ? a.acc[0]
             : (it.cat.isEmpty ? p.mut : catColorOf(it.cat));

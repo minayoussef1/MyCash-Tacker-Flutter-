@@ -1,6 +1,5 @@
 // (506) شيت جوّه شيت: المنتقي بيبدّل محتوى الشيت بدل ما يفتح شيت تاني فوقه،
 // وموضع السكرول بيرجع زي ما كان بعد الرجوع.
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

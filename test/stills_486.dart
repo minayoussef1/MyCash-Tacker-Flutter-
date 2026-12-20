@@ -15,7 +15,6 @@ import 'package:mycash/core/storage/store.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
-import 'package:mycash/ui/home_screen.dart';
 import 'package:mycash/ui/shell.dart';
 import 'package:mycash/ui/status_bar.dart';
 

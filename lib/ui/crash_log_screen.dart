@@ -11,6 +11,7 @@ import 'ios_nav_bar.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
 import 'kit.dart';
+import '../core/theme/sys.dart';
 
 /// آخر الأخطاء اللي حصلت على الجهاز ده. السجل محلي بالكامل: مفيش أي حاجة
 /// بتتبعت لوحدها، وفيه زرار مشاركة لو المستخدم عايز يبعته بنفسه.
@@ -69,13 +70,13 @@ class _CrashLogScreenState extends ConsumerState<CrashLogScreen> {
             IosGroup(rows: [
               IosRow(
                 icon: CupertinoIcons.share,
-                color: const Color(0xFF0A84FF),
+                color: Sys.blueDark,
                 label: t('log_share'),
                 onTap: _share,
               ),
               IosRow(
                 icon: CupertinoIcons.trash,
-                color: const Color(0xFFFF3B30),
+                color: Sys.expenseLight,
                 label: t('log_clear'),
                 onTap: _clear,
               ),
@@ -99,7 +100,7 @@ class _CrashLogScreenState extends ConsumerState<CrashLogScreen> {
                 child: Column(
                   children: [
                     Icon(CupertinoIcons.checkmark_shield,
-                        size: 26, color: const Color(0xFF34C759)),
+                        size: 26, color: Sys.incomeLight),
                     const SizedBox(height: 8),
                     Text(t('log_empty'),
                         textAlign: TextAlign.center,

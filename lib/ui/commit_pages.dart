@@ -23,8 +23,10 @@ import 'widgets.dart';
 import '../core/i18n/names.dart';
 import 'app_icons.dart';
 import 'ios_feedback.dart';
+import '../core/theme/sys.dart';
 
-InputDecoration _dec(AppScope a, String label) => fieldDec(a, label, dense: true);
+InputDecoration _dec(AppScope a, String label, {String? hint}) =>
+    fieldDec(a, label, hint: hint, dense: true);
 
 /// (417) `null` يعني الزرار متعطّل: باهت ومش بيتداس.
 Widget _btn(AppScope a, String label, VoidCallback? f,
@@ -396,18 +398,22 @@ class _SubFormState extends ConsumerState<SubForm> {
         _title(a, widget.sub == null ? t('sub_add') : t('sub_edit')),
         const SizedBox(height: 12),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('sub_name'),
           controller: _name,
           onChanged: (_) => setState(() {}),
           style: TextStyle(color: p.text),
-          decoration: _dec(a, t('sub_name')),
+          decoration: _dec(a, ''),
         ),
         const SizedBox(height: 10),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('amount'),
           controller: _amt,
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-          decoration: _dec(a, t('amount')),
+          decoration: _dec(a, '', hint: '0'),
         ),
         const SizedBox(height: 10),
         Seg<String>(
@@ -485,11 +491,11 @@ class SubsAlert extends ConsumerWidget {
                     height: 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: const Color(0x38F59E0B),
+                      color: const Color(0x38FF9500),
                       borderRadius: BorderRadius.circular(Rd.m),
                     ),
                     child: const Icon(CupertinoIcons.bell_fill,
-                        size: 18, color: Color(0xFFF59E0B)),
+                        size: 18, color: Sys.warningLight),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -709,31 +715,37 @@ class _RecAddState extends ConsumerState<_RecAdd> {
         ),
         const SizedBox(height: 12),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('note'),
           controller: _name,
           style: TextStyle(color: p.text),
-          decoration: _dec(a, t('note')),
+          decoration: _dec(a, ''),
         ),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: IosField(
+                // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+                label: t('amount'),
                 controller: _amt,
                 onChanged: (_) => setState(() {}),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-                decoration: _dec(a, t('amount')),
+                decoration: _dec(a, '', hint: '0'),
               ),
             ),
             if (!_week) ...[
               const SizedBox(width: 10),
               Expanded(
                 child: IosField(
+                  // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+                  label: t('rec_day'),
                   controller: _day,
                   onChanged: (_) => setState(() {}),
                   keyboardType: TextInputType.number,
                   style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-                  decoration: _dec(a, t('rec_day')),
+                  decoration: _dec(a, '', hint: '0'),
                 ),
               ),
             ],
@@ -836,11 +848,13 @@ class _RecEditState extends ConsumerState<_RecEdit> {
           ),
           const SizedBox(height: 12),
           IosField(
+            // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+            label: t('amount'),
             controller: _amt,
             onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-            decoration: _dec(a, t('amount')),
+            decoration: _dec(a, '', hint: '0'),
           ),
           const SizedBox(height: 12),
           Text(t('rec_days_hint'),
@@ -877,19 +891,23 @@ class _RecEditState extends ConsumerState<_RecEdit> {
         Center(child: Text(t('rec_edit'), style: TextStyle(color: p.mut))),
         const SizedBox(height: 12),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('amount'),
           controller: _amt,
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-          decoration: _dec(a, t('amount')),
+          decoration: _dec(a, '', hint: '0'),
         ),
         const SizedBox(height: 10),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('rec_day'),
           controller: _day,
           onChanged: (_) => setState(() {}),
           keyboardType: TextInputType.number,
           style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-          decoration: _dec(a, t('rec_day')),
+          decoration: _dec(a, '', hint: '0'),
         ),
         const SizedBox(height: 14),
         _btn(a, t('rec_from_now'), _whyMonth(a) == null ? () => _apply(true) : null),
@@ -1024,7 +1042,7 @@ class GamPage extends ConsumerWidget {
                     const SizedBox(height: 8),
                     _btn(a, t('gam_get_btn'),
                         () => showAppSheet(context, _GamGet(gam: g)),
-                        color: const Color(0xFF10B981),
+                        color: Sys.incomeLight,
                         icon: CupertinoIcons.money_dollar),
                   ],
                 ],
@@ -1121,10 +1139,12 @@ class _GamFormState extends ConsumerState<_GamForm> {
         _title(a, t('gam_add')),
         const SizedBox(height: 12),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('gam_name'),
             controller: _name,
             onChanged: (_) => setState(() {}),
             style: TextStyle(color: p.text),
-            decoration: _dec(a, t('gam_name'))),
+            decoration: _dec(a, '')),
         const SizedBox(height: 10),
         Row(children: [numField(_amt, t('gam_amt')), const SizedBox(width: 10), numField(_n, t('gam_months'))]),
         const SizedBox(height: 10),
@@ -1200,10 +1220,12 @@ class _GamGetState extends ConsumerState<_GamGet> {
         Center(child: Text(t('gam_get_hint'), style: TextStyle(color: p.mut, fontSize: Fs.sub))),
         const SizedBox(height: 12),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('amount'),
           controller: _amt,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
-          decoration: _dec(a, t('amount')),
+          decoration: _dec(a, '', hint: '0'),
         ),
         if (d.wallets.length > 1) ...[
           const SizedBox(height: 10),

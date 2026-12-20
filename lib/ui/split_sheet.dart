@@ -13,6 +13,7 @@ import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
 import 'field_dec.dart';
 import 'ios_list.dart';
+import '../core/theme/sys.dart';
 
 /// (268) تقسيم العملية على أكتر من بند: كل سطر بند ومبلغ، والمجموع هو مبلغ
 /// العملية. الشيت بيرجّع الأجزاء لصاحب الشاشة عن طريق onDone (شيتات التطبيق
@@ -36,7 +37,7 @@ class SplitSheet extends ConsumerStatefulWidget {
 }
 
 /// أحمر iOS للحركات الهدّامة.
-const Color _kRed = Color(0xFFFF3B30);
+const Color _kRed = Sys.expenseLight;
 
 class _SplitSheetState extends ConsumerState<SplitSheet> {
   late List<String> _cats;

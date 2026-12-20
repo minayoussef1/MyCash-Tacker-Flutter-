@@ -9,7 +9,6 @@ import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/legal/legal.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
-import 'package:mycash/core/theme/fonts.dart';
 import 'package:mycash/main.dart';
 import 'package:mycash/ui/add_screen.dart';
 import 'package:mycash/ui/cat_picker.dart';

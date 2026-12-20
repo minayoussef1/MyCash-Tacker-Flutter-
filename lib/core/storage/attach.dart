@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../theme/app_scope.dart';
 import '../theme/tokens.dart';
+import '../../core/theme/sys.dart';
 
 /// مسار جديد داخل مجلد التطبيق للمرفقات (إيصالات / ملاحظات صوتية).
 Future<String> newAttachPath(String sub, String ext) async {
@@ -126,7 +127,7 @@ class _ImgViewState extends State<ImgView> {
             child: Image.file(
               File(widget.path),
               errorBuilder: (c, e, st) => const Icon(CupertinoIcons.photo,
-                  color: Color(0xFF8E8E93), size: 40),
+                  color: Sys.grayLight, size: 40),
             ),
           ),
         ),

@@ -23,6 +23,7 @@ import 'settings_screen.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 /// الملف الشخصي: هيرو + إحصائيات + بياناتك + تحليل شخصي محسوب من العمليات الحقيقية
 class ProfileSettingsScreen extends ConsumerWidget {
@@ -135,14 +136,14 @@ class ProfileSettingsScreen extends ConsumerWidget {
             IosGroup(rows: [
               SettingsRow(
                 icon: CupertinoIcons.person_2_fill,
-                color: const Color(0xFF007AFF),
+                color: Sys.blueLight,
                 label: t('set_family'),
                 value: profName,
                 onTap: () => openProfiles(context),
               ),
               SettingsRow(
                 icon: CupertinoIcons.creditcard_fill,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('set_salary'),
                 value: salaryLabel,
                 onTap: () => openSalary(context),
@@ -157,7 +158,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               // في الضبط — كنترول واحد لكل قيمة، مش اتنين.
               SettingsRow(
                 icon: CupertinoIcons.percent,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: titheKindOf(d.rest, s.tithe) == 'zakat'
                     ? t('set_zakat')
                     : (titheKindOf(d.rest, s.tithe) == 'custom'
@@ -180,7 +181,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               ),
               SettingsRow(
                 icon: CupertinoIcons.tag_fill,
-                color: const Color(0xFFFF9500),
+                color: Sys.warningLight,
                 label: t('cat_manage'),
                 value: d2a(userCats.length),
                 onTap: () => openCats(context),
@@ -201,7 +202,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               ),
               SettingsRow(
                 icon: CupertinoIcons.calendar_today,
-                color: const Color(0xFF007AFF),
+                color: Sys.blueLight,
                 label: t('set_startday'),
                 value: d2a(s.startDay),
                 showChevron: false,
@@ -210,7 +211,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               ),
               SettingsRow(
                 icon: CupertinoIcons.time,
-                color: const Color(0xFF007AFF),
+                color: Sys.blueLight,
                 label: t('set_weekstart'),
                 value: wdNames(a.tr.lang)[s.weekStart.clamp(1, 7) - 1],
                 onTap: () =>
@@ -218,7 +219,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               ),
               SettingsRow(
                 icon: CupertinoIcons.globe,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('country'),
                 value: accCountry('${d.rest['country'] ?? 'eg'}').name(a.tr.isAr),
                 onTap: () => openCountrySheet(
@@ -234,7 +235,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                   context,
                   const _Insight(
                     icon: CupertinoIcons.lightbulb,
-                    color: Color(0xFF8E8E93),
+                    color: Sys.grayLight,
                     title: '',
                     line: '',
                     stake: 0,
@@ -437,7 +438,7 @@ List<_Insight> _insights(AppData d, String lang) {
       final save = (top.value * .25).round();
       out.add(_Insight(
         icon: CupertinoIcons.flame_fill,
-        color: const Color(0xFFFF9500),
+        color: Sys.warningLight,
         title: (growth != null && growth >= 25
                 ? t('pf_ins_cat_up')
                     .replaceFirst('{cat}', top.key)
@@ -475,14 +476,16 @@ List<_Insight> _insights(AppData d, String lang) {
       final samples = byDay[topDay.key]!.length;
       if (mult >= 1.5 && samples >= 3) {
         final dayName = wdNames(lang)[topDay.key - 1];
-        final m = mult >= 10 || mult == mult.roundToDouble()
-            ? mult.round().toString()
-            : mult.toStringAsFixed(1);
+        // (516) الرقم من المنسّق المشترك، مش toStringAsFixed — كانت
+        // بتطلع «٢.٥» بنقطة إنجليزي بعد d2a.
+        final num m = mult >= 10 || mult == mult.roundToDouble()
+            ? mult.round()
+            : double.parse(mult.toStringAsFixed(1));
         out.add(_Insight(
           icon: CupertinoIcons.calendar_today,
-          color: const Color(0xFF007AFF),
+          color: Sys.blueLight,
           title: t('pf_ins_day').replaceFirst('{day}', dayName),
-          line: t('pf_ins_day_line').replaceFirst('{m}', d2a('$m×')),
+          line: t('pf_ins_day_line').replaceFirst('{m}', '${fmtNum(m)}×'),
           stake: byDay[topDay.key]!.fold<num>(0, (v, x) => v + x),
         ));
       }
@@ -499,7 +502,7 @@ List<_Insight> _insights(AppData d, String lang) {
       if (rate >= 0) {
         out.add(_Insight(
           icon: CupertinoIcons.arrow_up_right_circle_fill,
-          color: const Color(0xFF34C759),
+          color: Sys.incomeLight,
           title: t('pf_ins_saved').replaceFirst('{pct}', pctNum(rate.round())),
           line: prevRate == null
               ? t('pf_ins_first')
@@ -514,7 +517,7 @@ List<_Insight> _insights(AppData d, String lang) {
         final diff = curExp - inc;
         out.add(_Insight(
           icon: CupertinoIcons.arrow_down_right_circle_fill,
-          color: const Color(0xFFFF3B30),
+          color: Sys.expenseLight,
           title: t('pf_ins_over'),
           line: t('pf_ins_over_line')
               .replaceFirst('{amt}', fmtNum(diff))
@@ -542,7 +545,7 @@ List<_Insight> _insights(AppData d, String lang) {
                   monthNames(tr.lang, short: true)[dt.month - 1]);
       out.add(_Insight(
         icon: CupertinoIcons.tag_fill,
-        color: const Color(0xFFFF3B30),
+        color: Sys.expenseLight,
         title: t('pf_ins_big')
             .replaceFirst('{amt}', fmtNum(mx.amt))
             .replaceFirst('{cur}', cur),
@@ -570,7 +573,7 @@ List<_Insight> _insights(AppData d, String lang) {
       final saved = best.value - now0;
       out.add(_Insight(
         icon: CupertinoIcons.chart_pie_fill,
-        color: const Color(0xFF30B0C7),
+        color: Sys.tealLight,
         title: t('pf_ins_less').replaceFirst('{cat}', best.key),
         line: t('pf_ins_less_line')
             .replaceFirst('{from}', fmtNum(best.value))

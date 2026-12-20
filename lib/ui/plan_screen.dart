@@ -26,6 +26,7 @@ import '../core/storage/receipt_image.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 import 'kit.dart';
+import '../core/theme/sys.dart';
 
 void openPlan(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const PlanScreen()));
@@ -86,11 +87,11 @@ Widget _whyLine(AppScope a, String text) => Padding(
 // (253) لون شريط الميزانية بقى تدرّج مستمر مش قفزات: أخضر لحد ٣٥٪، أصفر عند
 // ٦٠٪، برتقالي عند ٨٥٪، وأحمر عند الحد — واللون بيتحرك مع طول الشريط.
 const _rampStops = <(double, Color)>[
-  (0.00, Color(0xFF22C55E)),
-  (0.35, Color(0xFF22C55E)),
+  (0.00, Sys.incomeLight),
+  (0.35, Sys.incomeLight),
   (0.60, Color(0xFFEAB308)),
-  (0.85, Color(0xFFF97316)),
-  (1.00, Color(0xFFEF4444)),
+  (0.85, Sys.warningLight),
+  (1.00, Sys.expenseLight),
 ];
 
 Color _barColor(double r) {
@@ -211,13 +212,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
 
   /// لون الأيقونة المربعة على طريقة iOS حسب نوع الصف
   Color _iosTile(IconData ic) {
-    if (ic == CupertinoIcons.flag_fill) return const Color(0xFFFF9500);
-    if (ic == CupertinoIcons.doc_text_fill) return const Color(0xFFFF3B30);
-    if (ic == CupertinoIcons.tv) return const Color(0xFFAF52DE);
+    if (ic == CupertinoIcons.flag_fill) return Sys.warningLight;
+    if (ic == CupertinoIcons.doc_text_fill) return Sys.expenseLight;
+    if (ic == CupertinoIcons.tv) return Sys.purpleLight;
     if (ic == CupertinoIcons.arrow_2_squarepath) return const Color(0xFF5AC8FA);
-    if (ic == CupertinoIcons.person_2_fill) return const Color(0xFF34C759);
-    if (ic == CupertinoIcons.star_circle_fill) return const Color(0xFFFFCC00);
-    return const Color(0xFF007AFF);
+    if (ic == CupertinoIcons.person_2_fill) return Sys.incomeLight;
+    if (ic == CupertinoIcons.star_circle_fill) return Sys.yellowLight;
+    return Sys.blueLight;
   }
 
   Widget _menuRow(AppScope a, IconData ic, String label, String value, VoidCallback f) =>
@@ -259,32 +260,38 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           ),
           const SizedBox(height: 14),
           IosField(
+            // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+            label: t('bill_name'),
             controller: n,
             autofocus: true,
             onChanged: (_) => setSB(() {}),
             style: TextStyle(color: a.pal.text),
-            decoration: _dec(a, t('bill_name')),
+            decoration: _dec(a, ''),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: IosField(
+                  // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+                  label: t('amount'),
                   controller: m,
                   onChanged: (_) => setSB(() {}),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(color: a.pal.text),
-                  decoration: _dec(a, t('amount')),
+                  decoration: _dec(a, '', hint: '0'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: IosField(
+                  // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+                  label: t('bill_day'),
                   controller: dd,
                   onChanged: (_) => setSB(() {}),
                   keyboardType: TextInputType.number,
                   style: TextStyle(color: a.pal.text),
-                  decoration: _dec(a, t('bill_day')),
+                  decoration: _dec(a, '', hint: '0'),
                 ),
               ),
             ],
@@ -345,19 +352,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           ),
           const SizedBox(height: 14),
           IosField(
+            // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+            label: t('goal_name'),
             controller: n,
             autofocus: true,
             onChanged: (_) => setSB(() {}),
             style: TextStyle(color: a.pal.text),
-            decoration: _dec(a, t('goal_name')),
+            decoration: _dec(a, ''),
           ),
           const SizedBox(height: 10),
           IosField(
+            // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+            label: t('goal_target'),
             controller: m,
             onChanged: (_) => setSB(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(color: a.pal.text),
-            decoration: _dec(a, t('goal_target')),
+            decoration: _dec(a, '', hint: '0'),
           ),
           const SizedBox(height: 14),
           _btn(a, t('save'), ok()
@@ -466,7 +477,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       title = t('plan_gam');
       body = const GamPage();
     } else if (_sub == 'rule') {
-      title = t('rule_title');
+      title = t('rule_title').replaceFirst('{r}', ruleRatio());
       body = const RulePage();
     } else if (_sub == 'goals') {
       title = t('plan_goals');
@@ -532,7 +543,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           _group(a, t('plan_planning'), [
             _menuRow(a, CupertinoIcons.flag_fill, t('plan_bud'),
                 plan.budgets.isEmpty ? '' : d2a(plan.budgets.length), () => _openSub('bud')),
-            _menuRow(a, CupertinoIcons.chart_bar_fill, t('rule_title'),
+            _menuRow(a, CupertinoIcons.chart_bar_fill, t('rule_title').replaceFirst('{r}', ruleRatio()),
                 ruleM['on'] == true ? '50/30/20' : '', () => _openSub('rule')),
           ]),
           _group(a, t('plan_commit'), [
@@ -717,7 +728,7 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
                     const SizedBox(height: 6),
                     // (503) البار رمادي دايمًا، وأحمر بس لما يتعدّى.
                     _AnimatedBar(r.toDouble(),
-                        color: over ? const Color(0xFFEF4444) : p.mut),
+                        color: over ? Sys.expenseLight : p.mut),
                   ],
                 ],
               ),
@@ -815,11 +826,13 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
         ),
         const SizedBox(height: 12),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('amount'),
           controller: _amt,
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text, fontSize: Fs.p18, fontWeight: FontWeight.w800),
-          decoration: _dec(a, t('amount')),
+          decoration: _dec(a, '', hint: '0'),
         ),
         const SizedBox(height: 10),
         _btn(a, t('goal_deposit'), moveOk(true) ? () => move(true) : null,
@@ -832,18 +845,22 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
         Text(t('goal_edit'), style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
         const SizedBox(height: 8),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('goal_name'),
           controller: _name,
           onChanged: (_) => setState(() {}),
           style: TextStyle(color: p.text),
-          decoration: _dec(a, t('goal_name')),
+          decoration: _dec(a, ''),
         ),
         const SizedBox(height: 8),
         IosField(
+          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
+          label: t('goal_target'),
           controller: _tgt,
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(color: p.text),
-          decoration: _dec(a, t('goal_target')),
+          decoration: _dec(a, '', hint: '0'),
         ),
         const SizedBox(height: 10),
         _btn(a, t('save'), goalOk()

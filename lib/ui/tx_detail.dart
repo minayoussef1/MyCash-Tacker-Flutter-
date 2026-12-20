@@ -13,6 +13,7 @@ import 'app_icons.dart';
 import 'tx_actions.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart';
+import '../core/theme/sys.dart';
 
 /// صفحة تفاصيل العملية (٢٤٩): نفس الكارت اللي في القايمة بيكبر لصفحة كاملة،
 /// مش شاشة جديدة بتزحف من اليمين.
@@ -138,7 +139,7 @@ class TxDetailPage extends ConsumerWidget {
                           style: const TextStyle(
                               fontSize: Fs.bodyL,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF007AFF))),
+                              color: Sys.blueLight)),
                     ),
                   ),
                   const Spacer(),
@@ -254,11 +255,11 @@ class TxDetailPage extends ConsumerWidget {
                     _act(
                       context,
                       t('tx_edit'),
-                      const Color(0xFF007AFF),
+                      Sys.blueLight,
                       () => showTxEdit(context, x, cur: cur),
                     ),
                     Container(height: .5, color: p.line),
-                    _act(context, t('tx_delete'), const Color(0xFFFF3B30), () async {
+                    _act(context, t('tx_delete'), Sys.expenseLight, () async {
                       final ok = await confirmTxDelete(context, x);
                       if (ok == true) {
                         ref.read(appProvider.notifier).deleteTx(x.id);

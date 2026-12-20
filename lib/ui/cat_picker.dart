@@ -12,23 +12,12 @@ import 'app_icons.dart';
 import 'flight.dart';
 import '../core/theme/tokens.dart';
 
-/// (248) ألوان البنود — نفس ألوان التقارير بالحرف.
-const _catColors = <String, int>{
-  'الديون': 0xFF8B5CF6,
-  'أكل': 0xFF22C55E,
-  'مواصلات': 0xFF818CF8,
-  'فواتير': 0xFFF59E0B,
-  'تسوق': 0xFFEC4899,
-  'صحة': 0xFFEF4444,
-  'ترفيه': 0xFF06B6D4,
-  'تعليم': 0xFFA3E635,
-  'أخرى': 0xFF94A3B8,
-};
-const _fallbackCategoryColor = 0xFF94A3B8;
-Color catColorOf(String c) => Color(_catColors[c] ?? _fallbackCategoryColor);
+// (518) الألوان من `theme/tints.dart` — نفس مصدر cats.dart.
+const _fallbackCategoryColor = kCatTintFallback;
+Color catColorOf(String c) => catTintOf(c);
 
 Color? _builtinCategoryColor(String id) {
-  final value = _catColors[id];
+  final value = kCatTints[id];
   return value == null || value == _fallbackCategoryColor ? null : Color(value);
 }
 

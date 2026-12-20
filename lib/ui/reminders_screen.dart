@@ -19,6 +19,7 @@ import 'widgets.dart';
 import 'kit.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 void openReminders(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen()));
@@ -322,7 +323,7 @@ class RemindersScreen extends ConsumerWidget {
                 ),
               SettingsRow(
                 icon: CupertinoIcons.plus_circle_fill,
-                color: const Color(0xFF34C759),
+                color: Sys.incomeLight,
                 label: t('dq_add'),
                 showChevron: false,
                 onTap: () => showAppSheet(context, const DailyQSheet(),

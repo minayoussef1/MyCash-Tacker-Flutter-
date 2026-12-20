@@ -17,6 +17,7 @@ import 'ios_nav_bar.dart';
 import 'stack_menu.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 /// اختيار التطبيقات اللي إشعاراتها بتتحوّل لاقتراحات.
 /// القائمة بتبني نفسها من الإشعارات اللي وصلت فعلًا، فمفيش أي صلاحية زيادة
@@ -149,7 +150,7 @@ class NotifAppsScreen extends ConsumerWidget {
                         style: TextStyle(
                             fontSize: Fs.body,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFFFF3B30))),
+                            color: Sys.expenseLight)),
                   ),
                 ),
               ),
@@ -307,7 +308,7 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
           Row(
             children: [
               Icon(on ? CupertinoIcons.bell_fill : CupertinoIcons.bell_slash_fill,
-                  size: 18, color: on ? const Color(0xFF34C759) : a.acc[0]),
+                  size: 18, color: on ? Sys.incomeLight : a.acc[0]),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(t('notif_access_t'),
@@ -317,7 +318,7 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x3),
                 decoration: BoxDecoration(
-                  color: (on ? const Color(0xFF34C759) : const Color(0xFFF2B01E))
+                  color: (on ? Sys.incomeLight : const Color(0xFFF2B01E))
                       .withValues(alpha: .16),
                   borderRadius: BorderRadius.circular(Rd.xs),
                 ),

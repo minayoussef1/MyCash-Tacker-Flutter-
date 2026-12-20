@@ -10,6 +10,7 @@ import 'package:record/record.dart';
 
 import 'wheel_pickers.dart';
 
+import '../core/i18n/names.dart';
 import '../core/logic/debt_logic.dart';
 import '../core/logic/entry_logic.dart';
 import '../core/logic/expr.dart';
@@ -37,6 +38,7 @@ import 'split_sheet.dart';
 import 'row_flash.dart';
 import 'kit.dart';
 import '../core/theme/palette.dart';
+import '../core/theme/sys.dart';
 
 /// (211) preType/preCat/preNote/preAmt/preW: تعبئة مسبقة من شيت الإضافة (كرر آخر عملية
 /// والأكتر استخدامًا). openTypes: يفتح اختيار النوع الآخر (تحويل/سلفة/دين) أول ما تتفتح.
@@ -1108,24 +1110,44 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                 const SizedBox(width: Sp.x10),
                 // (507) النص في Flexible: بخط التطبيق الجديد عرض النص كبر،
                 // وعلى تكبير ١١٥٪ الصف كان بيفيض ٧٨ بكسل في اتجاه RTL.
-                Flexible(
+                // (514) التسمية بتاخد المساحة الفاضلة كلها (Expanded مش
+                // Flexible + Spacer): الاتنين لو كانوا flex متساوي، الفاضي
+                // بيتقسم بينهم، فعمود القيمة بيقف على مسافة مختلفة في كل
+                // صف حسب طول التسمية — وده اللي كان بيزحف «أكل» عن «كاش».
+                // (514) التسمية بتاخد نصيب أكبر (٣:٢) وبيلتف على سطرين بدل
+                // ما تتقص — أبل بتلتف، مش بتقص التسمية عشان تسيب مكان للقيمة.
+                Expanded(
+                  flex: 3,
                   child: Text(label,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: p.text)),
                 ),
                 const SizedBox(width: Sp.x8),
+                // (514) عمود القيمة عرضه ثابت ومربوط بحرف الصف، مش بالمساحة
+                // الفاضلة — فكل القيم بتبدأ من نفس الخط، مع سهم أو من غيره.
+                // (514) العمودين بنسبة ثابتة (١:١) من المساحة الفاضلة، فعمود
+                // القيمة مربوط بحرف الصف مهما كان طول التسمية — والقيمة
+                // بتقصر لوحدها لو طالت، زي ما أبل بتعمل، مش التسمية.
                 Expanded(
+                  flex: 2,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: value,
                   ),
                 ),
-                if (chev) ...[
-                  const SizedBox(width: Sp.x6),
-                  Icon(chevIconOf(context, start: false), size: Ic.chev, color: p.mut),
-                ],
+                // (514) مساحة السهم محجوزة في كل صف: اللي معاه سهم يبقى فيه
+                // سهم، واللي من غيره يبقى مكانه فاضي. فكل القيم في الكارت
+                // بتبدأ من نفس الخط (كانت «الفئة» بتزحف ٢٠ بكسل عن
+                // «المحفظة» لأنها من غير سهم).
+                const SizedBox(width: Sp.x6),
+                SizedBox(
+                  width: Ic.chev,
+                  child: chev
+                      ? Icon(chevIconOf(context, start: false), size: Ic.chev, color: p.mut)
+                      : null,
+                ),
               ],
             ),
           ),
@@ -1134,7 +1156,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     Widget val(String txt,
             {Color? c, FontWeight w = FontWeight.w500, double size = Fs.bodyL}) =>
         Text(txt,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
             // (504) زي المرجع: القيمة على الحرف الخلفي رمادية ثانوية،
@@ -1156,7 +1178,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           textAlign: align,
           // (511) تسمية فوق الحقل، وتجميع حيّ لو الحقل رقمي.
           label: label,
-          numFormat: kb != null && kb.index <= TextInputType.number.index + 1,
+          numFormat: kb != null && kb.index == TextInputType.number.index
+              ? NumFormat.money
+              : NumFormat.none,
           onChanged: onChanged,
           onSubmitted: (_) {
             setState(() => _editRow = null);
@@ -1205,7 +1229,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           onTap: askLeave,
           child: Text(t('cancel'),
               style: const TextStyle(
-                  fontSize: Fs.title, color: Color(0xFFFF3B30))),
+                  fontSize: Fs.title, color: Sys.expenseLight)),
         );
 
     Widget headerRow() {
@@ -1327,7 +1351,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                               ? null
                               : () => setState(() => _editRow = 'amt'),
                           child: Text(
-                              _amt.text.trim().isEmpty ? '0' : _amt.text,
+                              // (516) الصفر المعروض برقم اللغة، مش «0» لاتيني.
+                              _amt.text.trim().isEmpty ? fmtNum(0) : _amt.text,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.start,
@@ -1373,7 +1398,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           color: p.inp,
                           borderRadius: BorderRadius.circular(Rd.pill),
                         ),
-                        child: Text('+$add',
+                        child: Text('+${fmtNum(add)}',
                             style: TextStyle(
                                 fontSize: Fs.bodyS,
                                 fontWeight: FontWeight.w600,
@@ -1476,7 +1501,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             // دلوقتي بيرسم رمز القسم المختار ولونه، زي القايمة بالظبط.
             iconRow(
               catGlyph(_cat) ?? CupertinoIcons.tag_fill,
-              _cat.isEmpty ? const Color(0xFF94A3B8) : catColorOf(_cat),
+              _cat.isEmpty ? Sys.grayLight : catColorOf(_cat),
               t('category'),
               mark: _cat.isEmpty
                   ? null
@@ -1505,14 +1530,16 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         child: card([
           iconRow(
             CupertinoIcons.calendar,
-            const Color(0xFF0A84FF),
+            Sys.blueDark,
             t('date'),
-            val(longDate(_date, d.settings.lang)),
+            // (514) تاريخ قصير للصف: «اليوم»/«أمس»/«٢٠ ديسمبر» — بيدخل من
+            // غير قص، زي صفوف التاريخ عند أبل.
+            val(shortDateIn(_date, d.settings.lang)),
             onTap: _pickDate,
           ),
           iconRow(
             CupertinoIcons.pencil,
-            const Color(0xFFAF52DE),
+            Sys.purpleLight,
             t(isDebt ? 'person' : 'note'),
             _editRow == 'note'
                 ? editField(_note, t(isDebt ? 'person' : 'note'))
@@ -1581,7 +1608,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             if (_more && _type == 'income' && ws.length > 1)
               iconRow(
                 CupertinoIcons.arrow_branch,
-                const Color(0xFF34C759),
+                Sys.incomeLight,
                 t('split'),
                 IosSwitch(
                     value: _split,
@@ -1628,7 +1655,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           if (_more && isMain)
             iconRow(
               CupertinoIcons.tag,
-              const Color(0xFF34C759),
+              Sys.incomeLight,
               t('tags'),
               _editRow == 'tags'
                   ? editField(_tags, t('tags'))
@@ -1652,7 +1679,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           if (_more)
           iconRow(
             CupertinoIcons.bolt_fill,
-            const Color(0xFFFF9500),
+            Sys.warningLight,
             t('quick'),
             _editRow == 'qk'
                 ? editField(_qk, t('quick_hint'), onDone: _quickSave)
@@ -1678,7 +1705,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           if (_more && isDebt)
             iconRow(
               CupertinoIcons.calendar_badge_plus,
-              const Color(0xFF0A84FF),
+              Sys.blueDark,
               t(_type == 'borrow' ? 'due_borrow' : 'due_loan'),
               val(_due == null ? '—' : isoDay(_due!)),
               onTap: _pickDue,
@@ -1764,7 +1791,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                         style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: '0',
+                          hintText: fmtNum(0),
                           hintStyle: TextStyle(color: p.mut),
                           filled: true,
                           fillColor: p.inp,
@@ -1997,7 +2024,7 @@ class _TplManager extends ConsumerWidget {
                 CupertinoButton(
                   padding: EdgeInsets.zero,
                   minimumSize: const Size(44, 44),
-                  child: const Icon(CupertinoIcons.trash, size: 20, color: Color(0xFFEF4444)),
+                  child: const Icon(CupertinoIcons.trash, size: 20, color: Sys.expenseLight),
                   onPressed: () => put([...list]..removeAt(i)),
                 ),
               ],

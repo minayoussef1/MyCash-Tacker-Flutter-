@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart' show iosSurfaceOf;
+import '../core/theme/sys.dart';
 
 /// (315a) حقل النص بشكل iOS: التسمية جوّه الصندوق كـplaceholder، وبتختفي أول
 /// ما المستخدم يكتب — مش بتصغر وتطلع على حد الصندوق زي ما مادة (أندرويد)
@@ -94,9 +95,8 @@ class IosField extends StatelessWidget {
   // (511) تسمية فوق الحقل وسطر خطأ تحته — زي نماذج iOS المجمّعة.
   final String? label;
   final String? error;
-  // (511) تجميع الأرقام حيّ (1,234,567). null = تلقائي حسب نوع الكيبورد:
-  // أي حقل رقمي بياخد المنسّق من غير ما كل شاشة تفكره.
-  final bool? numFormat;
+  // (513) نوع الحقل الرقمي. null = تلقائي: كيبورد رقمي = money.
+  final NumFormat? numFormat;
 
   const IosField({
     super.key,
@@ -146,11 +146,17 @@ class IosField extends StatelessWidget {
                     }),
             ),
           );
-    // (511) تلقائي: أي كيبورد رقمي = منسّق أرقام، إلا لو الشاشة قالت غير كده.
-    final numeric = numFormat ?? (keyboardType?.index == TextInputType.number.index);
+    // (513) تلقائي: أي كيبورد رقمي = مبلغ، إلا لو الشاشة حدّدت نوع تاني.
+    final kind = numFormat ??
+        (keyboardType?.index == TextInputType.number.index ? NumFormat.money : NumFormat.none);
+    final List<TextInputFormatter>? fmt = switch (kind) {
+      NumFormat.money => const [NumberGroupFormatter()],
+      NumFormat.digits => [DigitsOnlyFormatter(maxLength: maxLength)],
+      NumFormat.none => null,
+    };
     final field = TextField(
       controller: controller,
-      inputFormatters: numeric ? const [NumberGroupFormatter()] : null,
+      inputFormatters: fmt,
       decoration: dec,
       style: style,
       keyboardType: keyboardType,
@@ -189,11 +195,11 @@ class IosField extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 4, top: 6),
             child: Row(children: [
               const Icon(CupertinoIcons.exclamationmark_circle_fill,
-                  size: 13, color: Color(0xFFFF3B30)),
+                  size: 13, color: Sys.expenseLight),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(error!,
-                    style: const TextStyle(fontSize: Fs.sub, color: Color(0xFFFF3B30))),
+                    style: const TextStyle(fontSize: Fs.sub, color: Sys.expenseLight)),
               ),
             ]),
           ),
@@ -230,6 +236,32 @@ class _ClearButton extends StatelessWidget {
   }
 }
 
+
+/// (513) نوع الحقل الرقمي:
+/// money = مبلغ مالي (تجميع + كسر + سالب)،
+/// digits = سلسلة أرقام (كود، PIN، آخر ٤ أرقام، رقم فاتورة) — مفيش أي تنسيق.
+enum NumFormat { none, money, digits }
+
+/// (513) أرقام بس: لا تجميع، لا كسور، لا سالب.
+class DigitsOnlyFormatter extends TextInputFormatter {
+  final int? maxLength;
+  const DigitsOnlyFormatter({this.maxLength});
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    // (513) الأرقام الهندية بتتحوّل للاتينية قبل الفلترة.
+    var raw = newValue.text;
+    const ar = ['\u0660', '\u0661', '\u0662', '\u0663', '\u0664', '\u0665', '\u0666', '\u0667', '\u0668', '\u0669'];
+    for (var i = 0; i < 10; i++) {
+      raw = raw.replaceAll(ar[i], '$i');
+    }
+    var t = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (maxLength != null && t.length > maxLength!) t = t.substring(0, maxLength!);
+    return TextEditingValue(
+      text: t,
+      selection: TextSelection.collapsed(offset: t.length),
+    );
+  }
+}
 
 /// (511) منسّق أرقام حيّ: بيجمّع الخانات بفاصل اللغة وأنت بتكتب.
 /// (511) قرار مينا: أرقام لاتينية (1,234,567) لأن باقي التطبيق بيكتب لاتيني.

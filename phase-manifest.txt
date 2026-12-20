@@ -124,6 +124,8 @@ lib/core/theme/display_prefs.dart
 lib/core/theme/fonts.dart
 lib/core/theme/palette.dart
 lib/core/theme/sic_data.dart
+lib/core/theme/sys.dart
+lib/core/theme/tints.dart
 lib/core/theme/tokens.dart
 lib/core/util/backup_stamp.dart
 lib/core/util/build_info.dart
@@ -316,6 +318,7 @@ test/committed_389_test.dart
 test/crash_log_test.dart
 test/daily_allowance_379_test.dart
 test/delete_roundtrip_484_test.dart
+test/digits_dir_514_test.dart
 test/display_zoom_test.dart
 test/dock_231_487_test.dart
 test/dock_335_test.dart

@@ -13,6 +13,7 @@ import 'dup_peel.dart';
 import 'app_icons.dart';
 import 'tx_actions.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 /// قائمة الضغطة المطوّلة (٢٤٩): معاينة العملية فوق القايمة المبهتة، وتحتها
 /// الأفعال في مجموعة واحدة. رفع الصباع مش بينفّذ حاجة، والضغط برّه بيلغي.
@@ -211,7 +212,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                           ),
                           child: Column(
                             children: [
-                              act(t('edit'), const Color(0xFF007AFF), () async {
+                              act(t('edit'), Sys.blueLight, () async {
                                 await showTxEdit(context, x, cur: widget.cur);
                                 _close();
                               }),
@@ -222,7 +223,7 @@ class _TxActionsState extends ConsumerState<_TxActions>
                                 _close();
                               }),
                               Container(height: .5, color: p.line),
-                              act(t('delete'), const Color(0xFFFF3B30),
+                              act(t('delete'), Sys.expenseLight,
                                   () async {
                                 final ok = await confirmTxDelete(context, x);
                                 if (ok == true) {

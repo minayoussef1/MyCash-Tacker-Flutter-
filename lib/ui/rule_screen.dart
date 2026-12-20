@@ -14,6 +14,7 @@ import 'field_dec.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
+import '../core/theme/sys.dart';
 
 const _defWants = [kCatShopping, kCatFun, kCatOther];
 
@@ -182,10 +183,10 @@ class _RulePageState extends ConsumerState<RulePage> {
       final tg = base * pct / 100;
       final ratio = tg > 0 ? (spent / tg).toDouble() : 0.0;
       final col = isSave
-          ? (ratio >= 1 ? const Color(0xFF22C55E) : const Color(0xFFF59E0B))
+          ? (ratio >= 1 ? Sys.incomeLight : Sys.warningLight)
           : (ratio >= 1
-              ? const Color(0xFFEF4444)
-              : (ratio >= .8 ? const Color(0xFFF59E0B) : const Color(0xFF22C55E)));
+              ? Sys.expenseLight
+              : (ratio >= .8 ? Sys.warningLight : Sys.incomeLight));
       return Padding(
         padding: const EdgeInsets.only(bottom: Sp.x14),
         child: Column(
@@ -290,7 +291,7 @@ class _RulePageState extends ConsumerState<RulePage> {
                       children: [
                         Icon(CupertinoIcons.scope, size: Fs.body, color: p.text),
                         const SizedBox(width: 6),
-                        Text(t('rule_title'),
+                        Text(t('rule_title').replaceFirst('{r}', ruleRatio()),
                             style: TextStyle(
                                 fontSize: Fs.body,
                                 fontWeight: FontWeight.w800,
@@ -347,11 +348,11 @@ class _RulePageState extends ConsumerState<RulePage> {
           if (total != 100)
             Padding(
               padding: const EdgeInsets.only(top: Sp.x8),
-              child: Text('${t('rule_sum_err')} ($total)',
+              child: Text('${t('rule_sum_err')} (${fmtNum(total)})',
                   style: const TextStyle(
                       fontSize: Fs.small,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFFF59E0B))),
+                      color: Sys.warningLight)),
             ),
           const SizedBox(height: 14),
           Text(t('rule_pick_wants'),

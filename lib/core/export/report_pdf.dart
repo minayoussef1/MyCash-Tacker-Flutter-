@@ -13,6 +13,7 @@ import '../models/models.dart';
 import '../util/format.dart';
 import 'pdf_doc.dart';
 import '../theme/tokens.dart';
+import '../../core/theme/sys.dart';
 
 /// الهامش وعرض المحتوى: top-level عشان الكلاسين يشوفوهم
 const double _m = 36;
@@ -21,9 +22,9 @@ const double _w = PdfDoc.a4w - _m * 2;
 const Color _ink = Color(0xFF111111);
 const Color _mut = Color(0xFF6B7280);
 const Color _line = Color(0xFFE5E7EB);
-const Color _acc = Color(0xFF0A84FF);
-const Color _inc = Color(0xFF22C55E);
-const Color _exp = Color(0xFFEF4444);
+const Color _acc = Sys.blueDark;
+const Color _inc = Sys.incomeLight;
+const Color _exp = Sys.expenseLight;
 
 /// تصدير PDF. الصفحة بتترسم بمحرّك فلاتر (عربي مظبوط) وبتتحوّل صورة جوه الـ PDF،
 /// فمفيش أي مكتبة pdf ولا مشكلة في وصل الحروف العربي.
@@ -77,7 +78,7 @@ class ReportPdf {
         s.blockTitle(t('pdf_top'));
         for (final i in tops) {
           await s.ensure(22);
-          s.row(i.name, '${fmtNum(i.v)} $cur', sub: '${i.n} ${t('pdf_times')}');
+          s.row(i.name, '${fmtNum(i.v)} $cur', sub: '${fmtNum(i.n)} ${t('pdf_times')}');
         }
       }
     }

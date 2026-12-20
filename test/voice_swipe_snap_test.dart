@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:mycash/ui/home_screen.dart';
-import 'package:mycash/core/util/format.dart';
 
 class _One implements VoiceEngine {
   _One(this.text);
