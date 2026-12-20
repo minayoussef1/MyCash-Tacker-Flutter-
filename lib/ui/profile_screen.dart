@@ -164,6 +164,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                         ? t('tithe_custom_label')
                         : t('set_tithe')),
                 value: fmtPct(s.tithe),
+                showChevron: false,
                 onTap: () => showAppSheet(
                   context,
                   TitheSheet(
@@ -203,6 +204,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                 color: const Color(0xFF007AFF),
                 label: t('set_startday'),
                 value: d2a(s.startDay),
+                showChevron: false,
                 onTap: () => editStepperSheet(context, t('set_startday'),
                     s.startDay, n.setStartDay, 1, 31, 1),
               ),
@@ -225,7 +227,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
             ]),
 
             // 4) التحليل الشخصي: أقوى 3 ملاحظات من الداتا، أو كارت هادي لو البيانات قليلة
-            _sec(context, t('pf_insights')),
+            IosGroupHeader(title: t('pf_insights'), tight: true),
             if (insights.isEmpty)
               IosCard(
                 child: _insightRow(
@@ -249,13 +251,6 @@ class ProfileSettingsScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _sec(BuildContext c, String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x18, Sp.x4, Sp.x8),
-        child: Text(title,
-            style: TextStyle(
-                fontSize: Fs.sub, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
-      );
 
   Widget _vline(p) => Container(width: 1, height: 40, color: p.line);
 
@@ -772,11 +767,10 @@ class TitheSheetState extends State<TitheSheet> {
           ),
         ],
         const SizedBox(height: 16),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        PressDim(
           onTap: () => Navigator.pop(context),
           child: Container(
-            height: 48,
+            height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(Rd.l)),
             child: Text(t('ok'),
@@ -866,11 +860,10 @@ class _StepperSheetState extends State<_StepperSheet> {
           ),
         ),
         const SizedBox(height: 18),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        PressDim(
           onTap: () => Navigator.pop(context),
           child: Container(
-            height: 48,
+            height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: a.acc[0], borderRadius: BorderRadius.circular(Rd.l)),
             child: Text(t('ok'),

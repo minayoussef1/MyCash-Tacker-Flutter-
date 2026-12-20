@@ -26,7 +26,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   testWidgets('all four tabs stay mounted, so switching keeps their state',

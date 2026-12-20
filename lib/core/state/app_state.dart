@@ -486,6 +486,9 @@ class AppNotifier extends StateNotifier<AppData> {
   void _saveCats(List<CatDef> list) =>
       setRest('cats', [for (final c in list) c.toJson()]);
 
+  /// (500) ترتيب الفئات من وضع التعديل — بيتحفظ بنفس ترتيب القايمة.
+  void reorderCats(List<CatDef> list) => _saveCats(list);
+
   /// بيضيف فئة جديدة أو بيستبدل اللي بنفس الاسم.
   void saveCat(CatDef c) {
     final name = c.name.trim();

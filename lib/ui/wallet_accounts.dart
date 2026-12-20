@@ -14,13 +14,21 @@ import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
 import 'field_dec.dart';
 import 'ios_select.dart';
+import 'ios_list.dart';
 
 /// أنواع الحسابات (نفس ترتيب النسخة القديمة: محفظة / بنك / كاش / فيزا)
+/// (505) زادت خمسة: ادخار، خزنة، وسيط، قرض، التزام. القرض والالتزام
+/// «مستحق عليّا» (موجب) وبيتخصموا في صافي الثروة، ومش بيتصرف منهم.
 const kAccKinds = <(String, String, String)>[
   ('wallet', '📱', 'acc_kind_wallet'),
   ('bank', '🏦', 'acc_kind_bank'),
   ('cash', '💵', 'acc_kind_cash'),
   ('visa', '💳', 'acc_kind_visa'),
+  ('sav', '💰', 'acc_kind_sav'),
+  ('safe', '🔐', 'acc_kind_safe'),
+  ('broker', '📈', 'acc_kind_broker'),
+  ('loan', '🤝', 'acc_kind_loan'),
+  ('liab', '📄', 'acc_kind_liab'),
 ];
 
 const _facePal = <(String, String)>[
@@ -66,6 +74,18 @@ IconData walletGlyph(String ico) {
       return CupertinoIcons.building_2_fill;
     case '📱':
       return CupertinoIcons.device_phone_portrait;
+    // (505) الأنواع الخمسة الجديدة — كل واحد رمز مختلف عشان القايمة تتقرا
+    // من غير ما تقرا الاسم.
+    case '💰':
+      return CupertinoIcons.archivebox_fill;
+    case '🔐':
+      return CupertinoIcons.lock_fill;
+    case '📈':
+      return CupertinoIcons.chart_pie_fill;
+    case '🤝':
+      return CupertinoIcons.hand_raised_fill;
+    case '📄':
+      return CupertinoIcons.doc_text_fill;
     default:
       return CupertinoIcons.creditcard;
   }
@@ -134,6 +154,8 @@ List<Color> accFace(Wallet w, int idx) {
 
 /// السطر اللي تحت في الكارت: رصيد الكاش/المحفظة أو البنك وآخر 4 أرقام
 String accFoot(Wallet w, String Function(String) t) {
+  // (505) القرض والالتزام رقمهم «مستحق عليّا» موجب، مش فلوس معاك.
+  if (w.isOwed) return t('acc_owed');
   final k = accKind(w);
   if (k == 'cash') return t('acc_cash_bal');
   if (k == 'wallet') return t('acc_wallet_bal');
@@ -237,7 +259,9 @@ class AccountFace extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: TickNum(
-                value: bal,
+                // (505) القرض والالتزام بيتخزنوا «مستحق عليّا» موجب، والكارت
+                // بيعرضهم بالسالب عشان الرقم ما يتقريش كفلوس معاك.
+                value: w.isOwed ? -bal : bal,
                 cur: cur,
                 style: TextStyle(
                     color: Colors.white,
@@ -261,7 +285,12 @@ class AccountFace extends StatelessWidget {
 /// شاشة رسائل البنك بيفتحه بـ'bank'، فالمستخدم بيلاقي النوع متحدد له.
 Future<void> openAccountSheet(BuildContext context,
         {Wallet? edit, num? bal, String? kind}) =>
-    showAppSheet(context, _AccountSheet(edit: edit, bal: bal ?? 0, kind: kind));
+    // (505) الشيت بيفتح على قد محتواه: على ٥٥٪ كان آخر زرار (إضافة المحفظة)
+    // بيقع تحت السكرول على أي شاشة حقيقية.
+    showAppSheet(context, _AccountSheet(edit: edit, bal: bal ?? 0, kind: kind),
+        fitContent: true,
+        // (506) اسم الرجوع في خطوة المنتقي: «‹ محفظة جديدة» / «‹ تعديل المحفظة».
+        sheetTitle: AppScope.of(context).tr.t(edit == null ? 'acc_new' : 'acc_edit'));
 
 class _AccountSheet extends ConsumerStatefulWidget {
   final Wallet? edit;
@@ -283,6 +312,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
   late final TextEditingController _last4;
   late final TextEditingController _balC;
   late final TextEditingController _name;
+  late final FocusNode _nameFn;
+  bool _nameTouched = false;
 
   /// (283) خطوة تانية جوه نفس الشيت: لو المحفظة عليها عمليات بنسأل تنقلها فين
   /// بدل ما نحذفها بالسكوت ونعمل عمليات معلّقة في الهوا.
@@ -308,6 +339,11 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     _balC = TextEditingController(
         text: '${widget.bal == widget.bal.truncate() ? widget.bal.toInt() : widget.bal}');
     _name = TextEditingController(text: _sub == 'other' ? (w?.name ?? '') : '');
+    // (511) الخطأ بيظهر بعد ما الحقل يتلمس ويتساب (blur) أو عند محاولة الحفظ.
+    _nameFn = FocusNode()
+      ..addListener(() {
+        if (!_nameFn.hasFocus && mounted) setState(() => _nameTouched = true);
+      });
   }
 
   @override
@@ -315,6 +351,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     _label.dispose();
     _last4.dispose();
     _balC.dispose();
+    _nameFn.dispose();
     _name.dispose();
     super.dispose();
   }
@@ -322,10 +359,13 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
   InputDecoration _dec(AppScope a, String label, {String? hint}) =>
       fieldDec(a, label, hint: hint, dense: true);
 
+  // (505) الحشو الأفقي ٨ بدل ١٤: على ٣٦٠ نقطة تلات شيبس لازم يدخلوا في صف
+  // واحد (زي رسمة مينا). بالحشو القديم كان أوسع شيب ١٢١ نقطة فالصف كان
+  // بياخد اتنين بس والتالت ينزل لوحده.
   Widget _chip(AppScope a, String label, bool on, VoidCallback f) => GestureDetector(
         onTap: f,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: 9),
           decoration: BoxDecoration(
             color: on ? a.acc[0].withValues(alpha: .16) : a.pal.inp,
             borderRadius: BorderRadius.circular(Rd.l),
@@ -483,6 +523,15 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     Navigator.pop(context);
   }
 
+  /// (511) رسالة خطأ الاسم: مطلوب، أو مكرر.
+  String? _nameErr(AppScope a) {
+    if (_sub != 'other') return null;
+    final v = _name.text.trim();
+    if (v.isEmpty) return _nameTouched ? a.tr.t('acc_name_req') : null;
+    if (widget.edit == null && !_canSave) return a.tr.t('wal_exists');
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -513,17 +562,18 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
               style: TextStyle(fontSize: Fs.small, color: p.mut)),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: [
-            for (final k in kAccKinds)
-              _chip(a, t(k.$3), _kind == k.$1,
-                  () => setState(() => _kind = k.$1)),
+        // (505) النوع بقى سطر واحد بيفتح منتقي بأيقونات وأسماء — نفس مكوّن
+        // منتقي البلد في نفس الشيت، بدل تسع شيبس بتاخد تلات سطور.
+        IosSelectField<String>(
+          decoration: _dec(a, t('acc_kind')),
+          title: t('acc_kind'),
+          items: [
+            for (final k in kAccKinds) IosSelectItem(k.$1, '${k.$2} ${t(k.$3)}'),
           ],
+          current: _kind,
+          onChanged: (v) => setState(() => _kind = v),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         IosSelectField<String>(
           decoration: _dec(a, t('acc_country')),
           title: t('acc_country'),
@@ -546,7 +596,9 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             });
           },
         ),
-        const SizedBox(height: 14),
+        // (505) المسافات: ١٢ بين كل بلوك، و٨ بين عنوان القسم وأول صف شيبس،
+        // و٨ بين صفوف الشيبس. كانت ١٤/١٠/٢ فبقت مش متناسقة.
+        const SizedBox(height: 12),
         if (_kind == 'wallet') ...[
           Text(t('acc_provider'),
               style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
@@ -563,10 +615,14 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             ],
           ),
           if (_sub == 'other') ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             IosField(
               controller: _name,
+              focusNode: _nameFn,
               style: TextStyle(color: p.text),
+              // (511) تسمية فوق الحقل، والخطأ عند الـblur أو عند محاولة الحفظ.
+              label: t('acc_name'),
+              error: _nameErr(a),
               decoration: _dec(a, t('acc_name')),
             ),
           ],
@@ -604,6 +660,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             decoration: _dec(a, t('acc_last4'), hint: '••••'),
           ),
         ],
+        const SizedBox(height: 12),
         IosField(
           controller: _label,
           onChanged: (_) => setState(() {}),
@@ -617,19 +674,20 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             child: Text(t('wal_exists'),
                 style: TextStyle(fontSize: Fs.small, color: p.mut)),
           ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         IosField(
           controller: _balC,
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
-          decoration: _dec(a, t('acc_balance')),
+          numFormat: true,
+          decoration: _dec(a, t('acc_balance'), hint: '0'),
         ),
         const SizedBox(height: 16),
-        GestureDetector(
+        PressDim(
           // (417) معطّل: باهت ومش بيتداس.
           onTap: _canSave ? _save : null,
           child: Container(
-            height: 52,
+            height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: _canSave

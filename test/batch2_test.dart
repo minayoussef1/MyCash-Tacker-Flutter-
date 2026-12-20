@@ -51,7 +51,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   testWidgets('a typed entry is not thrown away by a stray tap', (tester) async {

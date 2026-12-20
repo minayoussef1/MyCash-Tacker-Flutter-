@@ -124,7 +124,7 @@ class SmsHomeBanner extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
+                child: PressDim(
                   onTap: () {
                     final n = ref.read(appProvider.notifier);
                     if (first.kind == 'bill') {
@@ -140,7 +140,7 @@ class SmsHomeBanner extends ConsumerWidget {
                     showSmsReview(context, first.tx!);
                   },
                   child: Container(
-                    height: 44,
+                    height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: dup ? p.inp : a.acc[0],
@@ -155,12 +155,12 @@ class SmsHomeBanner extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: GestureDetector(
+                child: PressDim(
                   onTap: () => first.kind == 'bill'
                       ? showSmsBill(context, first)
                       : showSmsReview(context, first.tx!),
                   child: Container(
-                    height: 44,
+                    height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: dup ? a.acc[0] : p.inp,

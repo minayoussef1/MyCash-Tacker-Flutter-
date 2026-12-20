@@ -13,6 +13,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/theme/tokens.dart';
+import 'package:mycash/ui/ios_list.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
 
@@ -173,7 +174,7 @@ void main() {
     await t.pumpWidget(_app(VoiceCard(engine: _Silent())));
     await t.pump(const Duration(milliseconds: 300));
     await t.pump(const Duration(milliseconds: 300));
-    final save = t.widget<GestureDetector>(
+    final save = t.widget<PressDim>(
         find.byKey(const ValueKey('voice-card-save')));
     expect(save.onTap, isNull);
     await t.pumpWidget(const SizedBox());
@@ -185,7 +186,7 @@ void main() {
     await t.pumpWidget(_app(VoiceCard(engine: _One())));
     await t.pump(const Duration(milliseconds: 300));
     await t.pump(const Duration(milliseconds: 300));
-    final live = t.widget<GestureDetector>(
+    final live = t.widget<PressDim>(
         find.byKey(const ValueKey('voice-card-save')));
     expect(live.onTap, isNotNull);
     // (464) عملية واحدة = مفيش سكرول = مفيش تدرّج فوق الصف.

@@ -20,6 +20,7 @@ import '../core/theme/palette.dart';
 import '../core/util/memo.dart';
 import '../core/util/format.dart';
 import 'ios_feedback.dart';
+import 'field_dec.dart';
 import 'ios_list.dart';
 import 'ios_select.dart';
 import 'app_icons.dart';
@@ -89,8 +90,11 @@ Widget _hlText(String s, String q, TextStyle st, Color hl, {int? maxLines}) {
 class _LogView {
   final List<Tx> list;
   final Map<String, List<Tx>> days;
-  final Map<String, num> net;
-  const _LogView(this.list, this.days, this.net);
+
+  /// (502) إجمالي مصروف كل يوم — الرقم اللي بيتعرض جنب عنوان اليوم، زي
+  /// مرجع السجل: مجموع المصروف (مش الصافي) ودايمًا موجب.
+  final Map<String, num> spent;
+  const _LogView(this.list, this.days, this.spent);
 }
 
 final _logView = Memo<_LogView>();
@@ -482,19 +486,22 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         });
       // تجميع باليوم: كل يوم وصافيه ومعاملاته
       final days = <String, List<Tx>>{};
-      final net = <String, num>{};
+      final spent = <String, num>{};
       for (final x in list) {
         (days[x.date] ??= []).add(x);
-        // (283) الصافي بالعملة الأساسية، والأجنبية اللي مالهاش سعر بتتساب برة.
+        // (283) الأجنبية اللي مالهاش سعر بتتساب برة، زي ما كان في الصافي.
         if (x.type == 'transfer') continue;
         if (x.cur.isNotEmpty && x.amtBase == null) continue;
-        net[x.date] = (net[x.date] ?? 0) + signOf(x.type) * x.base;
+        // (502) الإجمالي = المصروف بس، موجب، بالعملة الأساسية.
+        if (x.type == 'expense') {
+          spent[x.date] = (spent[x.date] ?? 0) + x.base.abs();
+        }
       }
-      return _LogView(list, days, net);
+      return _LogView(list, days, spent);
     });
     final list = view.list;
     final days = view.days;
-    final net = view.net;
+    final spent = view.spent;
 
     // الأيام اللي فيها عمليات (للنقط في شريط الأسبوع)
 
@@ -728,7 +735,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                         final card = _DayCard(
                           key: _dayKeys.putIfAbsent(k, () => GlobalKey()),
                           label: _dayLabel(a, k, now),
-                          net: net[k] ?? 0,
+                          spent: spent[k] ?? 0,
                           cur: cur,
                           units: units,
                           previewCount: k == isoDay(now) ? 2 : 1,
@@ -2001,6 +2008,8 @@ class _FilterSheetState extends State<_FilterSheet> {
         child: TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          // (512) تجميع الأرقام حيّ.
+          inputFormatters: const [NumberGroupFormatter()],
           style: TextStyle(color: p.text, fontSize: Fs.body),
           decoration: InputDecoration(
             hintText: hint,
@@ -2045,11 +2054,10 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   Widget _row(AppScope a, String name, String value,
           {VoidCallback? onTap, bool active = false, Widget? trailing}) =>
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      PressDim(
         onTap: onTap,
         child: SizedBox(
-          height: 44,
+          height: 50,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
             child: Row(children: [
@@ -2097,12 +2105,11 @@ class _FilterSheetState extends State<_FilterSheet> {
         ? null
         : DateTime(otherRaw.year, otherRaw.month, otherRaw.day);
     return Column(children: [
-      GestureDetector(
+      PressDim(
         key: ValueKey(start ? 'log-range-from' : 'log-range-to'),
-        behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _wheelFor = open ? null : (start ? 0 : 1)),
         child: SizedBox(
-          height: 44,
+          height: 50,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
             child: Row(children: [
@@ -2122,7 +2129,6 @@ class _FilterSheetState extends State<_FilterSheet> {
               if (v.isNotEmpty)
                 GestureDetector(
                   key: ValueKey(start ? 'log-range-from-x' : 'log-range-to-x'),
-                  behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() {
                     if (start) {
                       _from = '';
@@ -2195,7 +2201,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         children: [
           // (356) المقبض اللي فوق جاي من `_HalfSheet` — مش بنحط مقبض تاني هنا.
           SizedBox(
-            height: 44,
+            height: 50,
             child: Stack(alignment: Alignment.center, children: [
               Text(t('log_filter'),
                   style: TextStyle(
@@ -2379,7 +2385,8 @@ class _SwipeAction {
 class _DayCard extends StatefulWidget {
   final String label;
   final String cur;
-  final num net;
+  /// (502) إجمالي مصروف اليوم اللي بيتعرض على الباند.
+  final num spent;
   final List<Widget> units;
   final String? moreLabel;
   final int previewCount;
@@ -2387,7 +2394,7 @@ class _DayCard extends StatefulWidget {
     super.key,
     required this.label,
     required this.cur,
-    required this.net,
+    required this.spent,
     required this.units,
     this.moreLabel,
     required this.previewCount,
@@ -2454,17 +2461,22 @@ class _DayCardState extends State<_DayCard> {
                               color: p.text)),
                     ),
                     const SizedBox(width: Sp.x8),
+                    // (502) إجمالي مصروف اليوم جنب عنوان اليوم: مجموع
+                    // المصروف موجب ورمادي. مفيش سهم: سهم فوق جنب رقم مصروف
+                    // بيقول «بيزيد» وده عكس المعنى، وآبل مابتحطش سهم في
+                    // هيدر يوم. يوم ملهوش مصروف (دخل بس أو تحويل) مابيعرضش ٠.
+                    if (widget.spent > 0) ...[
                     AnimNum(
-                        value: widget.net,
+                        value: widget.spent,
                         builder: (c, av) => Text(
                             '${fmtNum(av.round())} ${widget.cur}',
+                            key: const ValueKey('day-total'),
                             style: TextStyle(
                                 fontSize: Fs.small,
                                 height: 1,
-                                fontWeight: FontWeight.w700,
-                                color: widget.net >= 0
-                                    ? incText(p)
-                                    : _logExpenseInk(p)))),
+                                fontWeight: FontWeight.w600,
+                                color: p.mut))),
+                    ],
                   ],
                 ),
               ),

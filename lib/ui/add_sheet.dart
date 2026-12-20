@@ -11,6 +11,7 @@ import 'field_dec.dart';
 import 'widgets.dart';
 import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
+import 'ios_list.dart';
 
 Future<void> showAddSheet(BuildContext context) =>
     // (322) راوت التطبيق (bare): نفس الشيت اللي المستخدم عارفه — نفس الكونتينر
@@ -128,10 +129,10 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                 onSubmitted: (_) => _save(),
               ),
               const SizedBox(height: 16),
-              GestureDetector(
+              PressDim(
                 onTap: _save,
                 child: Container(
-                  height: 52,
+                  height: 50,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: accentFill(a.acc[0]),

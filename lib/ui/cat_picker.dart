@@ -269,7 +269,7 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
         child: Row(
           children: [
             SizedBox.square(
-              dimension: 34,
+              dimension: pickerChipSize,
               child: Center(child: Builder(builder: (ic) {
                 iconCtx = ic;
                 if (categoryStyle) {
@@ -277,18 +277,21 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
                     symbol: it.categorySymbol,
                     emoji: it.icon,
                     fill: chipFill,
+                    size: pickerChipSize,
+                    radius: pickerChipRadius,
+                    glyphSize: pickerChipGlyph,
                   );
                 }
                 return Container(
-                  width: 34,
-                  height: 34,
+                  width: pickerChipSize,
+                  height: pickerChipSize,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: chipFill,
-                    borderRadius: BorderRadius.circular(Rd.s),
+                    borderRadius: BorderRadius.circular(pickerChipRadius),
                   ),
                   child: Icon(iconOfEmojiOr(it.icon, CupertinoIcons.tag_fill),
-                      size: 18, color: Colors.white),
+                      size: pickerChipGlyph, color: Colors.white),
                 );
               })),
             ),

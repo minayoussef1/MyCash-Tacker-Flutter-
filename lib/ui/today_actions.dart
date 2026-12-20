@@ -1,14 +1,20 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
+import '../core/models/cats.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
+import 'app_icons.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'row_drop.dart';
-import 'ios_list.dart' show PressHighlight;
+import 'ios_list.dart' show PressHighlight, iosSurfaceOf, cardRadiusOf;
 
 /// سطر في قايمة النهارده.
 class TodayEntry {
   final String id, title, time;
+
+  /// (499) الفئة — بتحدد أيقونة الصف ولونها والسطر التاني («٩:٤٠ ص · أكل»).
+  final String cat;
   final num amount;
 
   /// (401) نوع الحركة: بيحدد الإشارة على المبلغ. فاضي = من غير إشارة.
@@ -22,14 +28,18 @@ class TodayEntry {
       required this.title,
       required this.time,
       required this.amount,
+      this.cat = '',
       this.type = '',
       this.onTap});
 }
 
-/// (379) حركات النهارده: خط زمني، سطر لكل حركة، بالترتيب الزمني.
+/// (379) حركات النهارده: سطر لكل حركة، بالترتيب الزمني.
 ///
-/// مفيش أقسام ولا كروت: النقط والخط هما اللي بيقولوا «ده النهارده» بدل
-/// عنوان قسم. والقايمة بتكبر من فوق، والمساحة الفاضية بتتلم فوق سطر الشهر.
+/// (499) الشكل بقى صفوف iOS عادية (زي Wallet): كارت واحد، أيقونة الفئة في
+/// دايرة على اليمين، الاسم فوق والسطر التاني رمادي صغير (الوقت · الفئة)،
+/// والمبلغ على الشمال بلون الإشارة، وفاصل رفيع بيبدأ بعد الأيقونة.
+/// اللي اتشال: النقطة الملوّنة والخط الرأسي اللي كانوا بيعملوا شكل timeline —
+/// آبل مابتعملش كده في قوايم الحركات.
 class TodayEntries extends StatelessWidget {
   final List<TodayEntry> entries;
   final String cur;
@@ -56,86 +66,98 @@ class TodayEntries extends StatelessWidget {
             style: TextStyle(fontSize: Fs.sub, color: p.mut)),
       );
     }
-    return Column(
-      children: [
-        for (var i = 0; i < entries.length; i++)
-          // (402) السطر الجديد بيفتح مكانه وينزل فيه؛ اللي تحته بيتزحلق لوحده.
-          // المفتاح بالمعرّف عشان حالة الحركة تفضل مع السطر نفسه مش مع مكانه.
-          RowDrop(
-            key: ValueKey('today|${entries[i].id}'),
-            txId: entries[i].id,
-            // (413) السطر بيتظلل عند الدوس زي أي صف قايمة في iOS.
-            child: PressHighlight(
-              onTap: entries[i].onTap,
-              child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 22,
-                    child: Column(
+    // (499) كارت واحد بصفوف عادية + فواصل بتقف بعد الأيقونة.
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(p),
+        borderRadius: BorderRadius.circular(cardRadiusOf(p)),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 64),
+                child: Container(height: .5, color: p.line),
+              ),
+            RowDrop(
+              key: ValueKey('today|${entries[i].id}'),
+              txId: entries[i].id,
+              child: PressHighlight(
+                onTap: entries[i].onTap,
+                child: SizedBox(
+                  height: 60,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 16, end: 16),
+                    child: Row(
                       children: [
+                        // (500) مربّع ٤٠ بحواف ١٢٫٥ ممتلئ بلون الفئة، ورمز أبيض ١٩.
                         Container(
-                          width: 9,
-                          height: 9,
-                          margin: const EdgeInsets.only(top: Sp.x6),
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
-                              color: a.acc[0], shape: BoxShape.circle),
+                            color: Color(kCatColors[entries[i].cat] ?? 0xFF94A3B8),
+                            borderRadius: BorderRadius.circular(12.5),
+                          ),
+                          child: Icon(
+                              catGlyph(entries[i].cat) ?? CupertinoIcons.tag_fill,
+                              size: 19,
+                              color: CupertinoColors.white),
                         ),
-                        if (i != entries.length - 1)
-                          Expanded(child: Container(width: 1.5, color: p.line)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(entries[i].title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: Fs.body,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.text)),
+                              const SizedBox(height: 2),
+                              Text(
+                                  entries[i].cat.isEmpty
+                                      ? entries[i].time
+                                      : '${entries[i].time} · ${catLabel(entries[i].cat)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                            // (402) اتجاه LTR للنص المالي: بيدي الإشارة
+                            // مكانها شمال الأرقام بشكل حتمي، بدل ما نعتمد
+                            // على قرار الـbidi في نص عربي.
+                            textDirection: TextDirection.ltr,
+                            hidden
+                                ? '••••'
+                                // (401) علامة واحدة: المصروف بسالب، والدخل
+                                // بموجب. ده تصحيح عيب، مش نسخة من الموك.
+                                : '${signedNum(entries[i].amount.round(), entries[i].type == 'expense' ? -1 : (entries[i].type == 'income' ? 1 : 0))} $cur',
+                            style: TextStyle(
+                                fontSize: Fs.body,
+                                fontWeight: FontWeight.w600,
+                                color: entries[i].type == 'income'
+                                    ? incText(p)
+                                    : (entries[i].type == 'expense'
+                                        ? expText(p)
+                                        : p.text))),
                       ],
                     ),
                   ),
-                  const SizedBox(width: Sp.x10),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: Sp.x10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(entries[i].title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: Fs.body,
-                                        fontWeight: FontWeight.w500,
-                                        color: p.text)),
-                                Text(entries[i].time,
-                                    style: TextStyle(
-                                        fontSize: Fs.small, color: p.mut)),
-                              ],
-                            ),
-                          ),
-                          Text(
-                              // (402) اتجاه LTR للنص المالي: بيدي الإشارة
-                              // مكانها شمال الأرقام بشكل حتمي، بدل ما نعتمد
-                              // على قرار الـbidi في نص عربي.
-                              textDirection: TextDirection.ltr,
-                              hidden
-                                  ? '••••'
-                                  // (401) علامة واحدة: المصروف بسالب، والدخل
-                                  // بموجب. ده تصحيح عيب، مش نسخة من الموك.
-                                  // (402) الإشارة جوه تنسيق الرقم، مش ملزوقة
-                                  // قبله، عشان ما تقفزش لآخر الرقم في العربي.
-                                  : '${signedNum(entries[i].amount.round(), entries[i].type == 'expense' ? -1 : (entries[i].type == 'income' ? 1 : 0))} $cur',
-                              style: TextStyle(
-                                  fontSize: Fs.body,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.text)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }

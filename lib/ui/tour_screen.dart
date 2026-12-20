@@ -67,7 +67,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Sp.x8, Sp.x8, Sp.x8, 0),
                 // (322) مفيش زرار مادة: نفس اللمسة على نفس النص، بـPressScale
-                child: PressScale(
+                child: PressDim(
                   onTap: _done,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x6),
@@ -121,7 +121,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  GestureDetector(
+                  PressDim(
                     onTap: _next,
                     child: Container(
                       height: 50,

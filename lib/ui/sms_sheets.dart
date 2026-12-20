@@ -20,6 +20,7 @@ import 'field_dec.dart';
 import 'ios_select.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
+import 'ios_list.dart';
 
 String smsStamp(DateTime d) {
   String two(int v) => v.toString().padLeft(2, '0');
@@ -374,10 +375,10 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
           Text(_err, style: TextStyle(fontSize: Fs.p11_5, color: Sem.exp)),
         ],
         const SizedBox(height: 14),
-        GestureDetector(
+        PressDim(
           onTap: _save,
           child: Container(
-            height: 52,
+            height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: accentFill(a.acc[0]),
@@ -437,13 +438,13 @@ class SmsBillSheet extends ConsumerWidget {
               style: TextStyle(fontSize: Fs.small, color: p.mut)),
         ),
         const SizedBox(height: 16),
-        GestureDetector(
+        PressDim(
           onTap: () {
             ref.read(appProvider.notifier).smsConfirmBill(item.pid);
             Navigator.pop(context);
           },
           child: Container(
-            height: 52,
+            height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: accentFill(a.acc[0]),

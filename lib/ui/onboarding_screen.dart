@@ -212,7 +212,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           title(t('ob_look_title')),
           sub(t('ob_look_sub')),
           const SizedBox(height: 18),
-          IosGroup(rows: [
+          IosGroup(header: t('sec_theme'), rows: [
             _OptRow(
               icon: CupertinoIcons.sun_max_fill,
               color: const Color(0xFFFF9500),
@@ -351,7 +351,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                height: 52,
+                height: 50,
                 // (322) CupertinoButton بدل FilledButton: نفس المقاس واللون
                 // بالحرف — الكبسولة والقيمة نفسها، بس بدون خلفية المادة.
                 child: CupertinoButton(

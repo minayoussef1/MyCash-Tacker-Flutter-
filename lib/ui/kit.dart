@@ -57,12 +57,12 @@ double aboveDock(BuildContext c, {double extra = 0, double gap = Sp.x12}) =>
     dockBottomPad(c) + extra + gap;
 
 /// زرار دايري أبيض بحدود (رجوع، التنقل بين الشهور)
-/// (336) ضغطة iOS: العنصر بيصغر وهو متضغوط (0.95 للأزرار، 0.90 للعناصر
-/// الصغيرة زي العين) وبيرجع بحركة 120ms — مش بيقفز.
+/// (509) ضغطة iOS: تعتيم مش تصغير. أبل بتبعتّم المحتوى وقت الضغط،
+/// والتصغير كان بيدّي إحساس أندرويد. ٠.٧٥ في ١٠٠ms (قرار مينا).
 class TapScale extends StatefulWidget {
   final Widget child;
-  final double scale;
-  const TapScale({super.key, required this.child, this.scale = .95});
+  final double dim;
+  const TapScale({super.key, required this.child, this.dim = .75});
 
   @override
   State<TapScale> createState() => _TapScaleState();
@@ -75,9 +75,9 @@ class _TapScaleState extends State<TapScale> {
         onPointerDown: (_) => setState(() => _down = true),
         onPointerUp: (_) => setState(() => _down = false),
         onPointerCancel: (_) => setState(() => _down = false),
-        child: AnimatedScale(
-          scale: _down ? widget.scale : 1,
-          duration: const Duration(milliseconds: 120),
+        child: AnimatedOpacity(
+          opacity: _down ? widget.dim : 1,
+          duration: const Duration(milliseconds: 100),
           curve: Curves.easeOut,
           child: widget.child,
         ),
@@ -97,7 +97,6 @@ class RoundBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: TapScale(
-        scale: .95,
         child: Container(
         width: size,
         height: size,

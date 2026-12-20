@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../core/models/models.dart';
+import '../core/i18n/names.dart';
 import '../core/util/backup_stamp.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/backup.dart';
@@ -29,7 +29,20 @@ Future<void> openDriveBackup(BuildContext c, {bool autoBackup = false, DriveFile
 class DriveBackupScreen extends ConsumerStatefulWidget {
   final bool autoBackup;
   final DriveFile? autoRestore;
-  const DriveBackupScreen({super.key, this.autoBackup = false, this.autoRestore});
+
+  /// (498) حقن للتِستات والستِلات بس: الإيميل والملفات بيدخلوا من هنا بدل
+  /// جوجل، عشان الشاشة تترندر من غير شبكة. في التطبيق دايمًا null.
+  @visibleForTesting
+  final String? debugEmail;
+  @visibleForTesting
+  final List<DriveFile>? debugFiles;
+
+  const DriveBackupScreen(
+      {super.key,
+      this.autoBackup = false,
+      this.autoRestore,
+      this.debugEmail,
+      this.debugFiles});
 
   @override
   ConsumerState<DriveBackupScreen> createState() => _DriveBackupScreenState();
@@ -60,10 +73,13 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   }
 
   Future<void> _init() async {
-    final e = await DriveSync.silent();
+    final e = widget.debugEmail ?? await DriveSync.silent();
     if (!mounted) return;
-    setState(() => _email = e);
-    if (e != null) await _reload();
+    setState(() {
+      _email = e;
+      if (widget.debugFiles != null) _files = widget.debugFiles!;
+    });
+    if (e != null && widget.debugFiles == null) await _reload();
     await _checkBattery();
     await _refreshPassFlag();
     await _autoFromHub();
@@ -765,12 +781,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
 
   Widget _btn(AppScope a, String label, VoidCallback? f, {bool primary = false}) => Padding(
         padding: const EdgeInsets.only(bottom: Sp.x10),
-        child: GestureDetector(
+        child: PressDim(
           onTap: _busy ? null : f,
           child: Opacity(
             opacity: _busy ? 0.5 : 1,
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : a.pal.inp,
@@ -786,9 +802,22 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         ),
       );
 
-  String _day(String iso) {
+  /// (498) التاريخ في الشاشة كلها بشكل واحد: «١٧ ديسمبر ٢٠٢٦، ٥:٠٦ م» —
+  /// نفس أجزاء التطبيق (monthNames + d2a + clockLabel) من [backupFullWhen].
+  /// قبل كده كان «2026-12-17 17:06» وده كان بيتقري مقلوب في RTL.
+  String _day(String iso) =>
+      backupFullWhen(iso, AppScope.of(context).tr.lang);
+
+  /// (498) الحجم: «٤٩ ك.ب» — الرقم بالأرقام بتاعة التطبيق والوحدة عربية.
+  String _kb(int bytes) =>
+      '${d2a('${(bytes / 1024).ceil()}')} ${AppScope.of(context).tr.t('unit_kb')}';
+
+  /// (498) يوم وشهر من غير وقت ولا سنة — لسطر «نسخة ١٧ ديسمبر» فوق الحجم.
+  String _dayOnly(String iso) {
     final d = DateTime.tryParse(iso)?.toLocal();
-    return d == null ? iso : '${isoDay(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    if (d == null) return iso;
+    final lang = AppScope.of(context).tr.lang;
+    return d2a('${d.day} ${monthNames(lang)[d.month - 1]}');
   }
 
   String _freqLabel(String f) {
@@ -801,74 +830,6 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
         return AppScope.of(context).tr.t('dbk_monthly');
       default:
         return AppScope.of(context).tr.t('dbk_off');
-    }
-  }
-
-  Widget _settingRow(AppScope a, String label, String value, VoidCallback? onTap) {
-    final p = a.pal;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(fontSize: Fs.p15_5, fontWeight: FontWeight.w600, color: p.text)),
-            ),
-            Text(value, style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
-            if (onTap != null) ...[
-              const SizedBox(width: 6),
-              Icon(chevIconOf(context, start: false), size: 15, color: p.mut),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// سطر توضيحي هادي تحت صف في كارت الإعدادات.
-  Widget _underRow(AppScope a, String text) {
-    final p = a.pal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x10),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child:
-            Text(text, style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
-      ),
-    );
-  }
-
-  /// صف مفتاح "النسخ على بيانات الموبايل" - نفس ستايل صفوف الكارت.
-  Widget _cellRow(AppScope a, AppData d) {
-    final p = a.pal;
-    final on = d.rest['driveCell'] == '1';
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(AppScope.of(context).tr.t('dbk_back_up_over_mobile'),
-                style: TextStyle(
-                    fontSize: Fs.p15_5, fontWeight: FontWeight.w600, color: p.text)),
-          ),
-          // (221) نفس مفتاح التطبيق: بيتحول زجاج مع «الزجاج السائل».
-          IosSwitch(
-            value: on,
-            onChanged: _busy ? null : (v) => _setCell(v),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// تقليب المفتاح: خزّن الاختيار وأعد تسجيل مهمة الخلفية بالقيد الجديد.
-  Future<void> _setCell(bool v) async {
-    await DriveAuto.setCellAllowed(
-        ref.read(appProvider.notifier), ref.read(appProvider), v);
-    if (mounted) {
     }
   }
 
@@ -986,52 +947,20 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     final freq = DriveAuto.freq(d);
-    final lastAuto = DateTime.tryParse('${d.rest['lastAutoBk'] ?? ''}')?.toLocal();
     final newest = _files.isEmpty ? null : _files.first;
     return PageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: IosNavPage(
-          title: AppScope.of(context).tr.t('dbk_google_drive_backup'),
+          title: AppScope.of(context).tr.t('dbk_backup_title'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
           children: [
-            ValueListenableBuilder<int>(
-              valueListenable: driveUploads,
-              builder: (context, n, _) => _CloudBadge(
-                uploading: n > 0,
-                uploadingText:
-                    AppScope.of(context).tr.t('dbk_uploading_backup_to_drive'),
-              ),
-            ),
-            if (_email != null) ...[
-              const SizedBox(height: 4),
-              Center(
-                child: Text(
-                    newest == null
-                        ? AppScope.of(context).tr.t('dbk_no_backup_saved_yet')
-                        : AppScope.of(context).tr.t('dbk_your_backup_is_saved'),
-                    style: TextStyle(
-                        fontSize: Fs.body,
-                        fontWeight: FontWeight.w700,
-                        color: p.text)),
-              ),
-              const SizedBox(height: 2),
-              Center(
-                child: Text(
-                    newest == null
-                        ? AppScope.of(context).tr.t('dbk_make_a_backup_so')
-                        : '${AppScope.of(context).tr.t('dbk_last_backup')}: ${d2a(_day(newest.modified))} · ${d2a('${(newest.size / 1024).ceil()} KB')}',
-                    style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
-              ),
-              const SizedBox(height: 6),
-            ],
             if (_email == null)
               IosCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                        AppScope.of(context).tr.t('dbk_sign_in_with_google'),
+                    Text(AppScope.of(context).tr.t('dbk_sign_in_with_google'),
                         style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
                     const SizedBox(height: 14),
                     _btn(a, AppScope.of(context).tr.t('dbk_sign_in_with_google_2'), _signIn,
@@ -1040,130 +969,123 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                 ),
               )
             else ...[
-              IosCard(
-                child: Column(
-                  children: [
-                    _settingRow(a, AppScope.of(context).tr.t('dbk_cloud_backup'),
-                        AppScope.of(context).tr.t('dbk_on_google'), null),
-                    _underRow(a, AppScope.of(context).tr.t('dbk_a_copy_of_your')),
-                    Divider(height: 1, color: p.line),
-                    _settingRow(a, AppScope.of(context).tr.t('dbk_account'), _email ?? '', null),
-                    Divider(height: 1, color: p.line),
-                    _settingRow(a, AppScope.of(context).tr.t('dbk_automatic_backup_2'),
-                        _freqLabel(freq), _pickFreq),
-                    _underRow(a, AppScope.of(context).tr.t('dbk_takes_a_backup_on')),
-                    Divider(height: 1, color: p.line),
-                    _cellRow(a, d),
-                    _underRow(a, AppScope.of(context).tr.t('dbk_off_means_automatic_backups')),
-                  ],
+              // (498) بلوك الحالة أول حاجة، زي iCloud Backup: أيقونة سحابة
+              // رمادية في النص، «آخر نسخة»، تحتها اليوم والوقت والحجم، فاصل،
+              // وبعده «اعمل نسخة دلوقتي» نص أزرق في نص البلوك.
+              ValueListenableBuilder<int>(
+                valueListenable: driveUploads,
+                builder: (context, up, _) => _StatusBlock(
+                  label: newest == null
+                      ? AppScope.of(context).tr.t('dbk_no_backup_saved_yet')
+                      : AppScope.of(context).tr.t('dbk_last_backup'),
+                  sub: newest == null
+                      ? AppScope.of(context).tr.t('dbk_make_a_backup_so')
+                      : '${backupWhenLabel(newest.modified, AppScope.of(context).tr.t, a.tr.lang)}'
+                          ' · ${_kb(newest.size)}',
+                  uploading: up > 0,
+                  uploadingText:
+                      AppScope.of(context).tr.t('dbk_uploading_backup_to_drive'),
+                  action: AppScope.of(context).tr.t('dbk_back_up_now'),
+                  busy: _busy,
+                  onAction: _busy ? null : _backup,
                 ),
               ),
-              IosCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(AppScope.of(context).tr.t('dbk_encryption'),
-                              style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-                        ),
-                        Text(AppScope.of(context).tr.t('dbk_with_a_password_you'),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w700, color: p.text)),
-                      ],
-                    ),
-                    if (lastAuto != null) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(AppScope.of(context).tr.t('dbk_last_automatic'),
-                                style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-                          ),
-                          Text(_day(lastAuto.toIso8601String()),
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, color: p.text)),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Text(
-                        AppScope.of(context).tr.t('dbk_the_backup_is_encrypted_2'),
-                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
-                    const SizedBox(height: 6),
-                    Text(
-                        AppScope.of(context).tr.t('dbk_the_backup_lives_in_2'),
-                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
-                    if (_hasPass) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                          AppScope.of(context).tr.t('dbk_the_new_backup_will'),
-                          style: TextStyle(
-                              fontSize: Fs.small, color: p.mut, height: 1.6)),
-                    ],
-                    const SizedBox(height: 6),
-                    Text(
-                        AppScope.of(context).tr.t('dbk_forgot_it_the_forgot'),
-                        style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.6)),
-                    const SizedBox(height: 12),
-                    _btn(a, AppScope.of(context).tr.t('dbk_back_up_now'), _backup, primary: true),
-                    if (_busy)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: Sp.x10),
-                        child: Center(child: CupertinoActivityIndicator()),
-                      ),
-                  ],
-                ),
+              IosGroup(
+                marginBottom: 0,
+                dividerIndent: 16,
+                rows: [
+                  _InfoRow(
+                      label: AppScope.of(context).tr.t('dbk_backup_location'),
+                      value: AppScope.of(context).tr.t('dbk_google_drive_short')),
+                  _InfoRow(
+                      label: AppScope.of(context).tr.t('dbk_account'), value: _email ?? ''),
+                ],
               ),
-              if (_notExempt &&
-                  !_batDismissed &&
-                  DriveAuto.freq(d) != 'off')
-                _batteryCard(a),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x4, Sp.x4, Sp.x8),
-                child: Text(AppScope.of(context).tr.t('dbk_copies_on_drive'),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
+              IosGroupHeader(title: AppScope.of(context).tr.t('dbk_automatic_backup_2')),
+              IosGroup(
+                marginBottom: 0,
+                dividerIndent: 16,
+                rows: [
+                  // (498) المفتاح ده هو نفسه اللي المحرّك بيقراه: freq != 'off'
+                  // من DriveAuto.freq، والكتابة بتمر على _setFreq اللي بيحفظ
+                  // الباسورد ويسجّل المهمة. الشاشة والمحرّك على مفتاح واحد.
+                  _SwitchRow(
+                      label: AppScope.of(context).tr.t('dbk_cloud_backup'),
+                      value: freq != 'off',
+                      onChanged: _busy
+                          ? null
+                          : (v) => _setFreq(v ? (freq == 'off' ? 'daily' : freq) : 'off')),
+                  _NavRow(
+                      label: freq == 'off'
+                          ? AppScope.of(context).tr.t('dbk_off')
+                          : _freqLabel(freq),
+                      enabled: freq != 'off',
+                      onTap: _busy || freq == 'off' ? null : _pickFreq),
+                  // (498) مفتاح «بيانات الموبايل» بقى بيقرا ويكتب من نفس
+                  // الوصول اللي المحرّك بيستخدمه (DriveAuto.cellOk /
+                  // setCellAllowed) بدل ما الشاشة تقرا الخزنة لوحدها.
+                  _SwitchRow(
+                      label: AppScope.of(context).tr.t('dbk_back_up_over_mobile'),
+                      value: DriveAuto.cellOk(d),
+                      onChanged: _busy
+                          ? null
+                          : (v) => DriveAuto.setCellAllowed(
+                              ref.read(appProvider.notifier), d, v)),
+                ],
               ),
+              _GroupFooter(AppScope.of(context).tr.t('dbk_when_backups_run')),
+              if (_notExempt && !_batDismissed && freq != 'off') _batteryCard(a),
+              IosGroupHeader(title: AppScope.of(context).tr.t('dbk_copies_on_drive')),
               if (_files.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(Sp.x8),
                   child: Text(AppScope.of(context).tr.t('dbk_no_backups_on_drive'),
                       textAlign: TextAlign.center, style: TextStyle(color: p.mut)),
-                ),
-              if (_files.isNotEmpty)
+                )
+              else
                 IosGroup(
                   rows: [
                     for (final f in _files)
-                      IosRow(
-                        icon: CupertinoIcons.cloud_fill,
-                        color: a.acc[0],
-                        label: _day(f.modified),
-                        value: d2a('${(f.size / 1024).ceil()} KB'),
+                      _SubRow(
+                        title: AppScope.of(context)
+                            .tr
+                            .t('dbk_copy_named')
+                            .replaceFirst('{d}', _dayOnly(f.modified)),
+                        sub: '${_kb(f.size)} · '
+                            '${AppScope.of(context).tr.t('dbk_google_drive_short')}',
                         onTap: _busy ? null : () => _fileActions(f),
                       ),
                   ],
                 ),
+              _GroupFooter([
+                AppScope.of(context).tr.t('dbk_the_backup_is_encrypted_2'),
+                AppScope.of(context).tr.t('dbk_the_backup_lives_in_2'),
+                if (_hasPass) AppScope.of(context).tr.t('dbk_the_new_backup_will'),
+                AppScope.of(context).tr.t('dbk_forgot_it_the_forgot'),
+              ].join('\n\n')),
               const SizedBox(height: 10),
+              // (498) نفس نمط نص الشاشة: PressHighlight بدل CupertinoButton،
+              // عشان الخط ييجي من ستايل التطبيق مش من CupertinoTheme.
               if (freq != 'off')
                 Center(
-                  child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: Size.zero,
-                    onPressed: _busy ? null : () => _setFreq('off'),
-                    child: Text(
-                        AppScope.of(context).tr.t('dbk_turn_automatic_backups_off'),
-                        style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
+                  child: PressHighlight(
+                    onTap: _busy ? null : () => _setFreq('off'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Sp.x12, horizontal: Sp.x8),
+                      child: Text(
+                          AppScope.of(context).tr.t('dbk_turn_automatic_backups_off'),
+                          style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
+                    ),
                   ),
                 ),
               Center(
-                child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: Size.zero,
-                  onPressed: _busy ? null : _signOut,
-                  child: Text(AppScope.of(context).tr.t('dbk_sign_out'),
-                      style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
+                child: PressHighlight(
+                  onTap: _busy ? null : _signOut,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Sp.x12, horizontal: Sp.x8),
+                    child: Text(AppScope.of(context).tr.t('dbk_sign_out'),
+                        style: TextStyle(color: Sem.exp, fontSize: Fs.body)),
+                  ),
                 ),
               ),
             ],
@@ -1175,156 +1097,225 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
 }
 
 
-/// أيقونة السحابة اللي فوق في شاشة درايف (شكل iCloud).
-/// وقت السكون ثابتة تماماً وهادیة، وأول ما يبدأ رفع فعلي (يدوي أو تلقائي) بيظهر
-/// قوس رفيع بيلف حواليها والهالة بتقوى شويّة بهدوء. مفيش تنطيط ومفيش حاجة
-/// Material: كلها رسم على canvas + أيقونات Cupertino، فبتشتغل بنفس الشكل على iOS.
-class _CloudBadge extends StatefulWidget {
+/// بلوك الحالة (498) — قلب شاشة iCloud Backup: سحابة رمادية، «آخر نسخة»،
+/// تحتها اليوم والوقت والحجم، فاصل، وبعده الفعل كنص أزرق في نص البلوك.
+class _StatusBlock extends StatelessWidget {
+  final String label;
+  final String sub;
   final bool uploading;
   final String uploadingText;
-  const _CloudBadge({required this.uploading, required this.uploadingText});
-
-  @override
-  State<_CloudBadge> createState() => _CloudBadgeState();
-}
-
-class _CloudBadgeState extends State<_CloudBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1600));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.uploading) _c.repeat();
-  }
-
-  @override
-  void didUpdateWidget(covariant _CloudBadge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.uploading && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!widget.uploading && _c.isAnimating) {
-      _c.stop();
-      _c.value = 0; // يرجع لوضعه الهادي على طول
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  final String action;
+  final bool busy;
+  final VoidCallback? onAction;
+  const _StatusBlock({
+    required this.label,
+    required this.sub,
+    required this.uploading,
+    required this.uploadingText,
+    required this.action,
+    required this.busy,
+    required this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
-    final c0 = a.acc[0];
-    final c1 = a.acc[1];
-    final up = widget.uploading;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Sp.x12),
-      child: Column(
-        children: [
-          SizedBox(
-            width: 104,
-            height: 104,
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) {
-                final t = _c.value;
-                // نبضة خفيفة جداً في الهالة وقت الرفع بس.
-                final pulse = up ? 0.5 + 0.5 * (1 - (2 * t - 1).abs()) : 0.0;
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 104,
-                      height: 104,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            c0.withValues(alpha: up ? 0.10 + 0.08 * pulse : 0.10),
-                            c1.withValues(alpha: up ? 0.06 + 0.06 * pulse : 0.06),
-                          ],
-                        ),
-                        border: Border.all(
-                          color: c0.withValues(alpha: up ? 0.14 + 0.12 * pulse : 0.14),
-                        ),
-                      ),
-                    ),
-                    if (up)
-                      Positioned.fill(
-                        child: CustomPaint(painter: _CloudArcPainter(t, c0, c1)),
-                      ),
-                    Icon(
-                      up ? CupertinoIcons.cloud_upload_fill : CupertinoIcons.cloud_fill,
-                      size: 44,
-                      color: c0,
-                    ),
-                  ],
-                );
-              },
+    final on = onAction != null && !busy && !uploading;
+    return IosGroup(
+      rows: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: Sp.x20, bottom: 4),
+          child: Column(
+            children: [
+              Icon(uploading ? CupertinoIcons.cloud_upload : CupertinoIcons.cloud,
+                  size: 44, color: p.mut),
+              const SizedBox(height: 10),
+              Text(label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: Fs.body, color: p.text)),
+              const SizedBox(height: 3),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x20),
+                child: Text(
+                    uploading ? uploadingText : sub,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+        Container(height: .5, color: p.line),
+        PressHighlight(
+          onTap: on ? onAction : null,
+          child: SizedBox(
+            height: 46,
+            child: Center(
+              child: busy
+                  ? const CupertinoActivityIndicator(radius: 8)
+                  : Text(action,
+                      style: TextStyle(
+                          fontSize: Fs.title,
+                          fontWeight: FontWeight.w600,
+                          color: on ? a.acc[0] : p.mut)),
             ),
           ),
-          if (up) ...[
-            const SizedBox(height: 6),
-            Text(widget.uploadingText,
+        ),
+      ],
+    );
+  }
+}
+
+/// صفوف شكل iCloud Backup (498): مفيش أيقونات مربعة، الصف 44، والقيمة على
+/// الشمال (آخر الصف في RTL) رمادية.
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _InfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsetsDirectional.only(start: 16, end: 16, top: 6, bottom: 6),
+      child: Row(children: [
+        Text(label, style: TextStyle(fontSize: Fs.body, color: p.text)),
+        const SizedBox(width: 12),
+        if (value.isNotEmpty)
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+            ),
+          )
+        else
+          const Spacer(),
+      ]),
+    );
+  }
+}
+
+/// صف بيفتح حاجة: سهم في آخر الصف (شمال في RTL) — زي iCloud Backup.
+class _NavRow extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool enabled;
+  const _NavRow({required this.label, this.onTap, this.enabled = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return PressHighlight(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 12, top: 6, bottom: 6),
+        child: Row(children: [
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: Fs.p12_5, fontWeight: FontWeight.w600, color: p.mut)),
-          ],
-        ],
+                    fontSize: Fs.body,
+                    color: enabled ? p.text : p.mut)),
+          ),
+          if (onTap != null) ...[const SizedBox(width: 6), chev(context, size: 13)],
+        ]),
       ),
     );
   }
 }
 
-/// القوس الرفيع اللي بيلف حوالين السحابة وقت الرفع.
-class _CloudArcPainter extends CustomPainter {
-  final double t;
-  final Color a, b;
-  _CloudArcPainter(this.t, this.a, this.b);
+/// صف بسطرين — «نسخة ١٧ ديسمبر ٢٠٢٦» فوق و«٤٩ ك.ب» تحته رمادي أصغر،
+/// والسهم على الطرف. ده شكل صف النسخة في iCloud Backup.
+class _SubRow extends StatelessWidget {
+  final String title;
+  final String sub;
+  final VoidCallback? onTap;
+  const _SubRow({required this.title, required this.sub, this.onTap});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final r = Rect.fromCircle(
-      center: Offset(size.width / 2, size.height / 2),
-      radius: size.shortestSide / 2 - 1,
-    );
-    // حلقة ثابتة خفيفة تحت القوس
-    canvas.drawArc(
-      r,
-      0,
-      6.283185307,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = a.withValues(alpha: 0.10),
-    );
-    // القوس المتحرك
-    canvas.drawArc(
-      r,
-      -1.570796327 + t * 6.283185307,
-      1.65,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.6
-        ..strokeCap = StrokeCap.round
-        ..shader = SweepGradient(
-          colors: [a.withValues(alpha: 0.0), a, b],
-          stops: const [0.0, 0.6, 1.0],
-        ).createShader(r),
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return PressHighlight(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 12, top: 8, bottom: 8),
+        child: Row(children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.body, color: p.text)),
+                const SizedBox(height: 2),
+                Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
+              ],
+            ),
+          ),
+          if (onTap != null) ...[const SizedBox(width: 6), chev(context, size: 13)],
+        ]),
+      ),
     );
   }
+}
+
+/// صف بمفتاح: النص يمين والمفتاح شمال، والصف كله بيرد على الضغط.
+class _SwitchRow extends StatelessWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  const _SwitchRow({required this.label, required this.value, this.onChanged});
 
   @override
-  bool shouldRepaint(covariant _CloudArcPainter old) =>
-      old.t != t || old.a != a || old.b != b;
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return MergeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsetsDirectional.only(start: 16, end: 16, top: 6, bottom: 6),
+          child: Row(children: [
+            Expanded(
+              child: Text(label, style: TextStyle(fontSize: Fs.body, color: p.text)),
+            ),
+            const SizedBox(width: 10),
+            IosSwitch(value: value, onChanged: onChanged, label: label),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// فوتر مجموعة: 13 رمادي، نفس مسافة iOS (16 من الحرف).
+class _GroupFooter extends StatelessWidget {
+  final String text;
+  const _GroupFooter(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 17, end: 17, top: 7, bottom: 18),
+      child: Text(text,
+          style: TextStyle(fontSize: Fs.sub, color: p.mut, height: 1.45)),
+    );
+  }
 }
 
 /// أقل طول مسموح لكلمة سر النسخة. القاعدة دي هي الوحيدة المفعّلة حاليًا.

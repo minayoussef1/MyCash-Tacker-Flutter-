@@ -64,7 +64,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   testWidgets('317 الحقل بيعرض المختار والدوس بيفتح الستة', (t) async {

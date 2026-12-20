@@ -9,6 +9,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
+import 'field_dec.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'wheel_pickers.dart';
@@ -339,6 +340,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     return TextField(
       controller: c,
       onChanged: (_) => setState(() {}),
+      // (511) الرقم بيتجمّع وهو بيتكتب: 1,234,567
+      inputFormatters: const [NumberGroupFormatter()],
       textAlign: TextAlign.end,
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
       style: TextStyle(fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text),
@@ -466,10 +469,10 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                   const SizedBox(height: Sp.x16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
-                    child: GestureDetector(
+                    child: PressDim(
                       onTap: _canSave ? _save : null,
                       child: Container(
-                        height: 52,
+                        height: 50,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: _canSave

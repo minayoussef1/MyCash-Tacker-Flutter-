@@ -156,6 +156,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: CupertinoIcons.trash_fill,
           color: Sem.exp,
           label: t('wipe_row'),
+          showChevron: false,
           onTap: () => showAppSheet(context, const _WipeSheet(), compact: true),
         )),
       ]),
@@ -298,13 +299,13 @@ class _WipeSheetState extends ConsumerState<_WipeSheet> {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: Fs.sub, height: 1.6, color: p.mut)),
           const SizedBox(height: 12),
-          GestureDetector(
+          PressDim(
             onTap: () {
               Navigator.of(context).pop();
               openBackup(context);
             },
             child: Container(
-              height: 44,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: p.inp,
@@ -500,7 +501,7 @@ class LockSettingsScreen extends ConsumerWidget {
             body: ListView(
             padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, 40),
             children: [
-              IosGroup(rows: [
+              IosGroup(header: t('lock_g_method'), rows: [
                 opt('none', const Icon(CupertinoIcons.lock_open_fill, size: Ic.glyph, color: Colors.white),
                     a.acc[0], t('lock_none')),
                 opt('pin', const Icon(CupertinoIcons.number, size: 18, color: Colors.white),
@@ -509,15 +510,7 @@ class LockSettingsScreen extends ConsumerWidget {
                     const Color(0xFF34C759), t('lock_bio')),
               ]),
               if (cur != 'none') ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x18, Sp.x16, Sp.x8),
-                  child: Text(t('lock_auto'),
-                      style: TextStyle(
-                          fontSize: Fs.sub,
-                          fontWeight: FontWeight.w700,
-                          color: p.mut)),
-                ),
-                IosGroup(rows: [
+                IosGroup(header: t('lock_auto'), rows: [
                   dly(0, t('lock_auto_now')),
                   dly(30, t('lock_auto_30')),
                   dly(60, t('lock_auto_1m')),
@@ -531,7 +524,7 @@ class LockSettingsScreen extends ConsumerWidget {
                 ),
               ],
               if (cur == 'pin') ...[
-                IosGroup(dividerIndent: 16, rows: [
+                IosGroup(header: t('lock_g_pin'), dividerIndent: 16, rows: [
                   act(t('lock_change_pin'), () async {
                     final n = ref.read(appProvider.notifier);
                     final pin = await askPin(context, t('lock_enter_pin'),
@@ -571,6 +564,8 @@ class SettingsRow extends StatelessWidget {
   final String value;
   final Color? valueColor;
   final VoidCallback? onTap;
+  // (508) صف بيفتح شيت بيبان زي صف بقيمة، مش صف بيدخّل جوه.
+  final bool showChevron;
   const SettingsRow({
     required this.icon,
     required this.color,
@@ -579,13 +574,20 @@ class SettingsRow extends StatelessWidget {
     this.value = '',
     this.valueColor,
     this.onTap,
+    this.showChevron = true,
   });
 
   @override
   Widget build(BuildContext context) {
     if (sub.isEmpty) {
       return IosRow(
-          icon: icon, color: color, label: label, value: value, valueColor: valueColor, onTap: onTap);
+          icon: icon,
+          color: color,
+          label: label,
+          value: value,
+          valueColor: valueColor,
+          onTap: onTap,
+          showChevron: showChevron);
     }
     // الصف الوحيد اللي ليه سطر وصفي: نفس مقاسات IosRow بالظبط + السطر التاني
     final p = AppScope.of(context).pal;
@@ -625,7 +627,7 @@ class SettingsRow extends StatelessWidget {
               ),
               const SizedBox(width: 6),
             ],
-            if (onTap != null) chev(context, size: 13),
+            if (onTap != null && showChevron) chev(context, size: 13),
           ],
         ),
       ),
@@ -680,17 +682,6 @@ class _CToggle extends StatelessWidget {
 class _AboutHubScreen extends StatelessWidget {
   const _AboutHubScreen();
 
-  /// (239) عنوان قسم صغير فوق الكارت، زي هيدر مجموعة في iOS.
-  Widget _sec(AppScope a, String label) => Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x8),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(label,
-              style: TextStyle(
-                  fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -743,8 +734,7 @@ class _AboutHubScreen extends StatelessWidget {
                   style: TextStyle(fontSize: Fs.small, color: p.mut)),
             ),
             const SizedBox(height: 18),
-            _sec(a, t('ab_sec_app')),
-            IosGroup(rows: [
+            IosGroup(header: t('ab_sec_app'), rows: [
               SettingsRow(
                 icon: CupertinoIcons.info_circle_fill,
                 color: a.acc[0],
@@ -752,8 +742,7 @@ class _AboutHubScreen extends StatelessWidget {
                 onTap: () => openAbout(context),
               ),
             ]),
-            _sec(a, t('ab_sec_caps')),
-            IosGroup(rows: [
+            IosGroup(header: t('ab_sec_caps'), rows: [
               for (final c in caps)
                 _CapRow(icon: c.$1, label: c.$2, sub: c.$3),
             ]),
@@ -1190,11 +1179,10 @@ class _DailyQSheetState extends ConsumerState<DailyQSheet> {
         if (widget.edit != null) ...[
           const SizedBox(height: Sp.x16),
           card([
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            PressDim(
               onTap: _delete,
               child: Container(
-                height: 48,
+                height: 50,
                 alignment: Alignment.center,
                 child: Text(t('delete'),
                     style: const TextStyle(
@@ -1470,6 +1458,7 @@ class _NotifDataScreenState extends ConsumerState<NotifDataScreen> {
                 label: t('tts_on'),
                 value:
                     '${d.rest['ttsOn'] == true ? t('tts_val_on') : t('tts_val_off')} · ${d2a(vmCount)} ${t('vm_words')}',
+                showChevron: false,
                 onTap: () => _ttsSheet(context, ref, vmCount),
               ),
             ]),

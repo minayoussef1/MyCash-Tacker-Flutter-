@@ -8,7 +8,6 @@ import '../core/i18n/strings.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/fonts.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'kit.dart';
@@ -69,13 +68,6 @@ Widget _selRow(AppScope a, String title, String sub, bool sel, VoidCallback? onT
 Widget _footnote(AppScope a, String s) => Padding(
       padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x14),
       child: Text(s, style: TextStyle(fontSize: Fs.sub, color: a.pal.mut, height: 1.5)),
-    );
-
-/// (237) عنوان قسم برّه الكارت، زي iOS Settings
-Widget _section(AppScope a, String s) => Padding(
-      padding: const EdgeInsets.only(top: Sp.x8, bottom: 7),
-      child: Text(s,
-          style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
     );
 
 /// (237) صف بمفتاح: نفس مقاسات IosRow بالظبط، والمفتاح في آخر الصف
@@ -210,7 +202,6 @@ class AppearanceScreen extends ConsumerWidget {
     final s = d.settings;
     final n = ref.read(appProvider.notifier);
     final mode = s.theme == 'auto' ? 'auto' : ((s.theme == 'dark' || s.theme == 'glass') ? 'dark' : 'light');
-    final font = resolveFont(d.rest['font']);
     // (245) التمويه: مفتوح ولا مقفول + القوة المحفوظة (القيمة ما بتتغيّرش لو مقفول)
     final blurOn = d.rest['noBlur'] != true;
     final hw = HomeWidgets.from(d.rest);
@@ -238,8 +229,7 @@ class AppearanceScreen extends ConsumerWidget {
             // (349) شاشة المظهر اتعملت من جديد: أربع مجموعات، ١٢ صف،
             // شاشة واحدة. «التخصيص» اتشال، و«شكل الكروت» بقى كونترول
             // واحد (homeStyle) بدل تلاتة، والتمويه بقى مغلق/خفيف/قوي.
-            _section(a, t('sec_theme')),
-            IosGroup(rows: [
+            IosGroup(header: t('sec_theme'), rows: [
               Padding(
                 padding: const EdgeInsets.symmetric(
                     horizontal: Sp.x14, vertical: Sp.x10),
@@ -314,8 +304,7 @@ class AppearanceScreen extends ConsumerWidget {
               ),
             ]),
 
-            _section(a, t('sec_size')),
-            IosGroup(rows: [
+            IosGroup(header: t('sec_size'), rows: [
               ScaleRow(
                 icon: CupertinoIcons.textformat_size,
                 color: const Color(0xFF007AFF),
@@ -333,13 +322,6 @@ class AppearanceScreen extends ConsumerWidget {
                 min: 0.85,
                 max: 1.15,
                 onChanged: (v) => setScale('uiZoom', v),
-              ),
-              IosRow(
-                icon: CupertinoIcons.textformat_size,
-                color: const Color(0xFFFF9500),
-                label: t('ap_font'),
-                value: font ?? t('font_system'),
-                onTap: () => _push(context, const FontScreen()),
               ),
             ]),
             // (349) إعادة الضبط: زر نص عادي تحت المجموعة، مش كارت بيبان صف.
@@ -367,8 +349,7 @@ class AppearanceScreen extends ConsumerWidget {
               ),
             ),
 
-            _section(a, t('ap_sec_home')),
-            IosGroup(rows: [
+            IosGroup(header: t('ap_sec_home'), rows: [
               // (349) كونترول واحد لشكل الكروت. StackPicker وصف «الكروت»
               // اتشالوا: التلاتة كانوا بيكتبوا في متغيرين مختلفين.
               IosRow(
@@ -396,8 +377,7 @@ class AppearanceScreen extends ConsumerWidget {
                   (v) => n.setRest('monthRep', v)),
             ]),
 
-            _section(a, t('sec_effects')),
-            IosGroup(rows: [
+            IosGroup(header: t('sec_effects'), rows: [
               Padding(
                 padding: const EdgeInsets.symmetric(
                     horizontal: Sp.x14, vertical: Sp.x10),
@@ -586,62 +566,6 @@ class AdvancedColorsScreen extends ConsumerWidget {
 
 // =====================================================================
 // اختيار النمط (237): صف واحد في المظهر بيفتح الصفحة دي، وعلامة صح على المختار
-// =====================================================================
-class FontScreen extends ConsumerWidget {
-  const FontScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    final d = ref.watch(appProvider);
-    final current = resolveFont(d.rest['font']) ?? 'system';
-    final n = ref.read(appProvider.notifier);
-    Widget opt(String key, String name, bool ok) {
-      return Opacity(
-        opacity: ok ? 1 : .45,
-        child: _selRow(
-          a,
-          name,
-          ok ? (a.tr.isAr ? 'أبجد هوز حطي 1234 My Cash' : 'The quick brown fox 1234 My Cash') : t('font_missing'),
-          current == key,
-          ok ? () => n.setRest('font', key) : null,
-          subStyle: TextStyle(
-              fontSize: Fs.title,
-              color: p.mut,
-              fontFamily: (ok && key != 'system') ? key : null),
-        ),
-      );
-    }
-
-    return PageBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: LargeTitlePage(
-            title: t('ap_font'),
-            leading: const IosBackButton(),
-            body: ListView(
-            padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x8, Sp.x14, 40),
-            children: [
-              IosGroup(dividerIndent: 16, rows: [
-                opt('system', t('font_system'), true),
-                for (final k in kFontFiles.keys) opt(k, k, loadedFonts.contains(k)),
-              ]),
-              _footnote(a, t('font_sub')),
-              _footnote(a, t('font_hint')),
-            ],
-          ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// =====================================================================
-// تخصيص الألوان: لون واحد أو مزج لونين
 // =====================================================================
 class ColorsScreen extends ConsumerStatefulWidget {
   const ColorsScreen({super.key});

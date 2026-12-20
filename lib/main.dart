@@ -132,7 +132,6 @@ class _BootState extends State<_Boot> {
       final meta = await Profiles.loadMeta();
       Store.activeId = meta.active;
       final data = await Store.load();
-      await loadAppFonts(); // الخطوط اللي موجودة في assets/fonts
       // (213) شادر الزجاج: بنترجمه قبل أول فريم عشان الدوك يطلع زجاج من أول لحظة.
       // (341) قبل كده كنا بنحمّل ensureLoaded (العدسة + الـblender) ونبلع أي
       // استثناء. لو شادر الـblender فشل على جهاز، علم glassShaderOk كان
@@ -410,7 +409,8 @@ class MyCashApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(appProvider.select((d) => d.settings));
     final tr = Tr(s.lang);
-    final family = resolveFont(ref.watch(appProvider.select((d) => d.rest['font'])));
+    // (507) خط التطبيق ثابت: اللاتيني + العربي كـfallback (fonts.dart).
+    const family = kAppFontFamily;
     // تكبير الخط وتكبير الواجهة (صفحة المظهر) — بيتحفظوا في rest وبيتحمّلوا قبل runApp
     double sc(String k) =>
         double.tryParse('${ref.watch(appProvider.select((d) => d.rest[k])) ?? ''}') ?? 1.0;
@@ -478,7 +478,7 @@ class MyCashApp extends ConsumerWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: accentPair(s)[0],
           brightness: Brightness.light,
-        ).copyWith(surface: const Color(0xFFF2F2F7)), fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        ).copyWith(surface: const Color(0xFFF2F2F7)), fontFamily: family, fontFamilyFallback: kAppFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),),
@@ -490,7 +490,7 @@ class MyCashApp extends ConsumerWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: accentPair(s)[0],
           brightness: Brightness.dark,
-        ).copyWith(surface: const Color(0xFF000000)), fontFamily: family, fontFamilyFallback: kMockFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        ).copyWith(surface: const Color(0xFF000000)), fontFamily: family, fontFamilyFallback: kAppFontFallback, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent, hoverColor: Colors.transparent, textSelectionTheme: TextSelectionThemeData(cursorColor: accentPair(s)[0], selectionColor: accentPair(s)[0].withValues(alpha: .30), selectionHandleColor: accentPair(s)[0]), pageTransitionsTheme: const PageTransitionsTheme(builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),),
@@ -538,7 +538,7 @@ class MyCashApp extends ConsumerWidget {
                 style: TextStyle(
                   color: pal.text,
                   fontFamily: family,
-                  fontFamilyFallback: kMockFontFallback,
+                  fontFamilyFallback: kAppFontFallback,
                   fontSize: Fs.body,
                   decoration: TextDecoration.none,
                   decorationColor: Colors.transparent,

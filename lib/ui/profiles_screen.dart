@@ -365,7 +365,7 @@ class ProfilesScreen extends ConsumerWidget {
                   name: 'mycash-family-${isoDay(DateTime.now())}.pdf',
                   build: () => ReportPdf.family(
                       [for (final s in items) (s.name, s.data)], a.tr,
-                      font: resolvePdfFont(items.first.data.rest['font'])),
+                      font: kPdfFontFamily),
                 ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),

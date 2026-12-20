@@ -23,6 +23,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
+import 'ios_list.dart';
 
 /// (438) ألوان الشريط: ✕ أحمر المصروف، و✓ بلون التمييز من الثيم نفسه —
 /// الأزرق في التطبيق مصدره واحد (accentPair)، مفيش أزرق مكتوب بالإيد هنا.
@@ -645,11 +646,10 @@ class VoiceComposerState extends State<VoiceComposer> {
   }
 
   /// الحالة الساكنة: نفس كبسولة الرئيسية — نص باهت ومايك في الطرف.
-  Widget _restStrip(AppScope a, Pal p, String hint) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
+  Widget _restStrip(AppScope a, Pal p, String hint) => PressDim(
         onTap: _start,
         child: Container(
-          height: 48,
+          height: 50,
           padding: const EdgeInsetsDirectional.fromSTEB(Sp.x14, 0, Sp.x6, 0),
           decoration: BoxDecoration(
             color: p.inp,

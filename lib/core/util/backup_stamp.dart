@@ -35,5 +35,18 @@ String backupWhenLabel(String? raw, String Function(String) t, String lang,
   return d2a('$day $h:$m ${h24 < 12 ? t('time_am') : t('time_pm')}');
 }
 
+/// (498) تاريخ + وقت كامل لصفوف النسخ: «١٧ ديسمبر ٢٠٢٦، ٥:٠٦ م».
+///
+/// مش تنسيق جديد: نفس أجزاء التطبيق (monthNames + d2a + clockLabel) اللي
+/// wallets_screen وباقي الشاشات بتستخدمها. السبب إن الشكل القديم
+/// «2026-12-17 17:06» كان بيتقري مقلوب في نص RTL («17:06 2026-12-17»).
+String backupFullWhen(String iso, String lang) {
+  final d = DateTime.tryParse(iso)?.toLocal();
+  if (d == null) return iso;
+  final date = d2a('${d.day} ${monthNames(lang)[d.month - 1]} ${d.year}');
+  final sep = lang == 'ar' ? '، ' : ', ';
+  return '$date$sep${clockLabel(d.millisecondsSinceEpoch, ar: lang == 'ar')}';
+}
+
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;

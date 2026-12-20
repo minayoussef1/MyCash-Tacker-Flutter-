@@ -11,6 +11,8 @@ import 'cat_picker.dart';
 import 'app_icons.dart';
 import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
+import 'field_dec.dart';
+import 'ios_list.dart';
 
 /// (268) تقسيم العملية على أكتر من بند: كل سطر بند ومبلغ، والمجموع هو مبلغ
 /// العملية. الشيت بيرجّع الأجزاء لصاحب الشاشة عن طريق onDone (شيتات التطبيق
@@ -172,8 +174,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
               padding: const EdgeInsets.only(bottom: Sp.x10),
               child: Row(
                 children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  PressDim(
                     onTap: () => showAppSheet(
                       context,
                       CatPickerSheet(
@@ -189,7 +190,7 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                       ),
                     ),
                     child: Container(
-                      height: 44,
+                      height: 50,
                       padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
                       decoration: BoxDecoration(
                         color: p.inp,
@@ -233,6 +234,8 @@ class _SplitSheetState extends ConsumerState<SplitSheet> {
                             child: TextField(
                               controller: _amts[i],
                               keyboardType: TextInputType.number,
+                              // (512) تجميع الأرقام حيّ.
+                              inputFormatters: const [NumberGroupFormatter()],
                               textAlign: TextAlign.end,
                               onChanged: (_) => setState(() => _err = ''),
                               style: TextStyle(

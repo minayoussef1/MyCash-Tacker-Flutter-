@@ -13,6 +13,7 @@ import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
+import 'ios_list.dart';
 
 /// ملخص الشهر اللي فات. بيظهر لوحده أول ما الشهر الجديد يبدأ (مرة واحدة)،
 /// وكمان من الإعدادات لو حبيت تشوفه في أي وقت.
@@ -99,10 +100,10 @@ class MonthReportSheet extends ConsumerWidget {
     Widget btn(String label, VoidCallback f,
             {bool primary = true, IconData? icon}) => Padding(
           padding: const EdgeInsets.only(top: Sp.x8),
-          child: GestureDetector(
+          child: PressDim(
             onTap: f,
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,

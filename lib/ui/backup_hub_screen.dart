@@ -80,13 +80,6 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
         _ => AppScope.of(context).tr.t('bh_off'),
       };
 
-  Widget _sec(BuildContext c, String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x18, Sp.x4, Sp.x8),
-        child: Text(title,
-            style: TextStyle(
-                fontSize: Fs.sub, fontWeight: FontWeight.w700, color: AppScope.of(c).pal.mut)),
-      );
-
   /// صف بتايل أيقونة + عنوان + سطر وصفي + سهم أو سويتش
   Widget _tileRow({
     required IconData icon,
@@ -98,7 +91,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
     VoidCallback? onTap,
   }) {
     final p = AppScope.of(context).pal;
-    return PressScale(
+    return PressDim(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Sp.x2, vertical: Sp.x8),
@@ -202,13 +195,13 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  PressScale(
+                  PressDim(
                     onTap: () async {
                       await openDriveBackup(context, autoBackup: true);
                       _load();
                     },
                     child: Container(
-                      height: 52,
+                      height: 50,
                       decoration: BoxDecoration(
                         color: _blue,
                         borderRadius: BorderRadius.circular(Rd.xl),
@@ -237,7 +230,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
               ),
             ),
 
-            _sec(context, AppScope.of(context).tr.t('bh_backup_location')),
+            IosGroupHeader(title: AppScope.of(context).tr.t('bh_backup_location'), tight: true),
             IosCard(
               child: Column(
                 children: [
@@ -267,7 +260,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
               ),
             ),
 
-            _sec(context, AppScope.of(context).tr.t('bh_previous_backups')),
+            IosGroupHeader(title: AppScope.of(context).tr.t('bh_previous_backups'), tight: true),
             IosCard(
               child: _loading
                   ? Padding(
@@ -301,7 +294,7 @@ class _BackupHubScreenState extends ConsumerState<BackupHubScreen> {
                         ),
             ),
 
-            _sec(context, AppScope.of(context).tr.t('bh_auto_backup')),
+            IosGroupHeader(title: AppScope.of(context).tr.t('bh_auto_backup'), tight: true),
             IosCard(
               child: Column(
                 children: [

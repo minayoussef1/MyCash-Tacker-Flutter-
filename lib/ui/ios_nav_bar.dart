@@ -16,13 +16,17 @@ import 'ios_list.dart';
 class IosNavBar extends StatelessWidget {
   final String title;
 
+  /// (500) أزرار الشريط (زي «تعديل»): بتقعد على الطرف التاني من صف الـ44
+  /// وبتفضل ظاهرة والعنوان الكبير واقف — زي أي شريط تنقّل في iOS.
+  final List<Widget> actions;
+
   /// ارتفاع الجزء الظاهر من العنوان الكبير تحت الصف الصغير.
   static const double largeTitleHeight = 52;
 
   /// ارتفاع الصف الصغير (نفس 44pt بتاعة iOS).
   static const double compactHeight = 44;
 
-  const IosNavBar({super.key, required this.title});
+  const IosNavBar({super.key, required this.title, this.actions = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +36,7 @@ class IosNavBar extends StatelessWidget {
       delegate: _IosNavBarDelegate(
         title: title,
         pal: a.pal,
+        actions: actions,
         top: MediaQuery.paddingOf(context).top,
       ),
     );
@@ -41,9 +46,14 @@ class IosNavBar extends StatelessWidget {
 class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
   final String title;
   final Pal pal;
+  final List<Widget> actions;
   final double top;
 
-  _IosNavBarDelegate({required this.title, required this.pal, required this.top});
+  _IosNavBarDelegate(
+      {required this.title,
+      required this.pal,
+      required this.actions,
+      required this.top});
 
   double get _collapsed => top + IosNavBar.compactHeight;
 
@@ -55,7 +65,10 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _IosNavBarDelegate old) =>
-      old.title != title || old.pal != pal || old.top != top;
+      old.title != title ||
+      old.pal != pal ||
+      old.top != top ||
+      !identical(old.actions, actions);
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -103,37 +116,62 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
           ),
-          // الصف الصغير: رجوع على اليمين (RTL) وعنوان في النص
+          // الصف الصغير: رجوع على اليمين (RTL) وعنوان في النص.
+          // (501) العنوان بيتمركز على الشريط كله مش على المسافة الفاضية بين
+          // زرار الرجوع وأزرار الطرف التاني — أزرار الشريط بتزيد وتقل ومكان
+          // العنوان ما بيتحركش، زي iOS.
           Positioned(
             top: top,
             left: 0,
             right: 0,
             height: IosNavBar.compactHeight,
-            child: Row(
+            child: Stack(
               children: [
-                const SizedBox(width: Sp.x8),
-                const IosBackButton(),
-                Expanded(
-                  child: Center(
-                    child: Opacity(
-                      opacity: compactIn,
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                        title,
-                        key: const ValueKey('nav-compact-title'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: Fs.navTitle,
-                            fontWeight: FontWeight.w800,
-                            color: pal.text),
-                      ),
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 64),
+                    child: Center(
+                      child: Opacity(
+                        opacity: compactIn,
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                          title,
+                          key: const ValueKey('nav-compact-title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: Fs.navTitle,
+                              fontWeight: FontWeight.w800,
+                              color: pal.text),
+                        ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 44),
+                const PositionedDirectional(
+                  start: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(start: Sp.x8),
+                    child: IosBackButton(),
+                  ),
+                ),
+                // (500) أزرار الشريط على الطرف التاني — بتفضل ظاهرة
+                // والعنوان الكبير واقف، زي شريط iOS.
+                if (actions.isNotEmpty)
+                  PositionedDirectional(
+                    end: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: Sp.x8),
+                      child: Row(
+                          mainAxisSize: MainAxisSize.min, children: actions),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -183,10 +221,14 @@ class IosNavPage extends StatelessWidget {
   final EdgeInsets padding;
   final List<Widget> children;
 
+  /// (500) أزرار في شريط التنقّل (زي «تعديل» في شاشة التصنيفات).
+  final List<Widget> actions;
+
   const IosNavPage({
     super.key,
     required this.title,
     required this.children,
+    this.actions = const [],
     this.padding = const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
   });
 
@@ -200,7 +242,7 @@ class IosNavPage extends StatelessWidget {
     // أول محطة في traversalOrder زي ما هو (الجرد بيقيسه لكل شاشة).
     return CustomScrollView(
       slivers: [
-        IosNavBar(title: title),
+        IosNavBar(title: title, actions: actions),
         SliverPadding(
           padding: padding.copyWith(bottom: padding.bottom + bottom),
           sliver: SliverList.list(children: children),

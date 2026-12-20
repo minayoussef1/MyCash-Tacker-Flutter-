@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart' show PressHighlight;
-import 'stack_menu.dart' show showAppSheet;
+import 'stack_menu.dart' show showAppSheet, SheetStepScope;
 
 /// (317) الاختيار من قايمة بشكل iOS: بديل `DropdownButton` (المادة) في كل
 /// التطبيق. الحقل نفسه بيبان زي أي حقل تاني (نفس `fieldDec`)، والدوس عليه
@@ -29,6 +30,27 @@ Future<(T,)?> showIosSelect<T>(
   T? current,
 }) async {
   (T,)? picked;
+  final head = (title ?? '').trim();
+  // (506) جوّه شيت: الشيت بيبدّل محتواه لخطوة بدل ما يفتح شيت تاني فوقه
+  // (HIG Sheets: شيت واحد في المرة). العنوان بيبقى عنوان المنتقي، والرجوع
+  // بيرجّع الفورم زي ما كان.
+  final step = SheetStepScope.maybeOf(context);
+  if (step != null) {
+    final done = Completer<dynamic>();
+    step.push(
+      head,
+      _SelectBody<T>(
+        title: null,
+        items: items,
+        current: current,
+        onPick: (v) => picked = (v,),
+        close: () => step.pop(picked),
+      ),
+      done,
+    );
+    await done.future;
+    return picked;
+  }
   await showAppSheet(
     context,
     _SelectBody<T>(
@@ -48,11 +70,16 @@ class _SelectBody<T> extends StatelessWidget {
   final T? current;
   final ValueChanged<T> onPick;
 
+  /// (506) إزاي الخطوة بتتقفل: شيت لوحدها بـNavigator.pop، أو خطوة جوّه شيت
+  /// بترجّع الشيت لمحتواه الأصلي.
+  final VoidCallback? close;
+
   const _SelectBody({
     required this.title,
     required this.items,
     required this.current,
     required this.onPick,
+    this.close,
   });
 
   @override
@@ -76,10 +103,14 @@ class _SelectBody<T> extends StatelessWidget {
             haptic: false,
             onTap: () {
               onPick(it.value);
-              Navigator.pop(context);
+              if (close != null) {
+                close!();
+              } else {
+                Navigator.pop(context);
+              }
             },
             child: SizedBox(
-              height: 48,
+              height: 50,
               child: Row(
                 children: [
                   Expanded(

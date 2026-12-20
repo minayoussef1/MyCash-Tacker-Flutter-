@@ -39,7 +39,6 @@ class _TestApp extends AppNotifier {
             'noBlur': true,
             'noAnim': true,
             'uiZoom': '$zoom',
-            'font': 'PingAR'
           },
         ));
 
@@ -62,9 +61,7 @@ void main() {
       ));
     }
     await loader.load();
-    loadedFonts.add('PingAR');
   });
-  tearDownAll(() => loadedFonts.remove('PingAR'));
   const tr = Tr('ar');
   const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
   const record = MethodChannel('com.llfbandit.record/messages');

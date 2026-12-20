@@ -20,6 +20,7 @@ import 'cat_picker.dart' show catColorOf;
 import 'ios_list.dart';
 import 'widgets.dart';
 import 'ios_feedback.dart';
+import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
 
 /// الإيصالات: كل العمليات اللي عليها صورة، مجموعة بالشهر، في شبكة مصغّرات.
@@ -68,7 +69,7 @@ class ReceiptsScreen extends ConsumerWidget {
                 sliver: SliverList.list(children: [
               Row(
                 children: [
-                  PressScale(
+                  PressDim(
                     onTap: () => Navigator.of(context).pop(),
                     child: Padding(
                       padding: const EdgeInsets.all(Sp.x8),
@@ -86,7 +87,7 @@ class ReceiptsScreen extends ConsumerWidget {
                       onTap: () => showShareSheet(context,
                           name: 'mycash-receipts-${isoDay(DateTime.now())}.pdf',
                           build: () => ReportPdf.receipts(d, a.tr,
-                              font: resolveFont(d.rest['font']))),
+                              font: kPdfFontFamily)),
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: Sp.x8),
                         padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: 7),
@@ -216,15 +217,12 @@ class ReceiptsScreen extends ConsumerWidget {
     final p = a.pal;
     final t = a.tr.t;
     final path = x.extra['img'] as String;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: p.panel,
-        insetPadding: const EdgeInsets.all(Sp.x18),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rd.xxl)),
-        child: Padding(
-          padding: const EdgeInsets.all(Sp.x12),
-          child: Column(
+    // (499) عارض المستند/الصورة بقى شيت iOS من تحت (زنبرك + تعتيم) بدل
+    // Material Dialog (فِيد + سكيل + ظل Material). آبل مابتعرضش مستند جوه Dialog.
+    await showAppSheet<void>(
+      context,
+      Builder(
+          builder: (ctx) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ClipRRect(
@@ -322,9 +320,7 @@ class ReceiptsScreen extends ConsumerWidget {
                 ],
               ),
             ],
-          ),
-        ),
-      ),
+          )),
     );
   }
 

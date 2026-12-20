@@ -49,7 +49,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   group('319 سطح الكارت', () {

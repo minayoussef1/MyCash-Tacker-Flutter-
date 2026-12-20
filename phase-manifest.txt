@@ -10,6 +10,13 @@ anim_head_float.html
 anim_head_toast.html
 anim_sheet.py
 apply_spec.py
+assets/fonts/Geist-400.ttf
+assets/fonts/Geist-500.ttf
+assets/fonts/Geist-600.ttf
+assets/fonts/IBMPlexSansArabic-Medium.ttf
+assets/fonts/IBMPlexSansArabic-Regular.ttf
+assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+assets/fonts/OFL-Geist.txt
 assets/icons/bell.png
 assets/icons/mic.png
 assets/icons/nav_log.png
@@ -184,6 +191,7 @@ lib/ui/rule_screen.dart
 lib/ui/salary_screen.dart
 lib/ui/save_morph.dart
 lib/ui/settings_screen.dart
+lib/ui/sf_tab_icons.dart
 lib/ui/shell.dart
 lib/ui/sms_home_banner.dart
 lib/ui/sms_screen.dart
@@ -268,6 +276,7 @@ p355h.py
 patch354.py
 patch354_menu2.py
 patch354_sheet.py
+patch503.py
 patch_build.py
 phase-manifest.txt
 probe.py
@@ -278,6 +287,7 @@ sheet_spec.py
 test/accent_fill_393_test.dart
 test/actions_match_labels_485_test.dart
 test/ar_count_449_test.dart
+test/backup498_test.dart
 test/backup_stamp_358_test.dart
 test/batch10_test.dart
 test/batch11_test.dart
@@ -296,6 +306,7 @@ test/batch6_test.dart
 test/batch7_test.dart
 test/batch8_test.dart
 test/batch9_test.dart
+test/bud503_test.dart
 test/build_info_test.dart
 test/card_negative_mock.dart
 test/cat_symbols_363_test.dart
@@ -371,6 +382,7 @@ test/neg_home_still.dart
 test/neg_wallet_435_test.dart
 test/neg_wallet_still.dart
 test/notif_gate_test.dart
+test/number_group_512_test.dart
 test/period_test.dart
 test/phase336_test.dart
 test/phase337_test.dart
@@ -378,6 +390,9 @@ test/phase342_test.dart
 test/phase343_test.dart
 test/phase346_test.dart
 test/phase348_test.dart
+test/phase500_chips_test.dart
+test/phase501_cats_test.dart
+test/phase502_log_total_test.dart
 test/report_month_356_test.dart
 test/report_range_333_test.dart
 test/report_to_log_335_test.dart
@@ -388,6 +403,7 @@ test/semantics_audit_371_test.dart
 test/settings_real_stills.dart
 test/sheet_motion_414_test.dart
 test/sheet_real_stills.dart
+test/sheet_step_test.dart
 test/shot.dart
 test/sms_banks_489_test.dart
 test/startup_boot_402_test.dart

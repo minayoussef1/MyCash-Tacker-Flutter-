@@ -27,6 +27,7 @@ import 'app_icons.dart';
 import 'cat_picker.dart' show catColorOf;
 import 'category_symbols.dart'
     show categoryChipRadius, categorySymbolOf;
+import 'field_dec.dart';
 import 'ios_list.dart';
 import 'voice_composer.dart';
 
@@ -618,12 +619,11 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
       button: true,
       enabled: live,
       label: t('save'),
-      child: GestureDetector(
+      child: PressDim(
         key: const ValueKey('voice-card-save'),
-        behavior: HitTestBehavior.opaque,
         onTap: live ? () => _done(_said) : null,
         child: Container(
-          height: 44,
+          height: 50,
           padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -911,6 +911,9 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
                 textAlign: TextAlign.start,
                 keyboardType:
                     numeric ? TextInputType.number : TextInputType.text,
+                // (512) تجميع الأرقام حيّ في الحقول الرقمية بس.
+                inputFormatters:
+                    numeric ? const [NumberGroupFormatter()] : null,
                 onChanged: onChanged,
                 style: TextStyle(
                     fontSize: Fs.bodyS,

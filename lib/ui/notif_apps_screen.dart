@@ -134,8 +134,7 @@ class NotifAppsScreen extends ConsumerWidget {
             // (490) «امسح كل اللي اتخزن» طلعت من المجموعة وبقت كارت لوحدها
             // بنص أحمر في النص (شكل آبل للحذف)، والتأكيد بييجي بعدها.
             IosGroup(rows: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              PressDim(
                 onTap: () async {
                   await NotifBridge.clear();
                   n.setRest(NotifSources.seenKey, const <String>[]);
@@ -144,7 +143,7 @@ class NotifAppsScreen extends ConsumerWidget {
                   if (!context.mounted) return;
                 },
                 child: SizedBox(
-                  height: 44,
+                  height: 50,
                   child: Center(
                     child: Text(t('notif_wipe'),
                         style: TextStyle(
@@ -214,10 +213,10 @@ class _NotifDisclosure extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
+                child: PressDim(
                   onTap: () => Navigator.of(context).maybePop(),
                   child: Container(
-                    height: 44,
+                    height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: p.inp,
@@ -232,13 +231,13 @@ class _NotifDisclosure extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,
-                child: GestureDetector(
+                child: PressDim(
                   onTap: () {
                     Navigator.of(context).maybePop();
                     onConfirm();
                   },
                   child: Container(
-                    height: 44,
+                    height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: accentFill(a.acc[0]),
@@ -335,7 +334,7 @@ class _AccessCardState extends State<_AccessCard> with WidgetsBindingObserver {
             Text(t('notif_need_s'),
                 style: TextStyle(fontSize: Fs.p12_5, color: p.mut, height: 1.7)),
             const SizedBox(height: 10),
-            PressScale(
+            PressDim(
               onTap: () => showNotifDisclosure(context, () async {
                 await NotifBridge.request();
                 await _check();
@@ -404,7 +403,7 @@ class _Row extends StatelessWidget {
         child: Icon(CupertinoIcons.square_stack_3d_up, size: 18, color: a.acc[0]),
       );
     }
-    return PressScale(
+    return PressDim(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),

@@ -37,7 +37,7 @@ Future<void> openExportSheet(BuildContext c,
           name: 'mycash-report-$day.pdf',
           build: () =>
               ReportPdf.month(data, tr,
-                  font: resolvePdfFont(d.rest['font']), off: off, period: range));
+                  font: kPdfFontFamily, off: off, period: range));
     }
   }
   await showAppSheet(

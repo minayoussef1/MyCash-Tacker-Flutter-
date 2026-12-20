@@ -83,7 +83,7 @@ void main() {
     expect(find.text('🧩'), findsNothing);
     expect(amber, findsOneWidget);
     expect(blue, findsOneWidget);
-    expect(t.getSize(amber), const Size.square(29));
+    expect(t.getSize(amber), const Size.square(pickerChipSize));
     expect(t.widget<CategoryChip>(amber).fill, _orange);
     expect(t.widget<CategoryChip>(blue).fill, _accent);
     expect(t.widget<CategoryChip>(amber).symbol, isNull);
@@ -101,12 +101,13 @@ void main() {
     final chip = find.ancestor(of: icon, matching: find.byType(CategoryChip));
     expect(t.widget<Icon>(icon).color, Colors.white);
     expect(t.widget<CategoryChip>(chip).fill, _accent);
-    expect(t.getSize(chip), const Size.square(29));
+    expect(t.getSize(chip), const Size.square(pickerChipSize));
     final decoration = t
         .widget<DecoratedBox>(
             find.descendant(of: chip, matching: find.byType(DecoratedBox)))
         .decoration as BoxDecoration;
-    expect(decoration.borderRadius, BorderRadius.circular(7));
+    expect(decoration.borderRadius,
+        BorderRadius.circular(pickerChipRadius));
   });
 
   testWidgets('wallet picker draws the wallet as a symbol, not its emoji',

@@ -14,6 +14,7 @@ import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
+import 'package:mycash/ui/ios_list.dart';
 import 'package:mycash/ui/voice_card.dart';
 import 'package:mycash/ui/voice_composer.dart';
 import 'shot.dart';
@@ -291,7 +292,7 @@ void main() {
     // صفين بس، ومفيش صف تالت، والحفظ لسه شغال.
     expect(find.byKey(const ValueKey('voice-row-2')), findsNothing);
     expect(find.byKey(const ValueKey('voice-row-1')), findsOneWidget);
-    final save = t.widget<GestureDetector>(
+    final save = t.widget<PressDim>(
         find.byKey(const ValueKey('voice-card-save')));
     expect(save.onTap, isNotNull);
     // (474) العدد اتغيّر مع الحذف.
@@ -311,7 +312,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     expect(t.takeException(), isNull);
     expect(find.byKey(const ValueKey('voice-row-0')), findsNothing);
-    final save = t.widget<GestureDetector>(
+    final save = t.widget<PressDim>(
         find.byKey(const ValueKey('voice-card-save')));
     expect(save.onTap, isNull, reason: 'الحفظ لازم يقفل على كارت فاضي');
     expect(find.byKey(const ValueKey('voice-card-mic')), findsOneWidget);

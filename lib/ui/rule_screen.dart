@@ -10,6 +10,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'field_dec.dart';
 import 'ios_list.dart';
 import 'stack_menu.dart';
 import '../core/theme/tokens.dart';
@@ -230,6 +231,8 @@ class _RulePageState extends ConsumerState<RulePage> {
                 controller: c,
                 textAlign: TextAlign.center,
                 keyboardType: TextInputType.number,
+                // (512) تجميع الأرقام حيّ.
+                inputFormatters: const [NumberGroupFormatter()],
                 onChanged: (v) => _setPct(k, v),
                 style: TextStyle(color: p.text, fontWeight: FontWeight.w800),
                 decoration: InputDecoration(
@@ -372,11 +375,11 @@ class _RulePageState extends ConsumerState<RulePage> {
             ],
           ),
           const SizedBox(height: 16),
-          GestureDetector(
+          PressDim(
             // (417) مفيش دخل ⇒ الزرار باهت ومش بيتداس.
             onTap: base > 0 ? () => _apply(base) : null,
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: base > 0

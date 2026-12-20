@@ -1,3 +1,6 @@
+
+
+import 'sf_tab_icons.dart';
 // الدوك نسخة v6.3 — من غير BackdropFilter خالص (تعبئة شبه معتمة تستر اللي تحت الشريط):
 //  - فقاعة الاختيار ودايرة + بقوا من غير BackdropFilter (كانوا snapshot كامل
 //    للباكدروب كل فريم، والبلور مش باين أصلاً تحت تعبئة شبه معتمة).
@@ -33,11 +36,9 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import '../core/theme/display_prefs.dart';
 
 import '../core/models/models.dart';
-import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/palette.dart';
-import '../core/theme/sic_data.dart';
 
 /// منحنى حركة الفقاعة القديم: cubic-bezier(.34, 1.4, .5, 1). بقى للرجوع بس
 /// (_kSpring231 = false). في 231 الحركة سبرينج مش منحنى.
@@ -483,9 +484,13 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
               // أفتح بكتير من 50/84% بتاعتنا، وده اللي بيدّي العدسة حاجة
               // تكسرها. بتشتغل بس لما الزجاج شغال فعلًا؛ غير كده الشكل القديم
               // بالظبط.
-              final Widget? refBar = (_kBarMat231 && lensOn && perf != Perf.low)
+              // (496) الزجاج مش مربوط بمفتاح «التمويه»: آبل مابتخليش الخامة
+              // اختيارية، اللي بيقفلها «تقليل الشفافية». لو البلور مقفول،
+              // الشريط بيفضل زجاج (صبغة + لمعة) من غير بلور — مش سطح مصمت.
+              final Widget? refBar = (_kBarMat231 && lensOn)
                   ? (widget.scrolling == null
                       ? _RefBar(
+                          key: const ValueKey('dock-ref-bar'),
                           radius: _radius,
                           dark: dark,
                           surface: p.panel,
@@ -494,6 +499,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                       : ValueListenableBuilder<bool>(
                           valueListenable: widget.scrolling!,
                           builder: (context, scrolling, _) => _RefBar(
+                            key: const ValueKey('dock-ref-bar'),
                             radius: _radius,
                             dark: dark,
                             surface: p.panel,
@@ -501,7 +507,11 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                           ),
                         ))
                   : null;
-              final barGlass = (_kBarLens && lensOn)
+              // (497) الزجاج مقفول = مادة «تقليل الشفافية» بتاعة آبل: رمادي
+              // فاتح شبه مصمت + خط شعرة علوي + ظل خفيف جدًا. مش أبيض مصمت.
+              final barGlass = !glassOn
+                  ? _ClosedBar(radius: _radius, dark: dark)
+                  : (_kBarLens && lensOn)
                   ? _LensBar(radius: _radius, dark: dark)
                   : (refBar ??
                       (perf == Perf.low
@@ -790,6 +800,36 @@ class _BlurBar extends StatelessWidget {
   }
 }
 
+/// (497) خامة «تقليل الشفافية»: مادة شبه مصمتة، خط شعرة علوي، وظل خفيف
+/// جدًا. الشكل المقصود للحالة اللي «الزجاج السائل» مقفول فيها — مش fallback
+/// أبيض مصمت. الأرقام: تعبئة #F7F7F8 في الفاتح و#1C1C1E في الغامق، خط
+/// #000000 ١٦٪ (أبيض ١٢٪ في الغامق)، ظل blur ٨ إزاحة ١ لفوق ٦٪.
+class _ClosedBar extends StatelessWidget {
+  final double radius;
+  final bool dark;
+  const _ClosedBar({required this.radius, required this.dark});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      key: const ValueKey('dock-closed-bar'),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF1C1C1E) : const Color(0xFFF7F7F8),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border(
+          top: BorderSide(
+              color: dark ? const Color(0x1FFFFFFF) : const Color(0x29000000),
+              width: .5),
+        ),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x0F000000), blurRadius: 8, offset: Offset(0, -1))
+        ],
+      ),
+    );
+  }
+}
+
 /// (231) شريط المرجع: سطح @ 0.4 + بلور 4×blurScale + تشبّع 1.5، من غير حرف
 /// مرسوم (اللمعة بس، 0.75). أفتح بكتير من _BlurBar (50%/84%) وده مقصود:
 /// العدسة محتاجة محتوى تكسره.
@@ -799,6 +839,7 @@ class _RefBar extends StatelessWidget {
   final Color surface;
   final bool blurOn;
   const _RefBar({
+    super.key,
     required this.radius,
     required this.dark,
     required this.surface,
@@ -855,9 +896,13 @@ class _GlassBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // التعبئة: مرتفعة عشان صفوف الليست ما تبانش من ورا الشريط
+    // التعبئة: مرتفعة عشان صفوف الليست ما تبانش من ورا الشريط.
+    // (496) «مصمت» مش حالة مسموحة: لو البلور مقفول (Perf.low) الشريط بيفضل
+    // شفاف زي الزجاج، الفرق بس إن اللي وراه مش مموّه — زي آبل بالحرف.
     final base = switch (perf) {
-      Perf.low => dark ? const Color(0xFF1C1C1F) : Colors.white,
+      Perf.low => dark
+          ? const Color(0xFF1C1C1F).withValues(alpha: .72)
+          : Colors.white.withValues(alpha: .72),
       _ => dark
           ? const Color(0xFF1C1C1F).withValues(alpha: .92)
           : Colors.white.withValues(alpha: .92),
@@ -1064,18 +1109,12 @@ class _SlotState extends State<_Slot> {
   bool _down = false;
 
   Widget _icon(bool on, Color c) {
-    switch (widget.i) {
-      case 0:
-        return AppIcon.raw(on ? kHomeFilled : kHomeOutline,
-            size: 26, color: c, stroke: 1.7, filled: on);
-      case 1:
-        return PngIcon('nav_rep', size: 26, color: c);
-      case 2:
-        return PngIcon('nav_log', size: 26, color: c);
-      default:
-        return AppIcon.raw(on ? kGearFilled : kGearOutline,
-            size: 26, color: c, stroke: 1.7, filled: on);
-    }
+    // (499) الأربعة بقوا vector على شبكة SF الحقيقية: البيت سيلويت من غير
+    // باب، الرسم تلات أعمدة بأطوال متزايدة من الشمال لليمين، المستند ورقة
+    // مطوية، والترس أسنانه أنحف وفتحته أكبر. البيت والترس تقيلين، الرسم
+    // والمستند أخف — زي SF.
+    const kind = [SfTab.home, SfTab.chart, SfTab.doc, SfTab.gear];
+    return SfTabIcon(kind[widget.i], size: 25, color: c);
   }
 
   @override

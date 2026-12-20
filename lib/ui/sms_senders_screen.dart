@@ -63,7 +63,7 @@ class SmsSendersScreen extends ConsumerWidget {
                             Semantics(
                               button: true,
                               label: '${t('delete')} ${s.name}',
-                              child: PressScale(
+                              child: PressDim(
                               onTap: () => n.delSmsSource(s.name),
                               child: Padding(
                                 // (311) P3-07: مساحة تمنع الأيقونة إنها تلزق في الطرف
@@ -93,10 +93,10 @@ class SmsSendersScreen extends ConsumerWidget {
                     ),
                   ),
               ]),
-            GestureDetector(
+            PressDim(
               onTap: () => addSmsSourceSheet(context, ref),
               child: Container(
-                height: 52,
+                height: 50,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: p.inp,
@@ -157,7 +157,7 @@ void addSmsSourceSheet(BuildContext context, WidgetRef ref) {
             ],
           ),
           const SizedBox(height: 14),
-          GestureDetector(
+          PressDim(
             onTap: () {
               final name = ctl.text.trim();
               if (name.isEmpty) return;
@@ -165,7 +165,7 @@ void addSmsSourceSheet(BuildContext context, WidgetRef ref) {
               Navigator.pop(ctx);
             },
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: accentFill(a.acc[0]),

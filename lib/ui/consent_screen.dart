@@ -180,7 +180,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                 const SizedBox(height: Sp.x16),
                 SizedBox(
                   width: double.infinity,
-                  height: 52,
+                  height: 50,
                   // (322) CupertinoButton بدل FilledButton — نفس الشكل
                   child: CupertinoButton(
                     padding: EdgeInsets.zero,

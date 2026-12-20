@@ -78,10 +78,12 @@ const kSheetScaleMode =
 Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     {bool compact = false,
     bool startFull = false,
+    bool fitContent = false,
     bool Function()? canClose,
     VoidCallback? onBlocked,
     bool bare = false,
-    bool grouped = false}) {
+    bool grouped = false,
+    String? sheetTitle}) {
   // (379) مفيش بلور متجمّد للخلفية، ولا تصغير للشاشة، ولا تعتيم ثابت:
   // iOS 26 بيسيب الشاشة اللي ورا زي ما هي، والشيت بيفرّق بسطحه وظله.
   final dur = noAnim ? Duration.zero : kSheetMotion;
@@ -180,7 +182,9 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
                       : _HalfSheet(
                           compact: compact,
                           startFull: startFull,
+                          fitContent: fitContent,
                           grouped: grouped,
+                          sheetTitle: sheetTitle,
                           child: child),
                 ),
               ),
@@ -211,11 +215,23 @@ class _HalfSheet extends StatefulWidget {
   /// (251) يفتح على ٩٢٪ على طول بدل ٥٥٪: للفورم الطويلة (شيت الإضافة) اللي
   /// محتاجة الشاشة كلها من أول لحظة، وبرضه بتنزل بالنص الأول وبعدين بتقفل.
   final bool startFull;
+
+  /// (505) يفتح على قد محتواه بدل ٥٥٪ ثابتة: max(ارتفاع المحتوى، ٥٥٪).
+  /// بيتقاس بعد أول فريم (الارتفاع الطبيعي للطفل جوّه السكرول)، فالشيت
+  /// بيفتح على ٥٥٪ وينمو في ٢٢٠ms لو محتواه أطول. بيتفعّل للشيت اللي
+  /// محتواه معروف وثابت، زي شيت الحساب.
+  final bool fitContent;
+
+  /// (506) عنوان الشيت نفسه — بيستخدم كاسم الرجوع («‹ محفظة جديدة») لما
+  /// محتوى الشيت يتبدّل لخطوة جوه نفس الشيت.
+  final String? sheetTitle;
   const _HalfSheet(
       {required this.child,
       this.compact = false,
       this.startFull = false,
-      this.grouped = false});
+      this.fitContent = false,
+      this.grouped = false,
+      this.sheetTitle});
 
   @override
   State<_HalfSheet> createState() => _HalfSheetState();
@@ -226,6 +242,21 @@ class _HalfSheetState extends State<_HalfSheet>
   static const double _half = 0.55, _full = 0.92, _min = 0.40;
   double _frac = _half;
   double _from = _half, _to = _half;
+
+  /// (505) مفتاح على المحتوى الطبيعي جوّه السكرول، لقياس ارتفاعه الحقيقي.
+  final GlobalKey _contentKey = GlobalKey();
+  /// شريط المقبض (٥ + ٨ فوق + ١٤ تحت) + حشو أسفل السكرول ٢٢.
+  static const double _chrome = 27 + 22;
+  bool _fitAsked = false;
+
+  /// (506) الخطوة الجوّه: محتوى بيملأ الشيت بدل الفورم، ونفس الشيت بيرجع
+  /// للأصل. مفيش شيت تاني فوقه (HIG Sheets: «Display only one sheet at a
+  /// time»). _savedOffset هو موضع السكرول قبل ما نبدّل، وبيرجع زي ما كان.
+  final ScrollController _sc = ScrollController();
+  Widget? _step;
+  String _stepTitle = '';
+  double _savedOffset = 0;
+  Completer<dynamic>? _pending;
   late final AnimationController _ac = AnimationController(
       vsync: this,
       duration: noAnim ? Duration.zero : const Duration(milliseconds: 220));
@@ -240,10 +271,66 @@ class _HalfSheetState extends State<_HalfSheet>
     }
     _ac.addListener(() => setState(
         () => _frac = _from + (_to - _from) * Curves.easeOut.transform(_ac.value)));
+    // (505) الشيت اللي محتواه معروف بيفتح على قده: أول فريم بيرسم على
+    // ٥٥٪، وبعدها بنقيس المحتوى الطبيعي وننمو لـ max(المحتوى، ٥٥٪) — بس
+    // لو المحتوى أطول. مفيش سكرول مخفي والزرار بيبان.
+    if (widget.fitContent) _measureFit();
+  }
+
+  /// (505) يقيس المحتوى الطبيعي وينمو لـ max(المحتوى، ٥٥٪).
+  /// (506) بيتنادى تاني بعد تبديل المحتوى، عشان الشيت يتبع حجم الخطوة الجديدة.
+  void _measureFit() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _fitAsked) return;
+      final box = _contentKey.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      _fitAsked = true;
+      final mq = MediaQuery.of(context);
+      final h = mq.size.height - mq.viewInsets.bottom;
+      if (h <= 0) return;
+      final need = (box.size.height + _chrome) / h;
+      final target = need.clamp(_half, _full);
+      if (target > _frac + .002) _snapTo(target);
+    });
+  }
+
+  /// (506) تبديل محتوى الشيت لخطوة، وحفظ موضع السكرول قبلها.
+  void _pushStep(String title, Widget child, Completer<dynamic> done) {
+    if (_step == null) _savedOffset = _sc.hasClients ? _sc.offset : 0;
+    setState(() {
+      _step = child;
+      _stepTitle = title;
+      _pending = done;
+      _fitAsked = false;
+    });
+    if (widget.fitContent) _measureFit();
+  }
+
+  /// (506) رجوع للفورم: نفس الشيت، ونفس موضع السكرول اللي كان قبل الخطوة.
+  void _popStep([dynamic result]) {
+    final p = _pending;
+    setState(() {
+      _step = null;
+      _stepTitle = '';
+      _pending = null;
+      _fitAsked = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_sc.hasClients) {
+        final max = _sc.position.maxScrollExtent;
+        _sc.jumpTo(_savedOffset.clamp(0.0, max));
+      }
+      if (widget.fitContent) _measureFit();
+    });
+    if (p != null && !p.isCompleted) p.complete(result);
   }
 
   @override
   void dispose() {
+    final p = _pending;
+    if (p != null && !p.isCompleted) p.complete(null);
+    _sc.dispose();
     _ac.dispose();
     super.dispose();
   }
@@ -301,10 +388,42 @@ class _HalfSheetState extends State<_HalfSheet>
       child: NotificationListener<ScrollNotification>(
         onNotification: (n) => _onListScroll(n, h),
         child: SingleChildScrollView(
+          controller: _sc,
           physics: const _SheetTopLockedPhysics(parent: BouncingScrollPhysics()),
-          child: child,
+          child: KeyedSubtree(
+            key: _contentKey,
+            child: SheetStepScope(
+              push: _pushStep,
+              pop: _popStep,
+              child: child,
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  /// (506) جسم الشيت: الفورم الأصلي، أو الخطوة الجوّه لو فيه خطوة مفتوحة.
+  ///
+  /// الفورم بيفضل في الشجرة (Offstage) واقف على حالته: لو شلناه، الـState
+  /// بتتمسح واللي المستخدم كتبه في الفورم بيروح لما يرجع من المنتقي.
+  Widget _body() {
+    final step = _step;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Offstage(offstage: step != null, child: widget.child),
+        if (step != null) ...[
+          SheetStepHeader(
+            title: _stepTitle,
+            backLabel: widget.sheetTitle ?? '',
+            onBack: () => _popStep(),
+          ),
+          const SizedBox(height: Sp.x12),
+          step,
+        ],
+      ],
     );
   }
 
@@ -369,7 +488,7 @@ class _HalfSheetState extends State<_HalfSheet>
                 ),
               ),
               Flexible(
-                child: _listBody(h, widget.child,
+                child: _listBody(h, _body(),
                     const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22)),
               ),
             ],
@@ -415,7 +534,7 @@ class _HalfSheetState extends State<_HalfSheet>
               ),
             ),
             Expanded(
-              child: _listBody(h, widget.child,
+              child: _listBody(h, _body(),
                   const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22)),
             ),
           ],
@@ -686,7 +805,7 @@ class _MenuBody extends StatelessWidget {
             r.onTap();
           },
           child: SizedBox(
-            height: 44,
+            height: 50,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
               child: Row(
@@ -1123,5 +1242,81 @@ class _SheetTopLockedPhysics extends ScrollPhysics {
     final over = value - position.pixels;
     if (over < 0 && position.pixels <= position.minScrollExtent) return over;
     return 0.0;
+  }
+}
+
+
+/// (506) سكوب بيوصل لأي محتوى جوه الشيت إنه يقدر يبدّل محتواه لخطوة ويرجع،
+/// من غير ما يفتح شيت تاني فوقه.
+class SheetStepScope extends InheritedWidget {
+  final void Function(String title, Widget child, Completer<dynamic> done) push;
+  final void Function([dynamic result]) pop;
+  const SheetStepScope(
+      {super.key, required this.push, required this.pop, required super.child});
+
+  static SheetStepScope? maybeOf(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<SheetStepScope>();
+
+  @override
+  bool updateShouldNotify(SheetStepScope old) => false;
+}
+
+/// (506) رأس الخطوة: عنوانها في النص، والرجوع على الحرف اللي بيبدأ منه
+/// السطر («‹ محفظة جديدة») بلون الأكسنت، زي أي شاشة جوّه شيت في iOS.
+class SheetStepHeader extends StatelessWidget {
+  final String title;
+  final String backLabel;
+  final VoidCallback onBack;
+  const SheetStepHeader(
+      {super.key,
+      required this.title,
+      required this.backLabel,
+      required this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    return SizedBox(
+      height: 32,
+      child: Stack(
+        children: [
+          Center(
+            child: Text(title,
+                style: TextStyle(
+                    fontSize: Fs.p18,
+                    fontWeight: FontWeight.w800,
+                    color: p.text)),
+          ),
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onBack,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(CupertinoIcons.chevron_right, size: 22, color: a.acc[0]),
+                  if (backLabel.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(left: Sp.x4),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 132),
+                        child: Text(backLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: Fs.body, color: a.acc[0])),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

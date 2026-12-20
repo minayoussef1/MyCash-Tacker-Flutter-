@@ -49,9 +49,7 @@ void main() {
           File('test/fonts/Cairo-$weight.ttf').readAsBytesSync())));
     }
     await loader.load();
-    loadedFonts.add('PingAR');
   });
-  tearDownAll(() => loadedFonts.remove('PingAR'));
   const tr = Tr('ar');
 
   Future<void> pump(WidgetTester t, Widget screen,

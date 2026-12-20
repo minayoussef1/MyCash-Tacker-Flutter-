@@ -50,9 +50,7 @@ void main() {
           File('test/fonts/Cairo-$weight.ttf').readAsBytesSync())));
     }
     await loader.load();
-    loadedFonts.add('PingAR');
   });
-  tearDownAll(() => loadedFonts.remove('PingAR'));
   const tr = Tr('ar');
 
   Future<void> pump(WidgetTester t, Widget screen,
@@ -122,7 +120,7 @@ void main() {
           brightness: Brightness.light,
           useMaterial3: true,
           fontFamily: 'PingAR',
-          fontFamilyFallback: kMockFontFallback,
+          fontFamilyFallback: kAppFontFallback,
           splashFactory: NoSplash.splashFactory,
         ),
         locale: const Locale('ar'),

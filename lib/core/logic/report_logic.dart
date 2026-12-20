@@ -189,7 +189,8 @@ num niceTop(num v) {
 
 /// صافي الثروة عند نهاية آخر 6 شهور (بنفس معادلة النسخة القديمة)
 List<(int, num)> netWorthPoints(AppData d, DateTime now) {
-  final opens = d.wallets.fold<num>(0, (a, w) => a + w.open);
+  // (505) القرض والالتزام بيتخزنوا «مستحق عليّا» موجب، فبيتخصموا هنا.
+  final opens = d.wallets.fold<num>(0, (a, w) => a + (w.isOwed ? -w.open : w.open));
   final out = <(int, num)>[];
   for (var k = 5; k >= 0; k--) {
     final end = DateTime(now.year, now.month - k + 1, 0);

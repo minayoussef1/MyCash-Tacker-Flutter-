@@ -185,8 +185,11 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     super.initState();
     final d = ref.read(appProvider);
     final last = d.rest['lastW'];
+    final spendable = [for (final w in d.wallets) if (!w.isOwed) w];
     if (d.wallets.any((w) => w.id == last)) {
       _w = '$last';
+    } else if (spendable.isNotEmpty) {
+      _w = spendable.first.id;
     } else if (d.wallets.isNotEmpty) {
       _w = d.wallets.first.id;
     }
@@ -906,7 +909,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final otherCur = walletCurOf(ref.read(appProvider), other);
     final list = _type == 'transfer'
         ? [for (final w in ws) if (w.cur == otherCur) w]
-        : ws;
+        // (505) القرض والالتزام مش حساب بتصرف منه ولا بتاخد منه دخل —
+        // بيظهروا في التحويل بس (عشان تسجل السداد).
+        : [for (final w in ws) if (!w.isOwed) w];
     showAppSheet(
       context,
       WalletPickerSheet(
@@ -1101,9 +1106,15 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   child: mark ?? Icon(ic, size: Ic.glyph, color: Colors.white),
                 ),
                 const SizedBox(width: Sp.x10),
-                Text(label,
-                    style: TextStyle(
-                        fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: p.text)),
+                // (507) النص في Flexible: بخط التطبيق الجديد عرض النص كبر،
+                // وعلى تكبير ١١٥٪ الصف كان بيفيض ٧٨ بكسل في اتجاه RTL.
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: Fs.bodyL, fontWeight: FontWeight.w600, color: p.text)),
+                ),
                 const SizedBox(width: Sp.x8),
                 Expanded(
                   child: Align(
@@ -1126,7 +1137,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: TextStyle(fontSize: size, fontWeight: w, color: c ?? p.text));
+            // (504) زي المرجع: القيمة على الحرف الخلفي رمادية ثانوية،
+            // والعنوان هو اللي أسود. اللون الصريح بيكسب لو اتبعت.
+            style: TextStyle(fontSize: size, fontWeight: w, color: c ?? p.mut));
 
     Widget editField(TextEditingController c, String label,
             {FocusNode? fn,
@@ -1141,6 +1154,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           autofocus: true,
           keyboardType: kb,
           textAlign: align,
+          // (511) تسمية فوق الحقل، وتجميع حيّ لو الحقل رقمي.
+          label: label,
+          numFormat: kb != null && kb.index <= TextInputType.number.index + 1,
           onChanged: onChanged,
           onSubmitted: (_) {
             setState(() => _editRow = null);
@@ -1293,42 +1309,52 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         child: card([
           Padding(
             padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x10),
-            child: _editRow == 'amt'
-                ? Center(
-                    child: SizedBox(
-                      width: 190,
-                      child: editField(_amt, t('amount'),
+            // (504) زي المرجع: الرقم كبير على الحرف الأمامي، والعملة شيب
+            // على الحرف الخلفي — مش ملزوقة في الرقم.
+            child: Row(
+              children: [
+                Expanded(
+                  child: _editRow == 'amt'
+                      ? editField(_amt, t('amount'),
                           fn: _amtFn,
                           kb: const TextInputType.numberWithOptions(decimal: true),
                           size: 34,
-                          align: TextAlign.center),
-                    ),
-                  )
-                : GestureDetector(
-                    key: const ValueKey('add-amount-row'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: spl ? null : () => setState(() => _editRow = 'amt'),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(_amt.text.trim().isEmpty ? '0' : _amt.text,
-                            style: TextStyle(
-                                fontSize: Fs.largeTitle,
-                                fontWeight: FontWeight.w800,
-                                color: p.text)),
-                        const SizedBox(width: Sp.x8),
-                        Text(cur,
-                            style: TextStyle(
-                                fontSize: Fs.titleL,
-                                fontWeight: FontWeight.w700,
-                                color: p.text)),
-                        // (422) شارة العملة اتشالت: كانت إيموجي 💵، ورمز
-                        // الدولار بدالها كان بيقول عملة غلط جنب «ج.م».
-                        // العملة مكتوبة في النص اللي فوق، وآبل مابتحطّش شارة
-                        // عملة في كارت المبلغ.
-                      ],
-                    ),
-                  ),
+                          align: TextAlign.start)
+                      : GestureDetector(
+                          key: const ValueKey('add-amount-row'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: spl
+                              ? null
+                              : () => setState(() => _editRow = 'amt'),
+                          child: Text(
+                              _amt.text.trim().isEmpty ? '0' : _amt.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.start,
+                              style: TextStyle(
+                                  fontSize: Fs.largeTitle,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.text)),
+                        ),
+                ),
+                const SizedBox(width: Sp.x8),
+                // (504) شيب العملة: عرض بس مش زرار — تغيير العملة إعداد،
+                // ومكانه الإعدادات مش شاشة الإضافة.
+                Container(
+                  key: const ValueKey('add-cur-chip'),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Sp.x10, vertical: 5),
+                  decoration: BoxDecoration(
+                      color: p.inp,
+                      borderRadius: BorderRadius.circular(Rd.pill)),
+                  child: Text(cur,
+                      style: TextStyle(
+                          fontSize: Fs.bodyS,
+                          fontWeight: FontWeight.w700,
+                          color: p.text)),
+                ),
+              ],
+            ),
           ),
           // شرائح الجمع السريع
           Padding(
@@ -1397,7 +1423,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           ),
                           child: Text(t('type_$k'),
                               style: TextStyle(
-                                  fontSize: Fs.bodyS,
+                                  // (504) ١٥ زي نوع الصفوف والمرجع.
+                                  fontSize: Fs.body,
                                   fontWeight: FontWeight.w600,
                                   color: !_typeEnabled(k)
                                       ? p.mut.withValues(alpha: .45)
@@ -1455,6 +1482,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                   ? null
                   : CatMark(_cat, size: Ic.glyph, color: Colors.white),
               val(_cat.isEmpty ? t('pick_cat') : catLabel(_cat)),
+              chev: false,
               onTap: _pickCategory,
             ),
             if (ws.isNotEmpty && !spl)
@@ -1573,6 +1601,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                         ? t('split_none')
                         : t('split_n').replaceFirst('{n}', d2a(_parts.length)),
                     c: _parts.isEmpty ? p.mut : a.acc[0]),
+                chev: false,
                 onTap: _openSplit,
               ),
           if (_more && isMain)

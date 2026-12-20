@@ -12,6 +12,7 @@ import '../core/util/format.dart';
 import 'app_icons.dart';
 import 'tx_actions.dart';
 import '../core/theme/tokens.dart';
+import 'ios_list.dart';
 
 /// صفحة تفاصيل العملية (٢٤٩): نفس الكارت اللي في القايمة بيكبر لصفحة كاملة،
 /// مش شاشة جديدة بتزحف من اليمين.
@@ -276,11 +277,10 @@ class TxDetailPage extends ConsumerWidget {
   }
 
   Widget _act(BuildContext context, String label, Color col, VoidCallback onTap) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return PressDim(
       onTap: onTap,
       child: SizedBox(
-        height: 52,
+        height: 50,
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Padding(

@@ -61,7 +61,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   group('320 اتجاه السهم', () {

@@ -52,7 +52,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   group('قرار إعادة المحاولة في مكان واحد', () {

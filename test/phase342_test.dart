@@ -168,11 +168,16 @@ void main() {
 
   testWidgets('385 يوم تعدّي: الرقم سالب، ومفيش بِل ومفيش نص أحمر',
       (tester) async {
+    // (496) المبلغ كان ٤٠٠ ثابت، والمسموح اليومي بيتحسب من أيام الشهر
+    // الفاضلة — فالتِست كان بيقع في أيام معينة (٢٠ ديسمبر مثلًا). بقى
+    // بيتحسب من المسموح نفسه، فالتِست مش معتمد على تاريخ اليوم.
+    await pumpTall(tester);
+    final base = tester.widget<TodayCard>(find.byType(TodayCard)).daily;
     final extra = Tx(
         id: 'zz',
         type: 'expense',
         cat: 'أكل',
-        amt: 400,
+        amt: base + 200,
         note: 'يوم تعدّي',
         date: isoDay(DateTime.now()),
         t: 800,

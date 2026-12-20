@@ -122,9 +122,6 @@ void main() {
     final s = File(stringsPath).readAsStringSync();
     // الأرقام العشرية
     expect(s, contains('2.5%'));
-    // مسار ملف وامتداده
-    expect(s, contains('assets/fonts'));
-    expect(s, contains('PingAR-Medium.ttf'));
     // النقاط الثلاث
     expect(s, contains('موبايل...'));
     expect(s, contains('بنجهّز الملف…'));

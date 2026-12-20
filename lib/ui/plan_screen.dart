@@ -13,6 +13,8 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import 'category_symbols.dart';
+import 'cat_picker.dart' show catColorOf;
 import 'commit_pages.dart';
 import 'field_dec.dart';
 import 'ios_list.dart';
@@ -121,7 +123,8 @@ Widget _bar(AppScope a, double r, Color c) => ClipRRect(
 /// ولما يعدّي الحد بيبقى أحمر — من غير أي نبضة أو رجّة.
 class _AnimatedBar extends StatefulWidget {
   final double r;
-  const _AnimatedBar(this.r);
+  final Color? color;
+  const _AnimatedBar(this.r, {this.color});
 
   @override
   State<_AnimatedBar> createState() => _AnimatedBarState();
@@ -171,7 +174,7 @@ class _AnimatedBarState extends State<_AnimatedBar>
               Container(height: 7, color: a.pal.line),
               FractionallySizedBox(
                 widthFactor: r,
-                child: Container(height: 7, color: _barColor(r)),
+                child: Container(height: 7, color: widget.color ?? _barColor(r)),
               ),
             ],
           ),
@@ -444,7 +447,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   ),
                   Text(amtText(b.amt, cur).trim(),
                       style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
-                  PressScale(onTap: () => _delBill(b), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: Icon(CupertinoIcons.trash, color: p.mut, size: 20))),
+                  PressDim(onTap: () => _delBill(b), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: Icon(CupertinoIcons.trash, color: p.mut, size: 20))),
                 ],
               ),
             ),
@@ -569,17 +572,31 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               children: [
                 Row(
                   children: [
-                    PressScale(onTap: () => Navigator.of(context).maybePop(), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: BackChevron(color: AppScope.of(context).acc[0]))),
+                    PressDim(onTap: () => Navigator.of(context).maybePop(), child: Padding(padding: const EdgeInsets.all(Sp.x8), child: BackChevron(color: AppScope.of(context).acc[0]))),
                     Expanded(
                       // (393) عنوان الشاشة عقدة عنوان لقارئ الشاشة.
                       child: Semantics(
                         header: true,
-                        child: Text(title,
-                            // (323) ٣٤ زي iOS
-                            style: TextStyle(
-                                fontSize: Fs.largeTitle,
-                                fontWeight: FontWeight.w800,
-                                color: p.text)),
+                        // (503) العنوان وسطر الأيام في نفس الـText (سطر جديد
+                        // جوّاه) عشان الاتنين يبدأوا من نفس الحرف على اليمين
+                        // بالظبط — مش بلوكين منفصلين.
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                                text: title,
+                                // (323) ٣٤ زي iOS
+                                style: TextStyle(
+                                    fontSize: Fs.largeTitle,
+                                    fontWeight: FontWeight.w800,
+                                    color: p.text)),
+                            if (_sub == 'bud')
+                              TextSpan(
+                                  text: '\n'
+                                      '${t('bud_days_left').replaceAll('{n}', d2a(daysLeftIn(per, DateTime.now())))}',
+                                  style: TextStyle(
+                                      fontSize: Fs.bodyS, color: p.mut)),
+                          ]),
+                        ),
                       ),
                     ),
                   ],
@@ -599,6 +616,7 @@ class _BudgetRow extends ConsumerStatefulWidget {
   final String icon, cat, cur;
   final num spent;
   final num? limit;
+
   const _BudgetRow({
     super.key,
     required this.icon,
@@ -641,7 +659,18 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
     final a = AppScope.of(context);
     final p = a.pal;
     final lim = widget.limit;
-    final r = (lim != null && lim > 0) ? widget.spent / lim : 0.0;
+    final hasLimit = lim != null && lim > 0;
+    final r = hasLimit ? widget.spent / lim : 0.0;
+    final over = hasLimit && widget.spent > lim;
+    final t = a.tr.t;
+    // (503) صف مضغوط زي «قبل»: اسم الفئة، تحته «صرفت ٣٠٠ من ٥٠٠ ج.م»،
+    // والبار تحتها، والحقل على الطرف. الأيام بقت مرة واحدة في هيدر القسم.
+    final line = hasLimit
+        ? t('bud_spent_of')
+            .replaceAll('{a}', fmtNum(widget.spent))
+            .replaceAll('{b}', fmtNum(lim))
+            .replaceAll('{cur}', widget.cur)
+        : '${t('spent')} ${fmtNum(widget.spent)} ${widget.cur}';
     return Container(
       margin: const EdgeInsets.only(bottom: Sp.x8),
       padding: const EdgeInsets.all(Sp.x12),
@@ -649,40 +678,68 @@ class _BudgetRowState extends ConsumerState<_BudgetRow> {
         color: iosSurfaceOf(p),
         borderRadius: BorderRadius.circular(cardRadiusLgOf(p)),
       ),
-      child: Row(
-        children: [
-          Text(widget.icon, style: const TextStyle(fontSize: Fs.p22)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(catLabel(widget.cat),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                Text(
-                    '${a.tr.t('spent')} ${fmtNum(widget.spent)} ${widget.cur}${lim != null ? ' · ${(r * 100).round()}%' : ''}',
-                    style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                if (lim != null) ...[
-                  const SizedBox(height: 6),
-                  _AnimatedBar(r.toDouble()),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 53),
+        child: Row(
+          children: [
+            // (503) البادج: نفس شريحة الفئة الملوّنة اللي في الرئيسية
+            // والسجل — مربّع ٤٠ بحواف ١٢٫٥ ورمز أبيض ١٩.
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: catColorOf(widget.cat),
+                borderRadius: BorderRadius.circular(12.5),
+              ),
+              child:
+                  Icon(categorySymbolOf(widget.cat), size: 19, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(catLabel(widget.cat),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: Fs.body,
+                          fontWeight: FontWeight.w600,
+                          color: p.text)),
+                  const SizedBox(height: 2),
+                  Text(line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                  if (hasLimit) ...[
+                    const SizedBox(height: 6),
+                    // (503) البار رمادي دايمًا، وأحمر بس لما يتعدّى.
+                    _AnimatedBar(r.toDouble(),
+                        color: over ? const Color(0xFFEF4444) : p.mut),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 100,
-            child: IosField(
-              controller: _c,
-              focusNode: _f,
-              textAlign: TextAlign.center,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              onSubmitted: (_) => _save(),
-              style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-              decoration: _dec(a, '', hint: a.tr.t('no_limit')),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 84,
+              child: IosField(
+                controller: _c,
+                focusNode: _f,
+                textAlign: TextAlign.center,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onSubmitted: (_) => _save(),
+                showClear: false,
+                style: TextStyle(
+                    fontSize: Fs.sub, fontWeight: FontWeight.w700, color: p.text),
+                decoration: _dec(a, '',
+                    hint: hasLimit ? '' : a.tr.t('no_limit')),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

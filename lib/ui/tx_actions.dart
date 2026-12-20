@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import 'field_dec.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models/cats.dart';
@@ -211,6 +213,8 @@ class _TxEditState extends ConsumerState<_TxEdit> {
                 controller: _amt,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
+                // (512) تجميع الأرقام حيّ.
+                inputFormatters: const [NumberGroupFormatter()],
                 textAlign: TextAlign.right,
                 textDirection: TextDirection.ltr,
                 cursorColor: a.acc[0],

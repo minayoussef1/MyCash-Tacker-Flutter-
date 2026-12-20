@@ -462,7 +462,6 @@ void main() {
           File('test/fonts/Cairo-$w.ttf').readAsBytesSync())));
     }
     await loader.load();
-    loadedFonts.add('PingAR');
     try {
       final ci = FontLoader('CupertinoIcons')
         ..addFont(rootBundle
@@ -473,7 +472,6 @@ void main() {
       print('NOICONS|$e');
     }
   });
-  tearDownAll(() => loadedFonts.remove('PingAR'));
 
   for (final v in [1, 2, 3, 4, 5, 6]) {
     testWidgets('still $v', (t) async {

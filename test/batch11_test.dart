@@ -51,7 +51,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   testWidgets('316 الزرار مش موجود والحقل فاضي', (t) async {

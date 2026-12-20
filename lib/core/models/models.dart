@@ -213,6 +213,9 @@ class Tx {
       };
 }
 
+/// (505) نوعين بس بيتخزنوا «مستحق عليّا» موجب.
+bool isOwedKind(String k) => k == 'loan' || k == 'liab';
+
 class Wallet {
   final String id, name, ico;
   final num open;
@@ -232,6 +235,11 @@ class Wallet {
   });
 
   static const _k = {'id', 'name', 'ico', 'open', 'cur'};
+
+  /// (505) القرض والالتزام بيتخزنوا رقم موجب «مستحق عليّا»: بيتخصموا من صافي
+  /// الثروة، ومش بيتصرف منهم ولا بيتاخد منهم دخل. النوع بيتقرا من
+  /// extra['kind'] — المحافظ القديمة مالهاش النوعين دول، فمفيش استنتاج.
+  bool get isOwed => isOwedKind('${extra['kind'] ?? ''}');
 
   factory Wallet.fromJson(Map<String, dynamic> j) => Wallet(
         id: '${j['id']}',

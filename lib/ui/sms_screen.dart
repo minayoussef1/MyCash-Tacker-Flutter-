@@ -214,12 +214,12 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
 
   Widget _btn(AppScope a, String label, VoidCallback? f, {bool primary = false}) => Padding(
         padding: const EdgeInsets.only(bottom: Sp.x10),
-        child: GestureDetector(
+        child: PressDim(
           onTap: _busy ? null : f,
           child: Opacity(
             opacity: _busy ? 0.5 : 1,
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : a.pal.inp,
@@ -493,11 +493,11 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
               IosGroup(rows: [
                 for (final w in d.wallets) _walletRow(context, a, d, w)
               ]),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x2, Sp.x4, Sp.x8),
-              child: Text('${t('sms_pending')} · ${d2a(pend.length)}',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: p.mut)),
-            ),
+            // (508) عنوان «في الانتظار» بقى IosGroupHeader زي كل عنوان مجموعة
+            // في التطبيق. العنوان اللي فوق «المصادر» اتشال بقرار مينا: الصف
+            // نفسه اسمه «المصادر»، فمش محتاج عنوان يقول نفس الكلمة.
+            IosGroupHeader(
+                title: '${t('sms_pending')} · ${d2a(pend.length)}', tight: true),
             if (pend.isEmpty)
               // (276) مفيش رسائل مستنية: أيقونة + سطرين بدل سطر صغير
               IosCard(

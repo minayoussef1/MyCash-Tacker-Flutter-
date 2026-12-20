@@ -30,11 +30,20 @@ final List<(String, String)> _builtinOnce = () {
   ];
 }();
 
-class CatsScreen extends ConsumerWidget {
+class CatsScreen extends ConsumerStatefulWidget {
   const CatsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CatsScreen> createState() => _CatsScreenState();
+}
+
+class _CatsScreenState extends ConsumerState<CatsScreen> {
+  /// (500) وضع التعديل: بيظهر زرار «تعديل» في الشريط، وفي الوضع ده كل صف
+  /// بياخد دايرة حمرا للحذف ومقبض سحب للترتيب — نفس وضع التعديل في iOS.
+  bool _editing = false;
+
+  @override
+  Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
@@ -45,37 +54,44 @@ class CatsScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         body: IosNavPage(
           title: t('cat_manage'),
+          actions: [
+            // (500) زرار نصّي في الشريط زي iOS: «تعديل» / «تم». النص بياخد
+            // خط التطبيق من الـDefaultTextStyle (زرار Cupertino بيقلبه لخط
+            // النظام، وده بيكسر العربي في الهارنس).
+            Semantics(
+              button: true,
+              child: PressHighlight(
+                onTap: mine.isEmpty && !_editing
+                    ? null
+                    : () => setState(() => _editing = !_editing),
+                child: SizedBox(
+                  height: 50,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: Sp.x12),
+                    child: Center(
+                      child: Text(
+                        _editing ? t('edit_done') : t('edit'),
+                        style: TextStyle(
+                            fontSize: Fs.title,
+                            fontWeight: FontWeight.w400,
+                            color:
+                                mine.isEmpty && !_editing ? p.mut : a.acc[0]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
           children: [
-            IosGroup(rows: [
-              IosRow(
-                icon: CupertinoIcons.add_circled,
-                color: const Color(0xFF34C759),
-                label: t('cat_add'),
-                showChevron: false,
-                onTap: () => _edit(context, null),
-              ),
-            ]),
-            // (359) الشرح بقى footer تحت القسم: 13pt، لون ثانوي، ومحاذاة
-            // البداية — زي أي شرح قسم في iOS، مش كارت في وسط الشاشة.
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                  Sp.x14, Sp.x6, Sp.x14, Sp.x12),
-              child: Text(t('cat_manage_sub'),
-                  textAlign: TextAlign.start,
-                  style: TextStyle(fontSize: Fs.sub, color: p.mut, height: 1.6)),
-            ),
-            // (307) حالة فاضية واحدة للتطبيق كله: EmptyState
-            // (359) «مفيش تصنيفات ليك» سطر واحد صغير — التصنيفات الجاهزة
-            // هي المحتوى، مش صفحة فاضية في النص.
-            if (mine.isEmpty)
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                    Sp.x14, Sp.x2, Sp.x14, Sp.x10),
-                child: Text(t('cat_none_yet'),
-                    textAlign: TextAlign.start,
-                    style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-              )
+            // (500) عنوان القسم فوق قايمة المستخدم، و«تصنيف جديد» بقى آخر
+            // صف جوه القسم — مش مجموعة لوحده فوق. ده مكان صف الإضافة في
+            // iOS: آخر صف في القسم اللي بيضيف له.
+            IosGroupHeader(title: t('cat_mine')),
+            if (_editing)
+              _editGroup(context, a, p, t, mine)
             else
               IosGroup(rows: [
                 for (final c in mine)
@@ -86,9 +102,27 @@ class CatsScreen extends ConsumerWidget {
                     color: _colorOf(c),
                     label: catLabel(c.name),
                     value: _kindLabel(t, c.type),
+                    showChevron: false,
                     onTap: () => _edit(context, c),
                   ),
+                IosRow(
+                  icon: CupertinoIcons.add_circled,
+                  color: const Color(0xFF34C759),
+                  label: t('cat_add'),
+                  showChevron: false,
+                  onTap: () => _edit(context, null),
+                ),
               ]),
+            // (359) الشرح بقى footer تحت القسم: 13pt، لون ثانوي، ومحاذاة
+            // البداية — زي أي شرح قسم في iOS، مش كارت في وسط الشاشة.
+            // (500) والقسم الفاضي شرحه «لسه مفيش تصنيفات» بدل الشرح العام.
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                  Sp.x14, Sp.x6, Sp.x14, Sp.x12),
+              child: Text(mine.isEmpty ? t('cat_none_yet') : t('cat_manage_sub'),
+                  textAlign: TextAlign.start,
+                  style: TextStyle(fontSize: Fs.sub, color: p.mut, height: 1.6)),
+            ),
             // (310) P2-05: عنوان مجموعة مش عنوان شاشة (كان بيسحب سهم رجوع)
             IosGroupHeader(title: t('cat_builtin')),
             IosCard(
@@ -115,6 +149,89 @@ class CatsScreen extends ConsumerWidget {
             _usage(context, d, p, t),
           ],
         ),
+      ),
+    );
+  }
+
+  /// (500) وضع التعديل: صف لكل فئة بدايرة حمرا للحذف على البداية، وأيقونة
+  /// الفئة، والاسم، ومقبض سحب على الطرف التاني. صف «تصنيف جديد» بيختفي
+  /// في الوضع ده، والسحب بيعيد ترتيب الفئات ويتحفظ.
+  Widget _editGroup(BuildContext context, AppScope a, Pal p,
+      String Function(String) t, List<CatDef> mine) {
+    final n = ref.read(appProvider.notifier);
+    final dark = p.brightness == Brightness.dark;
+    final surface = dark ? const Color(0xFF1C1C1E) : Colors.white;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(Rd.m),
+      ),
+      child: ReorderableListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        padding: EdgeInsets.zero,
+        itemCount: mine.length,
+        onReorder: (from, to) {
+          final list = [...mine];
+          if (to > from) to -= 1;
+          list.insert(to, list.removeAt(from));
+          n.reorderCats(list);
+        },
+        itemBuilder: (c, i) {
+          final cat = mine[i];
+          return Container(
+            key: ValueKey('cat|${cat.name}'),
+            decoration: BoxDecoration(
+              color: surface,
+              border: i == 0
+                  ? null
+                  : Border(top: BorderSide(color: p.line, width: .5)),
+            ),
+            padding: const EdgeInsetsDirectional.only(
+                start: Sp.x8, end: Sp.x10, top: 7.5, bottom: 7.5),
+            child: Row(
+              children: [
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  pressedOpacity: .4,
+                  onPressed: () => showAppSheet(
+                      context, CatDeleteSheet(name: cat.name)),
+                  child: const Icon(CupertinoIcons.minus_circle_fill,
+                      size: 22, color: Color(0xFFFF3B30)),
+                ),
+                Container(
+                  width: Ic.tile,
+                  height: Ic.tile,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: _colorOf(cat),
+                      borderRadius: BorderRadius.circular(Rd.xs)),
+                  child: Icon(categorySymbolOf(cat.name),
+                      size: Ic.glyph, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(catLabel(cat.name),
+                      style: TextStyle(
+                          fontSize: Fs.body,
+                          fontWeight: FontWeight.w500,
+                          color: p.text)),
+                ),
+                ReorderableDragStartListener(
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: Sp.x8),
+                    child: Icon(CupertinoIcons.bars,
+                        size: 20, color: p.mut),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -301,7 +418,7 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
         const SizedBox(height: Sp.x18),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
-          child: PressScale(
+          child: PressDim(
             // (417) معطّل = لون باهت ومفيش استجابة.
             onTap: _canSave ? _save : null,
             child: Container(
@@ -335,13 +452,13 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
           const SizedBox(height: Sp.x10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
-            child: PressScale(
+            child: PressDim(
               onTap: () {
                 Navigator.pop(context);
                 showAppSheet(context, CatDeleteSheet(name: old.name));
               },
               child: Container(
-                height: 44,
+                height: 50,
                 alignment: Alignment.center,
                 child: Text(t('cat_del'),
                     style: const TextStyle(
@@ -430,6 +547,7 @@ class _CatDeleteSheetState extends ConsumerState<CatDeleteSheet> {
             color: p.mut,
             label: t('cat_del_move'),
             value: _moveTo.isEmpty ? t('cat_del_none') : catLabel(_moveTo),
+            showChevron: false,
             onTap: () => showAppSheet(
               context,
               CatPickerSheet(
@@ -446,7 +564,7 @@ class _CatDeleteSheetState extends ConsumerState<CatDeleteSheet> {
         const SizedBox(height: Sp.x16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
-          child: PressScale(
+          child: PressDim(
             onTap: () {
               n.deleteCat(widget.name, moveTo: _moveTo);
               Navigator.pop(context);

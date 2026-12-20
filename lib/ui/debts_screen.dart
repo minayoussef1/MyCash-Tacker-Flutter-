@@ -310,10 +310,10 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
 
     Widget btn(String label, VoidCallback f, {bool primary = false}) => Padding(
           padding: const EdgeInsets.only(top: Sp.x8),
-          child: GestureDetector(
+          child: PressDim(
             onTap: f,
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: primary ? a.acc[0] : p.inp,

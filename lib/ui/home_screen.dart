@@ -136,23 +136,17 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
-        // (392) كبسولة واحدة فيها الجرس والعين بينهم خط رفيع، زي المرجع.
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: Sp.x2),
-          decoration: BoxDecoration(
-            color: iosSurfaceOf(p),
-            borderRadius: BorderRadius.circular(Rd.xxl),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _EyeCircle(
-                bare: true,
-                hidden: s.hide,
-                onTap: () => ref.read(appProvider.notifier).setHide(!s.hide)),
-            Container(width: 1, height: 22, color: p.line),
-            const BellButton(bare: true),
-          ]),
-        ),
+        // (499) مفيش كبسولة ولا دايرة حوالين أيقونات الهيدر: آبل بتحط
+        // الأيقونات عريانة في شريط النافيجيشن. الكبسولة البيضا كانت بتقرا
+        // كزرار Material، والعين جواها كدايرة.
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          _EyeCircle(
+              bare: true,
+              hidden: s.hide,
+              onTap: () => ref.read(appProvider.notifier).setHide(!s.hide)),
+          const SizedBox(width: Sp.x4),
+          const BellButton(bare: true),
+        ]),
       ],
     );
 
@@ -204,6 +198,7 @@ class HomeScreen extends ConsumerWidget {
                     : (x.payee.isNotEmpty ? x.payee : x.cat)),
             time: hhmm(x.t),
             amount: baseOrNull(x) ?? x.amt,
+            cat: x.cat,
             type: x.type,
             // (402) الشيفرون اتشال، بس الصف لسه بيفتح العملية.
             onTap: () => openTxDetail(context, x, cur),
@@ -494,11 +489,10 @@ class _DailyQCardState extends ConsumerState<_DailyQCard>
 
   /// (492) زرار نص في صف الأكشن: نص بلون الأكسنت، ٤٤ لمس، ونص المسافة.
   Widget _dqAction(AppScope a, String label, VoidCallback onTap) => Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: PressDim(
           onTap: onTap,
           child: SizedBox(
-            height: 44,
+            height: 50,
             child: Center(
               child: Text(label,
                   style: TextStyle(
@@ -630,7 +624,6 @@ class _EyeCircle extends StatelessWidget {
       child: TapArea(
       onTap: onTap,
       child: TapScale(
-        scale: .90,
         child: Container(
           width: bare ? 44 : 40,
           height: bare ? 44 : 40,

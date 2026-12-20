@@ -239,10 +239,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ],
               ),
             ),
-          _sec(a, t('rep_where')),
+          IosGroupHeader(title: t('rep_where'), tight: true),
           const SizedBox(height: Sp.x8),
           _catCard(a, L, sm.expense, cur, r, t),
-          _sec(a, t('rep_adv')),
+          IosGroupHeader(title: t('rep_adv'), tight: true),
           const SizedBox(height: Sp.x8),
           _advCard(a, d, now, L, r, t),
         ],
@@ -538,22 +538,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       ),
     );
   }
-
-  /// (333) عنوان القسم في الماكيت: 17pt (حبر 13.7) والمسافة بين الكارتين
-  /// اللي بيقعد بينهم 51pt: 18 فوقه و8 تحته + هامش الكارت.
-  Widget _sec(AppScope a, String text) => Padding(
-        padding: const EdgeInsetsDirectional.only(
-            start: Sp.x4, top: Sp.x12, bottom: Sp.x6),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(text,
-              style: TextStyle(
-                  fontSize: Fs.bodyS,
-                  height: 1,
-                  fontWeight: FontWeight.w700,
-                  color: a.pal.mut)),
-        ),
-      );
 
   Widget _cardBox(AppScope a, List<Widget> kids) => Container(
         decoration: BoxDecoration(
@@ -2140,12 +2124,11 @@ class _ReportSegments extends StatelessWidget {
                     child: Semantics(
                   button: true,
                   selected: i == selected,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: PressDim(
                     key: ValueKey('report-period-${modes[i]}'),
                     onTap: () => onChanged(modes[i]),
                     child: SizedBox(
-                      height: 44,
+                      height: 50,
                       child: Center(
                           child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
@@ -2247,12 +2230,11 @@ class _ReportRangeSheetState extends State<ReportRangeSheet> {
             final m = rows[i];
             final on = m.year == _month.year && m.month == _month.month;
             final n = countOf(m);
-            return GestureDetector(
+            return PressDim(
               key: ValueKey('report-month-${m.year}-${m.month}'),
-              behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _month = m),
               child: Container(
-                height: 44,
+                height: 50,
                 margin: const EdgeInsets.only(bottom: Sp.x4),
                 padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
                 decoration: BoxDecoration(
@@ -2419,7 +2401,7 @@ class _ReportRangeSheetState extends State<ReportRangeSheet> {
         // (356) نفس ترويسة شيت فلتر السجل: «إلغاء» و«تمام» في الترويسة،
         // «تمام» بلون التمييز — مش أزرار Material بنفسجية تحت.
         SizedBox(
-          height: 44,
+          height: 50,
           child: Stack(alignment: Alignment.center, children: [
             Text(t('log_date'),
                 style: TextStyle(

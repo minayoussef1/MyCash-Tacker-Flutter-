@@ -52,13 +52,13 @@ void main() {
     expect(log, contains('r.\$9'));
   });
 
-  test('الـCTA متطابق مع اللي كان: ٥٢ ارتفاع، ٢٦ حافة، نفس التعطيل', () {
+  test('الـCTA متطابق مع اللي كان: ٥٠ ارتفاع، ٢٦ حافة، نفس التعطيل', () {
     for (final f in [
       'lib/ui/onboarding_screen.dart',
       'lib/ui/consent_screen.dart'
     ]) {
       final s = File(f).readAsStringSync();
-      expect(s, contains('height: 52'), reason: f);
+      expect(s, contains('height: 50'), reason: f);
       expect(s, contains('BorderRadius.circular(26)'), reason: f);
       expect(s, contains('withValues(alpha: .35)'), reason: f);
       expect(s, contains('withValues(alpha: .38)'), reason: f);

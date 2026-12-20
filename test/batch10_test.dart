@@ -56,7 +56,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadAppFonts();
   });
 
   group('351 التخصيص خرج من الشجرة', () {
@@ -92,7 +91,8 @@ void main() {
       expect(s, contains("n.setRest('cardCorner', v.round().toString())"));
       expect(s, contains("label: t('digits_title')"));
       expect(s, contains('const WidgetsScreen()'));
-      expect(s, contains('const FontScreen()'));
+      // (507) شاشة اختيار الخط اتشالت: خط التطبيق ثابت في الثيم.
+      expect(s, isNot(contains('const FontScreen()')));
       expect(s, contains("label: t('look_font_scale')"));
     });
 

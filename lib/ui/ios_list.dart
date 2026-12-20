@@ -20,14 +20,19 @@ class IosGroup extends StatelessWidget {
   final double dividerIndent;
   // (351) الضبط بيستخدم 12 بدل 18 عشان المسافة بين الأقسام تبقى 36pt.
   final double? marginBottom;
-  const IosGroup({super.key, required this.rows, this.dividerIndent = 45, this.marginBottom});
+  // (508) العنوان والهامش بقوا جزء من المجموعة: نوع عنوان واحد (IosGroupHeader)
+  // بدل خمس طرق مختلفة كانت بتترسم في الشاشات.
+  final String? header;
+  final String? footer;
+  const IosGroup({super.key, required this.rows, this.dividerIndent = 45,
+      this.marginBottom, this.header, this.footer});
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final p = AppScope.of(context).pal;
-    return Container(
-      margin: EdgeInsets.only(bottom: marginBottom ?? Sp.x18),
+    final card = Container(
+      margin: EdgeInsets.only(bottom: footer == null ? (marginBottom ?? Sp.x18) : 0),
       clipBehavior: Clip.antiAlias, // عشان غسالة الضغط (172) ما تعدّيش الزوايا المدوّرة
       decoration: BoxDecoration(
         // (210) الداكن: رمادي iOS الصلب (secondarySystemGroupedBackground) بدل أبيض 8%
@@ -53,6 +58,21 @@ class IosGroup extends StatelessWidget {
           ],
         ],
       ),
+    );
+    if (header == null && footer == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (header != null) IosGroupHeader(title: header!, tight: true),
+        card,
+        if (footer != null)
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+                start: 17, end: 17, top: 6, bottom: marginBottom ?? Sp.x18),
+            child: Text(footer!,
+                style: TextStyle(fontSize: Fs.sub, height: 1.5, color: p.mut)),
+          ),
+      ],
     );
   }
 }
@@ -255,43 +275,53 @@ class IosCard extends StatelessWidget {
       ),
       child: child,
     );
-    return onTap == null ? box : PressScale(onTap: onTap, child: box);
+    return onTap == null ? box : PressDim(onTap: onTap, child: box);
   }
 }
 
 /// تأثير ضغط iOS: العنصر بيتصغر بخفة لحظة الضغط ويرجع بنعومة
-class PressScale extends StatefulWidget {
+/// (509) press state زي أبل: العنصر بيعتّم وهو مضغوط، مش بيصغَر.
+/// أبل بتقول في HIG: «Always include a press state for a custom button».
+class PressDim extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
-  final double scale;
-  const PressScale({super.key, required this.child, this.onTap, this.scale = .96});
+  // (509) مينا: ٠.٧٥ في ١٠٠ms، والحد الأدنى ٠.٧٠ لو طلعت خفيفة على الجهاز.
+  final double dim;
+  const PressDim({super.key, required this.child, this.onTap, this.dim = .75});
 
   @override
-  State<PressScale> createState() => _PressScaleState();
+  State<PressDim> createState() => _PressDimState();
 }
 
-class _PressScaleState extends State<PressScale> {
+class _PressDimState extends State<PressDim> {
   bool _down = false;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedScale(
-      scale: _down ? widget.scale : 1,
-      duration: const Duration(milliseconds: 140),
-      curve: Curves.easeOutCubic,
-      child: GestureDetector(
+    // (510) التعتيم بـListener مش بـGestureDetector: الـListener ما بيدخلش
+    // الـgesture arena، فلو العنصر جوه زرار تاني (زي صف في شيت) الضغطة
+    // بتوصل للوالد زي ما هي — والتعتيم بيحصل برضه.
+    Widget inner = Listener(
+      onPointerDown: (_) => setState(() => _down = true),
+      onPointerUp: (_) => setState(() => _down = false),
+      onPointerCancel: (_) => setState(() => _down = false),
+      child: widget.child,
+    );
+    if (widget.onTap != null) {
+      inner = GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: widget.onTap == null || noAnim ? null : (_) => setState(() => _down = true),
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: (_) => setState(() => _down = false),
-        onTap: widget.onTap == null
-            ? null
-            : () {
-                HapticFeedback.lightImpact();
-                widget.onTap!();
-              },
-        child: widget.child,
-      ),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          widget.onTap!();
+        },
+        child: inner,
+      );
+    }
+    return AnimatedOpacity(
+      opacity: _down ? widget.dim : 1,
+      duration: noAnim ? Duration.zero : const Duration(milliseconds: 100),
+      curve: Curves.easeOut,
+      child: inner,
     );
   }
 }
@@ -602,10 +632,20 @@ class GlassMenuPanel extends StatelessWidget {
     final p = AppScope.of(context).pal;
     final dark = p.brightness == Brightness.dark;
     if (!glass) {
+      // (497) الزجاج مقفول = نفس مادة «تقليل الشفافية» بتاعة الدوك: رمادي
+      // فاتح شبه مصمت + خط شعرة + ظل خفيف، عشان القايمة ما تختفيش في الصفحة.
       return Container(
         decoration: BoxDecoration(
-          color: solid ?? p.panel,
+          color: solid ??
+              (dark ? const Color(0xFF1C1C1E) : const Color(0xFFF7F7F8)),
           borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
+              color: dark ? const Color(0x1FFFFFFF) : const Color(0x1F000000),
+              width: .5),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, 6))
+          ],
         ),
         clipBehavior: Clip.antiAlias,
         child: child,

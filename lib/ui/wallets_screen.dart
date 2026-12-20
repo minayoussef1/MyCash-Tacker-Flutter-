@@ -27,10 +27,10 @@ import 'ios_feedback.dart';
 
 
 /// (302) الزرار بيقبل `null` عشان يتقفل لما العملية مستحيلة (محفظة واحدة).
-Widget _primaryBtn(AppScope a, String label, VoidCallback? f) => GestureDetector(
+Widget _primaryBtn(AppScope a, String label, VoidCallback? f) => PressDim(
       onTap: f,
       child: Container(
-        height: 52,
+        height: 50,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: f == null ? a.pal.inp : a.acc[0],
@@ -209,8 +209,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     final t = a.tr.t;
     final p = a.pal;
     Widget row(IconData icon, String label, VoidCallback? onTap) =>
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        PressDim(
           onTap: onTap,
           child: SizedBox(
             height: 50,
@@ -268,7 +267,10 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       return r > 0 ? b * r : 0;
     }
 
-    final total = d.wallets.fold<num>(0, (x, w) => x + convOf(w));
+    // (505) الإجمالي = فلوس تقدر تصرفها. القرض والالتزام «مستحق عليّا»
+    // موجب، فلو دخلوا هنا كانوا زوّدوا المتاح بدل ما يقللوه.
+    final total = d.wallets.fold<num>(0, (x, w) => x + (w.isOwed ? 0 : convOf(w)));
+    final owed = d.wallets.fold<num>(0, (x, w) => x + (w.isOwed ? convOf(w) : 0));
     final foreign = foreignBalances(d);
     final two = d.wallets.length > 1;
 
@@ -328,6 +330,15 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                           color: p.text)),
                 ],
               ),
+              // (505) القرض والالتزام مش داخلين في «إجمالي المحافظ» (مش
+              // فلوس معاك)، فالسطر ده بيقولهم لوحدهم عشان الرقم ما يبقاش
+              // ناقص من غير تفسير.
+              if (owed > 0)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 6),
+                  child: Text('${t('acc_owed')} ${fmtNum(owed.round())} $cur',
+                      style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
+                ),
               // (271) أرصدة العملات التانية بعملاتها — مش متجمّعة على الجنيه
               if (foreign.isNotEmpty)
                 Padding(
@@ -581,6 +592,8 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
                                 controller: _amt,
                                 keyboardType: const TextInputType.numberWithOptions(
                                     decimal: true),
+                                // (511) الرقم بيتجمّع وهو بيتكتب.
+                                inputFormatters: const [NumberGroupFormatter()],
                                 onChanged: (_) => setState(() {}),
                                 style: TextStyle(
                                     fontSize: Fs.largeTitle,
@@ -683,7 +696,8 @@ class _StripFace extends StatelessWidget {
                     fontSize: Fs.sub)),
           ),
           TickNum(
-              value: bal,
+              // (505) نفس قاعدة الكارت: «مستحق عليّا» بيتعرض بالسالب.
+              value: w.isOwed ? -bal : bal,
               cur: cur,
               style: const TextStyle(
                   color: Colors.white,

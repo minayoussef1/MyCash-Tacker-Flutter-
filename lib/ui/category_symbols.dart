@@ -6,6 +6,10 @@ import 'app_icons.dart';
 
 const categoryChipSize = 29.0;
 const categoryChipRadius = 7.0;
+/// (500) شريحة قايمة المنتقي أكبر من شريحة السجل: ٣٤ بحواف ١٠٫٥ ورمز ١٧.
+const pickerChipSize = 34.0;
+const pickerChipRadius = 10.5;
+const pickerChipGlyph = 17.0;
 const categoryChipMinContrast = 3.0;
 const categoryLightHeader = Color(0xFF595961);
 
@@ -101,27 +105,35 @@ class CategoryChip extends StatelessWidget {
     required this.symbol,
     required this.emoji,
     required this.fill,
+    this.size = categoryChipSize,
+    this.radius = categoryChipRadius,
+    this.glyphSize = 16,
   });
 
   final IconData? symbol;
   final String emoji;
   final Color fill;
 
+  /// (500) الشريحة الواحدة بترسم بأي مقاس: السجل ٢٩/٧، المنتقي ٣٤/١٠٫٥.
+  final double size;
+  final double radius;
+  final double glyphSize;
+
   @override
   Widget build(BuildContext context) => SizedBox.square(
-        dimension: categoryChipSize,
+        dimension: size,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: fill,
-            borderRadius: BorderRadius.circular(categoryChipRadius),
+            borderRadius: BorderRadius.circular(radius),
           ),
           child: Center(
             child: emoji == '🍴'
-                ? const CatMark(kCatFood, size: 16, color: Colors.white)
+                ? CatMark(kCatFood, size: glyphSize, color: Colors.white)
                 : symbol != null
-                    ? Icon(symbol, size: 16, color: Colors.white)
+                    ? Icon(symbol, size: glyphSize, color: Colors.white)
                     : Icon(iconOfEmojiOr(emoji, CupertinoIcons.tag_fill),
-                        size: 16, color: Colors.white),
+                        size: glyphSize, color: Colors.white),
           ),
         ),
       );

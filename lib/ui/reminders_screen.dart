@@ -186,10 +186,10 @@ class RemindersScreen extends ConsumerWidget {
 
     Widget btn(String l, VoidCallback f, {IconData? icon}) => Padding(
           padding: const EdgeInsets.only(top: Sp.x10),
-          child: GestureDetector(
+          child: PressDim(
             onTap: f,
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: p.inp,
@@ -316,6 +316,7 @@ class RemindersScreen extends ConsumerWidget {
                   // (439) شيت على ارتفاع محتواه: عايم بزوايا مدوّرة كلها،
                   // من غير ثلث فاضي تحته ومن غير سكرول. لو المحتوى كبر
                   // بيسقف عند 92% وبيسكرول من هناك (compact بيعمل ده).
+                  showChevron: false,
                   onTap: () => showAppSheet(context, DailyQSheet(edit: q),
                       grouped: true, compact: true),
                 ),
@@ -323,6 +324,7 @@ class RemindersScreen extends ConsumerWidget {
                 icon: CupertinoIcons.plus_circle_fill,
                 color: const Color(0xFF34C759),
                 label: t('dq_add'),
+                showChevron: false,
                 onTap: () => showAppSheet(context, const DailyQSheet(),
                     grouped: true, compact: true),
               ),
@@ -374,13 +376,13 @@ class _NotifHelp extends StatelessWidget {
         ],
         const SizedBox(height: 14),
         if (settings)
-          GestureDetector(
+          PressDim(
             onTap: () async {
               Navigator.pop(context);
               await ph.openAppSettings();
             },
             child: Container(
-              height: 52,
+              height: 50,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: accentFill(a.acc[0]),

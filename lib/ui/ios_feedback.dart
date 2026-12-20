@@ -12,6 +12,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
 import 'stack_menu.dart';
+import 'ios_list.dart';
 
 /// عناصر واجهة آيفون الموحّدة (178):
 /// showBusy/showBusyOv: كبسولة فيها سبينر آيفون رفيع، وتفضل ظاهرة لحد ما
@@ -240,10 +241,10 @@ class _SettleCircleState extends State<_SettleCircle>
 Widget primaryBtn(AppScope a, String label, VoidCallback? f, {bool primary = true}) =>
     Padding(
       padding: const EdgeInsets.only(top: Sp.x8),
-      child: GestureDetector(
+      child: PressDim(
         onTap: f,
         child: Container(
-          height: 52,
+          height: 50,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: primary ? a.acc[0] : a.pal.inp,

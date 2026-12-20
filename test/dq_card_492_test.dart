@@ -5,7 +5,6 @@ import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
-import 'package:mycash/core/theme/fonts.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/home_screen.dart';
 
@@ -25,9 +24,8 @@ AppData _data() => AppData(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() async => loadAppFonts());
 
-  testWidgets('492 زرارين نص متساويين ب٤٤ من غير خلفية', (t) async {
+  testWidgets('492 زرارين نص متساويين بـ٥٠ من غير خلفية', (t) async {
     final d = _data();
     t.view.physicalSize = const Size(393, 852);
     t.view.devicePixelRatio = 1.0;
@@ -63,7 +61,7 @@ void main() {
       expect(w.style?.color, accentPair(d.settings)[0]);
       expect(w.style?.backgroundColor, isNull);
       final box = t.getRect(find.ancestor(of: f, matching: find.byType(SizedBox)).first);
-      expect(box.height, closeTo(44, .5));
+      expect(box.height, closeTo(50, .5));
     }
     // «لأ» على اليمين و«أيوه» على الشمال
     expect(t.getCenter(no).dx, greaterThan(t.getCenter(yes).dx));

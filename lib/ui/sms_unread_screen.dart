@@ -68,14 +68,14 @@ class SmsUnreadScreen extends ConsumerWidget {
                         const SizedBox(height: Sp.x10),
                         Row(
                           children: [
-                            PressScale(
+                            PressDim(
                               onTap: () {
                                 SmsUnread.drop(n, d, i);
                               },
                               child: _pill(t('sms_unread_ignore'), p),
                             ),
                             const SizedBox(width: Sp.x8),
-                            PressScale(
+                            PressDim(
                               onTap: () => openAddScreen(context, focusAmount: true),
                               child: _pill(t('sms_unread_add'), p),
                             ),

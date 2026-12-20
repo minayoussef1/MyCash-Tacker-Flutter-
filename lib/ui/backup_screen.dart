@@ -251,7 +251,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           title: t('bk_page_title'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
           children: [
-            _iosHdr(a, t('bk_section_data')),
+            IosGroupHeader(title: t('bk_section_data'), tight: true),
             IosCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,8 +303,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 ),
             ]),
             _iosFoot(a, t('bk_file_hint')),
-            _iosHdr(a, t('bk_section_auto')),
-            IosGroup(rows: [
+            IosGroup(header: t('bk_section_auto'), rows: [
               _SwitchRow(
                 title: t('bk_auto'),
                 sub: t('bk_auto_sub'),
@@ -325,7 +324,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             if (_autos.isEmpty)
               _iosFoot(a, t('bk_none'))
             else
-              IosGroup(rows: [
+              IosGroup(header: t('bk_section_prev'), rows: [
                 for (final b in _autos)
                   IosRow(
                     icon: CupertinoIcons.doc_text,
@@ -350,11 +349,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
   }
 }
-
-Widget _iosHdr(AppScope a, String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x4, Sp.x16, Sp.x6),
-      child: Text(title, style: TextStyle(fontSize: Fs.sub, fontWeight: FontWeight.w600, color: a.pal.mut)),
-    );
 
 Widget _iosFoot(AppScope a, String text) => Padding(
       padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x16),
