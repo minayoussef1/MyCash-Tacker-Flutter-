@@ -5,6 +5,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -20,6 +21,25 @@ jobs:
           flutter-version: "3.41.0"
           channel: stable
           cache: true
+
+      # (529) كاش للـpub والـGradle: من غيرهم كل بناء بينزّل نفس الحزم من الأول.
+      - name: Cache pub and Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: pub-gradle-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            pub-gradle-${{ runner.os }}-
+
+      # (529) الـNDK حوالي جيجا وبيتنزّل كل مرة. الكاش بيوفر دقايق كل بناء.
+      - name: Cache the Android NDK
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
+          key: ndk-28.2.13676358
 
       - name: Unpack phase zips
         run: |
@@ -746,7 +766,11 @@ jobs:
 
       # (341) الـ bundle ده بتاع جوجل بلاي بس، وانت مش بترفعه دلوقتي.
       # لو فشل، مش المفروض يوقّف الـ build كله ويمنع الـ APK من إنه ينزل.
-      - name: Build release app bundle (Google Play, skipped without the upload key)
+      - name: Build release app bundle (Google Play, only when BUILD_AAB is on)
+        # (529) الباندل ده لجوجل بلاي بس وانت مش بترفعه دلوقتي، وكل مرة بيتبني
+        # بتضاعف وقت البناء. شغّله من Settings > Secrets and variables > Actions
+        # > Variables لما تبقى جاهز للنشر: BUILD_AAB = true
+        if: vars.BUILD_AAB == 'true'
         continue-on-error: true
         run: |
           if [ "${{ steps.ks.outputs.signing }}" = "missing" ]; then
