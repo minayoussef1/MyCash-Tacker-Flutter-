@@ -1,0 +1,957 @@
+name: Build APK
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.0"
+          channel: stable
+          cache: true
+
+      # (529) كاش للـpub والـGradle: من غيرهم كل بناء بينزّل نفس الحزم من الأول.
+      - name: Cache pub and Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: pub-gradle-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            pub-gradle-${{ runner.os }}-
+
+      # (529) الـNDK حوالي جيجا وبيتنزّل كل مرة. الكاش بيوفر دقايق كل بناء.
+      - name: Cache the Android NDK
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
+          key: ndk-28.2.13676358
+
+      - name: Unpack phase zips
+        run: |
+          for z in $(ls phase-*.zip 2>/dev/null | sort -V); do
+            echo "Unpacking $z"
+            unzip -o "$z"
+          done
+
+      # (300) النسخة اللي بتتعرض في «عن التطبيق» بتتكتب من pubspec.yaml،
+      # فمش ممكن تفضل قديمة زي «1.0 · phase 240».
+      - name: Prune files the current tree no longer ships
+        run: |
+          # الـ zip بيضيف ويستبدل بس ومش بيمسح، فالملفات اللي اتشالت من
+          # المشروع بتفضل في الريبو وبتفشّل التحليل. الـ CI هو المكان
+          # الوحيد اللي يقدر يمسح، فبنمسح هنا.
+          for p in \
+            integration_test/sheet_perf_test.dart \
+            lib/ui/customise_screen.dart \
+            lib/ui/home_styles.dart \
+            lib/ui/sheet_blur.dart \
+            test/home_pill_stills.dart \
+            test/home_proposal_stills.dart \
+            test/sheet_snapshot_test.dart \
+            test/today_actions_379_test.dart ; do
+            if [ -e "$p" ]; then echo "pruned (legacy): $p"; rm -f "$p"; fi
+          done
+          if [ -f phase-manifest.txt ]; then
+            echo "phase-manifest.txt present - pruning tests it does not list"
+            for d in test integration_test; do
+              [ -d "$d" ] || continue
+              find "$d" -type f -name '*.dart' | sort | while read -r f; do
+                if ! grep -qxF "$f" phase-manifest.txt; then
+                  echo "pruned (not in manifest): $f"
+                  rm -f "$f"
+                fi
+              done
+            done
+          else
+            echo "no phase-manifest.txt yet - legacy list only"
+          fi
+          echo "=== END PRUNE ==="
+      - name: Stamp build info (version shown in About)
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          pub = pathlib.Path('pubspec.yaml').read_text(encoding='utf-8')
+          m = re.search(r'^version:\s*([0-9][0-9.]*)\+([0-9]+)', pub, re.M)
+          if not m:
+              raise SystemExit('could not read version from pubspec.yaml')
+          ver, num = m.group(1), m.group(2)
+          f = pathlib.Path('lib/core/util/build_info.dart')
+          s = f.read_text(encoding='utf-8')
+          s = re.sub(r"const String kAppVersion = '[^']*';",
+                     "const String kAppVersion = '%s';" % ver, s)
+          s = re.sub(r"const int kBuildNumber = \d+;",
+                     "const int kBuildNumber = %s;" % num, s)
+          f.write_text(s, encoding='utf-8')
+          print('build info stamped: %s+%s' % (ver, num))
+          PY
+
+      - name: Generate android folder
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name mycash --org com.mycash.app /tmp/gen
+            cp -r /tmp/gen/android ./android
+          fi
+          sed -i 's/android:label="[^"]*"/android:label="MyCash: Tracker"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Brand assets (icon + splash)
+        run: |
+          python3 - <<'PY'
+          import os, re, shutil
+          B = 'assets/branding'
+          R = 'android/app/src/main/res'
+          if not os.path.isdir(B):
+              print('branding assets missing - keeping flutter default icon')
+              raise SystemExit(0)
+          for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
+              src = f'{B}/mipmap-{d}/ic_launcher.png'
+              dst = f'{R}/mipmap-{d}'
+              if os.path.exists(src) and os.path.isdir(dst):
+                  shutil.copy(src, f'{dst}/ic_launcher.png')
+                  shutil.copy(src, f'{dst}/ic_launcher_round.png')
+                  print('launcher icon', d)
+          fg = f'{B}/ic_launcher_foreground.png'
+          if os.path.exists(fg):
+              os.makedirs(f'{R}/drawable', exist_ok=True)
+              shutil.copy(fg, f'{R}/drawable/ic_launcher_foreground.png')
+              os.makedirs(f'{R}/mipmap-anydpi-v26', exist_ok=True)
+              ad = ('<?xml version="1.0" encoding="utf-8"?>\n'
+                    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                    '    <background android:drawable="@color/ic_launcher_background"/>\n'
+                    '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
+                    '</adaptive-icon>\n')
+              for n in ('ic_launcher.xml', 'ic_launcher_round.xml'):
+                  open(f'{R}/mipmap-anydpi-v26/{n}', 'w', encoding='utf-8').write(ad)
+              print('adaptive icon written')
+          cp = f'{R}/values/colors.xml'
+          cur = open(cp, encoding='utf-8').read() if os.path.exists(cp) else '<resources>\n</resources>\n'
+          add = ''
+          if 'ic_launcher_background' not in cur:
+              add += '    <color name="ic_launcher_background">#F5F7FA</color>\n'
+          if 'splash_bg' not in cur:
+              add += '    <color name="splash_bg">#47C5FB</color>\n'
+          if add:
+              os.makedirs(f'{R}/values', exist_ok=True)
+              open(cp, 'w', encoding='utf-8').write(cur.replace('</resources>', add + '</resources>'))
+              print('colors written')
+          sp = f'{B}/splash_logo.png'
+          if os.path.exists(sp):
+              os.makedirs(f'{R}/drawable-xxhdpi', exist_ok=True)
+              shutil.copy(sp, f'{R}/drawable-xxhdpi/splash_logo.png')
+              launch = ('<?xml version="1.0" encoding="utf-8"?>\n'
+                        '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                        '    <item>\n'
+                        '        <shape android:shape="rectangle">\n'
+                        '            <gradient android:startColor="#47C5FB" android:endColor="#1E88E5" android:angle="270"/>\n'
+                        '        </shape>\n'
+                        '    </item>\n'
+                        '    <item>\n'
+                        '        <bitmap android:gravity="center" android:src="@drawable/splash_logo"/>\n'
+                        '    </item>\n'
+                        '</layer-list>\n')
+              for p in (f'{R}/drawable/launch_background.xml', f'{R}/drawable-v21/launch_background.xml'):
+                  os.makedirs(os.path.dirname(p), exist_ok=True)
+                  open(p, 'w', encoding='utf-8').write(launch)
+              print('splash written')
+              v31 = f'{R}/values-v31/styles.xml'
+              if os.path.exists(v31):
+                  t = open(v31, encoding='utf-8').read()
+                  if 'windowSplashScreenBackground' in t:
+                      t = re.sub(r'<item name="android:windowSplashScreenBackground">[^<]*</item>',
+                                 '<item name="android:windowSplashScreenBackground">@color/splash_bg</item>', t)
+                      open(v31, 'w', encoding='utf-8').write(t)
+                      print('android 12 splash colour set')
+          PY
+
+      - name: Android native patches (mic, notifications, desugaring)
+        run: |
+          python3 - <<'PY'
+          import re, os
+          M = 'android/app/src/main/AndroidManifest.xml'
+          s = open(M, encoding='utf-8').read()
+          perms = (
+              '<uses-permission android:name="android.permission.RECORD_AUDIO"/>'
+              '<uses-permission android:name="android.permission.INTERNET"/>'
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>'
+              '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>'
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>'
+              '<uses-permission android:name="android.permission.VIBRATE"/>'
+          )
+          queries = '<queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>'
+          if 'RECORD_AUDIO' not in s:
+              s = s.replace('<application', perms + '<application', 1)
+          if 'android.speech.RecognitionService' not in s:
+              s = s.replace('<application', queries + '<application', 1)
+          queries2 = '<queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent></queries>'
+          if 'android.speech.action.RECOGNIZE_SPEECH' not in s:
+              s = s.replace('<application', queries2 + '<application', 1)
+          # (296) الرد بالصوت: أندرويد 11+ بيطلب الإعلان عن خدمة الكلام
+          queries3 = '<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>'
+          if 'android.intent.action.TTS_SERVICE' not in s:
+              s = s.replace('<application', queries3 + '<application', 1)
+          recv = (
+              '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>'
+              '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">'
+              '<intent-filter>'
+              '<action android:name="android.intent.action.BOOT_COMPLETED"/>'
+              '<action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>'
+              '<action android:name="android.intent.action.QUICKBOOT_POWERON"/>'
+              '<action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>'
+              '</intent-filter>'
+              '</receiver>'
+          )
+          if 'ScheduledNotificationReceiver' not in s:
+              s = re.sub(r'(<application\b[^>]*>)', lambda m: m.group(1) + recv, s, count=1)
+          open(M, 'w', encoding='utf-8').write(s)
+          print('manifest patched')
+          import glob
+          for f in glob.glob('android/app/src/main/kotlin/**/MainActivity.*', recursive=True):
+              t = open(f, encoding='utf-8').read()
+              if 'FlutterFragmentActivity' not in t:
+                  open(f, 'w', encoding='utf-8').write(t.replace('FlutterActivity', 'FlutterFragmentActivity'))
+                  print('activity patched', f)
+          for g in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if not os.path.exists(g):
+                  continue
+              t = open(g, encoding='utf-8').read()
+              if 'coreLibraryDesugaring' in t:
+                  break
+              if g.endswith('.kts'):
+                  t = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', t, count=1)
+                  t += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              else:
+                  t = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', t, count=1)
+                  t += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              open(g, 'w', encoding='utf-8').write(t)
+              print('gradle patched', g)
+              break
+          PY
+          grep -c RECORD_AUDIO android/app/src/main/AndroidManifest.xml
+          grep -n "Desugaring" android/app/build.gradle* || true
+          echo "=== MANIFEST CHECK (source, after mic patch) ==="
+          grep -n -E "uses-permission|<queries|</queries>|RecognitionService|RECOGNIZE_SPEECH|<intent>|</intent>" android/app/src/main/AndroidManifest.xml || true
+          echo "=== END MANIFEST CHECK ==="
+
+      - name: Native notification capture + bank SMS bridge (APK reads SMS, the bundle will not)
+        run: |
+          # نسخة احتياطية من المصدر قبل أي تعديل، عشان الرجوع يبقى ممكن بأمر واحد
+          mkdir -p .native-bak
+          cp android/app/src/main/AndroidManifest.xml .native-bak/AndroidManifest.before-sms.xml
+          ACT=$(find android/app/src/main -name MainActivity.kt | head -1)
+          echo "activity: $ACT"
+          cp "$ACT" .native-bak/MainActivity.before-sms.kt
+          if [ -d native/notif ]; then
+            python3 native/notif/install.py
+          else
+            echo "native/notif missing - the app runs without notification capture"
+          fi
+          if [ -d native/sms ]; then
+            python3 native/sms/install.py
+          else
+            echo "native/sms missing - the APK will not read bank SMS"
+          fi
+          echo "=== NOTIF CHECK ==="
+          grep -rn "NotifListener\|NotifBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -10 || true
+          grep -n "BIND_NOTIFICATION_LISTENER_SERVICE" android/app/src/main/AndroidManifest.xml || true
+          echo "=== SMS CHECK ==="
+          grep -n "READ_SMS\|RECEIVE_SMS\|SmsReceiver" android/app/src/main/AndroidManifest.xml || true
+          grep -c "override fun configureFlutterEngine" "$ACT" || true
+          grep -n "mycash/bank_notif\|mycash/bank_sms\|WidgetBridge.attach\|VoiceBridge.attach" "$ACT" || true
+          echo "=== END NATIVE CHECK ==="
+
+      - name: Native device info bridge (both builds)
+        run: |
+          # معلومات الجهاز لسجل الأخطاء: موديل + أندرويد + versionName/versionCode
+          if [ -d native/dev ]; then
+            python3 native/dev/install.py
+          else
+            echo "native/dev missing - the error log will show the app version as unknown"
+          fi
+          echo "=== DEVICE BRIDGE CHECK ==="
+          grep -rn "DevBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -5 || true
+          ACT=$(find android/app/src/main -name MainActivity.kt | head -1)
+          grep -n "mycash/device" "$ACT" || true
+          echo "=== END DEVICE BRIDGE CHECK ==="
+
+      - name: Native voice dialog bridge (system speech dialog fallback)
+        run: |
+          if [ -d native/voice ]; then
+            python3 native/voice/install.py
+          else
+            echo "native/voice missing - the app runs without the system speech dialog fallback"
+          fi
+          if [ -d native/tts ]; then
+            python3 native/tts/install.py
+          else
+            echo "native/tts missing - no spoken reply"
+          fi
+          echo "=== VOICE BRIDGE CHECK ==="
+          grep -rn "VoiceBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -20 || true
+          echo "=== END VOICE BRIDGE CHECK ==="
+
+      - name: Screen privacy (FLAG_SECURE)
+        run: |
+          if [ -d native/priv ]; then
+            python3 native/priv/install.py
+          else
+            echo "native/priv missing - screenshots and the recents thumbnail will not be blocked"
+          fi
+          echo "=== PRIV CHECK ==="
+          grep -rn "FLAG_SECURE" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -10 || true
+          echo "=== END PRIV CHECK ==="
+
+      - name: Home screen widget
+        run: |
+          if [ -d native/widget ]; then
+            python3 native/widget/install.py
+          else
+            echo "native/widget missing - the home screen widget will not be in the APK"
+          fi
+          echo "=== WIDGET CHECK ==="
+          grep -rn "MyCashWidgetProvider" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -10 || true
+          grep -n "appwidget" android/app/src/main/AndroidManifest.xml || true
+          ls android/app/src/main/res/xml android/app/src/main/res/layout 2>/dev/null | grep mycash_w || true
+          echo "=== END WIDGET CHECK ==="
+
+      - name: Gallery download bridge
+        run: |
+          if [ -d native/gallery ]; then
+            python3 native/gallery/install.py
+          else
+            echo "native/gallery missing - the receipt download button will do nothing"
+          fi
+          echo "=== GALLERY CHECK ==="
+          grep -rn "GalleryBridge" android/app/src/main/kotlin android/app/src/main/java 2>/dev/null | head -10 || true
+          ACT=$(find android/app/src/main -name MainActivity.kt | head -1)
+          grep -n "mycash/gallery" "$ACT" || true
+          echo "=== END GALLERY CHECK ==="
+
+      # (282) فحص الكوتلن قبل Gradle: أي import ناقص أو R.x.y مش موجود بيوقف
+      # البيلد هنا في ثانية، بدل ما يفشل بعد 7 دقايق في compileReleaseKotlin.
+      - name: Static Kotlin check (imports + R references)
+        run: |
+          if [ ! -f native/check_kotlin.py ]; then
+            echo "::error::native/check_kotlin.py missing - refusing to build without the check"
+            exit 1
+          fi
+          python3 native/check_kotlin.py android
+
+      # ---- added for Play (phase 278): version numbers, upload key, R8 ----
+      - name: Version numbers
+        id: ver
+        run: |
+          # versionName comes from pubspec.yaml ("version: 1.1.0+277" -> 1.1.0).
+          # versionCode is computed here so it always goes up for every Play
+          # upload: 1000 + the workflow run number. The "+N" in pubspec.yaml is
+          # ignored at build time. If this workflow file is ever renamed or
+          # recreated the run number starts again at 1, so raise the 1000 base
+          # above the highest versionCode already on Play.
+          NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\)+.*/\1/p' pubspec.yaml | head -1)"
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          if [ -z "$NAME" ]; then
+            echo "::error::could not read versionName from pubspec.yaml"
+            exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "versionName=$NAME versionCode=$CODE"
+
+      - name: Upload keystore for the Play bundle
+        id: ks
+        env:
+          KS_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::warning::UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD / UPLOAD_KEY_ALIAS are not set. The APK still builds and installs with the debug keystore as before, but the Play bundle cannot be produced: its build step will fail on purpose."
+            echo "signing=missing" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          DECODE_OK=1
+          echo "$KS_B64" | base64 -d > android/app/upload-keystore.jks 2>/dev/null || DECODE_OK=0
+          if [ "$DECODE_OK" != "1" ] || [ ! -s android/app/upload-keystore.jks ]; then
+            rm -f android/app/upload-keystore.jks
+            echo "::warning::UPLOAD_KEYSTORE_B64 is set but does not decode to a keystore file. The APK still builds with the debug keystore; the Play bundle step will stop with an error."
+            echo "signing=broken" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! {
+            echo "storePassword=$KS_PASS"
+            echo "keyPassword=${KEY_PASS:-$KS_PASS}"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties; then
+            echo "::warning::could not write android/key.properties. The APK still builds with the debug keystore; the Play bundle step will stop with an error."
+            echo "signing=broken" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          chmod 600 android/key.properties
+          echo "signing=upload" >> "$GITHUB_OUTPUT"
+          echo "upload keystore written: $(stat -c%s android/app/upload-keystore.jks) bytes; key.properties written (values not printed)"
+
+      - name: Release config (upload signing + R8/minify)
+        run: |
+          if [ -f native/proguard-rules.pro ]; then
+            cp native/proguard-rules.pro android/app/proguard-rules.pro
+            echo "proguard rules from native/proguard-rules.pro: $(grep -c '^-' android/app/proguard-rules.pro) directives"
+          else
+            echo "::warning::native/proguard-rules.pro not found - writing the same rule set from this workflow. Upload phase-278.zip (or later) so the repo copy is the source of truth."
+          python3 - <<'PYRULES'
+          RULES = """
+          # R8 / ProGuard rules for My Cash Tracker (phase 278).
+          #
+          # Deliberately conservative: whole plugin packages are kept instead of chasing
+          # individual members, so a plugin update cannot silently lose a class. Minify is
+          # on, resource shrinking is off (the workflow sets isShrinkResources = false),
+          # so nothing reached only by a resource name at runtime can disappear either.
+
+          -keepattributes Signature
+          -keepattributes *Annotation*
+          -keepattributes EnclosingMethod
+          -keepattributes InnerClasses
+          -keepattributes SourceFile,LineNumberTable
+
+          # --- Flutter engine / embedding (the engine ships consumer rules; belt and braces)
+          -keep class io.flutter.** { *; }
+          -keep class io.flutter.plugins.** { *; }
+          -dontwarn io.flutter.**
+
+          # --- Our own Kotlin: MainActivity, SMS bridge + receiver, widget provider, voice bridge
+          -keep class com.mycash.app.mycash.** { *; }
+
+          # --- flutter_local_notifications: GSON models + receivers are looked up by name
+          -keep class com.dexterous.** { *; }
+          -keep class com.google.gson.** { *; }
+          -keep class * extends com.google.gson.TypeAdapter
+          -keep class * implements com.google.gson.TypeAdapterFactory
+          -keep class * implements com.google.gson.JsonSerializer
+          -keep class * implements com.google.gson.JsonDeserializer
+          -keepclassmembers,allowobfuscation class * { @com.google.gson.annotations.SerializedName <fields>; }
+          -dontwarn com.google.gson.**
+
+          # --- workmanager: Worker classes are instantiated from their class name
+          -keep class androidx.work.** { *; }
+          -keep class * extends androidx.work.ListenableWorker { <init>(...); }
+          -keep class * extends androidx.work.Worker { <init>(...); }
+          -keep class * extends androidx.work.CoroutineWorker { <init>(...); }
+          -keep class be.tramckrijte.workmanager.** { *; }
+          -dontwarn androidx.work.**
+
+          # --- speech_to_text
+          -keep class com.csdcorp.speech_to_text.** { *; }
+          -dontwarn com.csdcorp.speech_to_text.**
+
+          # --- permission_handler
+          -keep class com.baseflow.permissionhandler.** { *; }
+
+          # --- flutter_secure_storage
+          -keep class com.it_nomads.fluttersecurestorage.** { *; }
+
+          # --- other plugins in use: share_plus, connectivity_plus, path_provider,
+          #     package_info_plus, image_picker, url_launcher
+          -keep class dev.fluttercommunity.plus.** { *; }
+          -keep class io.flutter.plugins.imagepicker.** { *; }
+          -keep class io.flutter.plugins.connectivity.** { *; }
+          -keep class io.flutter.plugins.pathprovider.** { *; }
+          -keep class io.flutter.plugins.packageinfo.** { *; }
+          -keep class io.flutter.plugins.urllauncher.** { *; }
+          -keep class io.flutter.plugins.share.** { *; }
+
+          # --- optional classes referenced by transitive libraries but not shipped
+          -dontwarn javax.annotation.**
+          -dontwarn javax.lang.model.**
+          -dontwarn org.checkerframework.**
+          -dontwarn com.google.errorprone.annotations.**
+          -dontwarn org.bouncycastle.**
+          -dontwarn org.conscrypt.**
+          -dontwarn org.openjsse.**
+          -dontwarn java.lang.invoke.**"""
+          open('android/app/proguard-rules.pro', 'w', encoding='utf-8').write(RULES.lstrip('\n'))
+          print('proguard rules written from the workflow copy:', len(RULES.splitlines()), 'lines')
+          PYRULES
+          fi
+          python3 - <<'PY'
+          import os, re, sys
+
+          KTS = 'android/app/build.gradle.kts'
+          GRV = 'android/app/build.gradle'
+          path = KTS if os.path.exists(KTS) else (GRV if os.path.exists(GRV) else None)
+          if not path:
+              print('::error::no android/app/build.gradle(.kts) found')
+              sys.exit(1)
+          kts = path.endswith('.kts')
+          t = open(path, encoding='utf-8').read()
+
+          if kts:
+              imports = 'import java.util.Properties\nimport java.io.FileInputStream\n\n'
+              decls = (
+                  'val keystoreProperties = Properties()\n'
+                  'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+                  'if (keystorePropertiesFile.exists()) {\n'
+                  '    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n'
+                  '}\n'
+                  '\n'
+                  'val signingMode = (findProperty("mycash.signing") as String?) ?: "debug"\n'
+                  'if (signingMode == "upload" && !keystorePropertiesFile.exists()) {\n'
+                  '    throw GradleException("mycash.signing=upload but android/key.properties is missing - set the upload keystore secrets")\n'
+                  '}\n'
+                  '\n')
+              sign_cfg = (
+                  '    signingConfigs {\n'
+                  '        if (keystorePropertiesFile.exists()) {\n'
+                  '            create("release") {\n'
+                  '                storeFile = file(keystoreProperties["storeFile"] as String)\n'
+                  '                storePassword = keystoreProperties["storePassword"] as String\n'
+                  '                keyAlias = keystoreProperties["keyAlias"] as String\n'
+                  '                keyPassword = keystoreProperties["keyPassword"] as String\n'
+                  '            }\n'
+                  '        }\n'
+                  '    }\n'
+                  '\n')
+              rel_block = (
+                  '            if (signingMode == "upload") {\n'
+                  '                signingConfig = signingConfigs.getByName("release")\n'
+                  '            } else {\n'
+                  '                signingConfig = signingConfigs.getByName("debug")\n'
+                  '            }\n'
+                  '            isMinifyEnabled = true\n'
+                  '            isShrinkResources = false\n'
+                  '            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")\n')
+              rel_pat = r'^[ \t]*signingConfig = signingConfigs\.getByName\("debug"\)[ \t]*$'
+          else:
+              imports = ''
+              decls = (
+                  'def keystoreProperties = new Properties()\n'
+                  "def keystorePropertiesFile = rootProject.file('key.properties')\n"
+                  'if (keystorePropertiesFile.exists()) {\n'
+                  '    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n'
+                  '}\n'
+                  '\n'
+                  "def signingMode = findProperty('mycash.signing') ?: 'debug'\n"
+                  "if (signingMode == 'upload' && !keystorePropertiesFile.exists()) {\n"
+                  "    throw new GradleException('mycash.signing=upload but android/key.properties is missing - set the upload keystore secrets')\n"
+                  '}\n'
+                  '\n')
+              sign_cfg = (
+                  '    signingConfigs {\n'
+                  '        if (keystorePropertiesFile.exists()) {\n'
+                  '            release {\n'
+                  "                storeFile file(keystoreProperties['storeFile'])\n"
+                  "                storePassword keystoreProperties['storePassword']\n"
+                  "                keyAlias keystoreProperties['keyAlias']\n"
+                  "                keyPassword keystoreProperties['keyPassword']\n"
+                  '            }\n'
+                  '        }\n'
+                  '    }\n'
+                  '\n')
+              rel_block = (
+                  '            if (signingMode == \'upload\') {\n'
+                  '                signingConfig signingConfigs.release\n'
+                  '            } else {\n'
+                  '                signingConfig signingConfigs.debug\n'
+                  '            }\n'
+                  '            minifyEnabled true\n'
+                  '            shrinkResources false\n'
+                  "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\n")
+              rel_pat = r'^[ \t]*signingConfig signingConfigs\.debug[ \t]*$'
+
+          if 'keystorePropertiesFile' not in t:
+              if kts:
+                  t = imports + t
+                  m = re.search(r'^plugins \{.*?^\}\n', t, re.S | re.M)
+                  if not m:
+                      print('::error::plugins block not found in ' + path)
+                      sys.exit(1)
+                  t = t[:m.end()] + '\n' + decls + t[m.end():]
+              else:
+                  t = decls + t
+          if 'signingConfigs {' not in t:
+              t = t.replace('    buildTypes {', sign_cfg + '    buildTypes {', 1)
+          t, n = re.subn(rel_pat, lambda m: rel_block, t, count=1, flags=re.M)
+          if n == 0:
+              print('::error::release signing block not found in ' + path + ' - the gradle template changed')
+              sys.exit(1)
+          open(path, 'w', encoding='utf-8').write(t)
+
+          gp = 'android/gradle.properties'
+          if os.path.exists(gp):
+              g = open(gp, encoding='utf-8').read()
+              changed = False
+              if 'enableR8.fullMode' not in g:
+                  if not g.endswith('\n'):
+                      g += '\n'
+                  g += ('# R8 full mode is more aggressive; WorkManager and the notification\n'
+                        '# plugin rely on reflection, so it stays off on purpose.\n'
+                        'android.enableR8.fullMode=false\n')
+                  changed = True
+                  print('gradle.properties: R8 full mode disabled')
+              if 'mycash.signing' not in g:
+                  if not g.endswith('\n'):
+                      g += '\n'
+                  g += 'mycash.signing=debug\n'
+                  changed = True
+                  print('gradle.properties: default signing mode = debug (the AAB step switches it to upload)')
+              if changed:
+                  open(gp, 'w', encoding='utf-8').write(g)
+
+          m = re.search(r'buildTypes \{.*?\n    \}', t, re.S)
+          print('--- patched ' + path + ' ---')
+          print(m.group(0) if m else '(buildTypes block not printed)')
+          print('minify on:', ('isMinifyEnabled = true' in t) or ('minifyEnabled true' in t))
+          print('signing mode switch wired:', 'signingMode' in t)
+          PY
+          grep -n "enableR8" android/gradle.properties || true
+          ls -l android/app/proguard-rules.pro android/app/build.gradle.kts
+
+      - run: flutter pub get
+      - name: Analyze and test (errors fail the build, the old lint baseline does not)
+        run: |
+          echo "=== FLUTTER ANALYZE ==="
+          # --no-fatal-infos/--no-fatal-warnings: the 49 existing lint notes stay
+          # notes; a real analyzer error still exits non-zero and stops the build.
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          echo "=== FLUTTER TEST ==="
+          if ls test/*_test.dart >/dev/null 2>&1; then
+            flutter test
+          else
+            echo "::notice::no tests found in this build"
+          fi
+
+
+      # (297) الـNDK مش اختياري هنا: path_provider_android 2.3.x بيعتمد على
+      # package:jni اللي عنده externalNativeBuild + CMake، وبياخد نسخة الـNDK
+      # من flutter.ndkVersion (28.2.13676358 في فلاتر 3.41). بس مش بنمسحه
+      # ونعيد تحميله كل مرة: بنحمّله لو ناقص بس، وبإعادة محاولة، وبنتحقق بعدها.
+      - name: Install NDK (only when it is missing)
+        run: |
+          NDK=28.2.13676358
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          if [ -d "$ANDROID_HOME/ndk/$NDK" ]; then
+            echo "NDK $NDK already present"
+          else
+            for i in 1 2 3; do
+              echo "::group::sdkmanager ndk;$NDK attempt $i"
+              if yes | "$SDK" --install "ndk;$NDK"; then
+                echo "::endgroup::"
+                break
+              fi
+              echo "::endgroup::"
+              echo "attempt $i failed, cleaning the partial download"
+              rm -rf "$ANDROID_HOME/ndk/$NDK" "$ANDROID_HOME/.temp" "$ANDROID_HOME/.downloadIntermediates"
+              sleep 10
+            done
+          fi
+          if [ ! -d "$ANDROID_HOME/ndk/$NDK" ]; then
+            echo "::error::NDK $NDK is not installed and the download failed 3 times"
+            exit 1
+          fi
+          echo "NDK ready: $(ls $ANDROID_HOME/ndk/$NDK | head -3 | tr '\n' ' ')"
+
+      - name: Fixed signing key
+        run: |
+          python3 - <<'PYSIGN'
+          import base64, pathlib, os
+          blob = """
+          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
+          """
+          raw = base64.b64decode(''.join(blob.split()))
+          home = pathlib.Path(os.environ.get('HOME', '/home/runner'))
+          targets = [home / '.android' / 'debug.keystore']
+          for var in ('ANDROID_SDK_HOME', 'ANDROID_USER_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT'):
+              v = os.environ.get(var)
+              if v:
+                  targets.append(pathlib.Path(v) / '.android' / 'debug.keystore')
+          for t in targets:
+              try:
+                  t.parent.mkdir(parents=True, exist_ok=True)
+                  t.write_bytes(raw)
+                  print('wrote', t, len(raw), 'bytes')
+              except Exception as e:
+                  print('skipped', t, e)
+          PYSIGN
+          echo "HOME=$HOME"
+          echo "ANDROID_SDK_HOME=$ANDROID_SDK_HOME"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          for f in "$HOME/.android/debug.keystore" "$ANDROID_SDK_HOME/.android/debug.keystore" "$ANDROID_USER_HOME/debug.keystore"; do
+            if [ -f "$f" ]; then
+              echo "--- $f"
+              keytool -list -v -keystore "$f" -alias androiddebugkey -storepass android 2>/dev/null | grep -E "SHA1:" || echo "  (could not read)"
+            fi
+          done
+
+      - name: Build release APK (install on the phone)
+        run: |
+          sed -i 's/^mycash.signing=.*/mycash.signing=debug/' android/gradle.properties
+          grep -q '^mycash.signing=' android/gradle.properties || echo 'mycash.signing=debug' >> android/gradle.properties
+          echo "signing mode for this build: DEBUG keystore (his phone, unchanged signature)"
+          echo "== APK for direct install: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }}"
+          flutter build apk --release \
+            --build-name="${{ steps.ver.outputs.name }}" \
+            --build-number="${{ steps.ver.outputs.code }}"
+        env:
+          ANDROID_SDK_HOME: /home/runner
+
+      - name: Remove bank SMS from the source (Play bundle reads notifications only)
+        run: |
+          if [ -f native/sms/uninstall.py ]; then
+            python3 native/sms/uninstall.py
+          else
+            echo "::error::native/sms/uninstall.py missing - refusing to build a bundle that may carry SMS permissions"
+            exit 1
+          fi
+          ACT=$(find android/app/src/main -name MainActivity.kt | head -1)
+          echo "=== SOURCE CHECK BEFORE THE BUNDLE ==="
+          echo "sms permissions left: $(grep -c 'READ_SMS\|RECEIVE_SMS' android/app/src/main/AndroidManifest.xml || true)"
+          grep -n "BIND_NOTIFICATION_LISTENER_SERVICE" android/app/src/main/AndroidManifest.xml || echo "WARN: notif service missing"
+          grep -n "mycash/bank_notif\|WidgetBridge.attach\|VoiceBridge.attach" "$ACT" || true
+          if grep -q "READ_SMS\|RECEIVE_SMS\|SmsReceiver" android/app/src/main/AndroidManifest.xml; then
+            echo "::error::SMS still in the source manifest - the bundle would request SMS access"
+            exit 1
+          fi
+          if ! grep -q "BIND_NOTIFICATION_LISTENER_SERVICE" android/app/src/main/AndroidManifest.xml; then
+            echo "::error::notification listener missing from the source manifest"
+            exit 1
+          fi
+          echo "=== END SOURCE CHECK ==="
+
+      # (341) الـ bundle ده بتاع جوجل بلاي بس، وانت مش بترفعه دلوقتي.
+      # لو فشل، مش المفروض يوقّف الـ build كله ويمنع الـ APK من إنه ينزل.
+      - name: Build release app bundle (Google Play, only when BUILD_AAB is on)
+        # (529) الباندل ده لجوجل بلاي بس وانت مش بترفعه دلوقتي، وكل مرة بيتبني
+        # بتضاعف وقت البناء. شغّله من Settings > Secrets and variables > Actions
+        # > Variables لما تبقى جاهز للنشر: BUILD_AAB = true
+        if: vars.BUILD_AAB == 'true'
+        continue-on-error: true
+        run: |
+          if [ "${{ steps.ks.outputs.signing }}" = "missing" ]; then
+            echo "::notice::no upload key yet - Play bundle skipped (UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD / UPLOAD_KEY_ALIAS are not set). The APK from the previous step is your build."
+            exit 0
+          fi
+          if [ "${{ steps.ks.outputs.signing }}" != "upload" ] || [ ! -s android/app/upload-keystore.jks ] || [ ! -f android/key.properties ]; then
+            echo "::error::the upload key secrets are set but the keystore could not be prepared (see the keystore step). The Play bundle was not built; the APK from the previous step is fine."
+            exit 1
+          fi
+          sed -i 's/^mycash.signing=.*/mycash.signing=upload/' android/gradle.properties
+          grep -q '^mycash.signing=' android/gradle.properties || echo 'mycash.signing=upload' >> android/gradle.properties
+          echo "signing mode for this build: UPLOAD key (Google Play)"
+          echo "== AAB for Play: versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }}"
+          flutter build appbundle --release \
+            --build-name="${{ steps.ver.outputs.name }}" \
+            --build-number="${{ steps.ver.outputs.code }}"
+        env:
+          ANDROID_SDK_HOME: /home/runner
+
+      - name: Play bundle manifest check (notifications only, no SMS)
+        run: |
+          AAB=$(find build/app/outputs/bundle -name '*.aab' 2>/dev/null | head -1)
+          if [ -z "$AAB" ]; then
+            echo "::notice::no bundle was built in this run - bundle manifest check skipped"
+            exit 0
+          fi
+          echo "bundle: $AAB"
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > /tmp/aab-manifest.bin
+          echo "=== AAB MANIFEST CHECK ==="
+          grep -a -o -E "READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE" /tmp/aab-manifest.bin | sort | uniq -c || true
+          echo "=== END AAB MANIFEST CHECK ==="
+          if grep -a -q -E "READ_SMS|RECEIVE_SMS" /tmp/aab-manifest.bin; then
+            echo "::error::the Play bundle carries SMS permissions - it must read notifications only"
+            exit 1
+          fi
+          if ! grep -a -q "BIND_NOTIFICATION_LISTENER_SERVICE" /tmp/aab-manifest.bin; then
+            echo "::warning::the notification listener service is missing from the Play bundle"
+          fi
+
+      - name: Show merged manifest (what ships in the APK)
+        run: |
+          echo "=== MERGED MANIFEST CHECK ==="
+          find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release || true
+          for f in $(find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release); do
+            echo "--- $f"
+            grep -n -E "uses-permission|<queries|</queries>|RecognitionService|RECOGNIZE_SPEECH|<intent>|</intent>|<action|targetSdkVersion|minSdkVersion|<uses-sdk" "$f" || true
+          done
+          echo "=== END MERGED MANIFEST CHECK ==="
+
+      - name: Print APK signing certificate (read only)
+        run: |
+          echo "===== signing certificate of the APK this build just produced ====="
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AS=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$AS" ]; then
+            "$AS" verify --print-certs "$APK" || true
+          else
+            echo "apksigner not found"
+          fi
+          echo "===== end of certificate ====="
+          echo "===== debug.keystore files present on this runner ====="
+          find /home /usr/local/lib/android -name debug.keystore 2>/dev/null | while read -r f; do
+            echo "--- $f"
+            ls -l "$f" || true
+            keytool -list -v -keystore "$f" -alias androiddebugkey -storepass android 2>/dev/null | grep -E "SHA1:" || echo "  (could not read)"
+          done
+          echo "===== end of keystore scan ====="
+
+      - name: Verify artifacts (real signer + merged manifest)
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          echo "================= what is in each artifact ================="
+          if [ -f "$AAB" ]; then
+            echo "AAB -> Google Play upload, signed with the UPLOAD key"
+          else
+            echo "AAB -> not built in this run (no upload key set)"
+          fi
+          echo "APK -> install on his phone, signed with the DEBUG keystore on purpose"
+          echo "============================================================"
+          if [ -f "$AAB" ]; then
+            echo "===== AAB signer, read back from the file ====="
+            keytool -printcert -jarfile "$AAB" | grep -E "Owner:|Issuer:|SHA1:|SHA256:|Valid from" || echo "::error::could not read the AAB certificate"
+          else
+            echo "===== no Play bundle in this run (upload key not set) - nothing to verify there ====="
+          fi
+          if [ -f "$APK" ]; then
+            echo "===== APK signer, read back from the file ====="
+            AS=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+            if [ -n "$AS" ]; then
+              "$AS" verify --print-certs "$APK" || true
+            else
+              echo "apksigner not found"
+            fi
+          else
+            echo "::error::the APK is missing - the phone build did not produce a file"
+          fi
+          echo "===== merged release manifest (same variant for both builds) ====="
+          for f in $(find build -path '*merged_manifests*' -name AndroidManifest.xml | grep -i release); do
+            echo "--- $f"
+            grep -n -E "uses-permission|uses-sdk|targetSdkVersion|minSdkVersion|<application|<activity|<receiver|<service|<queries" "$f" || true
+          done
+          echo "===== end of verification ====="
+
+      - name: Artifact summary (which file is which)
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          MAP=build/app/outputs/mapping/release/mapping.txt
+          {
+            echo "| artifact | what it is |"
+            echo "| --- | --- |"
+            echo "| app-release.apk | direct install on the phone (sideload), debug keystore, same signature as every build so far |"
+            if [ -f "$AAB" ]; then
+              echo "| app-release.aab | Google Play upload (Play Console > Testing or Production), upload key |"
+            else
+              echo "| (no bundle this run) | the upload key secrets are not set, so the Play bundle was skipped |"
+            fi
+            echo "| mapping.txt | R8 names, keep it to read crash reports |"
+            echo ""
+            echo "versionName ${{ steps.ver.outputs.name }}, versionCode ${{ steps.ver.outputs.code }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in "$APK" "$AAB" "$MAP"; do
+            if [ -f "$f" ]; then ls -l "$f"; sha256sum "$f"; fi
+          done
+
+      # (341) خطوات رفع الـ artifact اتشالت من هنا.
+      # كل build كان بيحفظ ~120 ميجا (APK 69 + AAB 52) في مساحة الحساب اللي حدها 500 ميجا،
+      # فالحساب كان بيتملى بعد 4 builds والـ build كان بيفشل عند الرفع رغم إن البناء نفسه سليم.
+      # الـ APK والـ AAB والـ mapping بينزلوا على الـ Release في الخطوة اللي تحت،
+      # ومساحة الـ Release مش بتتحسب على مساحة الـ artifacts، فالحد ده مش هيتكرر.
+      - name: Publish GitHub Release (APK, bundle, mapping)
+        if: success() && hashFiles('build/app/outputs/flutter-apk/app-release.apk') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          MAP=build/app/outputs/mapping/release/mapping.txt
+          FILES="$APK"
+          if [ -f "$AAB" ]; then FILES="$FILES $AAB"; fi
+          if [ -f "$MAP" ]; then FILES="$FILES $MAP"; fi
+          NOTES=/tmp/mycash-release-notes.md
+          {
+            echo "MyCash Tracker $TAG"
+            echo ""
+            echo "- versionName: ${{ steps.ver.outputs.name }}"
+            echo "- versionCode: ${{ steps.ver.outputs.code }}"
+            echo "- app-release.apk: install this one on the phone. Debug keystore, same signature as every earlier build, so it updates over the installed app."
+            if [ -f "$AAB" ]; then
+              echo "- app-release.aab: Google Play upload, signed with the upload key."
+            else
+              echo "- no .aab in this run: the upload key secrets are not set yet."
+            fi
+            if [ -f "$MAP" ]; then
+              echo "- mapping.txt: R8 names, needed to read crash reports."
+            fi
+            echo ""
+            echo "Built from run ${{ github.run_number }} of ${{ github.workflow }}."
+          } > "$NOTES"
+          echo "tag: $TAG"
+          echo "assets: $FILES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists - replacing its assets"
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file "$NOTES" $FILES
+          fi
+          gh release view "$TAG" --json url,tagName,assets --jq '.url, (.assets[].name)' || true
