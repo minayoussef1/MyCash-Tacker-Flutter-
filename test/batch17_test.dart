@@ -30,7 +30,6 @@ void main() {
   test('العناوين الكبيرة التلاتة بتقرا largeTitle', () {
     for (final f in [
       'lib/ui/wallets_screen.dart',
-      'lib/ui/receipts_screen.dart',
       'lib/ui/plan_screen.dart',
     ]) {
       final s = File(f).readAsStringSync();
@@ -55,20 +54,11 @@ void main() {
     }
   });
 
-  // (378) بلوك الرقم القديم اتشال، وبدله صف. نفس التوكينز اللي كان
-  // التست بيحرسها: الصف بيقرا التوكنز، وأي مقاس مكتوب بالرقم بيرجّعه.
-  test('صف الأرقام في الرئيسية بيقرا التوكنز مش مقاس مكتوب', () {
-    final s = File('lib/ui/home_layout.dart').readAsStringSync();
-    final row = s.substring(s.indexOf('class _MetricRow'));
-    expect(row.contains('fontSize: Fs.sub'), isTrue, reason: 'قيمة الصف');
-    expect(row.contains('fontSize: Fs.bodyS'), isTrue, reason: 'تسمية الصف');
-    expect(RegExp(r'fontSize:\s*[0-9]').hasMatch(row), isFalse,
-        reason: 'مفيش مقاس ثابت في الصف');
-    expect(s.contains('Fs.navTitle'), isFalse);
-    // (379) رقم الرئيسية بقى في today_card.dart: ٤٤ هو مقاس الكارت نفسه من
-    // المواصفة، والباقي بيقرا توكنز.
+  // (378) بلوك الرقم القديم اتشال، وبدله صف. (526) صف الأرقام نفسه اتشال
+  // مع `home_layout.dart` — الجزء الحي اللي فضل هو اللي بيتحرس هنا: رقم
+  // الكارت والرئيسية بيقروا توكنز مش مقاس مكتوب بالإيد.
+  test('رقم الكارت والرئيسية بيقروا توكنز', () {
     final card = File('lib/ui/today_card.dart').readAsStringSync();
-    // (383) الحجم بقى توكن Fs.p44 بدل الرقم المكتوب بالإيد.
     expect(card.contains('fontSize: Fs.p44'), isTrue, reason: 'رقم الكارت ٤٤');
     expect(card.contains('Fs.title'), isTrue, reason: 'العملة بتوكن');
     final home = File('lib/ui/home_screen.dart').readAsStringSync();
@@ -79,7 +69,5 @@ void main() {
   test('الوزن واللون ما اتغيّروش: w800 و p.text على العنوانين', () {
     final nav = File('lib/ui/ios_list.dart').readAsStringSync();
     expect(nav, contains('fontSize: Fs.navTitle, fontWeight: FontWeight.w800, color: p.text'));
-    final rec = File('lib/ui/receipts_screen.dart').readAsStringSync();
-    expect(rec, contains('fontSize: Fs.largeTitle, fontWeight: FontWeight.w800, color: p.text'));
   });
 }

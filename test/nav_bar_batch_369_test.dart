@@ -30,7 +30,6 @@ import 'package:mycash/ui/settings_screen.dart';
 import 'package:mycash/ui/sms_screen.dart';
 import 'package:mycash/ui/sms_senders_screen.dart';
 import 'package:mycash/ui/sms_unread_screen.dart';
-import 'package:mycash/ui/voice_memory_screen.dart';
 
 /// (369) الناف بار المشترك على كل الشاشات الفرعية: ٤٤ نقطة فوق الحافة
 /// العلوية في كل واحدة، من غير انزياح شاشة عن شاشة.
@@ -123,18 +122,19 @@ void main() {
     t.view.physicalSize = const Size(786, 900);
     await t.pump();
     await settle(t);
-    // محتاج مسافة تكفي تطوي العنوان الكبير كله (٥٢) + هامش.
+    // (529n) محتاج مسافة تكفي تطوي العنوان الكبير كله — ٥٢ لسطر، ٩٣ لسطرين.
+    const full = large + 41;
     for (final h in [700.0, 560.0, 460.0, 360.0, 300.0, 240.0]) {
-      if (scrollOf(t).maxScrollExtent >= large + 8) break;
+      if (scrollOf(t).maxScrollExtent >= full + 8) break;
       t.view.physicalSize = Size(786, h);
       await t.pump();
       await settle(t);
     }
-    if (scrollOf(t).maxScrollExtent < large + 8) return false;
+    if (scrollOf(t).maxScrollExtent < full + 8) return false;
     await t.drag(find.byType(CustomScrollView).first, const Offset(0, -400));
     await t.pump();
     await settle(t);
-    return scrollOf(t).pixels > large;
+    return scrollOf(t).pixels > full;
   }
 
   Future<void> check(WidgetTester t, String name, Widget screen,
@@ -153,11 +153,14 @@ void main() {
         .widget<SliverPersistentHeader>(find.byType(SliverPersistentHeader))
         .delegate;
     expect(hdr.minExtent, closeTo(top + compact, .01), reason: '$name: minExtent');
-    expect(hdr.maxExtent, closeTo(top + compact + large, .01),
-        reason: '$name: maxExtent');
+    // (529n) العنوان الكبير بيلف سطرين لما يحتاج، فالسطر التاني بيزوّد ٤١.
+    // الارتفاع بيتقاس بالخط الفعلي وقت الرسم، فالمدى المسموح: سطر أو سطرين.
+    final big = hdr.maxExtent - hdr.minExtent;
+    expect(big == large || big == large + 41, isTrue,
+        reason: '$name: ارتفاع العنوان الكبير $big (المتوقع $large أو ${large + 41})');
     final rest = t.getRect(find.byKey(const ValueKey('nav-surface')));
     expect(rest.top, closeTo(0, .5), reason: '$name: البار مش ملزوق في الحافة');
-    expect(rest.height, closeTo(top + compact + large, .5),
+    expect(rest.height, closeTo(top + compact + big, .5),
         reason: '$name: ارتفاع البار واقف');
 
     final collapsed = await collapse(t);
@@ -185,7 +188,6 @@ void main() {
     ('card_colour', () => const CardColourScreen(), null),
     ('backup_hub', () => const BackupHubScreen(), null),
     ('backup', () => const BackupScreen(), null),
-    ('transfer', () => const TransferScreen(), null),
     ('cats', () => const CatsScreen(), null),
     ('crash_log', () => const CrashLogScreen(), null),
     ('debts', () => const DebtsScreen(), null),
@@ -201,7 +203,6 @@ void main() {
     ('sms', () => const BankSmsScreen(), null),
     ('sms_senders', () => const SmsSendersScreen(), null),
     ('sms_unread', () => const SmsUnreadScreen(), null),
-    ('voice_memory', () => const VoiceMemoryScreen(), null),
     ('notif', () => const NotifDataScreen(), null),
   ];
 

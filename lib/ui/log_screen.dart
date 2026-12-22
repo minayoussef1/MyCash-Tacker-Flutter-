@@ -230,6 +230,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   String _f = 'all';
+  // (530) فلترين جداد: فيه مرفق، ونوع الفاتورة.
+  String _att = '';
+  String _bill = '';
 
   // الفلتر المتقدم
   String _w = '';
@@ -302,6 +305,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (_f == 'income' && x.type != 'income') return false;
     if (_f == 'other' && (circle || x.type == 'expense' || x.type == 'income'))
       return false;
+    if (_att == 'yes' && ((x.extra['img'] as String?) ?? '').isEmpty) return false;
+    if (_bill.isNotEmpty && '${x.extra['bill'] ?? ''}' != _bill) return false;
     if (_w.isNotEmpty && x.w != _w && x.w2 != _w) return false;
     if (_cat.isNotEmpty && x.cat != _cat) return false;
     // (269) التاجر والوسم بقوا جزء من الفلتر
@@ -367,12 +372,15 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           String,
           String,
           String,
+          String,
+          String,
           String
         )>(
       context,
-      // (226) شيت الفلتر كان لسه Container مصمت — بقى نفس سطح الشيت الزجاجي.
-      GlassSheetSurface(
-        child: _FilterSheet(
+      // (529n) مفيش GlassSheetSurface هنا: showAppSheet بيلف المحتوى في سطح
+      // واحد أصلاً، فاللف التاني كان بيعمل سطح جوه سطح (كارت جوه كارت) وبيمنع
+      // خلفية الشيت المجمّعة إنها تبان.
+      _FilterSheet(
           wallets: d.wallets,
           cats: cats,
           payees: payees,
@@ -386,10 +394,11 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             _payee,
             _tag,
             _rangeFrom,
-            _rangeTo
+            _rangeTo,
+            _att,
+            _bill
           ),
-        ),
-      ),
+    ),
     );
     if (!mounted || r == null) return;
     setState(() {
@@ -402,6 +411,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _tag = r.$7;
       _rangeFrom = r.$8;
       _rangeTo = r.$9;
+      _att = r.$10;
+      _bill = r.$11;
       _rangeLabel = '';
     });
   }
@@ -769,7 +780,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           child: IgnorePointer(
               child: AnimatedOpacity(
             duration:
-                noAnim ? Duration.zero : const Duration(milliseconds: 250),
+                noAnim ? Duration.zero : Mot.appear,
             opacity: _scrollShade ? 1 : 0,
             child: ClipRect(
                 child: BackdropFilter(
@@ -799,82 +810,20 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   Widget _quickFilter(AppScope a) {
-    final p = a.pal;
-    final entries = [
-      ('all', a.tr.t('all'), null),
-      ('expense', a.tr.t('log_expenses'), const Color(0xFFE95C55)),
-      ('income', a.tr.t('type_income'), const Color(0xFF39BB7D)),
-      ('circle', a.tr.t('log_circles'), a.acc[0]),
-      ('other', a.tr.t('others'), null),
-    ];
-    return Container(
-      // (377) ٤٤ للشريحة نفسها: المسار ٤٦ والكبسولة جواه بـ١ نقطة حافة.
-      height: 46,
-      padding: const EdgeInsets.all(1),
-      decoration: BoxDecoration(
-          color: p.brightness == Brightness.light
-              ? const Color(0xFFE8E8ED)
-              : p.inp,
-          borderRadius: BorderRadius.circular(Rd.pill)),
-      child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth / entries.length;
-        return Stack(children: [
-          AnimatedPositionedDirectional(
-            duration:
-                noAnim ? Duration.zero : const Duration(milliseconds: 360),
-            curve: const Cubic(.32, .72, 0, 1),
-            top: 0,
-            bottom: 0,
-            width: w,
-            start: w * entries.indexWhere((entry) => entry.$1 == _f),
-            child: DecoratedBox(
-                decoration: BoxDecoration(
-                    color: p.panel,
-                    borderRadius: BorderRadius.circular(Rd.pill),
-                    boxShadow: _logSurfaceShadow(p))),
-          ),
-          Row(children: [
-            for (final (id, label, dot) in entries)
-              Expanded(
-                  child: Semantics(
-                button: true,
-                selected: _f == id,
-                child: GestureDetector(
-                  key: ValueKey('ledger-filter-$id'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _f = id),
-                  child: Container(
-                    alignment: Alignment.center,
-                    child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          if (dot != null) ...[
-                            SizedBox.square(
-                                dimension: 9,
-                                child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                        shape: BoxShape.circle, color: dot))),
-                            const SizedBox(width: Sp.x4),
-                          ] else if (id == 'other') ...[
-                            Icon(CupertinoIcons.gear_alt_fill,
-                                size: 12, color: p.mut),
-                            const SizedBox(width: Sp.x4),
-                          ],
-                          Text(label,
-                              style: TextStyle(
-                                  color: p.text,
-                                  fontSize: Fs.small,
-                                  height: 1,
-                                  fontWeight: _f == id
-                                      ? FontWeight.w700
-                                      : FontWeight.w500)),
-                        ])),
-                  ),
-                ),
-              )),
-          ]),
-        ]);
-      }),
+    // (529d) الفلتر بقى IosSeg — نفس UISegmentedControl المستخدم في شيت
+    // التاريخ والتقارير: مسار ٣٢ بارتفاع آبل، والمختار كتلة بيضا بظل خفيف.
+    // النسخة القديمة كانت كبسولة ٤٦ بنقطة ملوّنة وجير — مش شكل آبل.
+    return IosSeg<String>(
+      keyPrefix: 'ledger-filter',
+      value: _f,
+      onChanged: (v) => setState(() => _f = v),
+      items: [
+        ('all', a.tr.t('all')),
+        ('expense', a.tr.t('log_expenses')),
+        ('income', a.tr.t('type_income')),
+        ('circle', a.tr.t('log_circles')),
+        ('other', a.tr.t('others')),
+      ],
     );
   }
 
@@ -995,21 +944,20 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           behavior: HitTestBehavior.opaque,
           key: ValueKey('ledger-day-$iso'),
           onTap: () => _selectDay(iso),
+          // (529g) شكل تقويم آبل: اليوم المختار دايرة مليانة، والباقي من
+          // غير أي خلفية. الكبسولة المستطيلة والهالة الزرقاء والنقطة تحت
+          // الرقم مش من آبل.
           child: Container(
-            height: on ? 48 : 46,
+            height: 48,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? const Color(0xFF267BE9) : p.inp,
-              boxShadow: on && p.brightness == Brightness.light
-                  ? const [
-                      BoxShadow(
-                          color: Color(0x55267BE9),
-                          blurRadius: 8,
-                          offset: Offset(0, 3)),
-                    ]
-                  : null,
-              borderRadius: BorderRadius.circular(Rd.s),
-            ),
+            child: Container(
+              width: on ? 42 : 40,
+              height: on ? 42 : 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? const Color(0xFF267BE9) : Colors.transparent,
+                shape: BoxShape.circle,
+              ),
             child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Column(
@@ -1032,17 +980,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                             height: 1,
                             fontWeight: FontWeight.w700,
                             color: on ? Colors.white : p.text)),
-                    const SizedBox(height: Sp.x3),
-                    Container(
-                      width: 4,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: on ? Colors.white : Colors.transparent,
-                      ),
-                    ),
                   ],
                 )),
+            ),
           ),
         ),
       );
@@ -1095,7 +1035,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
           const SizedBox(height: Sp.x2),
           AnimatedSwitcher(
             duration:
-                noAnim ? Duration.zero : const Duration(milliseconds: 200),
+                noAnim ? Duration.zero : Mot.state,
             transitionBuilder: (child, anim) => FadeTransition(
                 opacity: anim,
                 child: SlideTransition(
@@ -1617,8 +1557,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                           a.acc[0],
                           maxLines: 1),
                       const SizedBox(height: Sp.x4),
+                      // (529c) الوقت بقى في السطر الفرعي زي الرئيسية
+                      // بالحرف: حقيقة واحدة في التطبيق كله بشكل واحد —
+                      // سطر تحت العنوان، والمبلغ لوحده في الطرف.
                       _hlText(
-                          _subOf(a, x, cur),
+                          x.t > 0
+                              ? '${_timeOf(a, x)} · ${_subOf(a, x, cur)}'
+                              : _subOf(a, x, cur),
                           _q,
                           TextStyle(
                               fontSize: Fs.small, height: 1, color: p.mut),
@@ -1652,7 +1597,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   ),
                 ),
                 const SizedBox(width: Sp.x8),
-                // (331) المبلغ وفوقه الوقت، وبعده سهم الصف على أقصى الشمال
+                // (529c) المبلغ لوحده في الطرف — الوقت اتنقل للسطر الفرعي
                 ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 113),
                     child: Column(
@@ -1673,12 +1618,6 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                               fontWeight: FontWeight.w800,
                               color: sign > 0 ? incText(p) : _logExpenseInk(p)),
                         ),
-                        if (x.t > 0) ...[
-                          const SizedBox(height: Sp.x2),
-                          Text(_timeOf(a, x),
-                              style: TextStyle(
-                                  fontSize: Fs.cap, height: 1, color: p.mut)),
-                        ],
                       ],
                     )),
                 // (402) مفيش شيفرون على صف عملية: صف الرئيسية بيفتح نفس
@@ -1749,7 +1688,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
         .copyWith(decoration: TextDecoration.none);
     final amt = blurScale;
     final blurOk = a.perf != Perf.low && amt > 0;
-    final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
+    final dur = noAnim ? Duration.zero : Mot.appear;
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -1881,6 +1820,8 @@ class _FilterSheet extends StatefulWidget {
     String,
     String,
     String,
+    String,
+    String,
     String
   ) init;
 
@@ -1905,6 +1846,9 @@ class _FilterSheetState extends State<_FilterSheet> {
   // (335) الفترة: من/إلى. «T» في النص معناها إن الفلتر بالوقت مش يوم كامل.
   late String _from = widget.init.$8;
   late String _to = widget.init.$9;
+  // (530) فيه مرفق + نوع الفاتورة
+  late String _att = widget.init.$10;
+  late String _bill = widget.init.$11;
 
   /// (335) مفتاح «بالوقت» حالته مستقلة عن النص، عشان يقدر يتفعّل قبل ما
   /// المستخدم يختار أي تاريخ.
@@ -1954,7 +1898,9 @@ class _FilterSheetState extends State<_FilterSheet> {
         _withTime && _from.isNotEmpty && !_from.contains('T')
             ? '${_from}T00:00'
             : _from,
-        _withTime && _to.isNotEmpty && !_to.contains('T') ? '${_to}T23:59' : _to
+        _withTime && _to.isNotEmpty && !_to.contains('T') ? '${_to}T23:59' : _to,
+        _att,
+        _bill
       ));
 
   Future<void> _pick<T>(String title, List<IosSelectItem<T>> items, T current,
@@ -1997,14 +1943,13 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   Widget _amt(AppScope a, TextEditingController c, String hint) {
     final p = a.pal;
+    // (529n) مفيش صندوق رمادي جوه الكارت الأبيض (كارت جوه كارت): خانة
+    // المبلغ بقت صف عادي على سطح الكارت، بحد فاصل بس.
     return Expanded(
       child: Container(
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: Sp.x12),
-        decoration: BoxDecoration(
-          color: p.text.withValues(alpha: .07),
-          borderRadius: BorderRadius.circular(Rd.s),
-        ),
+        decoration: const BoxDecoration(),
         child: TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -2066,13 +2011,16 @@ class _FilterSheetState extends State<_FilterSheet> {
                       fontSize: Fs.body,
                       fontWeight: FontWeight.w600,
                       color: a.pal.text)),
-              const Spacer(),
               if (trailing != null)
                 trailing
               else ...[
-                Flexible(
+                // (529n) القيمة بتاخد المساحة كلها ومحاذاتها للطرف (end):
+                // قبل كده Spacer وFlexible كانوا بيتقاسموا الفراغ بالنص،
+                // فالقيمة والسهم كانوا يقفوا في نص الصف والطرف يفضل فاضي.
+                Expanded(
                   child: Text(value,
                       maxLines: 1,
+                      textAlign: TextAlign.end,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: Fs.bodyS,
@@ -2193,7 +2141,11 @@ class _FilterSheetState extends State<_FilterSheet> {
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
-    return SingleChildScrollView(
+    // (529n) مفيش ScrollView هنا: الشيت نفسه (stack_menu) بيلف المحتوى في
+    // SingleChildScrollView. اللف التاني كان بياخد اللمسة ويقعد مكانه لأن
+    // ارتفاعه غير محدود، فالسكرول الخارجي ما بيتحركش خالص — وده اللي كان
+    // بيخلي «بالوقت» وعجلات التاريخ تحت غير قابلين للوصول.
+    return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.x18, Sp.x10, Sp.x18, Sp.x24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2327,8 +2279,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                 }
               }),
               child: _row(a, t('log_with_time'), '',
-                  trailing: CupertinoSwitch(
+                  trailing: IosSwitch(
                     value: _withTime,
+                    label: t('log_with_time'),
                     onChanged: (v) => setState(() {
                       _withTime = v;
                       if (!_withTime) {
@@ -2338,6 +2291,31 @@ class _FilterSheetState extends State<_FilterSheet> {
                     }),
                   )),
             ),
+          ]),
+          // (530) الإيصالات بقت فلتر هنا بدل شاشة لوحدها: العمليات اللي
+          // معاها مرفق. ونوع الفاتورة بيظهر بس لما البند «فواتير».
+          _card(a, [
+            _row(a, t('log_has_attach'), '',
+                trailing: IosSwitch(
+                  value: _att == 'yes',
+                  label: t('log_has_attach'),
+                  onChanged: (v) =>
+                      setState(() => _att = v ? 'yes' : ''),
+                )),
+            if (_cat == kCatBills)
+              _row(a, t('bill_type'),
+                  _bill.isEmpty ? t('all') : t(billKey(_bill)),
+                  active: _bill.isNotEmpty, onTap: () async {
+                final r = await showIosSelect<String>(context,
+                    title: t('bill_type'),
+                    items: [
+                      IosSelectItem('', t('all')),
+                      for (final b in kBillTypes)
+                        IosSelectItem(b, t(billKey(b))),
+                    ],
+                    current: _bill);
+                if (r != null) setState(() => _bill = r.$1);
+              }),
           ]),
           _groupTitle(a, t('amount')),
           _card(a, [
@@ -2438,7 +2416,7 @@ class _DayCardState extends State<_DayCard> {
         boxShadow: _logSurfaceShadow(p),
       ),
       child: _logAnimatedSize(
-          duration: const Duration(milliseconds: 340),
+          duration: Mot.move,
           curve: const Cubic(.32, .72, 0, 1),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2575,7 +2553,7 @@ class _SwipeRevealState extends State<_SwipeReveal>
     _spring = AnimationController.unbounded(vsync: this)..addListener(_onSpring);
     _out = AnimationController(
         vsync: this,
-        duration: noAnim ? Duration.zero : const Duration(milliseconds: 260));
+        duration: noAnim ? Duration.zero : Mot.appear);
     widget.openRow?.addListener(_onGroupChanged);
   }
 
@@ -2973,7 +2951,7 @@ class _TxGroupRowState extends State<_TxGroupRow> {
       children: [
         head,
         _logAnimatedSize(
-          duration: const Duration(milliseconds: 200),
+          duration: Mot.state,
           child: _open
               ? Column(children: kids)
               : const SizedBox(width: double.infinity),

@@ -106,7 +106,9 @@ void main() {
     expect(find.textContaining('➕'), findsNothing);
     expect(find.textContaining('✏️'), findsNothing);
     expect(find.byIcon(CupertinoIcons.plus), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.pencil), findsOneWidget);
+    // (529f) قلم الكارت اتشال: الكارت نفسه بيفتح شيت التعديل، والقلم
+    // كان إشارة تانية لنفس الباب. آبل مش بتحط جليف تعديل على كارت بيتداس.
+    expect(find.byIcon(CupertinoIcons.pencil), findsNothing);
     // مفيش قايمة بتكرر نفس المحافظ، ومفيش سطور تعليمات
     for (final w in _wallets) {
       expect(find.text(accLabel(w)), findsOneWidget);

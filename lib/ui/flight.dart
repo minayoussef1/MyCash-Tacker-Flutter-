@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/theme/display_prefs.dart';
+import '../core/theme/tokens.dart';
 
 /// (258) طيران عنصر من مكان لمكان — بيستخدمه قفل أيقونة التصنيف (٧٠)،
 /// عملة التحويل (٦٩)، وكارت التصدير (٦٨). كلهم بيقفوا مع reduce motion.
@@ -14,7 +15,7 @@ Future<void> flyItem(
   required Rect from,
   required Rect to,
   required Widget child,
-  Duration duration = const Duration(milliseconds: 460),
+  Duration duration = Mot.big,
   double arc = 28,
   bool overshoot = true,
   VoidCallback? onLand,

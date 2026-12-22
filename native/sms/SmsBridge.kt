@@ -108,6 +108,61 @@ object SmsBridge {
         return out
     }
 
+    /// (527) مسح أول تشغيل: مرة واحدة، بموافقة المستخدم، وبسقف.
+    /// الأحدث الأول، وسقف كلي وسقف لكل مرسل — التليفون ممكن يكون فيه سنين
+    /// رسايل، وإحنا محتاجين نعرف «عنده إيه» مش نقرا كل حاجة.
+    fun scan(ctx: Context, senders: List<String>, days: Int, max: Int, perSender: Int): List<Map<String, Any>> {
+        val res = ArrayList<Map<String, Any>>()
+        if (senders.isEmpty() || !canRead(ctx) || max <= 0) return res
+        val since = System.currentTimeMillis() - days.toLong() * 86400000L
+        val sel = StringBuilder("DATE >= ? AND (")
+        val args = ArrayList<String>()
+        args.add(since.toString())
+        var i = 0
+        for (s in senders) {
+            val clean = s.trim().replace("%", "")
+            if (clean.isEmpty()) continue
+            if (i > 0) sel.append(" OR ")
+            sel.append("ADDRESS LIKE ?")
+            args.add("%" + clean + "%")
+            i++
+        }
+        if (i == 0) return res
+        sel.append(")")
+        val per = HashMap<String, Int>()
+        var c: Cursor? = null
+        try {
+            c = ctx.contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                sel.toString(),
+                args.toTypedArray(),
+                "DATE DESC"
+            )
+            if (c != null) {
+                while (c.moveToNext() && res.size < max) {
+                    val sender = c.getString(0) ?: ""
+                    val body = c.getString(1) ?: ""
+                    if (body.isBlank()) continue
+                    val key = sender.uppercase()
+                    val n = per[key] ?: 0
+                    if (n >= perSender) continue
+                    per[key] = n + 1
+                    val o = HashMap<String, Any>()
+                    o["sender"] = sender
+                    o["body"] = body
+                    o["ts"] = c.getLong(2)
+                    res.add(o)
+                }
+            }
+        } catch (e: Exception) {
+            // صلاحية اتشالت أو صندوق مش متاح: بنرجع اللي اتقرا
+        } finally {
+            c?.close()
+        }
+        return res
+    }
+
     /// الطابور الأول وبعده صندوق الوارد، ومن غير تكرار.
     fun drain(ctx: Context, senders: List<String>): List<Map<String, Any>> {
         val res = ArrayList<Map<String, Any>>()

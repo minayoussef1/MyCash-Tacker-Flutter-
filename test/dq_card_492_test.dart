@@ -16,6 +16,8 @@ AppData _data() => AppData(
       wallets: const [Wallet(id: 'w1', name: 'كاش', ico: '💵', open: 1000)],
       rest: {
         'tourDone': true,
+        // (527) كارت السؤال اليومي بقى بيتفتح من مفتاح المظهر — مقفول افتراضيًا.
+        'homeWidgets': const {'daily': true},
         'dailyQs': [
           {'id': 'q1', 'q': _q, 'cat': 'قهوة', 'amt': 45, 'on': true, 'lastDone': '', 'time': '00:00'},
         ],

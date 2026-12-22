@@ -1,5 +1,6 @@
 import 'field_dec.dart';
 import 'ios_select.dart';
+import 'kit.dart' show chev;
 import 'ios_list.dart';
 import '../core/theme/tokens.dart';
 import 'wheel_pickers.dart';
@@ -83,6 +84,17 @@ Widget _title(AppScope a, String s) => Center(
       child: Text(s,
           style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: a.pal.text)),
     );
+
+/// (529v) تاريخ قصير «٢٢/١٢» من نص ISO.
+String _ddmm(String iso) {
+  final p = iso.length >= 10 ? iso.substring(0, 10).split('-') : iso.split('-');
+  if (p.length < 3) return iso;
+  // (529v) نفس منسّق الأرقام اللي المبالغ بتستخدمه (fmtNum) عشان التاريخ
+  // يطلع بنفس أرقام الشاشة — عربي-هندي في العربي، غربي في الغربي.
+  final d = int.tryParse(p[2]) ?? 0;
+  final m = int.tryParse(p[1]) ?? 0;
+  return '${fmtNum(d)}/${fmtNum(m)}';
+}
 
 Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
       onTap: onTap,
@@ -504,14 +516,13 @@ class SubsAlert extends ConsumerWidget {
                       children: [
                         Text(o.$1.name,
                             style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                        // (529v) السطر بيقول التاريخ نفسه بدل صياغة نسبية
+                        // كانت بتطلع غامضة («الآخر تحديثه»). «يتجدد في ٢٢/١٢».
                         Text(
-                          o.$2 < 0
-                              ? t('sub_renew_late')
-                              : o.$2 == 0
-                                  ? t('sub_renew_today')
-                                  : o.$2 == 1
-                                      ? t('sub_renew_tom')
-                                      : t('sub_renew_in').replaceFirst('{n}', d2a(o.$2)),
+                          (o.$2 < 0
+                                  ? t('sub_renews_overdue')
+                                  : t('sub_renews_on'))
+                              .replaceFirst('{d}', _ddmm(o.$1.next)),
                           style: TextStyle(fontSize: Fs.small, color: p.mut),
                         ),
                       ],
@@ -519,6 +530,10 @@ class SubsAlert extends ConsumerWidget {
                   ),
                   Text(amtText(o.$1.amt, cur).trim(),
                       style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
+                  // (529v) الكارت بيفتح شاشة الخطة، فبياخد نفس سهم صف الحساب
+                  // اللي تحته — الصفين يبقوا نفس النوع.
+                  const SizedBox(width: 6),
+                  chev(context, size: 12),
                 ],
               ),
             ),
@@ -548,31 +563,7 @@ List<int> _daysOf(dynamic v) {
 String _daysLabel(List<int> days, String lang) =>
     [for (final d in days) wdNames(lang, short: true)[d - 1]].join(' · ');
 
-Widget _wdChips(AppScope a, List<int> sel, void Function(int) onTap) => Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (var wd = 1; wd <= 7; wd++)
-          GestureDetector(
-            onTap: () => onTap(wd),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x8),
-              decoration: BoxDecoration(
-                color: sel.contains(wd)
-                    ? a.acc[0].withValues(alpha: .16)
-                    : a.pal.inp,
-                borderRadius: BorderRadius.circular(Rd.l),
-                border: Border.all(color: sel.contains(wd) ? a.acc[0] : a.pal.line),
-              ),
-              child: Text(wdNames(a.tr.lang, short: true)[wd - 1],
-                  style: TextStyle(
-                      fontSize: Fs.sub,
-                      fontWeight: FontWeight.w700,
-                      color: sel.contains(wd) ? a.acc[0] : a.pal.text)),
-            ),
-          ),
-      ],
-    );
+
 
 class RecPage extends ConsumerWidget {
   const RecPage({super.key});
@@ -585,55 +576,211 @@ class RecPage extends ConsumerWidget {
     final d = ref.watch(appProvider);
     final cur = d.settings.cur;
     final recs = CommitData.from(d.rest).recs;
+    // (529m) قايمة iOS واحدة: كارت مجمّع، صفوف بيضا بفواصل، شيفرون على كل
+    // صف بيفتح شيت التعديل، وصف إضافة جوه نفس الكارت بـ+ بلون الأكسنت.
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (recs.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(Sp.x20),
-            child: Text(t('rec_none'), style: TextStyle(color: p.mut)),
-          ),
-        for (final r in recs)
-          _box(
-            a,
-            Row(
-              children: [
-                Icon(
-                    r.type == 'income'
-                        ? CupertinoIcons.money_dollar_circle
-                        : CupertinoIcons.arrow_2_circlepath,
-                    size: 22,
-                    color: a.pal.text),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          IosGroup(rows: [
+            Padding(
+              padding: const EdgeInsets.all(Sp.x16),
+              child: Text(t('rec_none'), style: TextStyle(color: p.mut)),
+            ),
+          ]),
+        if (recs.isNotEmpty)
+          IosGroup(rows: [
+            for (final r in recs)
+              PressDim(
+                onTap: () => showAppSheet(context, _RecEdit(rec: r)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Sp.x14, vertical: Sp.x10),
+                  child: Row(
                     children: [
-                      Text(r.name, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                      Text(
-                          r.extra['freq'] == 'b'
-                              ? '${t('rec_every2').replaceFirst('{d}', wdNames(a.tr.lang)[r.day.clamp(1, 7).toInt() - 1])} • ${catLabel(r.cat)}'
-                              : _daysOf(r.extra['days']).isNotEmpty
-                              ? '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_daysOf(r.extra['days']), a.tr.lang))} • ${catLabel(r.cat)}'
-                              : '${t('rec_day_line').replaceFirst('{d}', d2a(r.day))} • ${catLabel(r.cat)}',
-                          style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                      Icon(
+                          r.type == 'income'
+                              ? CupertinoIcons.money_dollar_circle
+                              : CupertinoIcons.arrow_2_circlepath,
+                          size: 20,
+                          color: p.mut),
+                      const SizedBox(width: Sp.x10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(r.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w600, color: p.text)),
+                            Text(
+                                r.extra['freq'] == 'b'
+                                    ? '${t('rec_every2').replaceFirst('{d}', wdNames(a.tr.lang)[r.day.clamp(1, 7).toInt() - 1])} • ${catLabel(r.cat)}'
+                                    : _daysOf(r.extra['days']).isNotEmpty
+                                        ? '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_daysOf(r.extra['days']), a.tr.lang))} • ${catLabel(r.cat)}'
+                                        : '${t('rec_day_line').replaceFirst('{d}', d2a(r.day))} • ${catLabel(r.cat)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    TextStyle(fontSize: Fs.small, color: p.mut)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: Sp.x8),
+                      Text(amtText(r.amt, cur).trim(),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: r.type == 'income' ? incText(p) : expText(p))),
+                      const SizedBox(width: Sp.x6),
+                      Icon(CupertinoIcons.chevron_left, size: 13, color: p.mut),
                     ],
                   ),
                 ),
-                Text(amtText(r.amt, cur).trim(),
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: r.type == 'income' ? incText(p) : expText(p))),
-              ],
+              ),
+            PressDim(
+              onTap: () => showAppSheet(context, const _RecAdd()),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
+                child: Row(
+                  children: [
+                    Icon(CupertinoIcons.add, size: 20, color: a.acc[0]),
+                    const SizedBox(width: Sp.x10),
+                    Text(t('rec_add'),
+                        style: TextStyle(
+                            fontSize: Fs.body,
+                            fontWeight: FontWeight.w600,
+                            color: a.acc[0])),
+                  ],
+                ),
+              ),
             ),
-            onTap: () => showAppSheet(context, _RecEdit(rec: r)),
-          ),
-        const SizedBox(height: 6),
-        _btn(a, t('rec_add'), () => showAppSheet(context, const _RecAdd()),
-            primary: false, icon: CupertinoIcons.add),
+          ]),
       ],
     );
   }
 }
+
+/// (529m) شريط تنقّل الشيت زي آبل: إلغاء على الجانب الأول، العنوان في النص،
+/// والحفظ إجراء على الجانب التاني (بيبهت لو الحفظ مش جاهز).
+Widget _sheetNav(BuildContext context, AppScope a, String title,
+    {VoidCallback? onCancel, VoidCallback? onSave, String? saveLabel}) {
+  final p = a.pal;
+  final t = a.tr.t;
+  final on = onSave != null;
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x6, Sp.x14, Sp.x10),
+    child: Row(
+      children: [
+        PressDim(
+          onTap: onCancel ?? () => Navigator.pop(context),
+          child: Text(t('cancel'),
+              style: TextStyle(fontSize: Fs.body, color: a.acc[0])),
+        ),
+        Expanded(
+          child: Text(title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: Fs.title, fontWeight: FontWeight.w700, color: p.text)),
+        ),
+        PressDim(
+          onTap: onSave,
+          child: Text(saveLabel ?? t('save'),
+              style: TextStyle(
+                  fontSize: Fs.body,
+                  fontWeight: FontWeight.w700,
+                  color: on ? a.acc[0] : p.mut)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// (529m) صف حقل في نموذج iOS: التسمية على الجانب الأول والقيمة على الآخر،
+/// من غير أي إطار أو صندوق.
+Widget _fieldRow(AppScope a, String label, TextEditingController c,
+    {ValueChanged<String>? onChanged,
+    TextInputType? keyboardType,
+    String hint = ''}) {
+  final p = a.pal;
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x2),
+    child: Row(
+      children: [
+        Text(label, style: TextStyle(fontSize: Fs.body, color: p.text)),
+        const SizedBox(width: Sp.x12),
+        Expanded(
+          child: TextField(
+            controller: c,
+            onChanged: onChanged,
+            keyboardType: keyboardType,
+            textAlign: TextAlign.end,
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+                fontSize: Fs.body, fontWeight: FontWeight.w600, color: p.mut),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              isDense: true,
+              hintText: hint,
+              hintStyle: TextStyle(fontSize: Fs.body, color: p.mut),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// (529m) اختيار أيام الأسبوع زي آبل: صفوف في المجموعة، وعلامة صح على
+/// المختار — مش أزرار ملوّنة.
+Widget _wdRows(AppScope a, List<int> days, ValueChanged<int> onTap) {
+  final p = a.pal;
+  final names = wdNames(a.tr.lang);
+  return IosGroup(rows: [
+    for (var wd = 1; wd <= 7; wd++)
+      PressDim(
+        onTap: () => onTap(wd),
+        child: Padding(
+          padding:
+              const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(names[wd - 1],
+                    style: TextStyle(fontSize: Fs.body, color: p.text)),
+              ),
+              if (days.contains(wd))
+                Icon(CupertinoIcons.checkmark_alt, size: 18, color: a.acc[0]),
+            ],
+          ),
+        ),
+      ),
+  ]);
+}
+
+/// (529m) صف حذف أحمر جوه المجموعة، بعرضها، من غير أيقونة.
+Widget _deleteRow(AppScope a, String label, VoidCallback onTap) => PressDim(
+      onTap: onTap,
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
+        child: Row(children: [
+          Expanded(
+            child: Text(label,
+                textAlign: TextAlign.start,
+                style: const TextStyle(
+                    fontSize: Fs.body,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFD93025))),
+          ),
+        ]),
+      ),
+      ),
+    );
 
 class _RecAdd extends ConsumerStatefulWidget {
   const _RecAdd();
@@ -692,12 +839,13 @@ class _RecAddState extends ConsumerState<_RecAdd> {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final p = a.pal;
+    // (529m) شيت نموذج iOS: شريط تنقّل فيه إلغاء/حفظ، وحقول صفوف من غير
+    // إطارات، وأيام الأسبوع صفوف بعلامة صح.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _title(a, t('rec_add')),
-        const SizedBox(height: 12),
+        _sheetNav(context, a, t('rec_add'),
+            onSave: _why(a) == null ? _save : null),
         Seg<String>(
           value: _key,
           onChanged: (v) => setState(() => _key = v),
@@ -707,56 +855,28 @@ class _RecAddState extends ConsumerState<_RecAdd> {
               ('income|${c.$2}', '${catLabel(c.$2)} (${t('type_income')})'),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Sp.x12),
         Seg<String>(
           value: _week ? 'w' : 'm',
           onChanged: (v) => setState(() => _week = v == 'w'),
           items: [('m', t('rec_mode_month')), ('w', t('rec_mode_days'))],
         ),
-        const SizedBox(height: 12),
-        IosField(
-          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
-          label: t('note'),
-          controller: _name,
-          style: TextStyle(color: p.text),
-          decoration: _dec(a, ''),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: IosField(
-                // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
-                label: t('amount'),
-                controller: _amt,
+        const SizedBox(height: Sp.x14),
+        IosGroup(rows: [
+          _fieldRow(a, t('note'), _name),
+          _fieldRow(a, t('amount'), _amt,
+              onChanged: (_) => setState(() {}),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              hint: '0'),
+          if (!_week)
+            _fieldRow(a, t('rec_day'), _day,
                 onChanged: (_) => setState(() {}),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-                decoration: _dec(a, '', hint: '0'),
-              ),
-            ),
-            if (!_week) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: IosField(
-                  // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
-                  label: t('rec_day'),
-                  controller: _day,
-                  onChanged: (_) => setState(() {}),
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-                  decoration: _dec(a, '', hint: '0'),
-                ),
-              ),
-            ],
-          ],
-        ),
+                keyboardType: TextInputType.number,
+                hint: '0'),
+        ]),
         if (_week) ...[
-          const SizedBox(height: 12),
-          Text(t('rec_days_hint'),
-              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
-          const SizedBox(height: 8),
-          _wdChips(a, _days, (wd) {
+          const SizedBox(height: Sp.x2),
+          _wdRows(a, _days, (wd) {
             setState(() {
               if (_days.contains(wd)) {
                 _days.remove(wd);
@@ -766,8 +886,6 @@ class _RecAddState extends ConsumerState<_RecAdd> {
             });
           }),
         ],
-        const SizedBox(height: 14),
-        _btn(a, t('save'), _why(a) == null ? _save : null),
         if (_why(a) != null) _whyLine(a, _why(a)!),
       ],
     );
@@ -833,34 +951,20 @@ class _RecEditState extends ConsumerState<_RecEdit> {
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final t = a.tr.t;
-    final p = a.pal;
     if (_days.isNotEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _title(a, widget.rec.name),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-                '${t('rec_days_line').replaceFirst('{d}', _daysLabel(_days, a.tr.lang))} · ${t('rec_edit')}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: p.mut)),
-          ),
-          const SizedBox(height: 12),
-          IosField(
-            // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
-            label: t('amount'),
-            controller: _amt,
-            onChanged: (_) => setState(() {}),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-            decoration: _dec(a, '', hint: '0'),
-          ),
-          const SizedBox(height: 12),
-          Text(t('rec_days_hint'),
-              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
-          const SizedBox(height: 8),
-          _wdChips(a, _days, (wd) {
+          _sheetNav(context, a, widget.rec.name,
+              onSave: _whyDays(a) == null ? _applyDays : null),
+          IosGroup(rows: [
+            _fieldRow(a, t('amount'), _amt,
+                onChanged: (_) => setState(() {}),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                hint: '0'),
+          ]),
+          _wdRows(a, _days, (wd) {
             setState(() {
               if (_days.contains(wd)) {
                 _days.remove(wd);
@@ -869,60 +973,63 @@ class _RecEditState extends ConsumerState<_RecEdit> {
               }
             });
           }),
-          const SizedBox(height: 14),
-          _btn(a, t('save'), _whyDays(a) == null ? _applyDays : null),
           if (_whyDays(a) != null) _whyLine(a, _whyDays(a)!),
-          const SizedBox(height: 8),
-          _btn(a, t('delete'), icon: CupertinoIcons.trash, () async {
-            final ok = await _confirm(context, t('rec_del_q'));
-            if (ok && mounted) {
-              ref.read(appProvider.notifier).delRec(widget.rec.id);
-              Navigator.pop(context);
-            }
-          }, primary: false, fg: Sem.exp),
+          IosGroup(rows: [
+            _deleteRow(a, t('delete'), () async {
+              final ok = await _confirm(context, t('rec_del_q'));
+              if (ok && mounted) {
+                ref.read(appProvider.notifier).delRec(widget.rec.id);
+                Navigator.pop(context);
+              }
+            }),
+          ]),
         ],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _title(a, widget.rec.name),
-        const SizedBox(height: 4),
-        Center(child: Text(t('rec_edit'), style: TextStyle(color: p.mut))),
-        const SizedBox(height: 12),
-        IosField(
-          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
-          label: t('amount'),
-          controller: _amt,
-          onChanged: (_) => setState(() {}),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-          decoration: _dec(a, '', hint: '0'),
-        ),
-        const SizedBox(height: 10),
-        IosField(
-          // (514) التسمية فوق الحقل، والنص الجوّه مثال مش اسم مكرر.
-          label: t('rec_day'),
-          controller: _day,
-          onChanged: (_) => setState(() {}),
-          keyboardType: TextInputType.number,
-          style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-          decoration: _dec(a, '', hint: '0'),
-        ),
-        const SizedBox(height: 14),
-        _btn(a, t('rec_from_now'), _whyMonth(a) == null ? () => _apply(true) : null),
+        _sheetNav(context, a, widget.rec.name,
+            onSave: _whyMonth(a) == null ? () => _apply(true) : null),
+        // (529m) صفوف الشيت كلها في مجموعة واحدة: الحقول و«يسري من الشهر
+        // الجاي» — من غير أي مسافة ولا مجموعة تانية حواليه.
+        IosGroup(rows: [
+          _fieldRow(a, t('amount'), _amt,
+              onChanged: (_) => setState(() {}),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              hint: '0'),
+          _fieldRow(a, t('rec_day'), _day,
+              onChanged: (_) => setState(() {}),
+              keyboardType: TextInputType.number,
+              hint: '0'),
+          PressDim(
+            onTap: _whyMonth(a) == null ? () => _apply(false) : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Sp.x14, vertical: Sp.x12),
+              child: Row(children: [
+                Expanded(
+                  child: Text(t('rec_from_next'),
+                      textAlign: TextAlign.start,
+                      style: TextStyle(fontSize: Fs.body, color: a.pal.text)),
+                ),
+              ]),
+            ),
+          ),
+        ]),
         if (_whyMonth(a) != null) _whyLine(a, _whyMonth(a)!),
-        const SizedBox(height: 8),
-        _btn(a, t('rec_from_next'), _whyMonth(a) == null ? () => _apply(false) : null,
-            primary: false),
-        const SizedBox(height: 8),
-        _btn(a, t('delete'), icon: CupertinoIcons.trash, () async {
-          final ok = await _confirm(context, t('rec_del_q'));
-          if (ok && mounted) {
-            ref.read(appProvider.notifier).delRec(widget.rec.id);
-            Navigator.pop(context);
-          }
-        }, primary: false, fg: Sem.exp),
+        SizedBox(
+          width: double.infinity,
+          child: IosGroup(rows: [
+          _deleteRow(a, t('delete'), () async {
+            final ok = await _confirm(context, t('rec_del_q'));
+            if (ok && mounted) {
+              ref.read(appProvider.notifier).delRec(widget.rec.id);
+              Navigator.pop(context);
+            }
+          }),
+          ]),
+        ),
       ],
     );
   }

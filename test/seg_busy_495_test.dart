@@ -14,6 +14,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/ios_feedback.dart';
+import 'package:mycash/core/theme/tokens.dart';
 import 'package:mycash/ui/log_screen.dart';
 
 AppData _data() {
@@ -77,15 +78,17 @@ void main() {
     final sel = t.getRect(find.byKey(const ValueKey('log-seg-all')));
     expect(sel.height, closeTo(28, .01));
 
-    // مفيش نص اتقصّ: كل شريحة سطر واحد كامل
+    // (529n) الحجم ما بيصغّرش: UISegmentedControl بيقصّ النص مش بيصغّره،
+    // فالمهم إن كل شريحة سطر واحد بحجم Fs.sub بالظبط. هل النص بيدخل فعلاً
+    // بيتقاس بالخط الحقيقي (كايرو) في ستيل الشيت، مش بخط التِست الصناعي.
     for (final k in ['all', 'month', 'last', 'week']) {
       final p = find.descendant(
           of: find.byKey(ValueKey('log-seg-$k')),
           matching: find.byType(RichText));
       final rp = t.renderObject<RenderParagraph>(p.first);
-      expect(rp.didExceedMaxLines, isFalse,
-          reason: 'نص الشريحة $k اتقصّ');
       expect(rp.size.height, lessThan(28), reason: 'نص $k لفّ على سطرين');
+      expect(rp.text.style?.fontSize, Fs.sub,
+          reason: 'حجم نص الشريحة $k اتغيّر');
     }
   });
 

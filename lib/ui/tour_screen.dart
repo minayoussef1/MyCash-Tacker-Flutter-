@@ -8,6 +8,7 @@ import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'app_icons.dart';
 import 'ios_list.dart';
+import 'sms_review_screen.dart';
 
 /// جولة أول مرة: ٤ خطوات زي النسخة القديمة. بتتفتح لوحدها أول مرة،
 /// وفيها صف في الإعدادات لو حبّ يشوفها تاني.
@@ -37,8 +38,19 @@ class _TourScreenState extends ConsumerState<TourScreen> {
   ];
 
   void _done() {
-    ref.read(appProvider.notifier).setRest('tourDone', true);
+    final n = ref.read(appProvider.notifier);
+    n.setRest('tourDone', true);
+    final first = ref.read(appProvider).rest['smsIntro'] != true;
     Navigator.of(context).pop();
+    // (527) سؤال واحد بعد الجولة عن رسايل البنك — مرة واحدة في العمر.
+    if (first) {
+      n.setRest('smsIntro', true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const SmsReviewScreen()));
+      });
+    }
   }
 
   void _next() {
@@ -109,7 +121,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
                     children: [
                       for (int i = 0; i < _steps.length; i++)
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
+                          duration: Mot.state,
                           margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
                           width: i == _i ? 18 : 6,
                           height: 6,

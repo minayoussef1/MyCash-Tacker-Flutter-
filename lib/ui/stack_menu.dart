@@ -18,7 +18,7 @@ import '../core/theme/tokens.dart';
 /// البلور المتجمّد.
 // (414) 340 -> 420: الزنبرك محتاج وقت أطول شوية من التباطؤ العادي.
 // (414) 340 -> 420: الزنبرك محتاج وقت أطول شوية من التباطؤ العادي.
-const kSheetMotion = Duration(milliseconds: 420);
+const kSheetMotion = Mot.big;
 
 /// تعتيم قايمة الضغط المطوّل (379): 42% زي ما كان قبل 379 بالحرف. القايمة
 /// مش شيت — الشيت بقى من غير تعتيم، والقايمة لسه بتعتّم وراها عشان تفضل
@@ -82,7 +82,10 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     bool Function()? canClose,
     VoidCallback? onBlocked,
     bool bare = false,
-    bool grouped = false,
+    // (529n) الشيت الافتراضي خلفية مجمّعة (رمادي في الفاتح، أسود في الداكن)
+    // والكروت أبيض فوقها — زي iOS بالحرف. الشيت الأبيض كان بيخلي الكارت الأبيض
+    // غير مرئي، فصف «حذف» كان بيبان كنص أحمر عايم.
+    bool grouped = true,
     String? sheetTitle}) {
   // (379) مفيش بلور متجمّد للخلفية، ولا تصغير للشاشة، ولا تعتيم ثابت:
   // iOS 26 بيسيب الشاشة اللي ورا زي ما هي، والشيت بيفرّق بسطحه وظله.
@@ -230,7 +233,7 @@ class _HalfSheet extends StatefulWidget {
       this.compact = false,
       this.startFull = false,
       this.fitContent = false,
-      this.grouped = false,
+      this.grouped = true,
       this.sheetTitle});
 
   @override
@@ -259,7 +262,7 @@ class _HalfSheetState extends State<_HalfSheet>
   Completer<dynamic>? _pending;
   late final AnimationController _ac = AnimationController(
       vsync: this,
-      duration: noAnim ? Duration.zero : const Duration(milliseconds: 220));
+      duration: noAnim ? Duration.zero : Mot.appear);
 
   @override
   void initState() {
@@ -686,7 +689,7 @@ Future<void> showMenuDialog(
   // القايمة بتكبر من الحرف اللي جنب الزرار: تحت الزرار = من فوق يمين،
   // فوق الزرار = من تحت يمين.
   final below = anchorRect == null || anchorRect.center.dy < mq.size.height / 2;
-  final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
+  final dur = noAnim ? Duration.zero : Mot.appear;
 
   return showGeneralDialog<void>(
     context: context,

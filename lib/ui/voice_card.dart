@@ -144,7 +144,7 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
     if (c == null) return;
     Scrollable.ensureVisible(c,
         alignment: .5,
-        duration: const Duration(milliseconds: 220),
+        duration: Mot.appear,
         curve: Curves.easeOutCubic);
   }
 
@@ -327,11 +327,11 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
       ignoring: _closing,
       child: AnimatedSlide(
         offset: _closing ? const Offset(0, .05) : Offset.zero,
-        duration: const Duration(milliseconds: 180),
+        duration: Mot.state,
         curve: Curves.easeOutCubic,
         child: AnimatedOpacity(
           opacity: _closing ? 0 : 1,
-          duration: const Duration(milliseconds: 160),
+          duration: Mot.state,
           child: Padding(
       padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom + Sp.x8),
@@ -366,7 +366,7 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
         ),
         // النمو لفوق: الحد العلوي بيمتد والكارت بيطول من تحت لفوق.
         child: AnimatedSize(
-          duration: const Duration(milliseconds: 240),
+          duration: Mot.appear,
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: Column(
@@ -1193,7 +1193,7 @@ class _SwipeRowState extends State<_SwipeRow> {
           children: [
             AnimatedContainer(
               duration:
-                  _drag ? Duration.zero : const Duration(milliseconds: 200),
+                  _drag ? Duration.zero : Mot.state,
               curve: Curves.easeOutCubic,
               transform: Matrix4.translationValues(_dx, 0, 0),
               child: GestureDetector(

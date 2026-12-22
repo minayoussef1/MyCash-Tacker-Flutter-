@@ -47,6 +47,52 @@ class SmsRoute {
     SmsKnown('qnb', 'QNB', 'bank', ['QNB', 'بنك قطر الوطني'], []),
     SmsKnown('instapay', 'InstaPay', 'wallet', ['INSTAPAY', 'انستا باي', 'انستاباي'], []),
     SmsKnown('orange', 'Orange DSL', 'bills', ['ORANGE DSL', 'ORANGE', 'اورنج'], []),
+    // (526) بقية البنوك والمحافظ المصرية: أسماء بس، من غير أي عبارات من نص
+    // الرسالة. العبارات اللي مش متأكد من صياغتها مبتتكتبش — الرسالة بتعدّي
+    // على المفكّك العام، والمصدر بيتعرف من اسم المرسل.
+    SmsKnown('banqueducaire', 'Banque du Caire', 'bank',
+        ['BANQUE DU CAIRE', 'بنك القاهرة'], []),
+    SmsKnown('hsbc', 'HSBC', 'bank', ['HSBC'], []),
+    SmsKnown('barclays', 'Barclays', 'bank', ['BARCLAYS', 'باركليز'], []),
+    SmsKnown('creditag', 'Credit Agricole', 'bank',
+        ['CREDIT AGRICOLE', 'كريدي اجريكول'], []),
+    SmsKnown('aaib', 'AAIB', 'bank',
+        ['AAIB', 'ARAB AFRICAN', 'البنك العربي الافريقي'], []),
+    SmsKnown('faisal', 'Faisal Bank', 'bank', ['FAISAL', 'بنك فيصل'], []),
+    SmsKnown('aib', 'Arab Investment Bank', 'bank',
+        ['ARAB INVESTMENT BANK', 'بنك الاستثمار العربي'], []),
+    SmsKnown('egbank', 'EGBANK', 'bank', ['EGBANK'], []),
+    SmsKnown('adib', 'ADIB', 'bank',
+        ['ADIB', 'ابو ظبي الاسلامي', 'ابوظبي الاسلامي'], []),
+    SmsKnown('albaraka', 'Al Baraka', 'bank', ['AL BARAKA', 'البركة'], []),
+    SmsKnown('mashreq', 'Mashreq', 'bank', ['MASHREQ', 'المشرق'], []),
+    SmsKnown('enbd', 'Emirates NBD', 'bank',
+        ['EMIRATES NBD', 'الامارات NBD'], []),
+    SmsKnown('saib', 'SAIB', 'bank', ['SAIB'], []),
+    SmsKnown('attijari', 'Attijariwafa', 'bank', ['ATTIJARIWAFA', 'التجاري وفا'], []),
+    SmsKnown('abk', 'Al Ahli Kuwaiti', 'bank',
+        ['AL AHLI KUWAITI', 'الاهلي الكويتي'], []),
+    SmsKnown('fab', 'First Abu Dhabi', 'bank',
+        ['FIRST ABU DHABI', 'ابو ظبي الاول'], []),
+    SmsKnown('abe', 'Agricultural Bank', 'bank',
+        ['AGRICULTURAL BANK', 'البنك الزراعي'], []),
+    SmsKnown('idb', 'Industrial Development', 'bank',
+        ['INDUSTRIAL DEVELOPMENT', 'التنمية الصناعية'], []),
+    SmsKnown('scb', 'Suez Canal Bank', 'bank', ['SUEZ CANAL', 'قناة السويس'], []),
+    SmsKnown('hdb', 'Housing & Development', 'bank',
+        ['HOUSING AND DEVELOPMENT', 'التعمير والاسكان'], []),
+    SmsKnown('etisalatcash', 'Etisalat Cash', 'wallet',
+        ['ETISALAT CASH', 'اتصالات كاش'], []),
+    SmsKnown('orangecash', 'Orange Cash', 'wallet',
+        ['ORANGE CASH', 'اورنج كاش'], []),
+    SmsKnown('wepay', 'WE Pay', 'wallet', ['WE PAY', 'WE-PAY'], []),
+    SmsKnown('valu', 'Valu', 'wallet', ['VALU', 'فاليو'], []),
+    SmsKnown('fawry', 'Fawry', 'wallet', ['FAWRY', 'فوري'], []),
+    SmsKnown('meeza', 'Meeza', 'wallet', ['MEEZA', 'ميزة'], []),
+    SmsKnown('aman', 'Aman', 'wallet', ['AMAN', 'امان'], []),
+    SmsKnown('masary', 'Masary', 'wallet', ['MASARY', 'ميسري'], []),
+    SmsKnown('telda', 'Telda', 'wallet', ['TELDA', 'تيلدا'], []),
+    SmsKnown('paymob', 'Paymob', 'wallet', ['PAYMOB', 'باي موب'], []),
   ];
 
   /// توحيد الحروف المتشابهة والحروف الكبيرة عشان المقارنة تبقى بسيطة. طول النص
@@ -283,6 +329,15 @@ class GenericSmsParser {
   }
 
   static const String _numSrc = r'([0-9]+(?:[.,][0-9]+)*)';
+
+  /// (526) الرسالة شكلها فلوس؟ مبلغ + عملة، من غير أي افتراض عن مصدرها.
+  /// بتتستخدم للمرسل اللي مش معلن: بنسأل المستخدم يضيفه بدل ما نتجاهله.
+  static bool looksLikeMoney(String raw) {
+    final f = SmsRoute.fold(raw);
+    final s = f.length == raw.length ? raw : f;
+    return RegExp(_numSrc + r'\s*' + _curSrc).hasMatch(s) ||
+        RegExp(_curSrc + r'\s*' + _numSrc).hasMatch(s);
+  }
 
   static final RegExp _amtKw = RegExp(
       r'(?:بمبلغ|مبلغ|قيمه|وقدره|AMOUNT|AMT|VALUE)\s*:?\s*(' + _curSrc + r')?\s*' + _numSrc);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/display_prefs.dart';
 import 'motion.dart';
+import '../core/theme/tokens.dart';
 
 /// (252) آخر عملية اتحفظت: السطر الجديد بيلحق يظهر في القايمة وهو لابس لون
 /// تصنيفه، واللون بيبهت في نص ثانية. القيمة بتتقري مرة واحدة وبعدين بتتفضى،
@@ -31,7 +32,7 @@ class _RowFlashState extends State<RowFlash>
   void initState() {
     super.initState();
     _c = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500), value: 1);
+        vsync: this, duration: Mot.big, value: 1);
     lastSavedTx.addListener(_check);
     // لو القيمة كانت اتحطت قبل ما السطر يتبني (حفظ سريع) نلحقها في أول فريم
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());

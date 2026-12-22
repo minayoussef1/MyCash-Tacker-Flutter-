@@ -124,7 +124,7 @@ class _ConsentBodyState extends State<ConsentBody> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
+                duration: Mot.state,
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(

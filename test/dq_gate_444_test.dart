@@ -23,6 +23,8 @@ AppData _data({required String time, String lastDone = ''}) => AppData(
       wallets: const [Wallet(id: 'w1', name: 'كاش', open: 4200)],
       rest: {
         'tourDone': true,
+        // (527) كارت السؤال اليومي بقى بيتفتح من مفتاح المظهر — مقفول افتراضيًا.
+        'homeWidgets': const {'daily': true},
         'dailyQs': dailyQsToJson([
           DailyQ(
               id: 'd1',

@@ -36,7 +36,6 @@ import 'package:mycash/ui/settings_screen.dart';
 import 'package:mycash/ui/sms_screen.dart';
 import 'package:mycash/ui/sms_senders_screen.dart';
 import 'package:mycash/ui/sms_unread_screen.dart';
-import 'package:mycash/ui/voice_memory_screen.dart';
 
 /// (371) جرد الوصولية: بيمشي شجرة الـSemantics لكل شاشة ويطلّع كل عنصر
 /// بيتداس عليه ومفيش له اسم. ده الجرد اللي بيتصلّح عليه، مش رأي.
@@ -119,7 +118,6 @@ void main() {
     ('card_colour', () => const CardColourScreen()),
     ('backup_hub', () => const BackupHubScreen()),
     ('backup', () => const BackupScreen()),
-    ('transfer', () => const TransferScreen()),
     ('cats', () => const CatsScreen()),
     ('crash_log', () => const CrashLogScreen()),
     ('debts', () => const DebtsScreen()),
@@ -135,7 +133,6 @@ void main() {
     ('sms', () => const BankSmsScreen()),
     ('sms_senders', () => const SmsSendersScreen()),
     ('sms_unread', () => const SmsUnreadScreen()),
-    ('voice_memory', () => const VoiceMemoryScreen()),
     ('notif', () => const NotifDataScreen()),
   ];
 

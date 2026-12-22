@@ -151,7 +151,12 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
       final e = await DriveSync.signInWithRetry();
       if (!mounted) return;
       setState(() => _email = e);
-      if (e != null) await _reload();
+      // (529n) علم الاتصال الحقيقي: بيتكتب لما التفويض ينجح، وبيتشال لما
+      // يتلغى. قبل كده الحالة كانت بتتخمّن من وجود كلمة سر محفوظة.
+      if (e != null) {
+        ref.read(appProvider.notifier).setRest('driveLinked', true);
+        await _reload();
+      }
       if (e != null && DriveSync.lastSignInRetried && mounted) {
       }
     } on DriveAuthError catch (err) {
@@ -237,6 +242,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
 
   Future<void> _signOut() async {
     await DriveSync.signOut();
+    ref.read(appProvider.notifier).setRest('driveLinked', false);
     if (mounted) setState(() {
       _email = null;
       _files = [];

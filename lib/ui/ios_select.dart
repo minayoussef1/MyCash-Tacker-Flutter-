@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart' show PressHighlight;
+import 'kit.dart' show chev;
 import 'stack_menu.dart' show showAppSheet, SheetStepScope;
 
 /// (317) الاختيار من قايمة بشكل iOS: بديل `DropdownButton` (المادة) في كل
@@ -173,7 +174,9 @@ class IosSelectField<T> extends StatelessWidget {
     final shown = empty ? (placeholder ?? '') : label;
     final base = style ?? TextStyle(fontSize: Fs.body, color: p.text);
     final valueStyle = empty ? base.copyWith(color: p.mut) : base;
-    final chevron = Icon(CupertinoIcons.chevron_down, size: 14, color: p.mut);
+    // (529n) سهم الصف هو نفسه اللي في صفوف السجل (chev): سهم اتجاهي على
+    // الطرف. الـcaret لتحت كان شكل أندرويد ومناقض لباقي التطبيق.
+    final chevron = chev(context, size: 12);
 
     final dec = decoration;
     // (317) لو الحقل جواه صندوق وله تسمية: التسمية بتقعد في أول الصف (يمين في
@@ -228,8 +231,10 @@ class IosSelectField<T> extends StatelessWidget {
     if (dec == null) return SizedBox(height: 44, child: Center(child: tap));
     // 24 = نفس ارتفاع DropdownButton(isDense: true) اللي كان هنا، عشان
     // الصندوق ما يطولش ولا يقصر مع التغيير.
+    // (529n) التسمية بتترسم مرة واحدة: في الصف (caption) مش كمان كـhint جوه
+    // الـInputDecorator — قبل كده كانت بتطلع مرتين.
     return InputDecorator(
-      decoration: dec,
+      decoration: caption.isEmpty ? dec : dec.copyWith(hintText: null),
       child: SizedBox(height: 24, child: Center(child: tap)),
     );
   }

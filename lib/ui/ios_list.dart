@@ -326,7 +326,7 @@ class _PressDimState extends State<PressDim> {
     }
     return AnimatedOpacity(
       opacity: _down ? widget.dim : 1,
-      duration: noAnim ? Duration.zero : const Duration(milliseconds: 100),
+      duration: noAnim ? Duration.zero : Mot.press,
       curve: Curves.easeOut,
       child: inner,
     );
@@ -404,7 +404,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                     opacity: _f,
                     duration: noAnim
                         ? Duration.zero
-                        : const Duration(milliseconds: 150),
+                        : Mot.press,
                     child: Center(
                       child: Semantics(
                         header: true,
@@ -560,7 +560,7 @@ class _PressHighlightState extends State<PressHighlight> {
               widget.onTap!();
             },
       child: AnimatedContainer(
-        duration: noAnim ? Duration.zero : const Duration(milliseconds: 140),
+        duration: noAnim ? Duration.zero : Mot.press,
         color: _down ? p.text.withValues(alpha: .08) : Colors.transparent,
           child: widget.child,
         ),
@@ -727,7 +727,7 @@ Future<T?> showGlassActionSheet<T>(
       .style
       .copyWith(decoration: TextDecoration.none);
   final icons = IconTheme.of(context);
-  final dur = noAnim ? Duration.zero : const Duration(milliseconds: 240);
+  final dur = noAnim ? Duration.zero : Mot.appear;
   Widget row(String label, Color color, FontWeight w, VoidCallback onTap) =>
       PressHighlight(
         onTap: onTap,
@@ -854,7 +854,11 @@ class GlassSheetSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppScope.of(context).pal;
+    final scope = AppScope.of(context);
+    final p = scope.pal;
+    // (529n) الشيت المجمّع بيعرّف نفسه كفورم لكل اللي جواه: الحقول بتقراه
+    // وتبقى بيضاء على السطح الرمادي، من غير أي إعداد في كل شيت.
+    final body = grouped ? scope.asForm().copyWith(child: child) : child;
     final dark = p.brightness == Brightness.dark;
     final radius = BorderRadius.vertical(
         top: Radius.circular(this.radius),
@@ -882,7 +886,7 @@ class GlassSheetSurface extends StatelessWidget {
                       offset: const Offset(0, -2)),
                 ],
         ),
-        child: child,
+        child: body,
       );
     }
     final amt = blurScale;
@@ -899,7 +903,7 @@ class GlassSheetSurface extends StatelessWidget {
         color: tint,
         border: Border(top: BorderSide(color: hi, width: 1)),
       ),
-      child: child,
+      child: body,
     );
     return ClipRRect(
       borderRadius: radius,
@@ -941,7 +945,7 @@ Future<T?> showGlassAlert<T>(
       .style
       .copyWith(decoration: TextDecoration.none);
   final icons = IconTheme.of(context);
-  final dur = noAnim ? Duration.zero : const Duration(milliseconds: 200);
+  final dur = noAnim ? Duration.zero : Mot.state;
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
@@ -1074,13 +1078,12 @@ class IosSwitch extends StatelessWidget {
               if (haptic) HapticFeedback.selectionClick();
               onChanged!(!value);
             },
-      // (233) مفتاح المفاتيح: الزجاج على المفتاح كان لينس شادر لكل مفتاح
-      // في الشاشة، وبيتعاد مع كل فريم سكرول. kGlassSwitches = false بيرجّعه
-      // للمفتاح المطلي القديم بالحرف.
-      child: (kGlassSwitches && glassUiOn(context))
-          ? _GlassSwitch(value: value)
-          : AnimatedContainer(
-              duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
+      // (529c) فرع الزجاج اتشال من المفتاح خالص: الشكل الزجاجي كان بيرسم
+      // الزرار ٢٨ وطالع ٨ بره طرف الشريط، فالمفتاح بيتقرا كأنه Material.
+      // المفتاح دلوقتي هندسة UISwitch بالظبط: شريط ٥١×٣١، زرار ٢٧ جوّه
+      // بمسافة ٢، ومفيش أي مسار تاني.
+      child: AnimatedContainer(
+              duration: noAnim ? Duration.zero : Mot.appear,
               curve: Curves.easeOutCubic,
               width: 51,
               height: 31,
@@ -1090,7 +1093,7 @@ class IosSwitch extends StatelessWidget {
                 borderRadius: BorderRadius.circular(Rd.xl),
               ),
               child: AnimatedAlign(
-                duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
+                duration: noAnim ? Duration.zero : Mot.appear,
                 curve: Curves.easeOutCubic,
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
@@ -1115,141 +1118,6 @@ class IosSwitch extends StatelessWidget {
   }
 }
 
-/// (221) المفتاح الزجاجي — الخيار B من الموك.
-///
-///  - الشريط: عدسة زجاج حقيقية (LiquidGlassLens) بكبسولة نصف قطرها نص الارتفاع،
-///    انكسار خفيف (1.08 / 10) عشان الحرف يبان من غير ما ياكل الكبسولة الملوّنة.
-///  - الكبسولة: متسابة 4.5px جوه الشريط، أخضر 00C300 شغال وأحمر مقفول (زي
-///    الفيديو)، وبتتبدّل مع نفس حركة 220ms بتاعة المفتاح القديم.
-///  - الزرار: دايرة 28 فوق الكبسولة، طالعة 8px بره طرف الشريط، وبتخف وتكبر
-///    شوية وهي مضغوطة (زجاج).
-///  - مفيش أي HapticFeedback هنا: الضغطة وفيبرايتها في IosSwitch فوق.
-class _GlassSwitch extends StatefulWidget {
-  final bool value;
-  const _GlassSwitch({required this.value});
-
-  @override
-  State<_GlassSwitch> createState() => _GlassSwitchState();
-}
-
-class _GlassSwitchState extends State<_GlassSwitch> {
-  static const double _w = 51;
-  static const double _h = 31;
-  static const double _knob = 28;
-  static const double _inset = 4.5;
-
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final v = widget.value;
-    final fillTop = v ? const Color(0xFF16D616) : const Color(0xFFFF2A2A);
-    final fillBot = v ? const Color(0xFF00C300) : const Color(0xFFE00000);
-    // مركز الزرار 6px جوه طرف الشريط، فالدايرة (28) بتطلع 8px بره.
-    final double left = (v ? _w - 6.0 : 6.0) - _knob / 2;
-
-    return Listener(
-      onPointerDown: (_) {
-        if (!_down) setState(() => _down = true);
-      },
-      onPointerUp: (_) {
-        if (_down) setState(() => _down = false);
-      },
-      onPointerCancel: (_) {
-        if (_down) setState(() => _down = false);
-      },
-      child: SizedBox(
-        width: _w,
-        height: _h,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: LiquidGlassLens(
-                style: LiquidGlassStyle(
-                  shape: LiquidGlassShape.roundedRectangle(cornerRadius: _h / 2),
-                  refractionIndex: 1.08,
-                  refractionWidth: 10,
-                  blur: 0.8,
-                  saturation: 1.05,
-                  color:
-                      dark ? const Color(0x14FFFFFF) : const Color(0x1AFFFFFF),
-                  specular: const LiquidGlassLight.specular(
-                    thickness: 1.2,
-                    sharpness: 0.75,
-                    angle: 39,
-                    spread: 0.9,
-                    intensity: 1.5,
-                  ),
-                  glow: const LiquidGlassLight.glow(
-                    thickness: 4,
-                    angle: 90,
-                    spread: 0.5,
-                    intensity: 0.25,
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(_inset),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius:
-                          BorderRadius.circular((_h - _inset * 2) / 2),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [fillTop, fillBot],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              left: left,
-              top: (_h - _knob) / 2,
-              width: _knob,
-              height: _knob,
-              child: AnimatedScale(
-                scale: _down ? 1.08 : 1.0,
-                duration: const Duration(milliseconds: 160),
-                curve: Curves.easeOut,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withValues(alpha: _down ? .55 : .98),
-                        Colors.white.withValues(alpha: _down ? .22 : .86),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: dark ? .55 : .95),
-                      width: 1.1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: dark ? .35 : .18),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// هيدر موحّد للشاشات الداخلية: زرار رجوع دايري + عنوان بالنص، وتركيبة اختيارية في الآخر
 class IosSubHeader extends StatelessWidget {
   final String title;
   final Widget? trailing;
@@ -1353,7 +1221,7 @@ class IosSegment<T> extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final n = items.length;
     final i = items.indexWhere((e) => e.$1 == value).clamp(0, n - 1);
-    final dur = noAnim ? Duration.zero : const Duration(milliseconds: 220);
+    final dur = noAnim ? Duration.zero : Mot.appear;
     // (377) المسار المرسوم ٣٢ (زي iOS) ومساحة الدوس ٤٤: الطبقة اللي
     // بيتداس عليها ٤٤ بارتفاع الشريحة كلها، والمسار والكبسولة بيتصدّروا
     // جواها كخلفية. قبل كده كان الدوس بارتفاع النص (٢٨) بس.
@@ -1451,6 +1319,75 @@ class IosSegment<T> extends StatelessWidget {
           ],
         );
       }),
+    );
+  }
+}
+
+
+/// (529j) صف بـswipe actions زي آبل: السحب بيكشف الأزرار اللي ورا الصف،
+/// والضغط على الصف وهو مفتوح بيقفلهم. الأزرار بتيجي من بره بنفس شكل التطبيق.
+class IosSwipeRow extends StatefulWidget {
+  const IosSwipeRow({
+    super.key,
+    required this.child,
+    required this.actions,
+    required this.background,
+    this.actionWidth = 96,
+  });
+
+  final Widget child;
+  final List<Widget> actions;
+
+  /// لون الكارت — الصف لازم يغطي الأزرار وهو مقفول.
+  final Color background;
+  final double actionWidth;
+
+  @override
+  State<IosSwipeRow> createState() => _IosSwipeRowState();
+}
+
+class _IosSwipeRowState extends State<IosSwipeRow> {
+  double _dx = 0;
+
+  double get _max => widget.actionWidth * widget.actions.length;
+
+  void _settle() {
+    setState(() => _dx = _dx > _max / 2 ? _max : 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final open = _dx > 0;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: open ? () => setState(() => _dx = 0) : null,
+      onHorizontalDragUpdate: (d) => setState(
+          () => _dx = (_dx + d.delta.dx * (rtl ? 1 : -1)).clamp(0.0, _max)),
+      onHorizontalDragEnd: (_) => _settle(),
+      onHorizontalDragCancel: _settle,
+      child: ClipRect(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final act in widget.actions)
+                      SizedBox(width: widget.actionWidth, child: act),
+                  ],
+                ),
+              ),
+            ),
+            Transform.translate(
+              offset: Offset(_dx * (rtl ? 1 : -1), 0),
+              child: ColoredBox(color: widget.background, child: widget.child),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

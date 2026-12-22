@@ -100,10 +100,12 @@ lib/core/security/app_lock.dart
 lib/core/security/screen_secure.dart
 lib/core/sms/bank_sms.dart
 lib/core/sms/bill_sms.dart
+lib/core/sms/sms_ask.dart
 lib/core/sms/sms_auto.dart
 lib/core/sms/sms_bridge.dart
 lib/core/sms/sms_detect.dart
 lib/core/sms/sms_inbox.dart
+lib/core/sms/sms_review.dart
 lib/core/sms/sms_unread.dart
 lib/core/state/app_state.dart
 lib/core/state/log_focus.dart
@@ -140,7 +142,6 @@ lib/main.dart
 lib/ui/about_screen.dart
 lib/ui/add_chooser.dart
 lib/ui/add_screen.dart
-lib/ui/add_sheet.dart
 lib/ui/app_icons.dart
 lib/ui/appearance_screens.dart
 lib/ui/backup_hub_screen.dart
@@ -165,8 +166,6 @@ lib/ui/field_dec.dart
 lib/ui/flight.dart
 lib/ui/help_screen.dart
 lib/ui/hero_swap.dart
-lib/ui/home_extras.dart
-lib/ui/home_layout.dart
 lib/ui/home_screen.dart
 lib/ui/ios_feedback.dart
 lib/ui/ios_list.dart
@@ -196,6 +195,7 @@ lib/ui/settings_screen.dart
 lib/ui/sf_tab_icons.dart
 lib/ui/shell.dart
 lib/ui/sms_home_banner.dart
+lib/ui/sms_review_screen.dart
 lib/ui/sms_screen.dart
 lib/ui/sms_senders_screen.dart
 lib/ui/sms_sheets.dart
@@ -352,7 +352,6 @@ test/guards_stills.dart
 test/hide_amounts_still.dart
 test/home_mock_stills.dart
 test/home_real_stills.dart
-test/home_section_gap_test.dart
 test/home_today_stills.dart
 test/home_wallets_still.dart
 test/i18n_literals_guard_test.dart
@@ -409,6 +408,7 @@ test/sheet_real_stills.dart
 test/sheet_step_test.dart
 test/shot.dart
 test/sms_banks_489_test.dart
+test/sms_review_527_test.dart
 test/startup_boot_402_test.dart
 test/stills_484.dart
 test/stills_485.dart

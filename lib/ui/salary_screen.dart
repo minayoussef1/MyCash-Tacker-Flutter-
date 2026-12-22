@@ -491,8 +491,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                   if (!_canSave)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(Sp.x4, Sp.x8, Sp.x4, 0),
+                      // (524) نص التحقق بيتحاذى مع حرف الحقل، مش في النص.
                       child: Text(t('fill_all'),
-                          textAlign: TextAlign.center,
                           style: TextStyle(fontSize: Fs.small, color: p.mut)),
                     ),
                   const SizedBox(height: Sp.x8),

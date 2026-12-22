@@ -24,6 +24,7 @@ import 'settings_screen.dart';
 import 'tour_screen.dart';
 import 'add_chooser.dart';
 import 'widgets.dart';
+import '../core/theme/tokens.dart';
 
 /// Five persistent tabs and the raised Add button.
 class Shell extends ConsumerStatefulWidget {
@@ -103,7 +104,7 @@ class _ShellState extends ConsumerState<Shell>
       pos.jumpTo(0);
     } else {
       pos.animateTo(0,
-          duration: const Duration(milliseconds: 350),
+          duration: Mot.move,
           curve: Curves.easeOutCubic);
     }
   }

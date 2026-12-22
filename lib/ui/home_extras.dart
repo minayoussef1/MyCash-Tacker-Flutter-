@@ -697,7 +697,7 @@ class _UpcomingFoldState extends State<_UpcomingFold> {
                 const SizedBox(width: 6),
                 AnimatedRotation(
                   turns: open ? .5 : 0,
-                  duration: const Duration(milliseconds: 220),
+                  duration: Mot.appear,
                   child:
                       Icon(CupertinoIcons.chevron_down, size: 16, color: pal.mut),
                 ),

@@ -158,7 +158,10 @@ void main() {
     for (final k in ['all', 'log_expenses', 'type_income']) {
       final r = all.where((x) => x.$1.startsWith(tr.t(k))).toList();
       expect(r, hasLength(1), reason: '$k مش موجود');
-      expect(r.first.$3, greaterThanOrEqualTo(44), reason: '$k أقصر من ٤٤');
+      // (529d) الفلتر بقى UISegmentedControl: آبل بترسم المسار ٣٢،
+      // والشريحة جوّه بمسافة ٢ = ٢٨. قاعدة الـ٤٤ للزرار الواقف لوحده،
+      // مش للشريحة جوه مسار — والمسار نفسه ٣٢ عند آبل.
+      expect(r.first.$3, greaterThanOrEqualTo(28), reason: '$k أقصر من ٢٨');
     }
   });
 
@@ -166,7 +169,9 @@ void main() {
     await pump(t, ReportsScreen(onGo: (_) {}));
     final all = taps(t);
     for (final k in ['rep_m', 'rep_q', 'rep_y']) {
-      final r = all.where((x) => x.$1.startsWith(tr.t(k))).toList();
+      // (529b) شريحة "آخر {n} أشهر" بقت بتعرض الرقم الفعلي بدل البليس هولدر
+      final want = tr.t(k).replaceFirst('{n}', '3');
+      final r = all.where((x) => x.$1.startsWith(want)).toList();
       expect(r, hasLength(1), reason: '$k مش موجود');
       expect(r.first.$3, greaterThanOrEqualTo(44), reason: '$k أقصر من ٤٤');
     }

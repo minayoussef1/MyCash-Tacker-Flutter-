@@ -99,14 +99,20 @@ class TodayCard extends StatelessWidget {
           children: [
             Icon(icon, size: 14, color: const Color(0xE6FFFFFF)),
             const SizedBox(width: 6),
+            // (530) السطر مينفعش يتقص: عند ١٤٠٪ «صرفت النهارده: ٢٩٠ ج.م»
+            // كان بيطلع «...». نفس حل الرقم الكبير فوق: FittedBox scaleDown،
+            // فالسطر بيكبر مع الخط ويصغر لوحده بدل ما يتقطع.
             Flexible(
-              child: AnimNum(
-                value: value,
-                builder: (c, v) => Text('$label: ${_m(v)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: Fs.p12_5, color: Color(0xF2FFFFFF))),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: AnimNum(
+                  value: value,
+                  builder: (c, v) => Text('$label: ${_m(v)}',
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontSize: Fs.p12_5, color: Color(0xF2FFFFFF))),
+                ),
               ),
             ),
           ],
@@ -172,53 +178,59 @@ class TodayCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Flexible(
+                // (529) الـFittedBox بيلف الصف كله (الرقم + العملة) مش الرقم
+                // لوحده: الـFittedBox مش بيبلّغ عن خط قاعدة، فكان بيخلّي
+                // العملة تتحاذي على القاع. دلوقتي الصف جواه والاتنين على خط
+                // قاعدة واحد، والتصغير عند الضيق لسه شغال على الاتنين.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  // (402) الرقم الكبير بيكتب نفسه من القديم للجديد في ٧٠٠ms.
-                  // أول بناء: النهائي على طول، من غير عدّ من صفر.
-                  child: AnimNum(
-                      value: big,
-                      builder: (c, v) => Text(_n(v),
-                          textDirection: v < 0 ? TextDirection.ltr : null,
-                          maxLines: 1,
-                          style: const TextStyle(
-                              fontSize: Fs.p44,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              height: 1.0))),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      // (402) الرقم الكبير بيكتب نفسه من القديم للجديد في ٧٠٠ms.
+                      // أول بناء: النهائي على طول، من غير عدّ من صفر.
+                      AnimNum(
+                          value: big,
+                          builder: (c, v) => Text(_n(v),
+                              textDirection: v < 0 ? TextDirection.ltr : null,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                  fontSize: Fs.p44,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  height: 1.0))),
+                      if (!hidden) const SizedBox(width: 6),
+                      if (!hidden)
+                        Text(cur,
+                            style: const TextStyle(
+                                fontSize: Fs.title,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white)),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 6),
-              if (!hidden)
-                Text(cur,
-                    style: const TextStyle(
-                        fontSize: Fs.title,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white)),
             ],
           ),
           const SizedBox(height: Sp.x8),
-          Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: Sp.x12, vertical: Sp.x8),
-            decoration: BoxDecoration(
-              color: const Color(0x1FFFFFFF),
-              borderRadius: BorderRadius.circular(Rd.l),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: cell(CupertinoIcons.smallcircle_fill_circle,
-                      t('today_spent'), spentToday),
-                ),
-                const SizedBox(width: Sp.x8),
-                Expanded(
-                  child: cell(
-                      CupertinoIcons.creditcard, t('today_available'), available),
-                ),
-              ],
-            ),
+          // (529) الشيب الداخلي اتشال: صفوف نص عادية على نفس حرف الكارت،
+          // زي صفوف iOS جوه كارت — مفيش صندوق جوه صندوق، والمسافة واحدة
+          // مع باقي محتوى الكارت.
+          Row(
+            children: [
+              Expanded(
+                child: cell(CupertinoIcons.smallcircle_fill_circle,
+                    t('today_spent'), spentToday),
+              ),
+              const SizedBox(width: Sp.x8),
+              Expanded(
+                child: cell(
+                    CupertinoIcons.creditcard, t('today_available'), available),
+              ),
+            ],
           ),
           if (monthIncome > 0) ...[
             // (522) المسافة فوق السطر بتتصفّر لما السطر يبقى زرار: منطقة

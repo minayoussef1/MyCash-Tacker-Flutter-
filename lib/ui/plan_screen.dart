@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logic/commit_logic.dart';
-import 'receipts_screen.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/plan_logic.dart';
 import '../core/models/cats.dart';
@@ -18,7 +17,6 @@ import 'cat_picker.dart' show catColorOf;
 import 'commit_pages.dart';
 import 'field_dec.dart';
 import 'ios_list.dart';
-import 'rule_screen.dart';
 import 'stack_menu.dart';
 import 'wallets_screen.dart';
 import 'widgets.dart';
@@ -476,9 +474,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     } else if (_sub == 'gam') {
       title = t('plan_gam');
       body = const GamPage();
-    } else if (_sub == 'rule') {
-      title = t('rule_title').replaceFirst('{r}', ruleRatio());
-      body = const RulePage();
     } else if (_sub == 'goals') {
       title = t('plan_goals');
       body = Column(
@@ -562,10 +557,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             _menuRow(a, CupertinoIcons.creditcard_fill, t('plan_wal'),
                 d2a(d.wallets.length), () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const WalletsScreen()))),
-            _menuRow(a, CupertinoIcons.doc_text_fill, t('receipts'),
-                d2a(d.tx.where((x) => (x.extra['img'] as String?)?.isNotEmpty == true).length),
-                () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const ReceiptsScreen()))),
           ]),
         ],
       );

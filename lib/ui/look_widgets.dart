@@ -97,7 +97,7 @@ class DigitsPicker extends StatelessWidget {
         child: GestureDetector(
           onTap: () => onPick(k),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: Mot.state,
             padding: const EdgeInsets.symmetric(vertical: Sp.x10),
             decoration: BoxDecoration(
               color: sel ? a.acc[0].withValues(alpha: .12) : p.inp,

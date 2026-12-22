@@ -18,8 +18,10 @@ class HomePrefs {
   bool heroShows(String part) => heroHide[part] != true;
 }
 
-/// (246) ودجات الرئيسية الاختيارية: بانر رسائل البنك، سؤال اليوم، تنبيه الاشتراكات.
-/// كلهم مقفولين افتراضيًا — الرئيسية تفضل زي الموك بالظبط لحد ما يفتحهم بنفسه.
+/// (246) ودجات الرئيسية الاختيارية: تنبيه رسائل البنك، سؤال اليوم، تنبيه
+/// الاشتراكات.
+/// (527) تنبيه رسايل البنك مفتوح افتراضيًا: Mina طلب إن التطبيق يعرّفه لما
+/// تيجي رسالة بنك. المفتاح في المظهر زي ما هو لو حب يقفله. والباقي مقفول.
 class HomeWidgets {
   final bool sms, daily, subs;
   const HomeWidgets(this.sms, this.daily, this.subs);
@@ -27,7 +29,8 @@ class HomeWidgets {
   factory HomeWidgets.from(Map<String, dynamic> rest) {
     final v = rest['homeWidgets'];
     final m = v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
-    return HomeWidgets(m['sms'] == true, m['daily'] == true, m['subs'] == true);
+    // (527) sms: مفتوح إلا لو المستخدم قفله بنفسه. daily/subs: مقفولين.
+    return HomeWidgets(m['sms'] != false, m['daily'] == true, m['subs'] == true);
   }
 
   int get onCount => (sms ? 1 : 0) + (daily ? 1 : 0) + (subs ? 1 : 0);

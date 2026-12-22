@@ -127,6 +127,10 @@ void main() {
     final row = find.byKey(const ValueKey('smsBankNew'));
     expect(row, findsOneWidget);
     expect(t.getSize(row).height, closeTo(44, .5));
+    // (526) قايمة البنوك بقت ٤٠ مصدر، فالصف الأخير بقى تحت الشاشة —
+    // لازم نسكرول له قبل الدوس.
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
     await t.tap(row);
     await t.pumpAndSettle();
     // شيت إضافة المحفظة اللي عندنا (مش شاشة جديدة) — زرار الإضافة ظاهر

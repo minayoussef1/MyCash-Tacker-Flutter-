@@ -138,6 +138,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   /// (417) سبب منع الحفظ، بيتعرض تحت الهيدر.
   String? _inlineErr;
   String _cat = kExpenseCats.first.$2;
+  // (530) نوع الفاتورة: بيظهر بس لما البند «فواتير».
+  String _bill = '';
 
   /// (258) أيقونة خانة التصنيف: بنقيس مكانها عشان أيقونة المنتقي تطير عليه،
   /// وبنخفيها لحد ما توصل (بدل ما تظهر مرتين في نفس اللحظة).
@@ -713,6 +715,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final cat = isDebt
         ? 'الديون'
         : (_type == 'transfer' ? '' : (partsCat ?? _cat));
+    // (530) نوع الفاتورة (غاز/كهربا/مياه/نت/تليفون) بيتحفظ مع العملية
+    // عشان يتفلتر عليه بعدين.
+    if (_bill.isNotEmpty && cat == kCatBills) extra['bill'] = _bill;
     final payee = _type == 'transfer' ? '' : _payee.text.trim();
     final tags = _type == 'transfer'
         ? const <String>[]
@@ -889,6 +894,45 @@ class _AddScreenState extends ConsumerState<AddScreen> {
           setState(() => _cat = v);
         },
       ),
+    );
+  }
+
+  /// (530) منتقي نوع الفاتورة: غاز، كهربا، مياه، نت، تليفون.
+  void _pickBill() {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    showAppSheet(
+      context,
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Center(
+          child: Text(t('bill_type'),
+              style: TextStyle(
+                  fontSize: Fs.title,
+                  fontWeight: FontWeight.w800,
+                  color: a.pal.text)),
+        ),
+        const SizedBox(height: 12),
+        for (final b in kBillTypes)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              setState(() => _bill = b);
+              Navigator.pop(context);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Sp.x14),
+              child: Row(children: [
+                Expanded(
+                  child: Text(t(billKey(b)),
+                      style: TextStyle(fontSize: Fs.bodyL, color: a.pal.text)),
+                ),
+                if (_bill == b)
+                  Icon(CupertinoIcons.checkmark_alt,
+                      size: 20, color: a.acc[0]),
+              ]),
+            ),
+          ),
+      ]),
     );
   }
 
@@ -1510,6 +1554,15 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               chev: false,
               onTap: _pickCategory,
             ),
+            // (530) نوع الفاتورة: صف تاني بيظهر بس في «فواتير».
+            if (_cat == kCatBills)
+              iconRow(
+                CupertinoIcons.doc_plaintext,
+                const Color(0xFF7D7D82),
+                t('bill_type'),
+                val(_bill.isEmpty ? t('bill_pick') : t(billKey(_bill))),
+                onTap: _pickBill,
+              ),
             if (ws.isNotEmpty && !spl)
               // (422) رمز المحفظة المختارة نفسها بدل كارت ثابت.
               iconRow(

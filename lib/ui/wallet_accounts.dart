@@ -195,7 +195,7 @@ class AccountFace extends StatelessWidget {
     final kindLine =
         accKindName(k, t) + ((k == 'wallet' || bankN.isEmpty) ? '' : ' · $bankN');
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration: Mot.appear,
       padding: const EdgeInsets.all(Sp.x16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Rd.xxl),
@@ -249,10 +249,10 @@ class AccountFace extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                         fontSize: Fs.small,
                         fontStyle: FontStyle.italic))
-              else if (expanded)
-                // (356) رمز Cupertino بدل إيموجي ✏️
-                Icon(CupertinoIcons.pencil,
-                    size: 16, color: Colors.white.withValues(alpha: .9)),
+              // (529f) القلم اتشال: الكارت نفسه بيفتح شيت التعديل، فالقلم
+              // كان إشارة تانية لنفس الباب. آبل مش بتحط جليف تعديل على
+              // كارت بيتداس أصلاً.
+
             ],
           ),
           FittedBox(
@@ -356,8 +356,36 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     super.dispose();
   }
 
+  // (529n) حقول الشيت بيضاء على سطح رمادي (bordered:false = سطح الكارت)،
+  // زي الفورم المجمّعة في آبل — مش صناديق رمادية على سطح أبيض.
+  /// (529n) كارت واحد للحقول: خلفية بيضاء، زوايا مدوّرة، وخط شعرة بين كل
+  /// صف والتاني. أي SizedBox بين الحقول بيتشال لأن الفاصل هو اللي بيفصل.
+  Widget _formCard(AppScope a, List<Widget> rows) {
+    final clean = rows.where((w) => w is! SizedBox).toList();
+    final kids = <Widget>[];
+    for (var i = 0; i < clean.length; i++) {
+      if (i > 0) {
+        kids.add(Divider(
+            height: .5,
+            thickness: .5,
+            indent: Sp.x14,
+            endIndent: Sp.x14,
+            color: a.pal.line.withValues(alpha: .5)));
+      }
+      kids.add(clean[i]);
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: iosSurfaceOf(a.pal),
+        borderRadius: BorderRadius.circular(Rd.m),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: kids),
+    );
+  }
+
   InputDecoration _dec(AppScope a, String label, {String? hint}) =>
-      fieldDec(a, label, hint: hint, dense: true);
+      fieldDec(a, label, hint: hint, dense: true, bordered: false);
 
   // (505) الحشو الأفقي ٨ بدل ١٤: على ٣٦٠ نقطة تلات شيبس لازم يدخلوا في صف
   // واحد (زي رسمة مينا). بالحشو القديم كان أوسع شيب ١٢١ نقطة فالصف كان
@@ -550,25 +578,61 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Text(edit == null ? t('acc_new') : t('acc_edit'),
-              style: TextStyle(
-                  fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
+        // (529n) شريط الشيت زي آبل: «إلغاء» على الطرف، العنوان في النص،
+        // و«إضافة» على الطرف التاني — بدل زرار أزرق كبير تحت الفورم.
+        SizedBox(
+          height: 44,
+          child: Row(children: [
+            GestureDetector(
+              key: const ValueKey('acc-cancel'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.pop(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
+                child: Text(t('cancel'),
+                    style: TextStyle(fontSize: Fs.body, color: a.acc[0])),
+              ),
+            ),
+            Expanded(
+              child: Text(edit == null ? t('acc_new') : t('acc_edit'),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: Fs.bodyL,
+                      fontWeight: FontWeight.w700,
+                      color: p.text)),
+            ),
+            GestureDetector(
+              key: const ValueKey('acc-save'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _canSave ? _save : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
+                child: Text(edit == null ? t('acc_add') : t('save'),
+                    style: TextStyle(
+                        fontSize: Fs.body,
+                        fontWeight: FontWeight.w600,
+                        color: _canSave ? a.acc[0] : p.mut.withValues(alpha: .5))),
+              ),
+            ),
+          ]),
         ),
-        const SizedBox(height: 4),
-        Center(
-          child: Text(t('acc_kind_hint'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: Fs.small, color: p.mut)),
-        ),
+        const SizedBox(height: 6),
+        // (524) سطر الشرح بيتحاذى مع حرف الشاشة.
+        Text(t('acc_kind_hint'),
+            style: TextStyle(fontSize: Fs.small, color: p.mut)),
         const SizedBox(height: 12),
-        // (505) النوع بقى سطر واحد بيفتح منتقي بأيقونات وأسماء — نفس مكوّن
-        // منتقي البلد في نفس الشيت، بدل تسع شيبس بتاخد تلات سطور.
+        // (529n) كل حقول الفورم في كارت واحد بفواصل رفيعة زي آبل.
+        _formCard(a, [
+        // (505) النوع بقى سطر واحد بيفتح منتقي بأيقونات وأسماء.
         IosSelectField<String>(
           decoration: _dec(a, t('acc_kind')),
           title: t('acc_kind'),
           items: [
-            for (final k in kAccKinds) IosSelectItem(k.$1, '${k.$2} ${t(k.$3)}'),
+            // (529n) من غير إيموجي في الـUI: القايمة نص بس، والأيقونة
+            // بتترسم في مكانها (صف الحساب والكارت) من مجموعة أيقوناتنا.
+            for (final k in kAccKinds) IosSelectItem(k.$1, t(k.$3)),
           ],
           current: _kind,
           onChanged: (v) => setState(() => _kind = v),
@@ -579,7 +643,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           title: t('acc_country'),
           items: [
             for (final c in kAccCountries)
-              IosSelectItem(c.code, '${c.flag} ${c.name(a.tr.isAr)} · ${c.cur}'),
+              // (529n) البلد نص + رمز العملة، من غير علم إيموجي.
+              IosSelectItem(c.code, '${c.name(a.tr.isAr)} · ${c.cur}'),
           ],
           current: _c.code,
           onChanged: (v) {
@@ -600,19 +665,17 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         // و٨ بين صفوف الشيبس. كانت ١٤/١٠/٢ فبقت مش متناسقة.
         const SizedBox(height: 12),
         if (_kind == 'wallet') ...[
-          Text(t('acc_provider'),
-              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+          // (529n) المزوّد بقى صف بيفتح قايمة زي آبل، مش شيبس.
+          IosSelectField<String>(
+            decoration: _dec(a, t('acc_provider')),
+            title: t('acc_provider'),
+            items: [
               for (final pr in _c.wallets)
-                _chip(a, pr.name(a.tr.isAr), _sub == pr.id,
-                    () => setState(() => _sub = pr.id)),
-              _chip(a, t('acc_provider_other'), _sub == 'other',
-                  () => setState(() => _sub = 'other')),
+                IosSelectItem(pr.id, pr.name(a.tr.isAr)),
+              IosSelectItem('other', t('acc_provider_other')),
             ],
+            current: _sub,
+            onChanged: (v) => setState(() => _sub = v),
           ),
           if (_sub == 'other') ...[
             const SizedBox(height: 12),
@@ -628,17 +691,15 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           ],
         ],
         if (card) ...[
-          Text(t('acc_brand'),
-              style: TextStyle(fontSize: Fs.small, fontWeight: FontWeight.w700, color: p.mut)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final b in _c.brands)
-                _chip(a, b.name(a.tr.isAr), _brand == b.id,
-                    () => setState(() => _brand = b.id)),
+          // (529n) البنك/الشبكة كمان صف وقايمة.
+          IosSelectField<String>(
+            decoration: _dec(a, t('acc_brand')),
+            title: t('acc_brand'),
+            items: [
+              for (final b in _c.brands) IosSelectItem(b.id, b.name(a.tr.isAr)),
             ],
+            current: _brand,
+            onChanged: (v) => setState(() => _brand = v),
           ),
           const SizedBox(height: 10),
           IosSelectField<String>(
@@ -679,29 +740,16 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         const SizedBox(height: 12),
         IosField(
           controller: _balC,
+          // (529n) حقل المبلغ في فورم آبل: من غير زرار مسح ✕ ظاهر — المبلغ
+          // بيتحدد ويتمسح بالكتابة، والـ✕ العايم كان بيبان كأنه كنترول تاني.
+          showClear: false,
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: Fs.p18),
           numFormat: NumFormat.money,
           decoration: _dec(a, t('acc_balance'), hint: '0'),
         ),
-        const SizedBox(height: 16),
-        PressDim(
-          // (417) معطّل: باهت ومش بيتداس.
-          onTap: _canSave ? _save : null,
-          child: Container(
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _canSave
-                  ? accentFill(a.acc[0])
-                  : accentFill(a.acc[0]).withValues(alpha: .35),
-              borderRadius: BorderRadius.circular(Rd.l),
-            ),
-            child: Text(edit == null ? t('acc_add') : t('save'),
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w800, fontSize: Fs.bodyL)),
-          ),
-        ),
+        ]),
+        // (529n) الزرار الأزرق الكبير اتشال: الحفظ بقى في شريط الشيت فوق.
         if (edit != null && ref.watch(appProvider).wallets.length > 1) ...[
           const SizedBox(height: 10),
           if (_delStep == 0)
@@ -736,23 +784,17 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
                 Navigator.pop(context);
                 ref.read(appProvider.notifier).deleteWallet(edit.id);
               },
+              // (529n) صف أحمر بعرض الكارت زي آبل، من غير أيقونة سلة ولا حد.
               child: Container(
-                height: 46,
+                height: 50,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(Rd.l),
-                  border: Border.all(color: Sem.exp),
+                  color: iosSurfaceOf(p),
+                  borderRadius: BorderRadius.circular(Rd.m),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(CupertinoIcons.trash, size: 17, color: Sem.exp),
-                    const SizedBox(width: 7),
-                    Text(t('wal_delete'),
-                        style: const TextStyle(
-                            color: Sem.exp, fontWeight: FontWeight.w700)),
-                  ],
-                ),
+                child: Text(t('wal_delete'),
+                    style: const TextStyle(
+                        color: Sem.exp, fontWeight: FontWeight.w500)),
               ),
             )
           else

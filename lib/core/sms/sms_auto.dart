@@ -5,6 +5,7 @@ import 'bank_sms.dart';
 import 'sms_detect.dart';
 import 'bill_sms.dart';
 import 'sms_bridge.dart';
+import 'sms_ask.dart';
 import 'sms_inbox.dart';
 
 /// سحب رسائل البنك من الجانب الأندرويدي وتحويلها لعناصر في قائمة الانتظار.
@@ -36,7 +37,14 @@ class SmsAuto {
       if (body.trim().isEmpty) continue;
       if (sender != null && sender.isNotEmpty) {
         final type = SmsInbox.typeOf(d, sender);
-        if (type == null) continue; // مش من مرسل معلن: منقراهوش
+        if (type == null) {
+          // (526) مش من مرسل معلن: لو الرسالة شكلها فلوس (مبلغ + عملة)
+          // بنسأل المستخدم يضيفه — مش بنتجاهله. وغير كده مبتتخزنش خالص.
+          if (GenericSmsParser.looksLikeMoney(body)) {
+            SmsAsk.add(n, d, sender, body);
+          }
+          continue;
+        }
         if (type == 'bills') {
           final b = BillSmsParser.parse(body, sender: sender);
           if (b != null) {

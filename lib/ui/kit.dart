@@ -77,7 +77,7 @@ class _TapScaleState extends State<TapScale> {
         onPointerCancel: (_) => setState(() => _down = false),
         child: AnimatedOpacity(
           opacity: _down ? widget.dim : 1,
-          duration: const Duration(milliseconds: 100),
+          duration: Mot.press,
           curve: Curves.easeOut,
           child: widget.child,
         ),
@@ -222,6 +222,7 @@ class IosSeg<T> extends StatelessWidget {
   final T value;
   final ValueChanged<T> onChanged;
   final String keyPrefix;
+
   const IosSeg(
       {super.key,
       required this.items,
@@ -248,7 +249,7 @@ class IosSeg<T> extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onChanged(it.$1),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
+                duration: Mot.state,
                 decoration: BoxDecoration(
                   color: it.$1 == value ? (p.card ?? Colors.white) : null,
                   borderRadius: BorderRadius.circular(Rd.xs - 1),
@@ -262,22 +263,21 @@ class IosSeg<T> extends StatelessWidget {
                       : null,
                 ),
                 alignment: Alignment.center,
-                // (495) أربع شرائح في السجل: النص ما يتقصّش ولا يلف — بيصغر
-                // شوية لو مش فاضي، زي ما UISegmentedControl بيعمل.
+                // (529n) مفيش تصغير خط: UISegmentedControl بيقصّ النص، مش
+                // بيصغّره. الحجم ثابت 13، والتسمية الطويلة هي الغلط — تتقصّر
+                // من جدول النصوص، ولو ما زالت مش داخلة بتتقصّ بنقط.
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Sp.x4),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(it.$2,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                            fontSize: Fs.sub,
-                            fontWeight: it.$1 == value
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: p.text)),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x2),
+                  child: Text(it.$2,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: Fs.sub,
+                          fontWeight: it.$1 == value
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: p.text)),
                 ),
               ),
             ),
@@ -303,7 +303,7 @@ class Sw2 extends StatelessWidget {
       child: GestureDetector(
       onTap: () => onChanged(!value),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: Mot.state,
         width: 54,
         height: 32,
         padding: const EdgeInsets.all(Sp.x3),

@@ -31,7 +31,6 @@ import 'wallets_screen.dart';
 import 'help_screen.dart';
 import 'month_report_sheet.dart';
 import 'tour_screen.dart';
-import 'voice_memory_screen.dart';
 import 'kit.dart';
 import 'ios_feedback.dart';
 import 'profile_screen.dart';
@@ -144,14 +143,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           color: Sys.indigoLight,
           label: t('fx_title'),
           onTap: () => push(const WalletsScreen()),
-        )),
-        // (379) نقل البيانات ومسحها اتنقلوا هنا من «التنبيهات والبيانات»:
-        // مكانهم مع النسخ والأسعار، مش مدفونين مستوى تحت.
-        (t('set_transfer'), SettingsRow(
-          icon: CupertinoIcons.device_phone_portrait,
-          color: Sys.indigoLight,
-          label: t('set_transfer'),
-          onTap: () => openTransfer(context),
         )),
         (t('wipe_row'), SettingsRow(
           icon: CupertinoIcons.trash_fill,
@@ -1211,11 +1202,6 @@ void _ttsSheet(BuildContext c, WidgetRef ref, int vmCount) {
       on: on,
       vmCount: vmCount,
       onChange: (v) => n.setRest('ttsOn', v),
-      // (357) باب «ذاكرة الصوت» بقى هنا بعد ما صفها اتدمج في صف الرد بالصوت.
-      onVoice: () {
-        Navigator.of(c).pop();
-        openVoiceMemory(c);
-      },
     ),
     compact: true,
   );
@@ -1225,12 +1211,11 @@ class _TtsSheet extends StatefulWidget {
   final bool on;
   final int vmCount;
   final ValueChanged<bool> onChange;
-  final VoidCallback onVoice;
   const _TtsSheet(
       {required this.on,
       required this.vmCount,
       required this.onChange,
-      required this.onVoice});
+      });
 
   @override
   State<_TtsSheet> createState() => _TtsSheetState();
@@ -1328,26 +1313,6 @@ class _TtsSheetState extends State<_TtsSheet> {
                   height: 1.7)),
         ),
         const SizedBox(height: Sp.x14),
-        // (357) ذاكرة الصوت: كانت صف في «التنبيهات والبيانات»، بقت هنا.
-        GestureDetector(
-          onTap: widget.onVoice,
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x6),
-            child: Row(children: [
-              const Icon(CupertinoIcons.mic_fill,
-                  size: 18, color: Sys.warningLight),
-              const SizedBox(width: Sp.x8),
-              Text(t('set_voice'),
-                  style: TextStyle(fontSize: Fs.body, color: p.text)),
-              const Spacer(),
-              Text(widget.vmCount == 0 ? '' : d2a(widget.vmCount),
-                  style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-              const SizedBox(width: 4),
-              chev(context),
-            ]),
-          ),
-        ),
         const SizedBox(height: Sp.x20),
       ],
     );

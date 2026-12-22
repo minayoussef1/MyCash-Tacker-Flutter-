@@ -160,20 +160,42 @@ class Sh {
   static const Color dark = Color(0x40000000);
 }
 
-/// (402) حركة واحدة للتطبيق: زنبرك خفيف زي آبل، ٣٥٠ms.
+/// (523) سلّم الحركة: خمس خطوات وبس. كل مدة في التطبيق بتقع على واحدة منهم،
+/// واللي مش من السلّم بيبقى مكتوب جنبه ليه (زي عدّاد الرقم وكاروسيل الأونبوردينج).
+///
+///   press  ١٢٠  لمسة: ضغط ورفع الإصبع، وبهتان عنصر تحت الإصبع.
+///   state  ١٨٠  تغيّر حالة: مفتاح بيتقلب، لون، شفافية عنصر صغير.
+///   appear ٢٢٠  ظهور/اختفاء: سطر بيدخل، عنصر بيفتح مكانه، تبديل محتوى.
+///   move   ٣٠٠  حركة مكان أو مقاس: شيت بيفتح، صفحة بتتحرك.
+///   big    ٥٠٠  الانتقال الكبير: شاشة بتدخل، كشف كبير، حركة بتمس الشاشة كلها.
+///
+/// التوزيع اتعمل بقاعدة واحدة: أقرب خطوة للقيمة القديمة، ولو القيمة في نص
+/// المسافة بين خطوتين بالظبط بتاخد الأقصر (الحركة الأسرع).
 class Mot {
-  static const Duration dur = Duration(milliseconds: 350);
+  static const Duration press = Duration(milliseconds: 120);
+  static const Duration state = Duration(milliseconds: 180);
+  static const Duration appear = Duration(milliseconds: 220);
+  static const Duration move = Duration(milliseconds: 300);
+  static const Duration big = Duration(milliseconds: 500);
+
+  /// (523) كاروسيل الأونبوردينج: ٢٤٠٠ms فضلت لوحدها زي ما اتطلب — دي مش
+  /// حركة انتقال، دي إيقاع عرض.
+  static const Duration carousel = Duration(milliseconds: 2400);
+
+  /// (402) حركة واحدة للتطبيق. بقت خطوة `move` من السلّم (كانت ٣٥٠).
+  static const Duration dur = move;
 
   /// أقرب منحنى غير مرتد لزنبرك آبل: بيبطّأ في الآخر من غير ما يرتد.
   static const Curve curve = Curves.easeOutCubic;
 
-  /// (402) رقم بيكتب نفسه: ٧٠٠ms — في نص المدى اللي اتطلب (٦٠٠–٨٠٠).
+  /// (402) رقم بيكتب نفسه: ٧٠٠ms — بره السلّم عن قصد: ده عدّاد رقم مش انتقال،
+  /// ومداه مثبّت في تست 402 (٦٠٠–٨٠٠). شوف «محتاج قرار» في تقرير ٥٢٣.
   static const Duration num = Duration(milliseconds: 700);
 
-  /// (402) سطر جديد بيفتح مكانه: ٣٢٠ms — في نص المدى (٢٥٠–٣٥٠).
-  static const Duration row = Duration(milliseconds: 320);
+  /// (402) سطر جديد بيفتح مكانه. بقت خطوة `move` من السلّم (كانت ٣٢٠).
+  static const Duration row = move;
 
-  /// (402) أقل مدة بيقعدها سبينر السحب-لتحت عشان الإيماءة تتقري.
+  /// (402) أقل مدة بيقعدها سبينر السحب-لتحت عشان الإيماءة تتقري. دي مش حركة
+  /// انتقال، دي مدة انتظار، فمش من السلّم.
   static const Duration refreshMin = Duration(milliseconds: 350);
-
 }

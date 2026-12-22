@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## 529 - iOS conformance pass, and the hardening audit
+
+1. Grouped sheet surface everywhere: `showAppSheet` paints the iOS grouped
+   background (#F2F2F7 light, black dark) with white cards on top, and a field
+   inside a grouped sheet takes its surface from the sheet (`AppScope.form`),
+   so no sheet carries a second copy of that rule.
+2. Rows: the filter sheet's local row lost its split flex (`Spacer` plus
+   `Flexible` were sharing the free space, which floated the value and the
+   chevron mid-row); picker chevrons are the directional chevron everywhere
+   instead of a down caret.
+3. The account sheet is one card with hairline separators, a sheet nav bar
+   instead of a big blue button, a red delete row, no clear button on the
+   balance field, and provider and brand as rows instead of chips.
+4. Reports: both groupings that used the interactive donut now render one
+   stacked bar at full card width with a legend of dot, name, percentage and
+   value below it; tapping a segment or a row selects it.
+5. Data: the transfer screen is gone (backup and export live in the backup
+   screen), and the wallet-to-account rename ran across 63 Arabic strings with
+   the agreement fixed on the ones that referred to the old feminine noun.
+6. Home: the subscription alert is wired behind `hw.subs`, off by default; it
+   had a widget and a toggle but was never on Home. `daysTo` now parses an ISO
+   date that carries a time, which used to read the day as 1 and report a
+   renewal due tomorrow as overdue.
+7. Hardening audit: batch 1 (visible save failures, corrupt file never opens as
+   an empty app, flush on pause, one undo stack, restore preview) and batch 2
+   (launch, lazy lists, retry, empty states) were already satisfied in the
+   tree; the evidence table went to the parent. The 80 helper scripts that had
+   accumulated in the repository root are removed from the tree.
+
 ## 378 - Large text: the sweep, the hero card, and the eye at 44
 
 1. Swept every screen at text 1.0/1.3/2.0 and display zoom 100/115/130 before

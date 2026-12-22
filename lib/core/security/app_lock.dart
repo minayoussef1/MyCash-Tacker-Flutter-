@@ -683,7 +683,7 @@ class _PinKeyState extends State<_PinKey> {
         onTapCancel: () => setState(() => _down = false),
         onTap: () => widget.onKey(widget.k),
         child: AnimatedContainer(
-          duration: noAnim ? Duration.zero : const Duration(milliseconds: 110),
+          duration: noAnim ? Duration.zero : Mot.press,
           height: 62,
           decoration: BoxDecoration(
             color: _down ? p.text.withValues(alpha: .06) : Colors.transparent,

@@ -13,10 +13,12 @@ import 'package:mycash/ui/settings_screen.dart';
 /// البار. السبب إن البار على الجهاز سطح شبه شفاف فوق بلور، والهارنس مش
 /// بيرندر الـBackdropFilter خالص — فجولدن للبار بيحفظ شكل مش هو اللي بيتبعت.
 /// الشريط اللي بيتقص = الحافة العلوية (٥٩) + الصف الصغير (٤٤) + العنوان
-/// الكبير (٥٢) = ١٥٥.
+/// الكبير (٥٢) = ١٥٥. (529n) العنوان الكبير بقى بيلف سطرين زي آبل، وعنوان
+/// «التنبيهات والبيانات» في هارنس التِست (خط النظام، مش كايرو) بياخد سطرين،
+/// فالارتفاع بقى ١٩٦.
 class _BarFree extends StatelessWidget {
   final Widget child;
-  static const double band = 59 + 44 + 52;
+  static const double band = 59 + 44 + 93;
   const _BarFree({required this.child});
 
   @override
@@ -118,7 +120,11 @@ void main() {
     print('NAVBAR safeTop=$top min=${hdr.minExtent} max=${hdr.maxExtent} '
         'compactBar=44 largeTitle=${IosNavBar.largeTitleHeight}');
     expect(hdr.minExtent, closeTo(top + 44, .01));
-    expect(hdr.maxExtent, closeTo(top + 44 + IosNavBar.largeTitleHeight, .01));
+    // (529n) العنوان الكبير بيلف سطرين لما يحتاج، فالارتفاع 52 (سطر) أو
+    // 93 (سطرين) — بيتقاس بالخط الفعلي وقت الرسم، مش رقم ثابت.
+    final big = hdr.maxExtent - hdr.minExtent;
+    expect(big == 52 || big == 93, isTrue,
+        reason: 'العنوان الكبير لازم يكون سطر (52) أو سطرين (93)، طلع $big');
   });
 
   // (402) جولدن واحد بس. كان فيه اتنين، «واقف» و«مع السكرول»، وطلعوا متطابقين

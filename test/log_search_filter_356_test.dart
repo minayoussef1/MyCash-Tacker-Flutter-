@@ -115,8 +115,10 @@ void main() {
     for (final k in ['wallet', 'category', 'payee', 'tags', 'from', 'to']) {
       expect(find.text(tr.t(k)), findsOneWidget, reason: k);
     }
-    for (final k in ['log_p_all', 'log_p_month', 'log_p_last', 'log_p_week']) {
-      expect(find.text(tr.t(k)), findsOneWidget, reason: k);
+    // (529n) تسميات الفترة اتقصّرت («الكل / الشهر / سابق / ٧ أيام») فبقى
+    // فيه تشابه مع قيمة «الكل» في الصفوف — بنتحقق بالـkey مش بالنص.
+    for (final k in ['all', 'month', 'last', 'week']) {
+      expect(find.byKey(ValueKey('log-seg-$k')), findsOneWidget, reason: k);
     }
     expect(find.text(tr.t('log_min')), findsOneWidget);
     expect(find.text(tr.t('log_max')), findsOneWidget);
@@ -168,5 +170,31 @@ void main() {
     expect(find.textContaining('bank'), findsNothing);
     await _tap(t, find.byKey(const ValueKey('log-filter')));
     expect(find.text(tr.t('all')), findsWidgets);
+  });
+
+  // (529n) شيت الفلتر كان فيه SingleChildScrollView جوه الـScrollView بتاع
+  // الشيت، فاللف الداخلي كان بياخد اللمسة ومش بيتحرك (ارتفاعه غير محدود)،
+  // و«بالوقت» وعجلات التاريخ تحت كانوا غير قابلين للوصول. دلوقتي الشيت هو
+  // اللي بيسكرول، فالسطر الأخير لازم يوصل.
+  testWidgets('529n the filter sheet scrolls to the time switch and amount',
+      (t) async {
+    await t.pumpWidget(_app());
+    await t.pumpAndSettle();
+    await _tap(t, find.byKey(const ValueKey('log-filter')));
+    const tr = Tr('en');
+
+    final sheetScroll = find.byType(Scrollable).last;
+    await t.scrollUntilVisible(find.text(tr.t('log_with_time')), 160,
+        scrollable: sheetScroll);
+    expect(find.text(tr.t('log_with_time')), findsOneWidget);
+
+    await t.scrollUntilVisible(find.text(tr.t('amount')), 160,
+        scrollable: sheetScroll);
+    expect(find.text(tr.t('amount')), findsOneWidget);
+
+    // المفتاح بنفس مكوّن الإعدادات (51×31)، مش CupertinoSwitch خام
+    expect(find.byType(CupertinoSwitch), findsNothing);
+    // (530) بقى فيه مفتاحين: «فيه مرفق» و«بالوقت» — الاتنين بنفس المكوّن.
+    expect(find.byType(IosSwitch), findsNWidgets(2));
   });
 }

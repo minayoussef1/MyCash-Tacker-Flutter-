@@ -24,6 +24,7 @@ import 'kit.dart';
 import 'wallet_accounts.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
+import 'sms_review_screen.dart';
 import 'sms_senders_screen.dart';
 import 'sms_unread_screen.dart';
 import 'sms_sheets.dart';
@@ -655,6 +656,38 @@ class SmsBanksScreen extends ConsumerWidget {
                 ),
               ),
             IosGroup(rows: [
+              // (527) باب مراجعة الرسايل القديمة — مرة واحدة، بموافقة.
+              PressHighlight(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const SmsReviewScreen())),
+                child: ConstrainedBox(
+                  key: const ValueKey('smsReviewOpen'),
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Padding(
+                    padding:
+                        const EdgeInsetsDirectional.only(start: Sp.x14, end: Sp.x12),
+                    child: Row(children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: a.acc[0].withValues(alpha: .15),
+                          borderRadius: BorderRadius.circular(Rd.s),
+                        ),
+                        child: Icon(CupertinoIcons.time, size: 18, color: a.acc[0]),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Text(t('sms_review_open'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, color: p.text)),
+                      ),
+                      Icon(CupertinoIcons.chevron_left, size: 14, color: p.mut),
+                    ]),
+                  ),
+                ),
+              ),
               for (final b in banks)
                 _bankRow(context, a, p, b,
                     src == SmsRoute.keyFor(b.name), () {

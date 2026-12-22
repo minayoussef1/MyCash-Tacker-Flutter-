@@ -162,7 +162,10 @@ String addCycle(String iso, String cycle, int day) {
 }
 
 int daysTo(String iso) {
-  final p = iso.split('-');
+  // (529v) بناخد أول ١٠ حروف بس (YYYY-MM-DD): لو النص جايب معاه وقت
+  // («2026-12-22T00:00:00.000») اليوم كان بيتقرا غلط كـ1، فالتجديد بكرة
+  // كان بيطلع «فات».
+  final p = iso.length >= 10 ? iso.substring(0, 10).split('-') : iso.split('-');
   if (p.length < 3) return 9999;
   final d = DateTime(int.tryParse(p[0]) ?? 0, int.tryParse(p[1]) ?? 1, int.tryParse(p[2]) ?? 1);
   final n = DateTime.now();

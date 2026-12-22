@@ -16,20 +16,21 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/backup_stamp.dart';
 import '../core/util/format.dart';
+import '../core/export/report_pdf.dart';
+import '../core/theme/fonts.dart';
 import 'backup_hub_screen.dart';
+import 'drive_backup_screen.dart';
+import 'ios_feedback.dart';
 import 'stack_menu.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'widgets.dart';
-import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/sys.dart';
 
 void openBackup(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const BackupHubScreen()));
 
-void openTransfer(BuildContext c) => Navigator.of(c)
-    .push(MaterialPageRoute<void>(builder: (_) => const TransferScreen()));
 
 /// تأكيد الاستبدال ثم الاسترجاع (مع نسخة أمان قبلها)
 Future<bool> confirmAndRestore(BuildContext context, WidgetRef ref, AppData incoming,
@@ -121,6 +122,7 @@ class BackupScreen extends ConsumerStatefulWidget {
 }
 
 class _BackupScreenState extends ConsumerState<BackupScreen> {
+
   List<(String, int)> _autos = [];
   bool _hasPrev = false;
 
@@ -241,9 +243,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final p = a.pal;
     final d = ref.watch(appProvider);
     final autoOn = d.rest['autoBak'] == true;
+    final linked = d.rest['driveLinked'] is bool
+        ? d.rest['driveLinked'] as bool
+        : null;
     final last = d.rest['lastBackup'] is String ? d.rest['lastBackup'] as String : null;
-    final lastDt = last == null ? null : DateTime.tryParse(last);
-    final stale = lastDt == null || DateTime.now().difference(lastDt).inDays > 14;
+    // (529n) التحذير بقاله فترة اتشال مع كارت الملخص: سطر آخر نسخة تحت صف
+    // الدريو بيعرض التاريخ، والحالة «مفيش نسخة» بقت سطر لوحدها.
 
     return PageBackground(
       child: Scaffold(
@@ -252,32 +257,25 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           title: t('bk_page_title'),
           padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
           children: [
-            IosGroupHeader(title: t('bk_section_data'), tight: true),
-            IosCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t('bk_summary')
-                        .replaceFirst('{t}', d2a(d.tx.length))
-                        .replaceFirst('{w}', d2a(d.wallets.length)),
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.bodyL, color: p.text),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t('bk_last').replaceFirst(
-                        '{d}', backupWhenLabel(last, t, a.tr.lang)),
-                    style: TextStyle(fontSize: Fs.sub, color: stale ? Sem.exp : p.mut, fontWeight: FontWeight.w600),
-                  ),
-                  if (stale && d.tx.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Sp.x4),
-                      child: Text(t('bk_stale'), style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                    ),
-                ],
-              ),
-            ),
+            // (529n) ترتيب مينا: النسخ الاحتياطي (Drive + الجهاز)، بعدين
+            // التصدير، بعدين التلقائي. الدريو بقى أول صف في المجموعة بدل
+            // شاشة لوحدها، وتحته سطر آخر نسخة.
+            IosGroupHeader(title: t('bk_section_backup'), tight: true),
             IosGroup(rows: [
+              // (529n) الحالة من علم الاتصال الحقيقي (`driveLinked`): true =
+              // متوصل، false = اتلغى، null = مش عارفين — وفي الحالة دي مش
+              // بنقول أي حالة، بنسيب سطر آخر نسخة لو موجود.
+              _DriveRow(
+                title: t('bk_drive_row'),
+                sub: linked == true
+                    ? (last == null
+                        ? t('bk_no_backup_yet')
+                        : t('bk_last').replaceFirst('{d}',
+                            backupWhenLabel(last, t, a.tr.lang)))
+                    : (linked == false ? t('bk_drive_off') : ''),
+                subColor: linked == false ? Sem.exp : p.mut,
+                onTap: () => openDriveBackup(context),
+              ),
               IosRow(
                 icon: CupertinoIcons.square_arrow_up,
                 color: Sys.blueLight,
@@ -304,6 +302,37 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 ),
             ]),
             _iosFoot(a, t('bk_file_hint')),
+            IosGroupHeader(title: t('bk_section_export'), tight: true),
+            IosGroup(rows: [
+              IosRow(
+                icon: CupertinoIcons.arrow_up_doc,
+                color: Sys.warningLight,
+                label: t('bk_xlsx'),
+                onTap: () => showShareSheet(context,
+                    name: 'mycash-${isoDay(DateTime.now())}.xlsx',
+                    kind: t('share_xls_kind'),
+                    build: () async => Backup.exportXlsx(d, a.tr)),
+              ),
+              IosRow(
+                icon: CupertinoIcons.doc_richtext,
+                color: Sys.blueDark,
+                label: t('bk_pdf'),
+                onTap: () => showShareSheet(context,
+                    name: 'mycash-${isoDay(DateTime.now())}.pdf',
+                    build: () => ReportPdf.month(d, a.tr, font: kPdfFontFamily)),
+              ),
+              IosRow(
+                icon: CupertinoIcons.doc_on_doc,
+                color: Sys.indigoLight,
+                label: t('bk_copy'),
+                onTap: () async {
+                  await Clipboard.setData(
+                      ClipboardData(text: Backup.exportJson(d)));
+                  // (410) نجاح من غير رسالة.
+                },
+              ),
+            ]),
+            _iosFoot(a, t('bk_export_hint')),
             IosGroup(header: t('bk_section_auto'), rows: [
               _SwitchRow(
                 title: t('bk_auto'),
@@ -356,6 +385,62 @@ Widget _iosFoot(AppScope a, String text) => Padding(
       child: Text(text, style: TextStyle(fontSize: Fs.p12_5, height: 1.6, color: a.pal.mut)),
     );
 
+/// (529n) صف الدريو: عنوان وسطر تحته (آخر نسخة أو «مش متوصل») وسهم.
+class _DriveRow extends StatelessWidget {
+  final String title;
+  final String sub;
+  final Color subColor;
+  final VoidCallback onTap;
+  const _DriveRow(
+      {required this.title,
+      required this.sub,
+      required this.subColor,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).pal;
+    return PressDim(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+            Sp.x12, Sp.x10, Sp.x14, Sp.x10),
+        child: Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: Sys.blueLight, borderRadius: BorderRadius.circular(Rd.xs)),
+            child: const Icon(CupertinoIcons.cloud_fill,
+                size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: Sp.x12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: TextStyle(
+                        fontSize: Fs.body,
+                        fontWeight: FontWeight.w600,
+                        color: p.text)),
+                const SizedBox(height: 2),
+                Text(sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.small, color: subColor)),
+              ],
+            ),
+          ),
+          Icon(CupertinoIcons.chevron_back,
+              size: 18, color: p.mut.withValues(alpha: .45)),
+        ]),
+      ),
+    );
+  }
+}
+
 /// صف iOS فيه عنوان وسطر صغير تحته وسويتش في الآخر
 class _SwitchRow extends StatelessWidget {
   final String title, sub;
@@ -393,199 +478,6 @@ class _SwitchRow extends StatelessWidget {
     );
   }
 }
-
-/// التحويل بين الأجهزة: نسخ/لصق نص + CSV (زي القديم)
-class TransferScreen extends ConsumerWidget {
-  const TransferScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    final d = ref.watch(appProvider);
-    return PageBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: IosNavPage(
-          title: t('set_transfer'),
-          padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
-          children: [
-            // (365) صفوف iOS مجمّعة بدل أزرار عريضة: تسمية على اليمين،
-            // أيقونة على الشمال، سهم على الطرف، وارتفاع الصف من IosRow.
-            IosGroupHeader(title: t('bk_section_data'), tight: true),
-            IosGroup(rows: [
-              IosRow(
-                icon: CupertinoIcons.square_arrow_down,
-                color: Sys.incomeLight,
-                label: t('bk_copy'),
-                onTap: () async {
-                  await Clipboard.setData(
-                      ClipboardData(text: Backup.exportJson(d)));
-                  // (410) نجاح من غير رسالة.
-                },
-              ),
-              IosRow(
-                icon: CupertinoIcons.square_arrow_up,
-                color: Sys.blueDark,
-                label: t('bk_restore_text'),
-                onTap: () {
-                  showAppSheet(
-                    context,
-                    _PasteSheet(onRestore: (x) {
-                      Navigator.pop(context);
-                      confirmAndRestore(context, ref, x);
-                    }),
-                  );
-                },
-              ),
-              IosRow(
-                icon: CupertinoIcons.arrow_up_doc,
-                color: const Color(0xFFFF9F0A),
-                label: t('bk_xlsx'),
-                onTap: () => showShareSheet(context,
-                    name: 'mycash-${isoDay(DateTime.now())}.xlsx',
-                    kind: t('share_xls_kind'),
-                    build: () async => Backup.exportXlsx(d, a.tr)),
-              ),
-            ]),
-            // (365) الشرح فوتر تحت الجروب بنفس ستايل الفوتر في الإعدادات:
-            // 12pt رمادي، بره الكارت.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x30),
-              child: Text(t('bk_howto'),
-                  style: TextStyle(
-                      fontSize: Fs.small, color: p.mut, height: 1.7)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PasteSheet extends StatefulWidget {
-  final ValueChanged<AppData> onRestore;
-  const _PasteSheet({required this.onRestore});
-
-  @override
-  State<_PasteSheet> createState() => _PasteSheetState();
-}
-
-class _PasteSheetState extends State<_PasteSheet> {
-  final _c = TextEditingController();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    // (417) زرار الاسترجاع بيتقفل لو الخانة فاضية.
-    Widget btn(String l, VoidCallback? f,
-            {bool primary = false, IconData? icon}) => Padding(
-          padding: const EdgeInsets.only(top: Sp.x8),
-          child: GestureDetector(
-            onTap: f,
-            child: Container(
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: primary
-                    ? (f == null ? a.acc[0].withValues(alpha: .35) : a.acc[0])
-                    : p.inp,
-                borderRadius: BorderRadius.circular(Rd.l),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon,
-                        size: 17,
-                        color: f == null
-                            ? p.mut
-                            : (primary ? Colors.white : p.text)),
-                    const SizedBox(width: 7),
-                  ],
-                  Text(l,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: Fs.bodyL,
-                          color: f == null
-                              ? p.mut
-                              : (primary ? Colors.white : p.text))),
-                ],
-              ),
-            ),
-          ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: Text(t('bk_restore_text'),
-              style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: p.text)),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _c,
-          onChanged: (_) => setState(() {}),
-          maxLines: 6,
-          minLines: 4,
-          style: TextStyle(color: p.text, fontSize: Fs.small),
-          decoration: InputDecoration(
-            hintText: t('bk_paste_hint'),
-            hintStyle: TextStyle(color: p.mut, fontSize: Fs.sub),
-            filled: true,
-            fillColor: p.inp,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(Rd.l),
-              borderSide: BorderSide(color: p.line),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(Rd.l),
-              borderSide: BorderSide(color: p.line),
-            ),
-          ),
-        ),
-        btn(t('bk_paste_btn'), () async {
-          final d = await Clipboard.getData(Clipboard.kTextPlain);
-          if (d?.text != null) setState(() => _c.text = d!.text!);
-        }, icon: CupertinoIcons.doc_on_clipboard),
-        btn(t('bk_restore_btn'), _c.text.trim().isEmpty ? null : () async {
-          if (_c.text.trim().isEmpty) return;
-          final res = Backup.readText(_c.text);
-          if (!res.ok) {
-            // (416) ملف مش صالح: أليرت بزر بيختار ملف تاني.
-            final why = switch (res.kind) {
-              ImportKind.empty => t('imp_empty'),
-              ImportKind.wrongType => t('imp_wrong_type'),
-              ImportKind.corrupt => t('imp_corrupt'),
-              ImportKind.ok => t('bk_invalid'),
-            };
-            // (416) الزر هنا بيقفل الشيت بس: الشيت ده مش بيعرف يفتح منتقي
-            // ملفات، فمش هنسميه «إعادة المحاولة». الزر بيقول اللي بيعمله.
-            final pal = AppScope.of(context).pal;
-            await showIosAlert<void>(
-              context,
-              title: Text(why, style: TextStyle(color: pal.text)),
-              content: Text(t('bk_paste_btn'), style: TextStyle(color: pal.mut)),
-              actions: [IosAlertAction(t('ok'), null, bold: true)],
-            );
-            return;
-          }
-          widget.onRestore(res.data!);
-        }, primary: true),
-      ],
-    );
-  }
-}
-
 /// (275) فرق الاسترجاع بكلام المستخدم: كل سطر «اللي عنده → اللي جاي»،
 /// والسطور اللي مش هتتغيّر مش بتظهر خالص.
 List<String> _restoreDiff(

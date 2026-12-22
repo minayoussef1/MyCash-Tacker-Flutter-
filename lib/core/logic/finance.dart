@@ -137,8 +137,10 @@ num walletBalance(Wallet w, List<Tx> tx) {
       // فلوس: كان بيسحب من المصدر وما بيضيفش لحد، فالرصيد الكلي كان بيقل
       // والفلوس بتختفي في السكوت.
       if (t.w == null || t.w!.isEmpty || t.w2 == null || t.w2!.isEmpty) continue;
-      if (t.w == w.id) v -= t.amt;
-      if (t.w2 == w.id) v += t.amt;
+      // (529k) القرض والالتزام مخزّنين «مستحق عليّا» موجب: التحويل جوّاهم
+      // سداد بيقلّل المستحق، والتحويل منهم (استلاف) بيزوّده.
+      if (t.w == w.id) v += w.isOwed ? t.amt : -t.amt;
+      if (t.w2 == w.id) v += w.isOwed ? -t.amt : t.amt;
     } else if (t.w == w.id) {
       v += signOf(t.type) * t.base;
     }

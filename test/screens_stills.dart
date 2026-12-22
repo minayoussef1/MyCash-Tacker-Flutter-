@@ -16,7 +16,6 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
-import 'package:mycash/ui/add_sheet.dart';
 import 'package:mycash/ui/log_screen.dart';
 import 'package:mycash/ui/reports_screen.dart';
 import 'package:mycash/ui/settings_screen.dart';
@@ -173,39 +172,4 @@ void main() {
     await _shoot(t, 'settings');
   });
 
-  testWidgets('screens still sheet', (t) async {
-    await setup(t);
-    _pending = _app(
-      _data(),
-      Scaffold(
-        body: Builder(
-          builder: (c) => Center(
-            child: GestureDetector(
-              onTap: () => showAddSheet(c),
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      ),
-    );
-    final key = GlobalKey();
-    await t.pumpWidget(RepaintBoundary(key: key, child: const SizedBox()));
-    await t.pumpWidget(RepaintBoundary(key: key, child: _pending!));
-    await t.pump(const Duration(milliseconds: 400));
-    await t.tap(find.text('open'));
-    await t.pump(const Duration(milliseconds: 600));
-    await t.pumpAndSettle(const Duration(milliseconds: 50));
-    await t.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await t.pump();
-    final b = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    await t.runAsync(() async {
-      final img = await b.toImage(pixelRatio: 2.0);
-      final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('${shotDir().path}/s_sheet.png').writeAsBytesSync(bd!.buffer.asUint8List());
-    });
-    // ignore: avoid_print
-    print('SCREENSTILL|sheet|${b.size.width}x${b.size.height}');
-  });
 }

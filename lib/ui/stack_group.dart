@@ -185,7 +185,7 @@ class _StackGroupState extends State<StackGroup> {
     );
 
     return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
+      duration: Mot.appear,
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: _open ? expanded : collapsed,

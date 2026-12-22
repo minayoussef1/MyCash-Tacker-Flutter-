@@ -44,6 +44,31 @@ class SmsBridge {
     }
   }
 
+  /// (527) مسح أول تشغيل: مرة واحدة، بسقف، وبموافقة المستخدم.
+  static Future<List<Map<String, dynamic>>> scan({
+    List<String> senders = const [],
+    int days = 365,
+    int max = 1500,
+    int perSender = 200,
+  }) async {
+    try {
+      final r = await _ch.invokeMethod<List<dynamic>>('scan', {
+        'senders': senders,
+        'days': days,
+        'max': max,
+        'perSender': perSender,
+      });
+      if (r == null) return const [];
+      final out = <Map<String, dynamic>>[];
+      for (final e in r) {
+        if (e is Map) out.add(Map<String, dynamic>.from(e));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// نفس الرسائل بعد ما تتحوّل لحركات بنك.
   static Future<List<BankSms>> drain({List<String> senders = const []}) async {
     final out = <BankSms>[];

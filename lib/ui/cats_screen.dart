@@ -444,8 +444,8 @@ class _CatEditSheetState extends ConsumerState<CatEditSheet> {
           const SizedBox(height: Sp.x8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+            // (524) سبب التعطيل بيتحاذى مع حرف الخانة، مش في النص.
             child: Text(t('cat_name_taken'),
-                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
           ),
         ],

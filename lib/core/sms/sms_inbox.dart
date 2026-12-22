@@ -71,10 +71,55 @@ class SmsInbox {
   /// أقصى عدد مفاتيح بنفتكرها عشان الرسالة المتجاهلة أو المتسجلة ما ترجعش تاني.
   static const int maxSeen = 400;
 
-  /// المصادر اللي بيبدأ بيها التطبيق. المستخدم يقدر يمسحها أو يزود غيرها.
+  /// (526) المصادر اللي بيبدأ بيها التطبيق: البنوك والمحافظ المصرية.
+  ///
+  /// قاعدة الأمانة: الاسم هنا هو *الاسم المتوقع لاسم المرسل*، مش عبارة من
+  /// نص الرسالة. الأسماء الطويلة بتتطابق بـ`contains` على اسم المرسل، فالأسماء
+  /// القصيرة اللي ممكن تتطابق غلط (زي `FAB` جوه `FABRIC`) اتكتبت كاملة.
+  /// اللي مش متأكد من شكل اسم مرسله اتكتب بالاسم الكامل، والمستخدم يقدر
+  /// يزوّد أو يمسح من شاشة المصادر.
   static const List<SmsSource> defaults = [
+    // بنوك
     SmsSource('ALEXBANK', 'bank'),
+    SmsSource('NBE', 'bank'),
+    SmsSource('BANQUE MISR', 'bank'),
+    SmsSource('CIB', 'bank'),
+    SmsSource('QNB', 'bank'),
+    SmsSource('BANQUE DU CAIRE', 'bank'),
+    SmsSource('HSBC', 'bank'),
+    SmsSource('BARCLAYS', 'bank'),
+    SmsSource('CREDIT AGRICOLE', 'bank'),
+    SmsSource('AAIB', 'bank'),
+    SmsSource('FAISAL', 'bank'),
+    SmsSource('ARAB INVESTMENT BANK', 'bank'),
+    SmsSource('EGBANK', 'bank'),
+    SmsSource('ADIB', 'bank'),
+    SmsSource('AL BARAKA', 'bank'),
+    SmsSource('MASHREQ', 'bank'),
+    SmsSource('EMIRATES NBD', 'bank'),
+    SmsSource('SAIB', 'bank'),
+    SmsSource('ATTIJARIWAFA', 'bank'),
+    SmsSource('AL AHLI KUWAITI', 'bank'),
+    SmsSource('FIRST ABU DHABI', 'bank'),
+    SmsSource('AGRICULTURAL BANK', 'bank'),
+    SmsSource('INDUSTRIAL DEVELOPMENT', 'bank'),
+    SmsSource('SUEZ CANAL', 'bank'),
+    SmsSource('HOUSING AND DEVELOPMENT', 'bank'),
+    SmsSource('NBK', 'bank'),
+    // محافظ
     SmsSource('VF-Cash', 'wallet'),
+    SmsSource('Etisalat Cash', 'wallet'),
+    SmsSource('Orange Cash', 'wallet'),
+    SmsSource('WE Pay', 'wallet'),
+    SmsSource('InstaPay', 'wallet'),
+    SmsSource('Valu', 'wallet'),
+    SmsSource('Fawry', 'wallet'),
+    SmsSource('Meeza', 'wallet'),
+    SmsSource('Aman', 'wallet'),
+    SmsSource('Masary', 'wallet'),
+    SmsSource('Telda', 'wallet'),
+    SmsSource('Paymob', 'wallet'),
+    // فواتير
     SmsSource('Orange DSL', 'bills'),
   ];
 

@@ -20,8 +20,15 @@ class IosNavBar extends StatelessWidget {
   /// وبتفضل ظاهرة والعنوان الكبير واقف — زي أي شريط تنقّل في iOS.
   final List<Widget> actions;
 
-  /// ارتفاع الجزء الظاهر من العنوان الكبير تحت الصف الصغير.
+  /// ارتفاع الجزء الظاهر من العنوان الكبير تحت الصف الصغير (سطر واحد).
   static const double largeTitleHeight = 52;
+
+  /// (529n) ارتفاع سطر العنوان الكبير بالحرف: ٣٤ × (41/34) = ٤١.
+  static const double largeTitleLine = 41;
+
+  /// (529n) آبل بتلف العنوان الكبير على سطرين بدل ما تقصّه بنقط: Large Title
+  /// مش سطر واحد بقص، هو عنوان بيتلف والعربون (52 = 41 + 11) بيكبر معاه.
+  static const int largeTitleMaxLines = 2;
 
   /// ارتفاع الصف الصغير (نفس 44pt بتاعة iOS).
   static const double compactHeight = 44;
@@ -38,6 +45,8 @@ class IosNavBar extends StatelessWidget {
         pal: a.pal,
         actions: actions,
         top: MediaQuery.paddingOf(context).top,
+        width: MediaQuery.sizeOf(context).width - Sp.x16 * 2,
+        scaler: MediaQuery.textScalerOf(context),
       ),
     );
   }
@@ -48,12 +57,39 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
   final Pal pal;
   final List<Widget> actions;
   final double top;
+  final double width;
+  final TextScaler scaler;
 
   _IosNavBarDelegate(
       {required this.title,
       required this.pal,
       required this.actions,
-      required this.top});
+      required this.top,
+      required this.width,
+      required this.scaler});
+
+  /// (529n) عدد سطور العنوان الكبير على عرض الشاشة — بيتقاس مرة واحدة
+  /// بالـTextPainter قبل الرسم، فالسلايفر يعرف ارتفاعه في maxExtent.
+  int get _lines {
+    final tp = TextPainter(
+      text: TextSpan(
+          text: title,
+          style: TextStyle(
+              fontSize: Fs.largeTitle,
+              fontWeight: FontWeight.w700,
+              height: IosNavBar.largeTitleLine / 34)),
+      textDirection: TextDirection.rtl,
+      textScaler: scaler,
+      maxLines: IosNavBar.largeTitleMaxLines,
+    )..layout(maxWidth: width);
+    final n = tp.computeLineMetrics().length;
+    tp.dispose();
+    return n < 1 ? 1 : n;
+  }
+
+  /// (529n) ارتفاع العنوان الكبير الفعلي: سطر واحد = 52، سطرين = 93.
+  double get _largeH =>
+      IosNavBar.largeTitleHeight + (IosNavBar.largeTitleLine * (_lines - 1));
 
   double get _collapsed => top + IosNavBar.compactHeight;
 
@@ -61,19 +97,21 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => _collapsed;
 
   @override
-  double get maxExtent => _collapsed + IosNavBar.largeTitleHeight;
+  double get maxExtent => _collapsed + _largeH;
 
   @override
   bool shouldRebuild(covariant _IosNavBarDelegate old) =>
       old.title != title ||
       old.pal != pal ||
       old.top != top ||
+      old.width != width ||
       !identical(old.actions, actions);
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     // 0 = واقف (العنوان الكبير ظاهر)، 1 = مقفول (الصف الصغير بس)
-    final t = (shrinkOffset / IosNavBar.largeTitleHeight).clamp(0.0, 1.0);
+    final largeH = _largeH;
+    final t = (shrinkOffset / largeH).clamp(0.0, 1.0);
     // النافذتين مش بيتقاطعوا: الكبير بيخلص خفوت عند ٠٫٧ والصغير بيبدأ بعده،
     // فمفيش لحظة الاتنين فيها ظاهرين مع بعض.
     final compactIn = ((t - .62) / .30).clamp(0.0, 1.0);
@@ -183,10 +221,10 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
           ),
           // العنوان الكبير: بيطلع لفوق ويتلاشى مع الطي
           Positioned(
-            top: _collapsed - IosNavBar.largeTitleHeight * t,
+            top: _collapsed - largeH * t,
             left: Sp.x16,
             right: Sp.x16,
-            height: IosNavBar.largeTitleHeight,
+            height: largeH,
             child: Opacity(
               opacity: 1 - ((t - .30) / .40).clamp(0.0, 1.0),
               child: Align(
@@ -196,7 +234,7 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
                   child: Text(
                   title,
                   key: const ValueKey('nav-large-title'),
-                  maxLines: 1,
+                  maxLines: IosNavBar.largeTitleMaxLines,
                   overflow: TextOverflow.ellipsis,
                   // (520) العنوان الكبير: ٣٤ bold، ارتفاع السطر ٤١ —
                   // Large Title في جدول أبل (34/41/Emphasized: Bold).

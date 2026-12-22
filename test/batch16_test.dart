@@ -15,7 +15,6 @@ void main() {
     'lib/ui/add_screen.dart',
     'lib/ui/reminders_screen.dart',
     'lib/ui/wallets_screen.dart',
-    'lib/ui/voice_memory_screen.dart',
   ];
 
   test('مفيش TextButton/FilledButton/OutlinedButton/IconButton في الشاشات دي',
@@ -45,7 +44,10 @@ void main() {
     expect(
         log.replaceAll(RegExp(r'\s+'), ''),
         contains(
-            'showAppSheet<(String,String,String,String,String,String,String,String,String)>'));
+            'showAppSheet<(String,String,String,String,String,String,String,String,String,String,String)>'));
+    // (530) الفلتر بقى بيرجّع ١١: التسعة + فيه مرفق + نوع الفاتورة
+    expect(log, contains('r.\$10'));
+    expect(log, contains('r.\$11'));
     // (335) الفلتر بقى بيرجّع ٩: السبعة القديمة + الفترة من/إلى
     expect(log, contains('r.\$7'));
     expect(log, contains('r.\$8'));

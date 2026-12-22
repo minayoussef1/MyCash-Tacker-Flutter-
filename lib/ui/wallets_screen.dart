@@ -16,6 +16,7 @@ import 'cat_picker.dart';
 import 'field_dec.dart';
 import 'ios_select.dart';
 import 'ios_list.dart';
+import 'wealth_screen.dart';
 import 'stack_menu.dart';
 import 'flight.dart';
 import 'tick_num.dart';
@@ -92,7 +93,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       from: at(f),
       to: at(g),
       arc: 46,
-      duration: const Duration(milliseconds: 560),
+      duration: Mot.big,
       child: Container(
         width: Sp.x30,
         height: Sp.x30,
@@ -124,6 +125,8 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     final strips = n - 1 < 3 ? n - 1 : 3;
     // الأبعد أولاً (تحت)، واللي قدام آخر واحد
     final order = [for (var k = strips; k >= 1; k--) (sel + k) % n, sel];
+    // (523) ٢٨٠ مش من سلّم الحركة، وسايبة زي ما هي عن قصد: تست 356 بيثبّت
+    // إن حركة ستاك المحافظ تفضل زي ما هي (٢٨٠ easeOutCubic). محتاجة قرار.
     final dur = noAnim ? Duration.zero : const Duration(milliseconds: 280);
     void go(int to) => setState(() => _sel = (to % n + n) % n);
     return SizedBox(
@@ -246,6 +249,9 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               canTransfer ? _transfer : null),
           row(CupertinoIcons.money_dollar_circle, t('fx_title'),
               () => showAppSheet(context, const FxSheet())),
+          // (529l) مدخل شاشة الثروة من نفس مكان إجراءات المحافظ.
+          row(CupertinoIcons.chart_pie, t('wealth_open'),
+              () => openWealth(context)),
         ],
       ),
     );
@@ -272,6 +278,12 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     final total = d.wallets.fold<num>(0, (x, w) => x + (w.isOwed ? 0 : convOf(w)));
     final owed = d.wallets.fold<num>(0, (x, w) => x + (w.isOwed ? convOf(w) : 0));
     final foreign = foreignBalances(d);
+    // (529k) عملة أجنبية من غير سعر: بتتساب برة الإجمالي (مش ١:١)، والشاشة
+    // بتقول كده بدل ما الرقم يبقى ناقص من غير تفسير.
+    final noRate = <String>{
+      for (final w in d.wallets)
+        if (w.cur.isNotEmpty && rateOf(d, w.cur) <= 0) w.cur
+    }.toList();
     final two = d.wallets.length > 1;
 
     return PageBackground(
@@ -339,7 +351,26 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                   child: Text('${t('acc_owed')} ${fmtNum(owed.round())} $cur',
                       style: TextStyle(fontSize: Fs.bodyS, color: p.mut)),
                 ),
+              // (529k) الصافي = اللي معاك ناقص اللي عليك. بيظهر بس لما يبقى
+              // فيه مستحق، عشان الشاشة تفضل زي ما هي للي ماعندوش قروض.
+              if (owed > 0)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 3),
+                  child: Text('${t('wal_net')} ${fmtNum((total - owed).round())} $cur',
+                      style: TextStyle(
+                          fontSize: Fs.bodyS,
+                          fontWeight: FontWeight.w700,
+                          color: p.text)),
+                ),
               // (271) أرصدة العملات التانية بعملاتها — مش متجمّعة على الجنيه
+              if (noRate.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.x2),
+                  child: Text(
+                      t('wal_no_rate').replaceFirst('{c}', noRate.join(' · ')),
+                      style: const TextStyle(
+                          fontSize: Fs.p12_5, color: Color(0xFFB07A00))),
+                ),
               if (foreign.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: Sp.x2),

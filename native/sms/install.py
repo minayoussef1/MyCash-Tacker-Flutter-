@@ -30,6 +30,14 @@ SMS_BLOCK = '''        MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
                         }
                         result.success(true)
                     }
+                    // (527) مسح أول تشغيل: بسقف، وبموافقة المستخدم.
+                    "scan" -> {
+                        val senders: List<String> = call.argument("senders") ?: emptyList()
+                        val days: Int = call.argument("days") ?: 365
+                        val max: Int = call.argument("max") ?: 1500
+                        val per: Int = call.argument("perSender") ?: 200
+                        result.success(SmsBridge.scan(this, senders, days, max, per))
+                    }
                     "drain" -> {
                         val senders: List<String> = call.argument("senders") ?: emptyList()
                         result.success(SmsBridge.drain(this, senders))

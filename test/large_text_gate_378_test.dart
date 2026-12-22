@@ -35,7 +35,6 @@ import 'package:mycash/ui/settings_screen.dart';
 import 'package:mycash/ui/sms_screen.dart';
 import 'package:mycash/ui/sms_senders_screen.dart';
 import 'package:mycash/ui/sms_unread_screen.dart';
-import 'package:mycash/ui/voice_memory_screen.dart';
 import 'package:mycash/ui/wallets_screen.dart';
 import 'package:mycash/ui/log_screen.dart';
 
@@ -204,11 +203,9 @@ void main() {
     ['sms', () => const BankSmsScreen()],
     ['sms_senders', () => const SmsSendersScreen()],
     ['sms_unread', () => const SmsUnreadScreen()],
-    ['voice_memory', () => const VoiceMemoryScreen()],
     ['about', () => const AboutScreen()],
     ['adv_colors', () => const AdvancedColorsScreen()],
     ['card_colour', () => const CardColourScreen()],
-    ['transfer', () => const TransferScreen()],
     ['notif_data', () => const NotifDataScreen()],
   ];
   Future<void> gate(WidgetTester t, String name, Widget Function() make) async {

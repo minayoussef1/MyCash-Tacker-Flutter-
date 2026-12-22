@@ -43,45 +43,44 @@ class SmsUnreadScreen extends ConsumerWidget {
                     style: TextStyle(fontSize: Fs.sub, color: p.mut)),
               )
             else
+              // (529j) الأزرار بقت swipe actions زي آبل، مش أزرار جوه الصف.
+              // السحب بيكشف «تجاهل» و«أضف يدويا» بنفس اللون والشكل.
               IosGroup(rows: [
                 for (var i = 0; i < items.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text('${items[i]['s'] ?? ''}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: Fs.p13_5,
-                                      color: p.text)),
-                            ),
-                            Text(_when(items[i]['t'], a.tr.lang),
-                                style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                          ],
+                  IosSwipeRow(
+                    background: p.card ?? p.inp,
+                    actions: [
+                      Center(
+                        child: PressDim(
+                          onTap: () => SmsUnread.drop(n, d, i),
+                          child: _pill(t('sms_unread_ignore'), p),
                         ),
-                        const SizedBox(height: Sp.x10),
-                        Row(
-                          children: [
-                            PressDim(
-                              onTap: () {
-                                SmsUnread.drop(n, d, i);
-                              },
-                              child: _pill(t('sms_unread_ignore'), p),
-                            ),
-                            const SizedBox(width: Sp.x8),
-                            PressDim(
-                              onTap: () => openAddScreen(context, focusAmount: true),
-                              child: _pill(t('sms_unread_add'), p),
-                            ),
-                          ],
+                      ),
+                      Center(
+                        child: PressDim(
+                          onTap: () => openAddScreen(context, focusAmount: true),
+                          child: _pill(t('sms_unread_add'), p),
                         ),
-                      ],
+                      ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: Sp.x14, vertical: Sp.x10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text('${items[i]['s'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: Fs.p13_5,
+                                    color: p.text)),
+                          ),
+                          Text(_when(items[i]['t'], a.tr.lang),
+                              style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                        ],
+                      ),
                     ),
                   ),
               ]),

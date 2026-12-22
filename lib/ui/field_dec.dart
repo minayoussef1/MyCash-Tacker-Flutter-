@@ -54,7 +54,9 @@ InputDecoration fieldDec(
     prefixIconConstraints: prefixIcon == null ? null : const BoxConstraints(minWidth: 0, minHeight: 0),
     hintStyle: TextStyle(color: a.pal.mut, fontWeight: labelWeight),
     filled: true,
-    fillColor: bordered ? a.pal.inp : iosSurfaceOf(a.pal),
+    // (529n) جوه شيت مجمّع الحقل بيتاخد من السطح اللي حواليه: أبيض على
+    // رمادي. على صفحة عادية بيفضل رمادي زي ما هو.
+    fillColor: (!bordered || a.form) ? iosSurfaceOf(a.pal) : a.pal.inp,
     isDense: dense,
     contentPadding: contentPadding,
     border: ob(focused: false),

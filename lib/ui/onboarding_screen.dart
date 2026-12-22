@@ -285,7 +285,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     };
 
     final Widget content = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 380),
+      duration: Mot.move,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (child, anim) {
@@ -309,7 +309,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final bool canNext = !(_step == 1 && !_agree);
 
     return Scaffold(
+      // (529h) الدوسة على الشاشة كلها اختصار بصري بس، ومش زرار: زرار
+      // «التالي» اللي تحت هو الكنترول الحقيقي وعليه اسم. لو خلينا الدوسة
+      // تتعرض لقارئ الشاشة، بيبقى عنده هدف دوس بملء الشاشة من غير اسم
+      // وبيسرق التركيز من الزرار. فبنستبعدها من الـsemantics ونسيب
+      // الاختصار للمس بس.
       body: GestureDetector(
+        excludeFromSemantics: true,
         behavior: HitTestBehavior.opaque,
         onTap: _tapAdvance,
         child: SafeArea(
@@ -336,11 +342,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (var i = 0; i < _steps; i++)
+                    // (529e) نقط الصفحات بشكل UIPageControl: كل النقط دواير
+                    // بنفس المقاس، والحالية بلون الأكسنت والباقي باهت.
+                    // الكبسولة المطوّلة (٢٢×٨) مش شكل آبل.
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
+                      duration: Mot.appear,
                       curve: Curves.easeOutCubic,
                       margin: const EdgeInsets.symmetric(horizontal: Sp.x4),
-                      width: i == _step ? 22 : 8,
+                      width: 8,
                       height: 8,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(4),
@@ -423,7 +432,7 @@ class _FeatureReelState extends State<_FeatureReel> {
       mainAxisSize: MainAxisSize.min,
       children: [
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 520),
+          duration: Mot.big,
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           transitionBuilder: (child, anim) => FadeTransition(
@@ -470,9 +479,9 @@ class _FeatureReelState extends State<_FeatureReel> {
           children: [
             for (var k = 0; k < widget.items.length; k++)
               AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
+                duration: Mot.appear,
                 margin: const EdgeInsets.symmetric(horizontal: Sp.x3),
-                width: k == _i ? 18 : 7,
+                width: 7,
                 height: 7,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
@@ -548,7 +557,7 @@ class _OptRowState extends State<_OptRow> {
         widget.onTap();
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: Mot.press,
         color: _down ? p.line.withValues(alpha: .35) : Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: Sp.x12),
         child: Row(
@@ -570,7 +579,7 @@ class _OptRowState extends State<_OptRow> {
             ),
             AnimatedScale(
               scale: widget.on ? 1 : 0,
-              duration: const Duration(milliseconds: 300),
+              duration: Mot.move,
               curve: Curves.easeOut,
               child: Icon(CupertinoIcons.checkmark, color: a.acc[0], size: 22),
             ),

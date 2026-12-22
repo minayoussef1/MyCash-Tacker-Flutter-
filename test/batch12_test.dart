@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mycash/core/i18n/strings.dart';
@@ -77,7 +78,9 @@ void main() {
     ));
     await t.pump(const Duration(milliseconds: 30));
     expect(find.text('البنك'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.chevron_down), findsOneWidget);
+    // (529n) السهم بقى سهم اتجاهي (MockChevron) زي صفوف السجل، مش caret
+    // لتحت — فبنعدّ رسمة السهم مش أيقونة Cupertino.
+    expect(find.byType(SvgPicture), findsWidgets);
 
     await t.tap(find.text('البنك'));
     await _settle(t);

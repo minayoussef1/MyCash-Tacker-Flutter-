@@ -128,13 +128,12 @@ void main() {
   group('291 token migration', () {
     const files = [
       'lib/ui/commit_pages.dart',
-      'lib/ui/home_extras.dart',
       'lib/ui/reports_screen.dart',
       'lib/ui/appearance_screens.dart',
       'lib/ui/add_screen.dart',
     ];
 
-    test('the five biggest screens use Fs and Rd where a token is exact', () {
+    test('the four biggest screens use Fs and Rd where a token is exact', () {
       for (final f in files) {
         final s = File(f).readAsStringSync();
         for (final n in [

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/models/models.dart';
 import '../core/theme/display_prefs.dart';
 import 'tx_row.dart';
+import '../core/theme/tokens.dart';
 
 /// آخر مستطيل اتضغط عليه طويلًا في أي سطر — بيتحسب في [TxRow] وقت الضغطة.
 Rect? lastRowRect;
@@ -43,7 +44,7 @@ class _Peel extends StatefulWidget {
 
 class _PeelState extends State<_Peel> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 300))
+      vsync: this, duration: Mot.move)
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) widget.onDone();
     });

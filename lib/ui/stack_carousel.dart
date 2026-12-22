@@ -126,7 +126,7 @@ class StackCarouselState extends State<StackCarousel> with SingleTickerProviderS
     // (348) فيبرا خفيفة عند بداية اللفة.
     HapticFeedback.lightImpact();
     // (348) الموك: 145ms للقمة و300ms إجمالي. مسار السحب بيرجع لـsettleMs.
-    _anim.duration = const Duration(milliseconds: 300);
+    _anim.duration = Mot.move;
     _tween = null; // (346) ما يفضلش تويين سحب قديم يشتغل مع التقليب
     _anim.forward(from: 0).then((_) {
       if (!mounted) return;

@@ -147,10 +147,21 @@ class EmptyState extends StatelessWidget {
                   style: TextStyle(fontSize: Fs.bodyS, color: p.mut, height: 1.5)),
             ],
             if (btnLabel != null && onBtn != null) ...[
-              const SizedBox(height: Sp.x16),
-              SizedBox(
-                width: 230,
-                child: primaryBtn(a, btnLabel!, onBtn!),
+              const SizedBox(height: Sp.x12),
+              // (529) الحالة الفاضية في آبل فعلها زرار نصي بلون التمييز، مش
+              // زرار أزرق ممتلئ — الممتلئ في آبل للـalerts والديلوجات.
+              PressDim(
+                onTap: onBtn,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+                  child: Text(btnLabel!,
+                      style: TextStyle(
+                          fontSize: Fs.body,
+                          fontWeight: FontWeight.w600,
+                          color: a.acc[0])),
+                ),
               ),
             ],
           ],
