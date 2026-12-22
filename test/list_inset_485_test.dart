@@ -126,7 +126,7 @@ void main() {
   testWidgets('488 قايمة السجل بتمشي ورا الدوك وآخر يوم بيطلع فوقه',
       (t) async {
     await boot(t);
-    await t.tap(find.text(_tr.t('nav_log')).last);
+    await t.tap(find.descendant(of: find.byType(AppDock), matching: find.bySemanticsLabel(_tr.t('nav_log'))));
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
     final list = find.descendant(

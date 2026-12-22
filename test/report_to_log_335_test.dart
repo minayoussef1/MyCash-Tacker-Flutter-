@@ -205,7 +205,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Debts'), findsNothing);
     expect(
-        find.descendant(of: find.byType(AppDock), matching: find.text('Log')),
+        find.descendant(
+            of: find.byType(AppDock), matching: find.bySemanticsLabel('Log')),
         findsOneWidget);
   });
 }

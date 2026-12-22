@@ -44,9 +44,8 @@ Widget _dock({
       ),
     );
 
-/// الشريط والكبسولة كلاسين خاصين، فبنطلعهم بالنوع.
-Finder get _bar =>
-    find.byWidgetPredicate((w) => '${w.runtimeType}' == '_BarShell');
+/// الشريط والكبسولة بقوا بمفاتيح.
+Finder get _bar => find.byKey(const ValueKey('dock-bar'));
 
 void main() {
   setUp(() {
@@ -62,7 +61,8 @@ void main() {
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
     for (final label in ['Home', 'Reports', 'Log', 'Settings']) {
-      expect(find.text(label), findsOneWidget, reason: '$label is a tab');
+      expect(find.bySemanticsLabel(label), findsOneWidget,
+          reason: '$label is a tab');
     }
     expect(find.text('Debts'), findsNothing);
     expect(find.bySemanticsLabel('Debts'), findsNothing);
@@ -71,30 +71,28 @@ void main() {
   testWidgets('339 the tabs run in one unbroken row', (tester) async {
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
-    final home = tester.getRect(find.text('Home'));
-    final reports = tester.getRect(find.text('Reports'));
-    final log = tester.getRect(find.text('Log'));
-    final settings = tester.getRect(find.text('Settings'));
+    final home = tester.getRect(find.bySemanticsLabel('Home'));
+    final reports = tester.getRect(find.bySemanticsLabel('Reports'));
+    final log = tester.getRect(find.bySemanticsLabel('Log'));
+    final settings = tester.getRect(find.bySemanticsLabel('Settings'));
     // LTR: home, reports, log, settings — مفيش حاجة بتقعد بينهم
     expect(home.center.dx, lessThan(reports.center.dx));
     expect(reports.center.dx, lessThan(log.center.dx));
     expect(log.center.dx, lessThan(settings.center.dx));
-    // (482) ونفس الخط الرأسي — للتابات اللي مش مختارة. التاب المختار
-    // بيتكبّر ١٫١٢ (زي ٤٤٥) في مكانه، فمركز اسمه بينزل ~٢pt عن الخط؛ ده
-    // مقصود مش انحراف.
+    // (531) ونفس الخط الرأسي. المختار بيتكبّر ١٫٠٥ في مكانه، فمركزه
+    // بيختلف بأقل من بكسل.
     expect(log.center.dy, closeTo(reports.center.dy, .5));
     expect(settings.center.dy, closeTo(reports.center.dy, .5));
-    expect(home.center.dy, closeTo(reports.center.dy, 4),
-        reason: 'التاب المختار بيتكبّر في مكانه، فاسمه بينزل شوية');
+    expect(home.center.dy, closeTo(reports.center.dy, .5));
   });
 
   testWidgets('339 in Arabic the same order mirrors', (tester) async {
     await tester.pumpWidget(_dock(lang: 'ar', dir: TextDirection.rtl));
     await tester.pumpAndSettle();
-    final home = tester.getRect(find.text('الرئيسية'));
-    final reports = tester.getRect(find.text('التقارير'));
-    final log = tester.getRect(find.text('السجل'));
-    final settings = tester.getRect(find.text('الإعدادات'));
+    final home = tester.getRect(find.bySemanticsLabel('الرئيسية'));
+    final reports = tester.getRect(find.bySemanticsLabel('التقارير'));
+    final log = tester.getRect(find.bySemanticsLabel('السجل'));
+    final settings = tester.getRect(find.bySemanticsLabel('الإعدادات'));
     expect(home.center.dx, greaterThan(reports.center.dx));
     expect(reports.center.dx, greaterThan(log.center.dx));
     expect(log.center.dx, greaterThan(settings.center.dx));
@@ -115,9 +113,8 @@ void main() {
     await tester.pumpAndSettle();
     final bar = tester.getRect(_bar);
     final dock = tester.getRect(find.byType(AppDock));
-    // قبل كده الشريط كان ناقص ٥٨ + ١٠ من العرض. دلوقتي هو العرض كله
-    // بعد حشو الجنب بس.
-    expect(bar.width, greaterThan(dock.width * 0.9));
+    // (531) البار عايم: ١٦ من كل جنب.
+    expect(bar.width, closeTo(dock.width - 32, .5));
     expect(bar.right, lessThanOrEqualTo(dock.right));
   });
 

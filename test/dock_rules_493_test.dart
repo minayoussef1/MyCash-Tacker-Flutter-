@@ -12,7 +12,6 @@ import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
-import 'package:mycash/core/theme/display_prefs.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/debts_screen.dart';
@@ -173,7 +172,7 @@ void main() {
         findsNothing);
   });
 
-  testWidgets('496 الزجاج مش مربوط بمفتاح البلور', (t) async {
+  testWidgets('531 الدوك سطح صلب من غير زجاج في أي أداء', (t) async {
     t.view.physicalSize = const Size(393, 852);
     t.view.devicePixelRatio = 1.0;
     t.view.padding = const FakeViewPadding(top: 47, bottom: 34);
@@ -181,37 +180,17 @@ void main() {
     addTearDown(t.view.reset);
     final d = _data();
 
-    // «التمويه» مقفول (Perf.low): الشريط بيفضل شفاف — مفيش تعبئة مصمتة.
-    await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0, perf: Perf.low));
-    await t.pumpAndSettle();
-    final boxes = t.widgetList<DecoratedBox>(find.descendant(
-        of: find.byType(AppDock), matching: find.byType(DecoratedBox)));
-    var opaque = 0;
-    for (final b in boxes) {
-      final d0 = b.decoration;
-      if (d0 is BoxDecoration && d0.color != null && d0.color!.a >= .95) opaque++;
+    for (final perf in [Perf.high, Perf.low]) {
+      await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0, perf: perf));
+      await t.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsNothing,
+          reason: 'مفيش زجاج في الدوك ($perf)');
+      final box = t.widget<Container>(find.byKey(const ValueKey('dock-bar')));
+      final deco = box.decoration as BoxDecoration;
+      expect(deco.color, const Color(0xDBFFFFFF),
+          reason: 'سطح أبيض ٨٦٪ زي الموك');
+      expect(deco.border, isNotNull, reason: 'حافة داخلية شعرة');
+      expect(deco.boxShadow, isNotEmpty, reason: 'ظل ناعم');
     }
-    expect(opaque, 0,
-        reason: 'مفيش سطح مصمت في الشريط لما البلور يبقى مقفول');
-  });
-
-  testWidgets('497 الزجاج مقفول: مادة «تقليل الشفافية» مش أبيض مصمت', (t) async {
-    t.view.physicalSize = const Size(393, 852);
-    t.view.devicePixelRatio = 1.0;
-    t.view.padding = const FakeViewPadding(top: 47, bottom: 34);
-    t.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
-    addTearDown(t.view.reset);
-    final d = _data();
-    liquidGlass = false;
-    addTearDown(() => liquidGlass = true);
-    await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('dock-closed-bar')), findsOneWidget);
-    final box =
-        t.widget<DecoratedBox>(find.byKey(const ValueKey('dock-closed-bar')));
-    final deco = box.decoration as BoxDecoration;
-    expect(deco.color, const Color(0xFFF7F7F8));
-    expect(deco.border, isNotNull, reason: 'خط شعرة علوي');
-    expect(deco.boxShadow, isNotEmpty, reason: 'ظل خفيف');
   });
 }

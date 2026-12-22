@@ -1,27 +1,24 @@
-import 'dart:ui' show ImageFilter;
-
+// (531) الدوك الجديد (ستيل dock_va اللي مينا اختاره): كبسولة عايمة، سطح صلب
+// من غير زجاج، ٤ تابات، الاسم على المختار بس، والكبسولة بتزحف بسبرينج.
+//
+// الاختبارات دي حلت محل اختبارات نسخة ٣٣٨ (قطرة زجاج + فقاعة + زرار +)،
+// والنيّات زي ما هي: عدد التابات، مفيش ديون، مفيش زرار +، الدوس والسحب
+// بيبلّغوا بالتاب الصح — وزوّدنا حراسة غلطة الموك: عرض الكبسولة ما بيصغرش
+// في نص الحركة.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/theme/app_scope.dart';
-import 'package:mycash/core/theme/display_prefs.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/dock.dart';
 
-/// (338) الدوك رجع نسخة 331: أربع تبويبات، و+ دايرة لوحدها على طرف الشريط،
-/// وقطرة زجاج بتتبع الصباع وتكسر الأيقونات اللي جواها.
-///
-/// الاختبارات دي حلت محل dock_335_test.dart: التصميم اللي كان بيحرسه (خمس
-/// خانات و+ في النص) اتشال بقرار من مينا، والنيّات زي ما هي: عدد التبويبات،
-/// مفيش ديون، الترتيب والانعكاس في العربي، مكان +، والسحب بين التبويبات.
 Widget _dock({
   int index = 0,
   String lang = 'en',
   ValueChanged<int>? onTap,
   Pal pal = Pal.light,
   TextDirection dir = TextDirection.ltr,
-  Perf perf = Perf.high,
 }) =>
     MaterialApp(
       builder: (_, child) => Directionality(
@@ -30,131 +27,118 @@ Widget _dock({
           pal: pal,
           acc: const [Color(0xFF306B60), Color(0xFF25574E)],
           tr: Tr(lang),
-          perf: perf,
+          perf: Perf.high,
           child: child!,
         ),
       ),
       home: Scaffold(
-        bottomNavigationBar: AppDock(
-          index: index,
-          onTap: onTap ?? (_) {},
-        ),
+        bottomNavigationBar: AppDock(index: index, onTap: onTap ?? (_) {}),
       ),
     );
 
-/// الشريط نفسه (_BarShell) — الكلاس خاص، فبنطلعه بالنوع.
-Finder get _bar => find.byWidgetPredicate((w) => '${w.runtimeType}' == '_BarShell');
-
-/// كبسولة القطرة. موجودة في الحالتين: عدسة زجاج فوق التابات لما الزجاج شغال،
-/// وتعبئة مسطّحة تحتهم لما يتقفل. الفرق هو `glass` جواها.
-Finder get _capsule =>
-    find.byWidgetPredicate((w) => '${w.runtimeType}' == '_DropLens');
-
-/// (487) فقاعة ٢٣١ — اللي بترجع مكان الكبسولة لما الزجاج يتقفل.
-Finder get _bubble =>
-    find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Bubble');
-bool _isGlass(Widget w) => (w as dynamic).glass == true;
+Finder get _bar => find.byKey(const ValueKey('dock-bar'));
+Finder get _capsule => find.byKey(const ValueKey('dock-capsule'));
+Finder get _label => find.byKey(const ValueKey('dock-label'));
 
 void main() {
-  setUp(() {
-    liquidGlass = true;
-    glassShaderOk = false;
-  });
-  tearDown(() {
-    liquidGlass = true;
-    glassShaderOk = false;
-  });
-
-  testWidgets('338 the dock has four tabs and no Debts tab', (tester) async {
+  testWidgets('531 الاسم على التاب المختار بس', (tester) async {
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
-    for (final label in ['Home', 'Reports', 'Log', 'Settings']) {
-      expect(find.text(label), findsOneWidget, reason: '$label is a tab');
-    }
+    expect(_label, findsOneWidget);
+    expect(tester.widget<Text>(_label).data, 'Home');
+    // التلاتة التانية مالهاش اسم مرسوم، بس ليها ليبل للسكرين ريدر.
+    expect(find.text('Reports'), findsNothing);
+    expect(find.text('Log'), findsNothing);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.bySemanticsLabel('Reports'), findsOneWidget);
+    expect(find.bySemanticsLabel('Log'), findsOneWidget);
+    expect(find.bySemanticsLabel('Settings'), findsOneWidget);
     expect(find.text('Debts'), findsNothing);
     expect(find.bySemanticsLabel('Debts'), findsNothing);
-    // زر + مالوش اسم تحت الدايرة في النسخة دي
-    expect(find.text('Add'), findsNothing);
   });
 
-  // (406) قرار مينا: الزرار + اتشال والشريط واخد العرض كله. النيّة اللي
-  // فضلت من الاختبارين دول هي ترتيب التابات وانعكاسه في العربي.
-  testWidgets('338 in Arabic the tab order is mirrored and the bar is full width',
-      (tester) async {
-    await tester.pumpWidget(_dock(lang: 'ar', dir: TextDirection.rtl));
+  testWidgets('531 الاسم بيتغيّر مع التاب اللي بيتختار', (tester) async {
+    await tester.pumpWidget(_dock(index: 2));
     await tester.pumpAndSettle();
-    final bar = tester.getRect(_bar);
-    final dock = tester.getRect(find.byType(AppDock));
-    final home = tester.getRect(find.text('الرئيسية'));
-    final settings = tester.getRect(find.text('الإعدادات'));
-    expect(home.center.dx, greaterThan(settings.center.dx));
-    expect(find.bySemanticsLabel('إضافة عملية'), findsNothing);
-    expect(bar.width, greaterThan(dock.width * 0.9));
+    expect(tester.widget<Text>(_label).data, 'Log');
   });
 
-  // (406) الزرار + اتشال، فالنيّة اللي فضلت هي إن التابات بتبلّغ عن الدوس.
-  testWidgets('338 the tabs still report their taps', (tester) async {
+  testWidgets('531 الدوس على تاب بيبلّغ بالرقم الصح', (tester) async {
     var tapped = -1;
     await tester.pumpWidget(_dock(onTap: (i) => tapped = i));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Log'));
+    await tester.tap(find.bySemanticsLabel('Log'));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(tapped, 2);
   });
 
-  testWidgets('338 dragging across the bar picks the tab under the finger',
-      (tester) async {
+  testWidgets('531 الدوس على التاب المختار ما بيبلّغش تاني', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(_dock(onTap: (_) => taps++));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Home'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(taps, 0);
+  });
+
+  testWidgets('531 ضغط مطوّل وسحب: الكبسولة تتبع الصباع وتستقر', (tester) async {
     var tapped = -1;
     await tester.pumpWidget(_dock(onTap: (i) => tapped = i));
     await tester.pumpAndSettle();
     final bar = tester.getRect(_bar);
-    final g = await tester.startGesture(Offset(bar.right - 20, bar.center.dy));
-    for (var i = 0; i < 10; i++) {
-      await g.moveBy(const Offset(-20, 0));
+    final g = await tester.startGesture(
+        Offset(bar.right - bar.width * .12, bar.center.dy));
+    await tester.pump(const Duration(milliseconds: 220));
+    for (var i = 0; i < 12; i++) {
+      await g.moveBy(const Offset(-24, 0));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await g.up();
-    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(tapped, isNot(-1), reason: 'السحب لازم يختار تاب');
+    expect(tapped, isNot(0), reason: 'الصباع مشي بعيد عن الرئيسية');
   });
 
-  // (487) ٢٣١ مالهاش كبسولة تعبئة مسطّحة: من غير شادر بترجع الفقاعة
-  // المطليّة (_Bubble) ومفيش _DropLens خالص.
-  testWidgets('338 without the shader the bar still lays out every tab',
+  testWidgets('531 عرض الكبسولة ثابت في نص الحركة — مش بيبقى دايرة',
       (tester) async {
-    glassShaderOk = false;
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
-    expect(_bar, findsOneWidget);
-    for (final label in ['Home', 'Reports', 'Log', 'Settings']) {
-      expect(find.text(label), findsOneWidget);
+    final atRest = tester.getRect(_capsule).width;
+    final barAtRest = tester.getRect(_bar).width;
+
+    await tester.tap(find.bySemanticsLabel('Log'));
+    await tester.pump(); // بداية الحركة
+    var minW = double.infinity;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      final w = tester.getRect(_capsule).width;
+      if (w < minW) minW = w;
+      expect(tester.getRect(_bar).width, closeTo(barAtRest, .01),
+          reason: 'عرض البار ما بيتغيّرش أثناء الحركة');
     }
-    expect(_bubble, findsOneWidget);
-    expect(_capsule, findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+    final atEnd = tester.getRect(_capsule).width;
+    expect(minW, greaterThanOrEqualTo(atEnd - .5),
+        reason: 'عرض الكبسولة عمره ما ينزل تحت العرض النهائي');
+    expect(atEnd, closeTo(atRest, .01),
+        reason: 'كل التابات ليها نفس العرض النهائي (flex 1.85)');
   });
 
-  testWidgets('338 the drop lens is there when the glass is on',
-      (tester) async {
-    glassShaderOk = true;
+  testWidgets('531 مفيش زجاج في الدوك', (tester) async {
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
-    if (!ImageFilter.isShaderFilterSupported) {
-      // بيئة الاختبار من غير شادر: ٢٣١ بترجع للفقاعة، والعدسة الحقيقية
-      // بتتشال على الجهاز بس.
-      expect(_bubble, findsOneWidget);
-      expect(_capsule, findsNothing);
-      return;
-    }
-    expect(_isGlass(tester.widget(_capsule)), isTrue);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ShaderMask), findsNothing);
   });
 
-  testWidgets('338 the glass switch removes the drop and the refraction',
+  testWidgets('531 الدارك: الشريط سطح غامق والكبسولة بنفس الأكسنت',
       (tester) async {
-    glassShaderOk = true;
-    liquidGlass = false;
-    await tester.pumpWidget(_dock());
+    await tester.pumpWidget(_dock(pal: Pal.dark));
     await tester.pumpAndSettle();
-    expect(_capsule, findsNothing);
-    expect(_bubble, findsOneWidget);
-    expect(_bar, findsOneWidget);
+    final deco = tester.widget<Container>(_bar).decoration as BoxDecoration;
+    expect(deco.color, const Color(0xEB2C2C2E));
+    final cap = tester.widget<Container>(_capsule).decoration as BoxDecoration;
+    expect(cap.color, const Color(0xFF306B60));
+    expect(tester.widget<Text>(_label).style!.color, Colors.white);
   });
 }

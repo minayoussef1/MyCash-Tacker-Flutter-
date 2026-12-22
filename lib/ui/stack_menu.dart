@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -86,6 +87,7 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
     // والكروت أبيض فوقها — زي iOS بالحرف. الشيت الأبيض كان بيخلي الكارت الأبيض
     // غير مرئي، فصف «حذف» كان بيبان كنص أحمر عايم.
     bool grouped = true,
+    bool scrim = true,
     String? sheetTitle}) {
   // (379) مفيش بلور متجمّد للخلفية، ولا تصغير للشاشة، ولا تعتيم ثابت:
   // iOS 26 بيسيب الشاشة اللي ورا زي ما هي، والشيت بيفرّق بسطحه وظله.
@@ -130,6 +132,9 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
             builder: (c, _) {
               final k = Curves.easeOut.transform(anim.value.clamp(0.0, 1.0));
               if (k <= .001) return const SizedBox.shrink();
+              // (530) scrim:false لشيت الكيبورد — الشيت اللي تحته هو اللي
+              // المفروض يتشال، مش يتعمّى هو نفسه.
+              if (!scrim) return const SizedBox.shrink();
               // (438) تعتيم اللي ورا الشيت: UIKit بيعتّم كل الدرجات
               // افتراضيًا (smallestUndimmedDetentIdentifier = nil)، وآبل
               // بتسميه «dimming view» في WWDC21. النسبة رقمي أنا — مش
@@ -139,9 +144,21 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
               // شغل اللي وراه. البلور القديم هنا كان بيتلغي لما blurScale
               // تبقى صفر، ومفتاح التمويه في الإعدادات لسه بيلعب على سطح
               // الشيت والكارت والدوك والهود، فمفيش تحكم بقى من غير وظيفة.
-              return ColoredBox(
+              // (530) بلور ناعم زي آيفون: بلور خفيف (٥) + طبقة بيضاء شفافة،
+              // مش بلور تقيل. التكلفة على الجهاز بتفضل صغيرة لأن البلور
+              // ثابت طول ما الشيت مفتوح (مفيش إعادة حساب كل فريم)، والتعتيم
+              // الأسود اتخفّض لأنه بقى معاه طبقة بيضاء.
+              return BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 5 * k, sigmaY: 5 * k),
+                child: ColoredBox(
                   key: const Key('sheetScrim'),
-                  color: Color.fromRGBO(0, 0, 0, dimBehind * k));
+                  color: Color.fromRGBO(0, 0, 0, dimBehind * k * .55),
+                  // (530) طبقة بيضاء شفافة فوق التعتيم: ده اللي بيدي
+                  // الإحساس الناعم بتاع آيفون بدل البلور التقيل.
+                  child: ColoredBox(
+                      color: Colors.white.withValues(alpha: .14 * k)),
+                ),
+              );
             },
           ),
         ),
@@ -256,6 +273,10 @@ class _HalfSheetState extends State<_HalfSheet>
   /// للأصل. مفيش شيت تاني فوقه (HIG Sheets: «Display only one sheet at a
   /// time»). _savedOffset هو موضع السكرول قبل ما نبدّل، وبيرجع زي ما كان.
   final ScrollController _sc = ScrollController();
+  /// (530) خانة سفلية مثبّتة جوه الشيت (الكيبورد). الشيت هو اللي بيرسمها،
+  /// فبتفضل ملزوقة في حرفه السفلي والفورم بيسكرول في المساحة اللي فوقها،
+  /// ومفيش أي حاجة من الفورم بتترسم تحتها.
+  final ValueNotifier<Widget?> _bottom = ValueNotifier<Widget?>(null);
   Widget? _step;
   String _stepTitle = '';
   double _savedOffset = 0;
@@ -335,6 +356,7 @@ class _HalfSheetState extends State<_HalfSheet>
     if (p != null && !p.isCompleted) p.complete(null);
     _sc.dispose();
     _ac.dispose();
+    _bottom.dispose();
     super.dispose();
   }
 
@@ -410,22 +432,44 @@ class _HalfSheetState extends State<_HalfSheet>
   ///
   /// الفورم بيفضل في الشجرة (Offstage) واقف على حالته: لو شلناه، الـState
   /// بتتمسح واللي المستخدم كتبه في الفورم بيروح لما يرجع من المنتقي.
+  /// (530) الخانة السفلية: مفيش حاجة = صفر ارتفاع.
+  Widget _bottomSlot() => ValueListenableBuilder<Widget?>(
+        valueListenable: _bottom,
+        builder: (c, w, _) => w ?? const SizedBox.shrink(),
+      );
+
+  /// (530) رأس الخطوة مثبّت فوق السكرول مش جوّاه: سهم الرجوع مكانه
+  /// ثابت مهما سكرول المحتوى، وضغطته مابتتنافسش مع سحب السكرول في
+  /// الـgesture arena — ده كان سبب إن السهم ما استجابش في التِست.
+  Widget _pinnedHeader() {
+    final step = _step;
+    if (step == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, Sp.x12),
+      child: SheetStepHeader(
+        title: _stepTitle,
+        backLabel: widget.sheetTitle ?? '',
+        onBack: () => _popStep(),
+      ),
+    );
+  }
+
   Widget _body() {
     final step = _step;
+    return SheetBottomSlot(
+        notifier: _bottom,
+        snapFull: () => _snapTo(_full),
+        child: _stepBody(step));
+  }
+
+  Widget _stepBody(Widget? step) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Offstage(offstage: step != null, child: widget.child),
-        if (step != null) ...[
-          SheetStepHeader(
-            title: _stepTitle,
-            backLabel: widget.sheetTitle ?? '',
-            onBack: () => _popStep(),
-          ),
-          const SizedBox(height: Sp.x12),
-          step,
-        ],
+        // (530) الرأس نفسه بقى مثبّت فوق السكرول في _pinnedHeader.
+        if (step != null) step,
       ],
     );
   }
@@ -490,10 +534,12 @@ class _HalfSheetState extends State<_HalfSheet>
                   ),
                 ),
               ),
+              _pinnedHeader(),
               Flexible(
                 child: _listBody(h, _body(),
                     const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22)),
               ),
+              _bottomSlot(),
             ],
           ),
         ),
@@ -536,10 +582,12 @@ class _HalfSheetState extends State<_HalfSheet>
                 ),
               ),
             ),
+            _pinnedHeader(),
             Expanded(
               child: _listBody(h, _body(),
                   const EdgeInsets.fromLTRB(Sp.x16, 0, Sp.x16, 22)),
             ),
+            _bottomSlot(),
           ],
         ),
       ),
@@ -679,9 +727,10 @@ Future<void> showMenuDialog(
   }
   if (cur.isNotEmpty) groups.add(cur);
 
-  // (493) الزجاج بقى على القوايم زي الدوك: المفتاح هو مفتاح «الزجاج السائل»
-  // بتاع المستخدم (glassUiOn)، مش المفتاح المقفول القديم kGlassMenus.
-  final glass = glassUiOn(context);
+  // (530) القوايم مابقتش زجاج خالص: مينا اختار قايمة آبل القياسية — سطح
+  // مصمت وظل خفيف، ومفيش أي حاجة ورا القايمة تتقري. الزجاج كان بيبان
+  // «زجاج مكسور» والمحتوى بيتقري من وراه، فالقرار: مصمت دايمًا.
+  const bool glass = false;
   final anchorRect = anchor ??
       (at == null ? null : Rect.fromLTWH(at.dx, at.dy, 0, 0));
   final mq = MediaQuery.of(context);
@@ -1249,6 +1298,26 @@ class _SheetTopLockedPhysics extends ScrollPhysics {
 }
 
 
+/// (530) سكوب الخانة السفلية: محتوى الشيت بيحطّ ويدجت (الكيبورد) في حرف
+/// الشيت السفلي بدل ما يحطها جوّه السكرول. القيمة ValueNotifier عشان
+/// التبديل ما يحصلش وقت البناء.
+class SheetBottomSlot extends InheritedWidget {
+  final ValueNotifier<Widget?> notifier;
+
+  /// (530) يفتح الشيت لكامل ارتفاعه. آيفون بيعمل كده لما الكيبورد يفتح في
+  /// شيت متوسط: الشيت بيكبر، فاللي المستخدم بيكتب فيه بيفضل في الكادر.
+  final VoidCallback snapFull;
+  const SheetBottomSlot(
+      {super.key, required this.notifier, required this.snapFull, required super.child});
+
+  static SheetBottomSlot? of(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<SheetBottomSlot>();
+
+  @override
+  bool updateShouldNotify(SheetBottomSlot old) =>
+      old.notifier != notifier || old.snapFull != snapFull;
+}
+
 /// (506) سكوب بيوصل لأي محتوى جوه الشيت إنه يقدر يبدّل محتواه لخطوة ويرجع،
 /// من غير ما يفتح شيت تاني فوقه.
 class SheetStepScope extends InheritedWidget {
@@ -1292,7 +1361,9 @@ class SheetStepHeader extends StatelessWidget {
                     color: p.text)),
           ),
           Positioned(
-            right: 0,
+            // (530) ١٦ من الحرف: سهم الرجوع في iOS على الحرف، بس مش لازق
+            // في الحد.
+            right: Sp.x16,
             top: 0,
             bottom: 0,
             child: GestureDetector(

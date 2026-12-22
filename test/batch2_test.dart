@@ -8,6 +8,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/add_screen.dart';
+import 'package:mycash/ui/amount_keypad.dart';
 
 Widget _host(AppData data) => ProviderScope(
       overrides: [appProvider.overrideWith((ref) => AppNotifier(data))],
@@ -61,11 +62,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     // (324) المبلغ بقى صف بيتفتح للكتابة: دوس عليه الأول
-    await tester.tap(find.byKey(const ValueKey('add-amount-row')));
-    await tester.pump(const Duration(milliseconds: 200));
-    final amount = find.byType(TextField).first;
-    await tester.enterText(amount, '250');
-    await tester.pump(const Duration(milliseconds: 200));
+    // (530) الشيت بيفتح على نص الشاشة، والمبلغ بيفتح كيبورد التطبيق
+    // (مش كيبورد الجهاز)، فالسكرول مطلوب قبل الدوس.
+    await tester.ensureVisible(find.byKey(const ValueKey('add-amount-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add-amount-row')), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AmountKeypad), findsOneWidget);
+    for (final k in ['2', '5', '0']) {
+      await tester.tap(find.text(k).last);
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await tester.tap(find.text('تمام'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AmountKeypad), findsNothing);
 
     // لمسة على الحاجز فوق الشيت
     await tester.tapAt(const Offset(200, 8));

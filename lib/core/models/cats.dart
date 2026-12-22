@@ -306,7 +306,13 @@ String walletLabel(String name, [String? lang]) {
 
 // (530) نوع الفاتورة: بيتخزن جوه العملية في extra['bill']، وبيظهر في
 // شاشة الإضافة بس لما البند «فواتير».
-const List<String> kBillTypes = ['غاز', 'كهربا', 'مياه', 'نت', 'تليفون'];
+const String kBillGas = 'غاز';
+const String kBillElec = 'كهربا';
+const String kBillWater = 'مياه';
+const String kBillNet = 'نت';
+const String kBillPhone = 'تليفون';
+
+const List<String> kBillTypes = [kBillGas, kBillElec, kBillWater, kBillNet, kBillPhone];
 
 String billKey(String b) => switch (b) {
       'غاز' => 'bill_gas',

@@ -175,11 +175,13 @@ void main() {
     await t.ensureVisible(category);
     await t.tap(category);
     await t.pumpAndSettle();
-    final picker = find.byType(CatPickerSheet);
-    expect(picker, findsOneWidget);
+    // (530) المنتقي بقى خطوة جوّه نفس الشيت، فالقفل بسهم الرجوع —
+    // Navigator.pop كان بيقفل الشيت كله معاه.
+    expect(find.byType(CatPickerSheet), findsOneWidget);
     expect(t.takeException(), isNull);
-    Navigator.of(t.element(picker)).pop();
+    await t.tap(find.byIcon(CupertinoIcons.chevron_right));
     await t.pumpAndSettle();
+    expect(find.byType(AddScreen), findsOneWidget);
     t.view.viewInsets = const FakeViewPadding(bottom: 870);
     t.view.padding = const FakeViewPadding(top: 132);
     await t.pumpAndSettle();

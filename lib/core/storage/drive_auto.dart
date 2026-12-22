@@ -100,12 +100,33 @@ class DriveAuto {
       f == 'daily' ? 1 : (f == 'weekly' ? 7 : (f == 'monthly' ? 30 : 0));
 
   /// هل النسخة التلقائية مستحقة دلوقتي؟
+  ///
+  /// (530) الحساب بقى بأيام التقويم مش بـ٢٤ ساعة: آخر نسخة الساعة ١١ بالليل
+  /// كانت بتخلي اليوم التالي كله «مش مستحق»، فنسخة يوم كامل كانت بتضيع.
+  /// أي يوم تقويم جديد بعد يوم آخر نسخة = مستحق.
   static bool due(AppData d) {
     final days = daysOf(freq(d));
     if (days == 0) return false;
     final last = DateTime.tryParse('${d.rest['lastAutoBk'] ?? ''}');
     if (last == null) return true;
-    return DateTime.now().difference(last).inDays >= days;
+    final a = DateTime(last.year, last.month, last.day);
+    final n = DateTime.now();
+    final b = DateTime(n.year, n.month, n.day);
+    return b.difference(a).inDays >= days;
+  }
+
+  /// آخر نسخة تلقائية، أو null لو مفيش.
+  static DateTime? lastAt(AppData d) =>
+      DateTime.tryParse('${d.rest['lastAutoBk'] ?? ''}');
+
+  /// عدّى أكتر من يومين من غير نسخة؟ ده اللي بيطلع التحذير في الإعدادات.
+  static bool stale(AppData d) {
+    if (daysOf(freq(d)) == 0) return false;
+    final last = lastAt(d);
+    if (last == null) return true;
+    final a = DateTime(last.year, last.month, last.day);
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day).difference(a).inDays > 2;
   }
 
   /// بيشتغل بهدوء عند فتح التطبيق. بيرجع:
@@ -174,7 +195,40 @@ class DriveAuto {
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 30),
       );
+      // (530) شبكة الأمان: مهمة one-off على ساعة ثابتة كل يوم. الدورية
+      // بتتأجل في Doze من غير ميعاد، ودي ليها ميعاد. بتعيد جدولة نفسها
+      // بعد كل تشغيل من runHeadless.
+      await scheduleHourly(d);
     } catch (_) {}
+  }
+
+  /// الساعة الثابتة اللي مهمة اليوم بتشتغل عليها.
+  static const int backupHour = 9;
+
+  /// المهمة الواحدة المجدولة على الساعة الثابتة. بترجع false لو الجدولة
+  /// فشلت (الجدولة مش بتوقّف التطبيق).
+  static Future<bool> scheduleHourly(AppData d) async {
+    try {
+      if (daysOf(freq(d)) == 0) {
+        await Workmanager().cancelByUniqueName('${taskName}_hour');
+        return false;
+      }
+      final now = DateTime.now();
+      var at = DateTime(now.year, now.month, now.day, backupHour);
+      if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+      await Workmanager().registerOneOffTask(
+        '${taskName}_hour',
+        '${taskName}_hour',
+        initialDelay: at.difference(now),
+        constraints: Constraints(
+            networkType:
+                cellOk(d) ? NetworkType.connected : NetworkType.unmetered),
+        existingWorkPolicy: ExistingWorkPolicy.replace,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// تشغيل من مهمة الخلفية: من غير Riverpod ومن غير واجهة.
@@ -195,6 +249,8 @@ class DriveAuto {
       d.rest['lastAutoBk'] = now.toIso8601String();
       d.rest['lastBackup'] = backupStampNow(now);
       await Store.saveNow(d);
+      // (530) المهمة الجاية بكرة على نفس الساعة.
+      await scheduleHourly(d);
       return null;
     } catch (_) {
       return 'fail';

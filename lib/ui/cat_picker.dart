@@ -52,6 +52,10 @@ class IosPickerSheet extends StatefulWidget {
   final bool categoryStyle;
   final ValueChanged<String> onPick;
 
+  /// (530) جوّه شيت كخطوة: الرأس (العنوان + سهم الرجوع) بيجي من الشيت نفسه،
+  /// فالمنتقي ما يرسمش عنوان تاني فوقه.
+  final bool showTitle;
+
   /// (292) اختياري: زرار تحت القايمة بيفتح إدارة التصنيفات.
   final String? manageLabel;
   final VoidCallback? onManage;
@@ -65,6 +69,7 @@ class IosPickerSheet extends StatefulWidget {
       required this.sections,
       required this.onPick,
       this.categoryStyle = false,
+      this.showTitle = true,
       this.manageLabel,
       this.onManage});
 
@@ -134,12 +139,16 @@ class _IosPickerSheetState extends State<IosPickerSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Text(widget.title,
-              style: TextStyle(
-                  fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text)),
-        ),
-        const SizedBox(height: 12),
+        if (widget.showTitle) ...[
+          Center(
+            child: Text(widget.title,
+                style: TextStyle(
+                    fontSize: Fs.title,
+                    fontWeight: FontWeight.w800,
+                    color: p.text)),
+          ),
+          const SizedBox(height: 12),
+        ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
           child: Container(
@@ -346,11 +355,17 @@ class CatPickerSheet extends ConsumerWidget {
   final String current;
   final bool income;
   final ValueChanged<String> onPick;
+
+  /// (530) الخطوة جوّه شيت الإضافة: الرأس في الشيت، والقفل عن طريقه.
+  final bool inStep;
+  final VoidCallback? onClose;
   const CatPickerSheet(
       {super.key,
       required this.current,
       required this.income,
-      required this.onPick});
+      required this.onPick,
+      this.inStep = false,
+      this.onClose});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -362,12 +377,19 @@ class CatPickerSheet extends ConsumerWidget {
     final second = income ? exp : inc;
     final rec = _recentsOf(d, income);
     final kind = income ? 'income' : 'expense';
+    // (530) قاعدة مينا: أي بند يظهر مرة واحدة على الشاشة. اللي في «الأخيرة»
+    // بيتشال من القوايم اللي تحتها، فمفيش فئة مكرّرة ولا علامتين صح.
+    final inRec = rec.toSet();
     final mine = [
       for (final c in userCats)
-        if (c.type.isEmpty || c.type == kind) c.name
+        if ((c.type.isEmpty || c.type == kind) && !inRec.contains(c.name))
+          c.name
     ];
+    final firstList = [for (final c in first) if (!inRec.contains(c)) c];
+    final secondList = [for (final c in second) if (!inRec.contains(c)) c];
     return IosPickerSheet(
       title: t('category'),
+      showTitle: !inStep,
       categoryStyle: true,
       searchHint: t('cat_search'),
       resultsHeader: t('cat_results'),
@@ -376,7 +398,11 @@ class CatPickerSheet extends ConsumerWidget {
       onPick: onPick,
       manageLabel: t('cat_manage_short'),
       onManage: () {
-        Navigator.of(context).pop();
+        if (onClose != null) {
+          onClose!();
+        } else {
+          Navigator.of(context).pop();
+        }
         openCats(context);
       },
       sections: [
@@ -384,10 +410,12 @@ class CatPickerSheet extends ConsumerWidget {
           PickerSection(t('cat_mine'), [for (final c in mine) _catItem(c)]),
         if (rec.isNotEmpty)
           PickerSection(t('cat_recent'), [for (final c in rec) _catItem(c)]),
-        PickerSection(t(income ? 'type_income' : 'type_expense'),
-            [for (final c in first) _catItem(c)]),
-        PickerSection(t(income ? 'type_expense' : 'type_income'),
-            [for (final c in second) _catItem(c)]),
+        if (firstList.isNotEmpty)
+          PickerSection(t(income ? 'type_income' : 'type_expense'),
+              [for (final c in firstList) _catItem(c)]),
+        if (secondList.isNotEmpty)
+          PickerSection(t(income ? 'type_expense' : 'type_income'),
+              [for (final c in secondList) _catItem(c)]),
       ],
     );
   }

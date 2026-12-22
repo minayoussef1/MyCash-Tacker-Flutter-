@@ -97,8 +97,8 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text(custom), findsWidgets);
-    expect(find.text('Log'), findsOneWidget);
-    await tester.tap(find.text('Log'));
+    expect(find.bySemanticsLabel('Log'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Log'));
     expect(selected, 2);
   });
 }

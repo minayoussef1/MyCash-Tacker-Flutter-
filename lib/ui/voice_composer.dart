@@ -25,6 +25,12 @@ import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
 import '../core/theme/sys.dart';
+import 'ask_card.dart';
+import '../core/logic/ask_logic.dart';
+import '../core/util/gallery.dart';
+import '../core/models/models.dart';
+import '../core/state/app_state.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// (438) ألوان الشريط: ✕ أحمر المصروف، و✓ بلون التمييز من الثيم نفسه —
 /// الأزرق في التطبيق مصدره واحد (accentPair)، مفيش أزرق مكتوب بالإيد هنا.
@@ -173,6 +179,9 @@ class VoiceComposerState extends State<VoiceComposer> {
 
   /// اللي خلص (نتايج نهائية) واللي لسه بيتقال.
   String _said = '';
+  // (530) المحادثة: آخر سؤال ونتيجته. السؤال مابيسجّلش أي حاجة.
+  AskQuery? _ask;
+  List<Tx> _askHits = const [];
   String _live = '';
 
   /// (443) إحنا في نص إعادة فتح المحرك: الستاتس اللي بتيجي من جوه
@@ -335,6 +344,26 @@ class VoiceComposerState extends State<VoiceComposer> {
     }
   }
 
+  /// (530) بيرد على السؤال بكارت إيصال. الفلترة على النوع والشهر والمبلغ.
+  void _answer(String said) {
+    final d = ProviderScope.containerOf(context).read(appProvider);
+    final q = parseAsk(said);
+    final hits = matchAsk<Tx>(
+      d.tx,
+      q: q,
+      catOf: (x) => x.cat,
+      dateOf: (x) => x.date,
+      extraOf: (x) => x.extra,
+      amtOf: (x) => x.amt,
+    )..sort((a, b) => b.date.compareTo(a.date));
+    setState(() {
+      _ask = q;
+      _askHits = hits;
+      _said = said;
+      _live = '';
+    });
+  }
+
   void _onResult(String text, bool isFinal) {
     if (!mounted) return;
     _tickSinceWord = 0;
@@ -347,8 +376,16 @@ class VoiceComposerState extends State<VoiceComposer> {
         _live = txt;
       }
     });
-    // (458) الكارت بيرسم صفوفه، فبياخد النص كامل.
-    if (isFinal) widget.onText?.call('$_said $_live'.trim());
+    // (530) أول كلمة بتحدد: سؤال ولا عملية. السؤال بيروح للمحادثة ومش
+    // بيوصل لشاشة الإضافة أبدًا، فمستحيل يسجّل حاجة.
+    if (isFinal) {
+      final said = '$_said $_live'.trim();
+      if (isQuestion(said)) {
+        _answer(said);
+        return;
+      }
+      widget.onText?.call(said);
+    }
     // (446) المربعات بتتحسب من اللي اتسمع لحد دلوقتي، مش بعد ✓.
     if (isFinal) {
       final f = widget.items;
@@ -636,6 +673,27 @@ class VoiceComposerState extends State<VoiceComposer> {
             ),
           ),
           const SizedBox(height: Sp.x8),
+        ],
+        if (_ask != null) ...[
+          const SizedBox(height: Sp.x10),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Sp.x14, vertical: Sp.x10),
+              decoration: BoxDecoration(
+                  color: a.acc[0], borderRadius: BorderRadius.circular(18)),
+              child: Text(_said,
+                  style: const TextStyle(fontSize: Fs.body, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(height: Sp.x6),
+          AskAnswer(
+            q: _ask!,
+            hits: _askHits,
+            onOpen: (tx) => openReceipt(context, tx, save: saveReceiptToGallery),
+            onSave: (tx) => saveReceiptToGallery('${tx.extra['img'] ?? ''}'),
+          ),
         ],
         // (458) الكارت بيرسم أزراره بنفسه، فالكومبوزر بيسيب النص بس.
         if (widget.micBar)

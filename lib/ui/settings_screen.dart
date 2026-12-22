@@ -17,6 +17,7 @@ import '../core/notify/reminders.dart';
 import '../core/notif/notif_sources.dart';
 import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
+import '../core/storage/drive_auto.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
@@ -138,6 +139,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           value: lastLabel,
           onTap: () => openBackup(context),
         )),
+        // (530) تحذير: عدّى أكتر من يومين من غير نسخة. الصف بيبان بس لما
+        // يبقى فيه مشكلة، وبيفتح النسخ الاحتياطي على طول.
+        if (DriveAuto.stale(d))
+          (t('bk_late'), SettingsRow(
+            icon: CupertinoIcons.exclamationmark_triangle_fill,
+            color: Sem.exp,
+            label: t('bk_late'),
+            value: lastLabel,
+            onTap: () => openBackup(context),
+          )),
         (t('fx_title'), SettingsRow(
           icon: CupertinoIcons.arrow_left_right,
           color: Sys.indigoLight,

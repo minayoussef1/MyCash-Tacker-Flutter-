@@ -12,6 +12,7 @@ import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/storage/store.dart';
 import 'package:mycash/core/theme/app_scope.dart';
+import 'package:mycash/ui/dock.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/shell.dart';
@@ -126,7 +127,7 @@ void main() {
     await t.pumpAndSettle(const Duration(milliseconds: 50));
     final c = ProviderScope.containerOf(t.element(find.byType(Shell)));
     // التاب التالت = السجل
-    await t.tap(find.text(_tr.t('nav_log')).last);
+    await t.tap(find.descendant(of: find.byType(AppDock), matching: find.bySemanticsLabel(_tr.t('nav_log'))));
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
 
@@ -150,7 +151,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
     final c = ProviderScope.containerOf(t.element(find.byType(Shell)));
-    await t.tap(find.text(_tr.t('nav_log')).last);
+    await t.tap(find.descendant(of: find.byType(AppDock), matching: find.bySemanticsLabel(_tr.t('nav_log'))));
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
 

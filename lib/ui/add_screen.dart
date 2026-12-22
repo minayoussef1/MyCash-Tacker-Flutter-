@@ -39,6 +39,7 @@ import 'row_flash.dart';
 import 'kit.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/sys.dart';
+import 'amount_keypad.dart';
 
 /// (211) preType/preCat/preNote/preAmt/preW: تعبئة مسبقة من شيت الإضافة (كرر آخر عملية
 /// والأكتر استخدامًا). openTypes: يفتح اختيار النوع الآخر (تحويل/سلفة/دين) أول ما تتفتح.
@@ -80,7 +81,7 @@ Future<void> openAddScreen(BuildContext c,
           focusAmount: focusAmount,
           openTypes: openTypes,
           inSheet: true),
-      startFull: true,
+      startFull: false,
       // (327) الشيت بخلفية مجمّعة: السطح F2F2F7 والكروت أبيض.
       grouped: true,
       canClose: () => !(k.currentState?.dirty ?? false),
@@ -140,6 +141,54 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   String _cat = kExpenseCats.first.$2;
   // (530) نوع الفاتورة: بيظهر بس لما البند «فواتير».
   String _bill = '';
+  // (530) كيبورد الأرقام بتاع التطبيق: مفتوح/مقفول، ومابيفتحش لوحده.
+  bool _pad = false;
+  /// (530) خانة الشيت السفلية: الكيبورد بيتحط فيها فيبقى ملزوق في حرف
+  /// الشيت، والفورم بيسكرول فوقه ومفيش حاجة بتترسم تحته.
+  SheetBottomSlot? _slot;
+  /// (530) مفتاح كارت المبلغ: أول ما الكيبورد يفتح بنجيب الكارت في الكادر
+  /// زي آيفون، بدل ما المستخدم يكتب ورقمه مش باين.
+  final GlobalKey _amtCardKey = GlobalKey();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _slot = SheetBottomSlot.of(context);
+  }
+
+  /// (530) نص المبلغ المعروض: أرقام اللغة زي باقي التطبيق، والمفاتيح
+  /// لاتينية زي آيفون — الرقم نفسه ما بيتغيّرش شكله على الشاشة.
+  String _amtLabel() {
+    final raw = _amt.text.trim();
+    if (raw.isEmpty) return fmtNum(0);
+    if (digitStyle != 'arabic') return raw;
+    return d2a(raw).replaceAll('.', kArDecimal);
+  }
+
+  /// (530) يفتح/يقفل الكيبورد في الخانة السفلية.
+  void _setPad(bool open) {
+    setState(() => _pad = open);
+    if (open) {
+      // آيفون: الشيت بيكبر لكامل ارتفاعه أول ما الكيبورد يفتح، فالكارت
+      // اللي المستخدم داس عليه بيفضل في الكادر من غير أي سكرول زيادة —
+      // والسكرول الزيادة كان بيطلّع الهيدر بره الشيت.
+      _slot?.snapFull();
+    }
+    _slot?.notifier.value = open
+        ? AmountKeypad(
+            initial: _amt.text,
+            // الرقم بيظهر في الكارت فوق مع كل ضغطة.
+            onChanged: (v) => setState(() => _amt.text = v),
+            onDone: (v) {
+              setState(() {
+                _amt.text = v;
+                _pad = false;
+              });
+              _slot?.notifier.value = null;
+            },
+          )
+        : null;
+  }
 
   /// (258) أيقونة خانة التصنيف: بنقيس مكانها عشان أيقونة المنتقي تطير عليه،
   /// وبنخفيها لحد ما توصل (بدل ما تظهر مرتين في نفس اللحظة).
@@ -243,6 +292,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
   @override
   void dispose() {
+    // (530) الكيبورد في خانة الشيت: لازم يتشال مع الشاشة، وإلا فضل معلّق
+    // في الشيت اللي بعده.
+    _slot?.notifier.value = null;
     // (493) الخروج من الشاشة أثناء التسجيل = كنسل، زي زر الإلغاء بالظبط.
     _stopTick();
     if (_recOn) _rec.cancel();
@@ -884,6 +936,28 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
   /// (324) منتقي البند — نفس الشيت اللي كان جوّه الصف بالحرف.
   void _pickCategory() {
+    final t = AppScope.of(context).tr.t;
+    // (530) جوّه شيت الإضافة: منتقي الفئة خطوة جوّه نفس الشيت، والرأس
+    // (العنوان «الفئة» + سهم الرجوع) بيجي من الشيت — عنوان واحد بس.
+    final step = SheetStepScope.maybeOf(context);
+    if (step != null) {
+      final done = Completer<dynamic>();
+      step.push(
+        t('category'),
+        CatPickerSheet(
+          current: _cat,
+          income: _type == 'income',
+          inStep: true,
+          onClose: () => step.pop(),
+          onPick: (v) {
+            setState(() => _cat = v);
+            step.pop(v);
+          },
+        ),
+        done,
+      );
+      return;
+    }
     showAppSheet(
       context,
       CatPickerSheet(
@@ -927,8 +1001,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                       style: TextStyle(fontSize: Fs.bodyL, color: a.pal.text)),
                 ),
                 if (_bill == b)
-                  Icon(CupertinoIcons.checkmark_alt,
-                      size: 20, color: a.acc[0]),
+                  Icon(CupertinoIcons.checkmark_alt, size: 20, color: a.acc[0]),
               ]),
             ),
           ),
@@ -1267,13 +1340,16 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                           : a.pal.mut.withValues(alpha: .45))),
         );
 
-    // (438) «إلغاء»: أحمر ملزوق في الحرف الأمامي زي آبل.
+    // (438) «إلغاء» على الحرف الأمامي زي آبل.
+    // (530) بلون الأكسنت مش أحمر: في iOS الأحمر للحذف بس، وإلغاء شيت مش
+    // حذف. وباقي شيتات التطبيق (commit_pages وغيرها) بتستخدم الأكسنت،
+    // فده كمان بيوحّد الشكل.
     Widget headerCancel() => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: askLeave,
           child: Text(t('cancel'),
-              style: const TextStyle(
-                  fontSize: Fs.title, color: Sys.expenseLight)),
+              style: TextStyle(
+                  fontSize: Fs.title, color: accentTextOn(p, a.acc[0]))),
         );
 
     Widget headerRow() {
@@ -1376,51 +1452,62 @@ class _AddScreenState extends ConsumerState<AddScreen> {
         padding: const EdgeInsets.symmetric(horizontal: Sp.x14),
         child: card([
           Padding(
+            // (530) المفتاح على صف المبلغ نفسه مش على الكارت كله: السكرول
+            // بيحرّك اللي لازم بس، والهيدر بيفضل في مكانه.
+            key: _amtCardKey,
             padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x10),
-            // (504) زي المرجع: الرقم كبير على الحرف الأمامي، والعملة شيب
-            // على الحرف الخلفي — مش ملزوقة في الرقم.
+            // (530) الرقم والعملة على سطر واحد: «١٢٥٠ ج.م» — العملة نص
+            // ثانوي جنب الرقم زي أي حقل مبلغ في iOS، مش شيب لوحده على
+            // الحرف التاني. الشيب القديم كان بيتقري «٠.٥» وهو مش كذلك.
             child: Row(
               children: [
                 Expanded(
-                  child: _editRow == 'amt'
-                      ? editField(_amt, t('amount'),
-                          fn: _amtFn,
-                          kb: const TextInputType.numberWithOptions(decimal: true),
-                          size: 34,
-                          align: TextAlign.start)
-                      : GestureDetector(
-                          key: const ValueKey('add-amount-row'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: spl
-                              ? null
-                              : () => setState(() => _editRow = 'amt'),
-                          child: Text(
-                              // (516) الصفر المعروض برقم اللغة، مش «0» لاتيني.
-                              _amt.text.trim().isEmpty ? fmtNum(0) : _amt.text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.start,
-                              style: TextStyle(
-                                  fontSize: Fs.largeTitle,
-                                  fontWeight: FontWeight.w800,
-                                  color: p.text)),
-                        ),
-                ),
-                const SizedBox(width: Sp.x8),
-                // (504) شيب العملة: عرض بس مش زرار — تغيير العملة إعداد،
-                // ومكانه الإعدادات مش شاشة الإضافة.
-                Container(
-                  key: const ValueKey('add-cur-chip'),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: Sp.x10, vertical: 5),
-                  decoration: BoxDecoration(
-                      color: p.inp,
-                      borderRadius: BorderRadius.circular(Rd.pill)),
-                  child: Text(cur,
-                      style: TextStyle(
-                          fontSize: Fs.bodyS,
-                          fontWeight: FontWeight.w700,
-                          color: p.text)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: _editRow == 'amt'
+                            ? editField(_amt, t('amount'),
+                                fn: _amtFn,
+                                kb: const TextInputType.numberWithOptions(
+                                    decimal: true),
+                                size: 34,
+                                align: TextAlign.start)
+                            : GestureDetector(
+                                key: const ValueKey('add-amount-row'),
+                                behavior: HitTestBehavior.opaque,
+                                // (530) حقل المبلغ بيفتح كيبورد الأرقام بتاع
+                                // التطبيق. مفيش فوكس ومفيش كيبورد جهاز.
+                                onTap: spl ? null : () => _setPad(!_pad),
+                                child: Text(
+                                    // (516) الصفر المعروض برقم اللغة.
+                                    // (530) واللي المستخدم بيكتبه بيتعرض
+                                    // بأرقام اللغة زي باقي التطبيق.
+                                    _amtLabel(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.start,
+                                    style: TextStyle(
+                                        fontSize: Fs.largeTitle,
+                                        fontWeight: FontWeight.w800,
+                                        color: p.text)),
+                              ),
+                      ),
+                      // العملة: عرض بس مش زرار — تغيير العملة إعداد،
+                      // ومكانه الإعدادات مش شاشة الإضافة.
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                            start: Sp.x6, bottom: Sp.x6),
+                        child: Text(cur,
+                            key: const ValueKey('add-cur-chip'),
+                            style: TextStyle(
+                                fontSize: Fs.title,
+                                fontWeight: FontWeight.w600,
+                                color: p.mut)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
