@@ -371,7 +371,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
             Padding(
               padding: const EdgeInsets.only(top: Sp.x8),
               child: Text(
-                _s('$_kBackupPassMin حروف على الأقل — ويُفضّل خلط حروف وأرقام',
+                _s(AppScope.of(context).tr.t('dbk_pass_min').replaceAll('{n}', '$_kBackupPassMin'),
                     'At least $_kBackupPassMin characters - mixing letters and numbers is better'),
                 style: TextStyle(color: a.pal.mut, fontSize: Fs.small, height: 1.4),
               ),
@@ -418,7 +418,7 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
               final issue = _backupPassIssue(p, confirm: confirm, again: c2.text);
               if (issue == 'short') {
                 err.value = _s(
-                    'كلمة السر قصيرة — لازم $_kBackupPassMin حروف على الأقل',
+                    AppScope.of(context).tr.t('dbk_pass_short').replaceAll('{n}', '$_kBackupPassMin'),
                     'Password is too short - at least $_kBackupPassMin characters');
                 f1.requestFocus();
                 return;
@@ -1346,9 +1346,9 @@ int _passStrength(String p) {
   var kinds = 0;
   if (p.contains(RegExp(r'[a-z]'))) kinds++;
   if (p.contains(RegExp(r'[A-Z]'))) kinds++;
-  if (p.contains(RegExp(r'[0-9٠-٩]'))) kinds++;
-  if (p.contains(RegExp(r'[ء-ي]'))) kinds++;
-  if (p.contains(RegExp(r'[^\sa-zA-Z0-9٠-٩ء-ي]'))) kinds++;
+  if (p.contains(RegExp('[0-9\u0660-\u0669]'))) kinds++;
+  if (p.contains(RegExp('[\u0621-\u064A]'))) kinds++;
+  if (p.contains(RegExp('[^\\sa-zA-Z0-9\u0660-\u0669\u0621-\u064A]'))) kinds++;
   var score = 0;
   if (p.length >= _kBackupPassMin) score++;
   if (p.length >= 10) score++;

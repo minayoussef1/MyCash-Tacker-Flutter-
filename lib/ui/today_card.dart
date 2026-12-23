@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import '../core/logic/finance.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
-import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
+import 'home_skin.dart';
+import 'ios_list.dart' show PressDim;
 import 'motion.dart';
 
 /// (379) كارت الرئيسية: الرقم اليومي — اللي يقدر يصرفه النهارده.
@@ -34,6 +35,9 @@ class TodayCard extends StatelessWidget {
   /// (392) ميزانية الشهر جوه الكارت: اللي اتصرف واللي دخل.
   final num monthSpent, monthIncome;
 
+  /// (529bc) «رصيد النهارده» في الشريط: الرقم اللي كان في الهيدر.
+  final num balance;
+
   /// (522) سطر ميزانية الشهر بيفتح الخطة. الكارت نفسه مش بيتداس.
   final VoidCallback? onPlanTap;
 
@@ -52,15 +56,13 @@ class TodayCard extends StatelessWidget {
     this.runway,
     this.monthSpent = 0,
     this.monthIncome = 0,
+    this.balance = 0,
     this.onPlanTap,
   });
 
   /// تحت كده المدة قصيرة: أسبوع. فوق كده الرقم بيتكلم لوحده.
   static const int shortRunwayDays = 7;
 
-  String _n(num v) => hidden ? '••••' : fmtNum(v.round());
-  // (432) الرقم مع العملة: مخفي = «••••» لوحدها، من غير عملة، زي كل سطح.
-  String _m(num v) => hidden ? kMask : '${fmtNum(v.round())} $cur';
 
   @override
   Widget build(BuildContext context) {
@@ -93,242 +95,335 @@ class TodayCard extends StatelessWidget {
                         ? t('today_done')
                         : t('today_can_spend');
 
-    // (402) الرقم في الخانة بيكتب نفسه لما يتغيّر؛ التسمية ثابتة حواليه.
-    Widget cell(IconData icon, String label, num value) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: const Color(0xE6FFFFFF)),
-            const SizedBox(width: 6),
-            // (530) السطر مينفعش يتقص: عند ١٤٠٪ «صرفت النهارده: ٢٩٠ ج.م»
-            // كان بيطلع «...». نفس حل الرقم الكبير فوق: FittedBox scaleDown،
-            // فالسطر بيكبر مع الخط ويصغر لوحده بدل ما يتقطع.
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: AnimNum(
-                  value: value,
-                  builder: (c, v) => Text('$label: ${_m(v)}',
-                      maxLines: 1,
-                      style: const TextStyle(
-                          fontSize: Fs.p12_5, color: Color(0xF2FFFFFF))),
-                ),
-              ),
-            ),
-          ],
-        );
+    // (529bc) الكارت بقى زي المرجع اللي مينا بعته بالحرف: تدرّج قطري،
+    // كبسولة فوق يمين، الرقم الكبير تحتها، رسم المحفظة على الشمال، وشريط
+    // تحت بثلاث خانات بينهم فواصل.
+    // (487ج) الرقم الكبير بالقيمة المطلقة: الكبسولة فوق («ناقص عليك»)
+    // هي اللي شايلة الإشارة، والسالب في نص عربي كان بيقرا «٩٦- ج.م».
+    String n(num v) => hidden ? '••••' : fmtNum(v.abs().round());
+    // (487ج) الرقم الكبير وحده بالقيمة المطلقة (الكبسولة شايلة الإشارة).
+    // (488) وكل رقم تاني في الكارت لازم يفضل بإشارته — «المتاح» كان بيطلع
+    // موجب وهو سالب، فالكارت كان بيقول رصيد غلط.
+    String m(num v) => hidden ? kMask : '${fmtNum(v.round())} $cur';
 
-    final pctMonth = monthIncome > 0
-        ? (monthSpent / monthIncome).clamp(0.0, 1.0).toDouble()
-        : 0.0;
-
-    // (392) كارت اليوم زي المرجع اللي مينا بعته بالحرف: تسمية فوق يمين،
-    // شيبان «المتبقي لليوم» فوق شمال، الرقم، صندوق شفاف فيه خانتين،
-    // وسطر ميزانية الشهر مع شريط جواه الكارت.
-    return Container(
-      padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x12, Sp.x16, Sp.x12),
-      decoration: BoxDecoration(
-        color: a.acc[0],
-        borderRadius: BorderRadius.circular(Rd.xxl),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    Widget cell(IconData icon, String label, num value, {VoidCallback? onTap}) {
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(vertical: Sp.x12),
+        child: Column(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              // (392) التسمية بتلين عشان الشيبان يفضل في مكانه على أي عرض.
-              Flexible(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: Fs.p12_5, color: Color(0xD9FFFFFF))),
-              ),
-              const SizedBox(width: Sp.x8),
-              Flexible(
-                child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: Sp.x8, vertical: 3),
-                // (402) رجع ٣٩٢: الشيبان فوق سطح ملوّن دايمًا أفتح منه —
-                // طبقة أبيض شفافة، مش سودة. الغامق بيتقري «مضغوط» أو «مقفول».
-                // (393) كان غمّقه عشان التباين؛ القرار هنا إن الشكل الصح
-                // أهم، والتباين مذكور في التقرير.
-                decoration: BoxDecoration(
-                  color: const Color(0x2EFFFFFF),
-                  borderRadius: BorderRadius.circular(Rd.pill),
-                ),
-                child: Text(t('today_remaining'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // (402) وزن أثقل خطوة: النص أبيض على تعبئة فاتحة
-                    // (3.38:1)، فالوزن بيساعد القراية من غير ما نغمّق الشيبان.
-                    style: const TextStyle(
-                        fontSize: Fs.p10_5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xF2FFFFFF))),
-              ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                // (529) الـFittedBox بيلف الصف كله (الرقم + العملة) مش الرقم
-                // لوحده: الـFittedBox مش بيبلّغ عن خط قاعدة، فكان بيخلّي
-                // العملة تتحاذي على القاع. دلوقتي الصف جواه والاتنين على خط
-                // قاعدة واحد، والتصغير عند الضيق لسه شغال على الاتنين.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      // (402) الرقم الكبير بيكتب نفسه من القديم للجديد في ٧٠٠ms.
-                      // أول بناء: النهائي على طول، من غير عدّ من صفر.
-                      AnimNum(
-                          value: big,
-                          builder: (c, v) => Text(_n(v),
-                              textDirection: v < 0 ? TextDirection.ltr : null,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                  fontSize: Fs.p44,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  height: 1.0))),
-                      if (!hidden) const SizedBox(width: 6),
-                      if (!hidden)
-                        Text(cur,
-                            style: const TextStyle(
-                                fontSize: Fs.title,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Sp.x8),
-          // (529) الشيب الداخلي اتشال: صفوف نص عادية على نفس حرف الكارت،
-          // زي صفوف iOS جوه كارت — مفيش صندوق جوه صندوق، والمسافة واحدة
-          // مع باقي محتوى الكارت.
-          Row(
-            children: [
-              Expanded(
-                child: cell(CupertinoIcons.smallcircle_fill_circle,
-                    t('today_spent'), spentToday),
-              ),
-              const SizedBox(width: Sp.x8),
-              Expanded(
-                child: cell(
-                    CupertinoIcons.creditcard, t('today_available'), available),
-              ),
-            ],
-          ),
-          if (monthIncome > 0) ...[
-            // (522) المسافة فوق السطر بتتصفّر لما السطر يبقى زرار: منطقة
-            // الدوس ٤٤ بتملاها، فالكارت بيكبر بأقل قدر ممكن.
-            SizedBox(height: onPlanTap == null ? Sp.x8 : 0),
-            // (414) سطر ميزانية الشهر: المصروف بيتحرّك لما يتغيّر، والميزانية
-            // ثابتة. القالب واحد والعدّاد بيدخل مكان {a} بس.
-            Builder(builder: (context) {
-              final parts = t('card_month_budget').split('{a}');
-              final tail = parts.length > 1 ? parts[1].split('{b}') : <String>[];
-              // (522) السطر كله منطقة دوس ٤٤، والسهم على الطرف بلون أبيض
-              // خفيف — الكارت نفسه مش بيتداس، السطر بس.
-              final line = Row(
+          // (529bc) السطر كله بيتصغّر مع بعضه: التسمية بلغات تانية أطول من
+          // العربي، وكانت بتتقص عند حرف الكارت في الإسباني.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(parts.first,
+                  Icon(icon, size: 13, color: const Color(0xE6FFFFFF)),
+                  const SizedBox(width: 4),
+                  Text(label,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
-                  AnimNum(
-                    value: monthSpent,
-                    builder: (c, v) => Text(_m(v),
-                        maxLines: 1,
-                        style: const TextStyle(
-                            fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
-                  ),
-                  if (tail.length > 1)
-                    Text(tail[1].replaceFirst('{b}', _m(monthIncome)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: Fs.p11_5, color: Color(0xD9FFFFFF))),
-                ],
-              );
-              if (onPlanTap == null) return line;
-              // (522) سلوت الشمال الفاضي — جاهز لبند تاني.
-              const Widget leftSlot = SizedBox.shrink();
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onPlanTap,
-                child: SizedBox(
-                  height: 44,
-                  child: Row(
-                    children: [
-                      // (522) السطر بقى سلوتين زي صفوف iOS:
-                      // سلوت البداية (يمين في RTL): «ميزانية الشهر» — بيتداس.
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onPlanTap,
-                        child: line,
-                      ),
-                      const SizedBox(width: Sp.x8),
-                      // سلوت النهاية (الشمال): محجوز لبند تاني (مثال: «فاضل
-                      // كام يوم»). فاضي دلوقتي لكنه بياخد مساحته فعلاً، فالسهم
-                      // بيقعد على حرف الصف. لما يدخل بند: حطّه في [leftSlot]
-                      // وهو بيقعد جنب السهم من غير أي تغيير تاني.
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: leftSlot,
-                        ),
-                      ),
-                      Icon(CupertinoIcons.chevron_left,
-                          size: 12, color: Colors.white.withValues(alpha: .55)),
-                    ],
-                  ),
-                ),
-              );
-            }),
-            SizedBox(height: onPlanTap == null ? 5 : 0),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(Rd.pill),
-              child: Stack(
-                children: [
-                  Container(height: 3, color: const Color(0x33FFFFFF)),
-                  // (413) آبل بتحرّك تعبئة شريط التقدّم لما القيمة تتغيّر
-                  // (UIProgressView بيعمل implicit animation على القيمة).
-                  // هنا كمان: العرض بيتحرّك على توكن الحركة الواحد 350ms.
-                  // أول بناء بيرسم النسبة النهائية على طول، والحركة بتحصل
-                  // بس لما النسبة نفسها تتغيّر.
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: pctMonth),
-                    duration: noAnim || motionOff(context)
-                        ? Duration.zero
-                        : Mot.dur,
-                    curve: Mot.curve,
-                    builder: (c, w, _) => FractionallySizedBox(
-                      widthFactor: w,
-                      child: Container(height: 3, color: Colors.white),
-                    ),
-                  ),
+                          fontSize: Fs.cap,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xE6FFFFFF))),
                 ],
               ),
             ),
-          ],
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AnimNum(
+              value: value,
+              builder: (c, v) => Text(m(v),
+                  maxLines: 1,
+                  style: const TextStyle(
+                      fontSize: Fs.p13_5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white)),
+            ),
+          ),
+        ],
+      ),
+      );
+      if (onTap == null) return content;
+      // (522) منطقة دوس ٤٤ على الأقل، والخلية نفسها بتبقى في نصها.
+      return PressDim(
+        onTap: onTap,
+        child: Semantics(
+          button: true,
+          label: label,
+          // (529bc) أقل ارتفاع ٤٤ من غير سقف: عند خط ١٣٠٪ الخلية بتطول
+          // شوية، وSizedBox ثابت كان بيعمل overflow ٥px.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(child: content),
+          ),
+        ),
+      );
+    }
+
+    // (487ب) شريط الفوتر بقى باند جوه الكارت بفاصل هواء فوقه وحوافه
+    // متدوّرة، وأغمق من الجسم ~٨ درجات (كان ٣)، والفواصل بتاخد ارتفاع
+    // الشريط كله زي المرجع.
+    final strip = Container(
+      margin: const EdgeInsetsDirectional.fromSTEB(Sp.x8, Sp.x6, Sp.x8, Sp.x8),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .045),
+        borderRadius: BorderRadius.circular(Rd.l),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x6),
+      child: IntrinsicHeight(
+        child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // (487) ترتيب المرجع من اليمين للشمال: رصيد النهارده، المتاح،
+          // ميزانية الشهر. كان معكوس، والـRow في RTL بيبدأ من اليمين.
+          Expanded(
+            child: cell(CupertinoIcons.time, t('today_balance'), balance),
+          ),
+          const _StripDivider(),
+          Expanded(
+            child: cell(CupertinoIcons.creditcard, t('today_available'),
+                available),
+          ),
+          const _StripDivider(),
+          Expanded(
+            child: cell(CupertinoIcons.chart_bar_fill, t('card_month_budget_short'),
+                monthIncome, onTap: onPlanTap),
+          ),
+        ],
+        ),
+      ),
+    );
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(kHomeCardRadius),
+        // (487ب) تدرّج المرجع أفقي مش قطري: فاتح عند المحفظة (نهاية
+        // الاتجاه) وغامق عند بداية السطر، بالألوان المأخوذة منه بالقياس.
+        gradient: const LinearGradient(
+          begin: AlignmentDirectional.centerEnd,
+          end: AlignmentDirectional.centerStart,
+          colors: [Color(0xFF0552DE), Color(0xFF0340C7), Color(0xFF0032AF)],
+          stops: [0, .55, 1],
+        ),
+        boxShadow: [
+          // (529bd) ظل منتشر مش طبقة تانية: بلور أوسع وشفافية أقل ومسافة
+          // أقصر، فالحرف بيذوب في الخلفية بدل ما يبان مستطيل متدوّر وراه.
+          BoxShadow(
+            color: const Color(0xFF1B4FA0).withValues(alpha: .10),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+          BoxShadow(
+            color: const Color(0xFF1B4FA0).withValues(alpha: .06),
+            blurRadius: 70,
+            spreadRadius: 10,
+            offset: const Offset(0, 22),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // لمعة دائرية فوق شمال + لمعة قطرية رقيقة على السطح.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-.75, -.95),
+                    radius: .95,
+                    colors: [
+                      Colors.white.withValues(alpha: .22),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerEnd,
+                    end: AlignmentDirectional.centerStart,
+                    colors: [
+                      Colors.white.withValues(alpha: .05),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                    stops: const [0, .62],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // (487ب) غمقان رأسي خفيف زي المرجع (أغمق ~٥٪ تحت).
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: .04),
+                    ],
+                    stops: const [.55, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                    Sp.x24, Sp.x12, Sp.x24, Sp.x4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        // (488) المرجع: الكبسولة والرقم على خط بادينج
+                        // الكارت اليمين. end في RTL كان بيحطّهم شمال.
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // الكبسولة فوق يمين.
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: Sp.x12, vertical: Sp.x6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .16),
+                              borderRadius: BorderRadius.circular(Rd.pill),
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: .26),
+                                  width: .6),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.white.withValues(alpha: .12),
+                                  blurRadius: 14,
+                                  spreadRadius: 1,
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: Fs.p11_5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white)),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(CupertinoIcons.bolt_fill,
+                                    size: 12, color: Color(0xFFFFD34D)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: Sp.x14),
+                          // الرقم الكبير مع العملة جنبه.
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                AnimNum(
+                                    value: big,
+                                    builder: (c, v) => Text(n(v),
+                                        textDirection: v < 0
+                                            ? TextDirection.ltr
+                                            : null,
+                                        maxLines: 1,
+                                        style: const TextStyle(
+                                            fontSize: Fs.p62,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                            height: 1.0))),
+                                if (!hidden) const SizedBox(width: 6),
+                                if (!hidden)
+                                  Text(cur,
+                                      style: const TextStyle(
+                                          fontSize: Fs.big,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Sp.x8),
+                    // (529bc) المحفظة على شمال الكارت زي المرجع، وهي زرار
+                    // بيفتح شاشة الخطة.
+                    // (529be) جلو دائري كبير ورا المحفظة زي المرجع.
+                    SizedBox(
+                      width: 120,
+                      height: 110,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned.fill(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    const Color(0xFFFFFFFF)
+                                        .withValues(alpha: .20),
+                                    const Color(0xFFFFFFFF)
+                                        .withValues(alpha: .07),
+                                    const Color(0xFFFFFFFF).withValues(alpha: 0),
+                                  ],
+                                  stops: const [0, .55, 1],
+                                ),
+                              ),
+                            ),
+                          ),
+                          WalletArtButton(
+                            onTap: onPlanTap,
+                            label: t('home_wallet_plan'),
+                            width: 120,
+                            height: 110,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              strip,
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+/// فاصل رفيع بين خانات شريط الكارت.
+class _StripDivider extends StatelessWidget {
+  const _StripDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: .5,
+        color: Colors.white.withValues(alpha: .22),
+      );
 }

@@ -421,7 +421,7 @@ class MyCashApp extends ConsumerWidget {
     // المظهر، وطلب إن كل رقم في التطبيق يتبع اختياره. لو اختار «غربي» بنفسه
     // الاختيار بتاعه يكسب (القيمة المحفوظة 'western').
     final digitPref = ref.watch(appProvider.select((d) => d.rest['digits']));
-    digitStyle = s.lang == 'ar' && digitPref != 'western' ? 'arabic' : 'western';
+    digitStyle = digitsFor(s.lang, digitPref);
     noAnim = ref.watch(appProvider.select((d) => d.rest['noAnim'])) == true;
     stackOpen = ref.watch(appProvider.select((d) => d.rest['stackOpen'])) == true;
     // (213) زجاج الدوك: شغال افتراضيًا (المفتاح مش موجود = شغال)، وبس المستخدم
@@ -460,7 +460,7 @@ class MyCashApp extends ConsumerWidget {
       title: tr.t('app_name'),
       locale: Locale(s.lang),
       supportedLocales: const [
-        Locale('ar'), Locale('en'), Locale('fr'), Locale('de'),
+        Locale('ar'), Locale('en'), Locale('fr'), Locale('es'), Locale('de'),
         Locale('it'), Locale('zh'), Locale('ja'),
       ],
       localizationsDelegates: const [

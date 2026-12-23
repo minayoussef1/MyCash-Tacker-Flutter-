@@ -11,6 +11,8 @@ String speechLocale(String lang) {
       return 'en-US';
     case 'fr':
       return 'fr-FR';
+    case 'es':
+      return 'es-ES';
     case 'de':
       return 'de-DE';
     case 'it':
@@ -29,6 +31,7 @@ const Map<String, List<String>> wdLong = {
   'ar': ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'],
   'en': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   'fr': ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+  'es': ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'],
   'de': ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
   'it': ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'],
   'zh': ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
@@ -39,6 +42,7 @@ const Map<String, List<String>> wdShort = {
   'ar': ['اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت', 'أحد'],
   'en': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   'fr': ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'],
+  'es': ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'],
   'de': ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
   'it': ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'],
   'zh': ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
@@ -49,6 +53,7 @@ const Map<String, List<String>> mnLong = {
   'ar': ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
   'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   'fr': ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+  'es': ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
   'de': ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
   'it': ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'],
   'zh': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
@@ -59,6 +64,7 @@ const Map<String, List<String>> mnShort = {
   'ar': ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
   'en': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   'fr': ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+  'es': ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   'de': ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'],
   'it': ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
   'zh': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
@@ -76,7 +82,12 @@ String longDateIn(DateTime d, String lang) {
   if (lang == 'zh' || lang == 'ja') return d2a('${d.year}年${d.month}月${d.day}日');
   final wd = wdNames(lang)[d.weekday - 1];
   final mo = monthNames(lang)[d.month - 1];
-  return d2a(lang == 'ar' ? '$wd ${d.day} $mo ${d.year}' : '$wd, $mo ${d.day}, ${d.year}');
+  // (531) الفرنساوي زي العربي في الترتيب: lundi 22 décembre 2026
+  final dayFirst = lang == 'ar' || lang == 'fr' || lang == 'es';
+  if (lang == 'es') return d2a('$wd, ${d.day} de $mo de ${d.year}');
+  return d2a(dayFirst
+      ? '$wd ${d.day} $mo ${d.year}'
+      : '$wd, $mo ${d.day}, ${d.year}');
 }
 
 /// يوم وشهر من غير سنة — لسطر تحت اسم الفاتورة في «الجاي».
@@ -84,7 +95,8 @@ String dayMonthIn(DateTime d, String lang) {
   if (lang == 'zh' || lang == 'ja') return d2a('${d.month}月${d.day}日');
   final wd = wdNames(lang)[d.weekday - 1];
   final mo = monthNames(lang)[d.month - 1];
-  return d2a(lang == 'ar' ? '$wd ${d.day} $mo' : '$wd, $mo ${d.day}');
+  final dayFirst = lang == 'ar' || lang == 'fr' || lang == 'es';
+  return d2a(dayFirst ? '$wd ${d.day} $mo' : '$wd, $mo ${d.day}');
 }
 
 /// (514) تاريخ قصير للصفوف: «اليوم» / «أمس» / «٢٠ ديسمبر» — من غير اسم

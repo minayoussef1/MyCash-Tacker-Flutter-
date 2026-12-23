@@ -1,3 +1,4 @@
+import 'package:mycash/ui/stack_menu.dart' show AppleSpring;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,7 +59,7 @@ void main() {
     glassShaderOk = false;
   });
 
-  testWidgets('356 the stack keeps the same motion: 280ms easeOutCubic',
+  testWidgets('356ay the stack keeps the same motion: 280ms Apple spring',
       (t) async {
     t.view.devicePixelRatio = 3;
     t.view.physicalSize = const Size(1179, 2556);
@@ -71,7 +72,10 @@ void main() {
     expect(layers.length, 3);
     for (final l in layers) {
       expect(l.duration, const Duration(milliseconds: 280));
-      expect(l.curve, Curves.easeOutCubic);
+      // (531ay) نفس المدة، بس على سبرينج آبل بدل easeOutCubic.
+      expect(l.curve, isA<AppleSpring>());
+      expect((l.curve as AppleSpring).response,
+          const Duration(milliseconds: 280));
     }
 
     // الضغط على شريط ورا بيطلعه قدام بالحركة، مش على طول

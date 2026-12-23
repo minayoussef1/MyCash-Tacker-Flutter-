@@ -50,11 +50,9 @@ class AttachIcons extends StatelessWidget {
     }
 
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (img != null)
-        _btn(
-            CupertinoIcons.doc_text,
-            lbl('a11y_receipt', 'Open the receipt photo'),
-            () => showDialog(context: context, builder: (_) => ImgView(path: img))),
+      // (529bb) الإيصال بقى صورة مصغّرة بمساحة لمس ٤٤، مش أيقونة ١٨:
+      // المستخدم بيشوف إن في صورة وبيعرف يفتحها من غير تخمين.
+      if (img != null) ReceiptThumb(path: img, color: color),
       if (voice != null)
         _btn(CupertinoIcons.play_circle_fill, lbl('a11y_voice', 'Play the voice note'),
             () => playVoiceFile(voice)),
@@ -72,6 +70,55 @@ class AttachIcons extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// (529bb) صورة الإيصال المصغّرة: ٣٢ في مساحة لمس ٤٤×٤٤، بتفتح الصورة
+/// بكامل الشاشة. مستخدمة في صف السجل وفي صفوف العملية التانية.
+class ReceiptThumb extends StatelessWidget {
+  final String path;
+  final Color color;
+  const ReceiptThumb({super.key, required this.path, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.dependOnInheritedWidgetOfExactType<AppScope>()?.tr;
+    final v = tr?.t('a11y_receipt');
+    final label =
+        (v == null || v == 'a11y_receipt') ? 'Open the receipt photo' : v;
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        key: const ValueKey('tx-photo'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () =>
+            showDialog(context: context, builder: (_) => ImgView(path: path)),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(Rd.s),
+                // إيصال أبيض على كارت أبيض: الحد الشعرة هو اللي بيعرّفه.
+                border:
+                    Border.all(color: color.withValues(alpha: .28), width: .5),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.file(
+                File(path),
+                width: 32,
+                height: 32,
+                fit: BoxFit.cover,
+                errorBuilder: (c, e, st) =>
+                    Icon(CupertinoIcons.photo, size: 18, color: color),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// عارض صورة بكامل الشاشة: زوم بالإصبع ودبل تاب للتقريب.

@@ -37,9 +37,11 @@ void main() {
     await t.pump();
     expect(taps, 1);
     // منطقة الدوس ٤٤ على الأقل.
+    // (529bc) الخلية بقت ConstrainedBox(minHeight: 44) بدل SizedBox ثابت،
+    // عشان تكبر مع خط ١٣٠٪ من غير overflow.
     final box = t.getSize(find.ancestor(
         of: find.textContaining('ميزانية الشهر'),
-        matching: find.byType(SizedBox)).first);
+        matching: find.byType(ConstrainedBox)).first);
     expect(box.height, greaterThanOrEqualTo(44));
   });
 

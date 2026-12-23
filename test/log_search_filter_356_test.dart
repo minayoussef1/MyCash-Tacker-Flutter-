@@ -112,9 +112,12 @@ void main() {
     expect(find.text(tr.t('log_period')), findsOneWidget);
     expect(find.text(tr.t('amount')), findsOneWidget);
     // وكل القيم لسه موجودة
-    for (final k in ['wallet', 'category', 'payee', 'tags', 'from', 'to']) {
+    for (final k in ['wallet', 'category', 'payee', 'tags']) {
       expect(find.text(tr.t(k)), findsOneWidget, reason: k);
     }
+    // (529ba) «من»/«إلى» مش ظاهرين غير لما «بالوقت» يتفتح
+    expect(find.text(tr.t('from')), findsNothing);
+    expect(find.text(tr.t('to')), findsNothing);
     // (529n) تسميات الفترة اتقصّرت («الكل / الشهر / سابق / ٧ أيام») فبقى
     // فيه تشابه مع قيمة «الكل» في الصفوف — بنتحقق بالـkey مش بالنص.
     for (final k in ['all', 'month', 'last', 'week']) {
@@ -135,13 +138,15 @@ void main() {
     await _tap(t, find.byKey(const ValueKey('log-filter')));
 
     expect(find.byType(CupertinoDatePicker), findsNothing);
+    // (529ba) صف «من» بيظهر بعد ما «بالوقت» يتفتح
+    await _tap(t, find.byKey(const ValueKey('log-range-timed')));
     await _tap(t, find.byKey(const ValueKey('log-range-from')));
-    // العجلة جوه نفس الشيت
+    // العجلة جوه نفس الشيت — وبالوقت شغال بقى فيه عجلة يوم وعجلة وقت
     expect(
         find.descendant(
             of: find.byType(GlassSheetSurface),
             matching: find.byType(CupertinoDatePicker)),
-        findsOneWidget);
+        findsNWidgets(2));
     // والقفل بتاني ضغطة على نفس الصف
     await _tap(t, find.byKey(const ValueKey('log-range-from')));
     expect(find.byType(CupertinoDatePicker), findsNothing);

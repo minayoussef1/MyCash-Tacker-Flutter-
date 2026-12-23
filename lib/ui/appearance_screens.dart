@@ -186,7 +186,7 @@ class _Swatch extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${_name(a.tr.isAr)}، ${d2a(pos)} ${a.tr.isAr ? 'من' : 'of'} ${d2a(_accOrder.length)}',
+      label: '${_name(a.tr.isAr)}${a.tr.t('sep_comma')}${d2a(pos)} ${a.tr.t('of')} ${d2a(_accOrder.length)}',
       child: GestureDetector(
       onTap: onTap,
       child: SizedBox(
@@ -315,7 +315,7 @@ class AppearanceScreen extends ConsumerWidget {
                       Semantics(
                         button: true,
                         selected: s.accent == k,
-                        label: '${_accLabel(k, a.tr.isAr)}، '
+                        label: '${_accLabel(k, a.tr.isAr)}${t('sep_comma')}'
                             '${d2a(_accOrder.take(6).toList().indexOf(k) + 1)} '
                             '${a.tr.isAr ? 'من' : 'of'} ${d2a(18)}',
                         child: GestureDetector(
@@ -686,8 +686,8 @@ class _ColorsScreenState extends ConsumerState<ColorsScreen> {
                           button: true,
                           selected: _slot == i,
                           label: i == 0
-                              ? (a.tr.isAr ? 'اللون الأول' : 'First colour')
-                              : (a.tr.isAr ? 'اللون التاني' : 'Second colour'),
+                              ? t('color_first')
+                              : t('color_second'),
                           child: GestureDetector(
                           onTap: () => setState(() {
                             _slot = i;
@@ -931,7 +931,7 @@ class CardColourScreen extends ConsumerWidget {
         selected: on,
         label: hex == null
             ? t('cust_card_default')
-            : '${t('card_colour')}، ${d2a(pos)} '
+            : '${t('card_colour')}${t('sep_comma')}${d2a(pos)} '
                 '${t('of')} ${d2a(CardColourScreen.tints.length)}',
         child: GestureDetector(
         onTap: () {

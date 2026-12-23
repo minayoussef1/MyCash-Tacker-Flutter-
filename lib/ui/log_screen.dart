@@ -15,6 +15,7 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/state/log_focus.dart';
+import '../core/storage/attach.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/memo.dart';
@@ -272,6 +273,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (_min.isNotEmpty) n++;
     if (_max.isNotEmpty) n++;
     if (_rangeFrom.isNotEmpty || _rangeTo.isNotEmpty) n++;
+    // (529ba) الفلترين الجداد بيتحسبوا في العدّاد كمان.
+    if (_att.isNotEmpty) n++;
+    if (_bill.isNotEmpty) n++;
     return n;
   }
 
@@ -651,8 +655,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                               behavior: HitTestBehavior.opaque,
                               onTap: () => _openFilter(ref.read(appProvider)),
                               child: Padding(
+                                // (529ba) ١٢ زي المايك بالظبط، وكان ١٠
+                                // فالأيقونة كانت أقرب لحرف الشريط من اللازم.
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: Sp.x10, vertical: 12.5),
+                                    horizontal: Sp.x12, vertical: 12.5),
                                 child: Icon(CupertinoIcons.slider_horizontal_3,
                                     size: 19,
                                     color: nf > 0 ? a.acc[0] : p.mut,
@@ -679,6 +685,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                               )
                             else
                               const SizedBox(width: Sp.x12),
+                            // (529ba) نفس المساحة في الطرف التاني كمان.
+                            const SizedBox(width: Sp.x4),
                           ],
                         ),
                       ),
@@ -1400,7 +1408,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   /// (331) وقت العملية «8:15 م» — t مخزّن بالملي ثانية.
-  String _timeOf(AppScope a, Tx x) => clockLabel(x.t, ar: a.tr.isAr);
+  String _timeOf(AppScope a, Tx x) => clockLabel(x.t, ar: a.tr.isAr, lang: a.tr.lang);
 
   /// (330) عنوان اليوم زي الموك: «اليوم — الجمعة، ٣ ديسمبر»، «أمس — الخميس،
   /// ٢ ديسمبر»، وبعد كده «الخميس، ١٠ ديسمبر». مفيش تاريخ ISO على الشاشة.
@@ -1596,6 +1604,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                     ],
                   ),
                 ),
+                // (529bb) الإيصال بيبان في صف السجل نفسه: صورة مصغّرة
+                // بتفتح الصورة بكامل الشاشة، والدوس على الصف لسه بيفتح
+                // تفاصيل العملية.
+                if ('${x.extra['img'] ?? ''}'.isNotEmpty) ...[
+                  const SizedBox(width: Sp.x6),
+                  ReceiptThumb(path: '${x.extra['img']}', color: p.mut),
+                ],
                 const SizedBox(width: Sp.x8),
                 // (529c) المبلغ لوحده في الطرف — الوقت اتنقل للسطر الفرعي
                 ConstrainedBox(
@@ -2011,9 +2026,13 @@ class _FilterSheetState extends State<_FilterSheet> {
                       fontSize: Fs.body,
                       fontWeight: FontWeight.w600,
                       color: a.pal.text)),
-              if (trailing != null)
-                trailing
-              else ...[
+              // (529ba) الودجت اللي في الآخر (المفتاح) بيتزق لطرف الصف زي
+              // UISwitch في صف آبل؛ قبل كده كان لازق في النص فكان بيلخبط
+              // مع الاسم.
+              if (trailing != null) ...[
+                const Spacer(),
+                trailing,
+              ] else ...[
                 // (529n) القيمة بتاخد المساحة كلها ومحاذاتها للطرف (end):
                 // قبل كده Spacer وFlexible كانوا بيتقاسموا الفراغ بالنص،
                 // فالقيمة والسهم كانوا يقفوا في نص الصف والطرف يفضل فاضي.
@@ -2266,16 +2285,23 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ],
               ),
             ),
-            _bound(a, start: true),
-            _bound(a, start: false),
+            // (529ba) صف «من»/«إلى» بيظهر بس لما «بالوقت» شغال — قبل كده
+            // كان قاعد على طول جنب «بالوقت» وهو مقفول.
+            if (_withTime) ...[
+              _bound(a, start: true),
+              _bound(a, start: false),
+            ],
             GestureDetector(
               key: const ValueKey('log-range-timed'),
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() {
                 _withTime = !_withTime;
+                // (529ba) الصفوف بتختفي مع القفل، فالحدود بتتمسح كمان عشان
+                // ما يفضلش فلتر شغال مش ظاهر للمستخدم.
                 if (!_withTime) {
-                  _from = _from.isEmpty ? '' : _from.substring(0, 10);
-                  _to = _to.isEmpty ? '' : _to.substring(0, 10);
+                  _from = '';
+                  _to = '';
+                  _wheelFor = null;
                 }
               }),
               child: _row(a, t('log_with_time'), '',
@@ -2285,22 +2311,23 @@ class _FilterSheetState extends State<_FilterSheet> {
                     onChanged: (v) => setState(() {
                       _withTime = v;
                       if (!_withTime) {
-                        _from = _from.isEmpty ? '' : _from.substring(0, 10);
-                        _to = _to.isEmpty ? '' : _to.substring(0, 10);
+                        _from = '';
+                        _to = '';
+                        _wheelFor = null;
                       }
                     }),
                   )),
             ),
-          ]),
-          // (530) الإيصالات بقت فلتر هنا بدل شاشة لوحدها: العمليات اللي
-          // معاها مرفق. ونوع الفاتورة بيظهر بس لما البند «فواتير».
-          _card(a, [
+            // (530) الإيصالات بقت فلتر هنا بدل شاشة لوحدها: العمليات اللي
+            // معاها مرفق. ونوع الفاتورة بيظهر بس لما البند «فواتير».
+            // (529ba) الصفين دول بقوا جوه كارت الفترة نفسه: قبل كده كانوا
+            // في كارت تاني من غير عنوان، فالكارت كان بيلزق في عنوان «المبلغ»
+            // والمفتاح كان بيتقص عند حرف الكارت.
             _row(a, t('log_has_attach'), '',
                 trailing: IosSwitch(
                   value: _att == 'yes',
                   label: t('log_has_attach'),
-                  onChanged: (v) =>
-                      setState(() => _att = v ? 'yes' : ''),
+                  onChanged: (v) => setState(() => _att = v ? 'yes' : ''),
                 )),
             if (_cat == kCatBills)
               _row(a, t('bill_type'),

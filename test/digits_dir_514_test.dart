@@ -30,4 +30,19 @@ void main() {
     expect(fmtNum(-1200).contains('١٬٢٠٠'), isTrue);
     digitStyle = 'western';
   });
+
+  test('531 القاعدة: عربي=هندي، فرنساوي/إنجليزي=غربي، وتفضيل غربي بيكسب', () {
+    expect(digitsFor('ar', null), 'arabic');
+    expect(digitsFor('ar', 'arabic'), 'arabic');
+    expect(digitsFor('ar', 'western'), 'western');
+    expect(digitsFor('fr', null), 'western');
+    expect(digitsFor('fr', 'arabic'), 'western');
+    expect(digitsFor('en', 'arabic'), 'western');
+    // والقاعدة دي هي اللي بتضبط النص المعروض.
+    digitStyle = digitsFor('ar', null);
+    expect(amtText(3400, 'ج.م'), '٣٬٤٠٠ ج.م');
+    digitStyle = digitsFor('fr', null);
+    expect(amtText(3400, 'ج.م'), '3,400 ج.م');
+    digitStyle = 'western';
+  });
 }

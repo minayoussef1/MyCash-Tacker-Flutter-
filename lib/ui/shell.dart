@@ -25,6 +25,7 @@ import 'tour_screen.dart';
 import 'add_chooser.dart';
 import 'widgets.dart';
 import '../core/theme/tokens.dart';
+import 'home_skin.dart';
 
 /// Five persistent tabs and the raised Add button.
 class Shell extends ConsumerStatefulWidget {
@@ -245,7 +246,18 @@ class _ShellState extends ConsumerState<Shell>
         if (!didPop && _i != 0) setState(() { _i = 0; homeTabIndex.value = 0; });
       },
       child: PageBackground(
-        child: Scaffold(
+        child: Stack(children: [
+          // (529bc) شريط الحالة فوق الرئيسية بياخد نفس لون أول الخلفية
+          // المتدرّجة، وإلا بيبان خط فاصل بينه وبين تدرّج الصفحة.
+          if (_i == 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top,
+              child: const ColoredBox(color: Skin.top),
+            ),
+          Scaffold(
           backgroundColor: Colors.transparent,
           extendBody: true,
           body: SafeArea(
@@ -277,6 +289,7 @@ class _ShellState extends ConsumerState<Shell>
                 )
               : _dock(),
         ),
+        ]),
       ),
     );
   }

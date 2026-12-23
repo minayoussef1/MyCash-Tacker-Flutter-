@@ -44,8 +44,11 @@ void main() {
             available: 4260,
             cur: 'ج.م'));
     expect(find.text('15'), findsOneWidget);
-    expect(find.text('صرفت النهارده: 340 ج.م'), findsOneWidget);
-    expect(find.text('المتاح: 4,260 ج.م'), findsOneWidget);
+    // (529bc) الشريط تحت الكارت بثلاث خانات، والقيم لوحدها من غير بادئة.
+    expect(find.text('ميزانية الشهر'), findsOneWidget);
+    expect(find.text('المتاح'), findsOneWidget);
+    expect(find.text('رصيد النهارده'), findsOneWidget);
+    expect(find.text('4,260 ج.م'), findsOneWidget);
     expect(find.textContaining('+'), findsNothing);
   });
 
@@ -59,7 +62,11 @@ void main() {
             available: 4260,
             cur: 'ج.م'));
     expect(find.text('تعدّيت ميزانية النهارده'), findsOneWidget);
-    expect(find.text('\u2066-65\u2069'), findsOneWidget);
+    // (488) قاعدة مينا: الرقم الكبير وحده بالقيمة المطلقة (الكبسولة شايلة
+    // الإشارة)، وأي رقم تاني في الكارت بيفضل بإشارته. يعني الهيرو هنا
+    // «65» من غير سالب، والمتاح بيفضل رقمه زي ما هو.
+    expect(find.text('65'), findsOneWidget);
+    expect(find.text('4,260 ج.م'), findsOneWidget);
     // البِل الأحمر اتشال بالكامل: مفيش +65 ولا أي علامة +
     expect(find.text('+65'), findsNothing);
     expect(find.textContaining('+'), findsNothing);
@@ -79,8 +86,9 @@ void main() {
             cur: 'ج.م'));
     await t.pump(const Duration(milliseconds: 1500));
     expect(find.text('تعدّيت ميزانية النهارده'), findsOneWidget);
-    expect(find.text('\u2066-157\u2069'), findsOneWidget);
-    expect(find.text('المتاح: 2,640 ج.م'), findsOneWidget);
+    // (488) نفس القاعدة: الهيرو بالقيمة المطلقة والإشارة في الكبسولة.
+    expect(find.text('157'), findsOneWidget);
+    expect(find.text('2,640 ج.م'), findsOneWidget);
 
     await pump(
         t,
@@ -92,8 +100,9 @@ void main() {
             cur: 'ج.م'));
     await t.pump(const Duration(milliseconds: 1500));
     expect(find.text('تعدّيت ميزانية النهارده'), findsOneWidget);
-    expect(find.text('\u2066-368\u2069'), findsOneWidget);
-    expect(find.text('المتاح: 1,980 ج.م'), findsOneWidget);
+    // (488) نفس القاعدة: الهيرو بالقيمة المطلقة (1980/13 - 520 = -368).
+    expect(find.text('368'), findsOneWidget);
+    expect(find.text('1,980 ج.م'), findsOneWidget);
 
     await pump(
         t,
@@ -132,7 +141,8 @@ void main() {
             available: -40,
             cur: 'ج.م'));
     expect(find.text('ناقص عليك'), findsOneWidget);
-    expect(find.text('\u2066-40\u2069'), findsOneWidget);
+    // (488) نفس القاعدة: المتاح بيفضل بإشارته.
+    expect(find.text('\u2066-40\u2069 ج.م'), findsOneWidget);
     // (385) أربع سطور في كل حالة: سطر «المتاح» بقى موجود هنا كمان.
     expect(find.textContaining('المتاح'), findsOneWidget);
   });
@@ -227,7 +237,8 @@ void main() {
   // ملوّنة بنفس الترتيب، والتسمية 10.5pt بوزن أثقل خطوة. **متغمّقش الشيبان
   // تاني** — الغامق بيبان «مضغوط».
   testWidgets('402 الشيبان أفتح من الكارت، وطبقته أبيض', (t) async {
-    const accent = Color(0xFF2F6BFF);
+    // (529bc) الكارت بقى تدرّج؛ الكبسولة أبيض ١٤٪ فوق بدايته الزرقا.
+    const accent = Color(0xFF2E8FFC);
     await pump(
         t,
         TodayCard(
@@ -239,7 +250,7 @@ void main() {
             monthSpent: 535,
             monthIncome: 8500));
     final box = t.widgetList<Container>(find.ancestor(
-        of: find.text(tr.t('today_remaining')),
+        of: find.text(tr.t('today_can_spend')),
         matching: find.byType(Container)));
     final fill = (box.first.decoration as BoxDecoration).color!;
     double lum(Color c) {

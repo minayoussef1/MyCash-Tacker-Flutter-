@@ -12,6 +12,7 @@ import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
+import 'package:mycash/core/theme/display_prefs.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/debts_screen.dart';
@@ -121,7 +122,8 @@ void main() {
     ('الرئيسية', HomeScreen, (d) => HomeScreen(onGo: (_) {}), 0),
     ('التقارير', ReportsScreen, (d) => ReportsScreen(onGo: (_) {}), 1),
     ('السجل', LogScreen, (d) => const LogScreen(), 2),
-    ('الإعدادات', SettingsScreen, (d) => const SettingsScreen(), 3),
+    (const Tr('ar').t('nav_settings'), SettingsScreen,
+        (d) => const SettingsScreen(), 3),
     ('الديون', DebtsScreen, (d) => const DebtsScreen(embedded: true), 4),
   ];
 
@@ -172,25 +174,45 @@ void main() {
         findsNothing);
   });
 
-  testWidgets('531 الدوك سطح صلب من غير زجاج في أي أداء', (t) async {
+  testWidgets('531 الدوك: صلب مع البلور المقفول وزجاج مع المفتوح', (t) async {
     t.view.physicalSize = const Size(393, 852);
     t.view.devicePixelRatio = 1.0;
     t.view.padding = const FakeViewPadding(top: 47, bottom: 34);
     t.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
     addTearDown(t.view.reset);
+    addTearDown(() {
+      blurScale = 1.0;
+      liquidGlass = true;
+    });
     final d = _data();
+    final dockFilter = find.descendant(
+        of: find.byKey(const ValueKey('dock-bar')),
+        matching: find.byType(BackdropFilter));
 
+    // (531) البلور مقفول → السطح الصلب ٨٦٪ بتاع 529ak، ومن غير فلتر خالص.
     for (final perf in [Perf.high, Perf.low]) {
+      blurScale = 0;
       await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0, perf: perf));
       await t.pumpAndSettle();
-      expect(find.byType(BackdropFilter), findsNothing,
-          reason: 'مفيش زجاج في الدوك ($perf)');
+      expect(dockFilter, findsNothing, reason: 'مفيش زجاج ($perf)');
+      expect(
+          t
+              .widgetList<ColoredBox>(find.descendant(
+                  of: find.byKey(const ValueKey('dock-bar')),
+                  matching: find.byType(ColoredBox)))
+              .where((c) => c.color == const Color(0xDBFFFFFF))
+              .length,
+          1,
+          reason: 'سطح أبيض ٨٦٪ زي الموك ($perf)');
       final box = t.widget<Container>(find.byKey(const ValueKey('dock-bar')));
-      final deco = box.decoration as BoxDecoration;
-      expect(deco.color, const Color(0xDBFFFFFF),
-          reason: 'سطح أبيض ٨٦٪ زي الموك');
-      expect(deco.border, isNotNull, reason: 'حافة داخلية شعرة');
-      expect(deco.boxShadow, isNotEmpty, reason: 'ظل ناعم');
+      expect((box.decoration as BoxDecoration).boxShadow, isNotEmpty,
+          reason: 'ظل ناعم ($perf)');
     }
+
+    // (531) البلور مفتوح → شريط زجاج ٢١٩ بفلتر واحد، ومفيش سطح صلب.
+    blurScale = 1;
+    await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0, perf: Perf.high));
+    await t.pumpAndSettle();
+    expect(dockFilter, findsOneWidget, reason: 'الزجاج مربوط بمفتاح البلور');
   });
 }

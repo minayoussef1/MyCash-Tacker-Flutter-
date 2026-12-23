@@ -488,7 +488,7 @@ List<String> _restoreDiff(
   int cats(AppData d) => {for (final x in d.tx) x.cat}.length;
 
   void line(String label, num a, num b) {
-    if (a != b) out.add('$label: ${d2a(a)} → ${d2a(b)}');
+    if (a != b) out.add('$label${t('sep_colon')}${d2a(a)} → ${d2a(b)}');
   }
 
   line(t('bk_diff_tx'), cur.tx.length, inc.tx.length);

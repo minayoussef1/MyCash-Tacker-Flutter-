@@ -101,7 +101,7 @@ void main() {
         'cat_mine',
         'cat_usage',
       ]) {
-        expect("'$k':".allMatches(s).length, 2, reason: '$k in ar and en');
+        expect("'$k':".allMatches(s).length, 4, reason: '$k in ar, en and fr');
       }
     });
   });

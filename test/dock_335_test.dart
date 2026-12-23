@@ -92,7 +92,7 @@ void main() {
     final home = tester.getRect(find.bySemanticsLabel('الرئيسية'));
     final reports = tester.getRect(find.bySemanticsLabel('التقارير'));
     final log = tester.getRect(find.bySemanticsLabel('السجل'));
-    final settings = tester.getRect(find.bySemanticsLabel('الإعدادات'));
+    final settings = tester.getRect(find.bySemanticsLabel(const Tr('ar').t('nav_settings')));
     expect(home.center.dx, greaterThan(reports.center.dx));
     expect(reports.center.dx, greaterThan(log.center.dx));
     expect(log.center.dx, greaterThan(settings.center.dx));

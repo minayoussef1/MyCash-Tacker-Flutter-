@@ -181,7 +181,25 @@ const Map<String, Map<String, String>> _catL10n = {
     'استرداد': 'Remboursement',
     'عشور': 'Dîme',
     'زكاة': 'Zakat',
+  },  'es': {
+    'أكل': 'Comida',
+    'مواصلات': 'Transporte',
+    'فواتير': 'Facturas',
+    'تسوق': 'Compras',
+    'صحة': 'Salud',
+    'ترفيه': 'Ocio',
+    'تعليم': 'Educación',
+    'أخرى': 'Otro',
+    'مرتب': 'Sueldo',
+    'شغل إضافي': 'Trabajo extra',
+    'هدية': 'Regalo',
+    'الديون': 'Deudas',
+    'سلفة': 'Préstamo',
+    'استرداد': 'Reembolso',
+    'عشور': 'Diezmo',
+    'زكاة': 'Zakat',
   },
+
   'de': {
     'أكل': 'Lebensmittel',
     'مواصلات': 'Transport',
@@ -262,7 +280,13 @@ const Map<String, Map<String, String>> _walletL10n = {
     'حساب بنكي': 'Compte bancaire',
     'فودافون كاش': 'Vodafone Cash',
     'بطاقة': 'Carte',
+  },  'es': {
+    'كاش': 'Efectivo',
+    'حساب بنكي': 'Cuenta bancaria',
+    'فودافون كاش': 'Vodafone Cash',
+    'بطاقة': 'Tarjeta',
   },
+
   'de': {
     'كاش': 'Bargeld',
     'حساب بنكي': 'Bankkonto',

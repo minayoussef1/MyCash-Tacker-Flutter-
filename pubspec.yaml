@@ -1,7 +1,7 @@
 name: mycash
 description: My Cash Tracker
 publish_to: "none"
-version: 1.1.72+469
+version: 1.1.91+496
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -67,6 +67,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/fonts/
+    - assets/brands/
   fonts:
     - family: IBMPlexSansArabic
       fonts:

@@ -19,6 +19,7 @@ import '../core/logic/voice_logic.dart';
 import '../core/models/cats.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import 'stack_menu.dart' show kAppleSpring, kVoiceCardMotion;
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
@@ -327,11 +328,11 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
       ignoring: _closing,
       child: AnimatedSlide(
         offset: _closing ? const Offset(0, .05) : Offset.zero,
-        duration: Mot.state,
-        curve: Curves.easeOutCubic,
+        duration: kVoiceCardMotion,
+        curve: kAppleSpring(kVoiceCardMotion),
         child: AnimatedOpacity(
           opacity: _closing ? 0 : 1,
-          duration: Mot.state,
+          duration: kVoiceCardMotion,
           child: Padding(
       padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom + Sp.x8),
@@ -366,8 +367,8 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
         ),
         // النمو لفوق: الحد العلوي بيمتد والكارت بيطول من تحت لفوق.
         child: AnimatedSize(
-          duration: Mot.appear,
-          curve: Curves.easeOutCubic,
+          duration: kVoiceCardMotion,
+          curve: kAppleSpring(kVoiceCardMotion),
           alignment: Alignment.topCenter,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1192,9 +1193,8 @@ class _SwipeRowState extends State<_SwipeRow> {
         child: Stack(
           children: [
             AnimatedContainer(
-              duration:
-                  _drag ? Duration.zero : Mot.state,
-              curve: Curves.easeOutCubic,
+              duration: _drag ? Duration.zero : kVoiceCardMotion,
+              curve: kAppleSpring(kVoiceCardMotion),
               transform: Matrix4.translationValues(_dx, 0, 0),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,

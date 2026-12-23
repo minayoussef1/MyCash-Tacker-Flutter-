@@ -717,8 +717,9 @@ Widget _fieldRow(AppScope a, String label, TextEditingController c,
             controller: c,
             onChanged: onChanged,
             keyboardType: keyboardType,
+            // (531) الاتجاه من التطبيق نفسه: end في العربي = شمال، وفي
+            // الفرنساوي/الإنجليزي = يمين. مفيش rtl ثابت هنا.
             textAlign: TextAlign.end,
-            textDirection: TextDirection.rtl,
             style: TextStyle(
                 fontSize: Fs.body, fontWeight: FontWeight.w600, color: p.mut),
             decoration: InputDecoration(

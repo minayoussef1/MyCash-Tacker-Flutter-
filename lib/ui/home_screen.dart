@@ -11,12 +11,15 @@ import '../core/logic/daily_questions.dart';
 import '../core/notify/reminders.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
+import '../core/models/data_keys.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/util/memo.dart';
 import '../core/util/format.dart';
 import '../core/theme/app_icons.dart';
+import 'brand_logos.dart';
+import 'ill_icons.dart';
 import 'ios_list.dart';
 import 'app_icons.dart';
 import 'commit_pages.dart' show SubsAlert;
@@ -36,6 +39,7 @@ import '../core/sms/sms_inbox.dart';
 import 'reminders_screen.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/theme/tokens.dart';
+import 'home_skin.dart';
 import 'plan_screen.dart' show openPlan;
 import '../core/theme/display_prefs.dart';
 import 'stack_menu.dart' show showAppSheet;
@@ -86,78 +90,94 @@ class HomeScreen extends ConsumerWidget {
     // (389) الالتزامات من تعريف واحد (committedOf) بيتنادي هنا وفي التوقع،
     // فالمتاح وتوقع آخر الشهر على نفس الأساس.
     final left = daysLeftIn(per, now);
-    // (379) الرصيد في الهيدر تحت التاريخ: رقم تاني غير «المتاح»، ومكانه هنا
-    // زي الموك. بيحترم العين زي أي رقم.
+    // (379) الرصيد الكلي: رقم تاني غير «المتاح». (529bc) مكانه بقى في
+    // شريط كارت الرصيد تحت «رصيد النهارده»، مش في الهيدر.
     final total = totalBalance(d, sm);
-    String money(num v) => amtText(v.round(), cur).trim();
     final availNow = sm.bal - committedOf(d, L, per, now);
 
     // (242) البلوكات كل واحد widget لوحده، والجسم بيتجمّع منهم حسب الشكل المختار.
     // (mock) الهيدر: اتشالت صورة البروفايل وزرار التراجع بقرار مينا،
     // والجرس فاضل لحد ما يقرر.
-    final header = Row(
-      key: const ValueKey('home-header'),
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}${a.tr.isAr ? '، ' : ', '}'
-                  '${s.name.isEmpty ? t('friend') : s.name}',
-                  style: TextStyle(
-                      fontSize: Fs.title, fontWeight: FontWeight.w800, color: p.text),
-                ),
-              ),
-              Text(longDate(now, s.lang),
-                  style: TextStyle(fontSize: Fs.p11_5, color: p.mut)),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  // (413) رصيد الهيدر بيكتب نفسه لما يتغيّر، زي الرقم الكبير
-                  // في الكارت. النص الثابت (اسم السطر) بره العدّاد.
-                  Text('${t('balance_line')} ',
-                      style: TextStyle(
-                          fontSize: Fs.small,
-                          fontWeight: FontWeight.w700,
-                          color: p.text)),
-                  if (s.hide)
-                    Text('••••',
-                        style: TextStyle(
-                            fontSize: Fs.small,
-                            fontWeight: FontWeight.w700,
-                            color: p.text))
-                  else
-                    AnimNum(
-                        value: total,
-                        builder: (c, v) => Text(money(v),
-                            style: TextStyle(
-                                fontSize: Fs.small,
-                                fontWeight: FontWeight.w700,
-                                color: p.text))),
-
-                ],
+    // (529bc) الهيدر زي المرجع: تحية كبيرة على اليمين، التاريخ تحتها مع
+    // رمز تقويم صغير، وعلى الشمال زرارين دايريين أبيض بظل خفيف — الجرس
+    // والعين. سطر «الرصيد» اتشال من هنا ورقمه بقى «رصيد النهارده» في شريط
+    // كارت الرصيد.
+    Widget roundBtn(Widget child) => Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .07),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-        ),
-        // (499) مفيش كبسولة ولا دايرة حوالين أيقونات الهيدر: آبل بتحط
-        // الأيقونات عريانة في شريط النافيجيشن. الكبسولة البيضا كانت بتقرا
-        // كزرار Material، والعين جواها كدايرة.
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          _EyeCircle(
+          child: Center(child: child),
+        );
+
+    final header = Padding(
+      key: const ValueKey('home-header'),
+      padding: const EdgeInsets.only(top: Sp.x4, bottom: Sp.x8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              // (529bc) في العربي العمود لازم يلزق في اليمين: start = يمين
+              // في RTL. «end» كانت بتحط الكتلة على الشمال.
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    s.name.isEmpty
+                        ? (now.hour < 12
+                            ? t('greet_morning')
+                            : t('greet_hello'))
+                        : '${now.hour < 12 ? t('greet_morning') : t('greet_hello')}'
+                            '${a.tr.isAr ? '، ' : ', '}${s.name}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: Fs.p22,
+                        fontWeight: FontWeight.w800,
+                        color: p.text),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(CupertinoIcons.calendar_today, size: 13, color: p.mut),
+                    const SizedBox(width: 4),
+                    // (529bc) التاريخ بيتقصّ بأناقة على العرض الضيق بدل ما
+                    // الصف يعمل overflow (ظهّرته شاشة ٣٢٠ في التست).
+                    Flexible(
+                      child: Text(longDate(now, s.lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Sp.x12),
+          // (529bc) زي المرجع: الجرس أقصى الشمال والعين جنبه.
+          roundBtn(_EyeCircle(
               bare: true,
               hidden: s.hide,
-              onTap: () => ref.read(appProvider.notifier).setHide(!s.hide)),
-          const SizedBox(width: Sp.x4),
-          const BellButton(bare: true),
-        ]),
-      ],
+              onTap: () => ref.read(appProvider.notifier).setHide(!s.hide))),
+          const SizedBox(width: Sp.x10),
+          roundBtn(const BellButton(bare: true, always: true)),
+        ],
+      ),
     );
-
-
 
     // (243) الشكل ٢٣: أربع بطاقات أرقام فوق بدل الهيرو — نفس الأرقام
 
@@ -174,7 +194,7 @@ class HomeScreen extends ConsumerWidget {
     final spentToday = todayTx.fold<num>(
         0, (v, x) => v + (x.type == 'expense' ? (baseOrNull(x) ?? x.amt) : 0));
     // (379) الوقت من مساعد واحد: t بالملي ثانية، مش دقايق من نص الليل.
-    String hhmm(int ms) => clockLabel(ms, ar: a.tr.isAr);
+    String hhmm(int ms) => clockLabel(ms, ar: a.tr.isAr, lang: a.tr.lang);
 
     final todayCard = TodayCard(
       onPlanTap: () => openPlan(context),
@@ -190,8 +210,12 @@ class HomeScreen extends ConsumerWidget {
       // (392) ميزانية الشهر جوه الكارت
       monthSpent: sm.expense,
       monthIncome: sm.income,
+      // (529bc) «رصيد النهارده» في شريط الكارت: الرقم اللي كان في الهيدر.
+      balance: total,
     );
     final entriesBlock = TodayEntries(
+      head: SectionHead(
+          title: t('home_recent'), art: const IllIcon(IllKind.clock, size: 28)),
       entries: [
         for (final x in todayTx)
           TodayEntry(
@@ -255,8 +279,28 @@ class HomeScreen extends ConsumerWidget {
         }
         bank[w.id] = {'amt': amt, 'ts': ts, 'diff': diff};
       }
+      // (529bc) عنوان «حساباتك» وكبسولة «عرض الكل» جوه الكارت نفسه.
       blocks.insert(
-          3, _walletChipsReal(context, a, p, d.wallets, bal, cur, bank));
+          3,
+          _walletChipsReal(
+            context,
+            a,
+            p,
+            d.wallets,
+            bal,
+            cur,
+            bank,
+            head: SectionHead(
+              title: t('home_accounts'),
+              art: const IllIcon(IllKind.coins, size: 28),
+              trailing: SeeAllPill(
+                label: t('see_all'),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const WalletsScreen())),
+              ),
+            ),
+          ));
     }
 
     // (522) كارت «توقع نهاية الشهر» انتقل لشاشة التقارير — مكانه الطبيعي.
@@ -297,23 +341,34 @@ class HomeScreen extends ConsumerWidget {
       // الكيبورد تطلع (بيستخبى وراها).
       final cardBottom = kb > 0 ? Sp.x8 : dockBottomPad(lctx) + Sp.x12;
       final cardRoom = cons.maxHeight - cardBottom - Sp.x8;
-      // ignore: avoid_print
-      print('LB|max=${cons.maxHeight} bottom=$cardBottom room=$cardRoom kb=$kb');
-      return Stack(
+      return HomeBackdrop(
+        child: Stack(
       children: [
         // (485) القايمة بتقف فوق الكومبوزر مش عند آخر الشاشة: قبل كده
         // الصفوف كانت بتترسم ورا الشريط وهو شبه شفاف، فالمبلغ والوقت
         // بيقروا من خلاله. الحافة بتقفل عند حرف الكومبوزر + فجوة، وآخر
         // صف بيتسحب لفوق لحد ما يبان كامل.
-        Padding(
-          padding:
-              EdgeInsets.only(bottom: dockBottomPad(lctx) + kVoiceComposerH + Sp.x12),
-          child: CustomScrollView(
+        // (529bd) القايمة بتمتد لآخر الشاشة والمحتوى بيسكرول تحت الكومبوزر:
+        // قبل كده كان فيه بادنج بره القايمة، فالكارت كان بيتقطع بحافة أفقية
+        // بارزة ويفضل ٧٢pt فراغ ميت قبل الكومبوزر.
+        // (495) القص عند آخر الصف الأول نفسه (حرفه الحقيقي، مش ٤٤ مفترضة):
+        // السطح بيبدأ عند ٦٦٤ والصف الأول بينتهي عند ٦٧٢، فالقص عند
+        // ٦٧٢ = حرف السطح + ٨. كده الصف الأول كامل بذيوله والصف التاني
+        // مش بيترسم خالص. الحواف بتتقص بـClipRRect مستدير من تحت عشان
+        // مايبقاش فيه أي حافة أفقية مستقيمة جوه الكارت.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom:
+              kVoiceComposerH + dockBottomPad(lctx) + Sp.x24 - Sp.x8,
+          child: ClipRect(
+            child: CustomScrollView(
           slivers: [
             CupertinoSliverRefreshControl(onRefresh: () => _homeRefresh(ref)),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                  Sp.x16, Sp.x8, Sp.x16, Sp.x12),
+              padding: EdgeInsets.fromLTRB(Sp.x16, Sp.x8, Sp.x16,
+                  dockBottomPad(lctx) + kVoiceComposerH + Sp.x16),
               sliver: SliverList(
                 // (412) اتشال: كان أول ٨ بلوكات بتظهر بتلاشي وانزلاق. آبل
                 // مابتدرّجش محتوى أول بناء؛ المحتوى بيظهر مع الشاشة.
@@ -324,11 +379,68 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ],
-        ),
+          ),
+          ),
         ),
         // (483) الكومبوزر بيختفي والكارت مفتوح: الكارت بيغطي معظمه، بس
         // آخره كان بيبان ١٢pt تحت حرف الكارت على الشريط الرمادي — دايرة
         // المايك الزرقا كانت بتطلع برّه الكارت كأنها ظل زرار الحفظ.
+        // (529be) سطح سفلي واحد: ضباب حقيقي من حرف الكومبوزر لآخر الشاشة،
+        // فالمحتوى اللي بيمر وراه بيتعفرت ومبيبقاش مقروء، والفراغ بين
+        // الكومبوزر والدوك مبقاش شريط قايمة حيّ.
+        if (!voiceOpen)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            // (488) السطح بيمتد ٢٤pt فوق حرف الكومبوزر عشان تلاشي الكارت
+            // يبدأ قبل الحرف؛ قبل كده كان بيبدأ تحته فالكارت كان بيتقص بخط.
+            // (494) رجع بالحرف لشكل ٤٩٢: شفاف عند حرفه، مصمت عند حرف
+            // الكومبوزر. الصف اللي بعده بيتقص من القايمة نفسها (تحت)،
+            // مش بتحريك التدرّج — التدرّج اللي طلع فوق الصف الأول كان
+            // بيغسله وبيخلي النص الرمادي الوحيد يبان معطّل.
+            // (496) التدرّج بيبدأ من حرف سطح الكارت (٦٧٢) مش من فوقه:
+            // الشريط اللي بيكمّل الكارت لحد الكومبوزر بنفس لون الكارت، فلو
+            // التدرّج فضل بيدخل من ٦٦٤ كان بيعمل خط بفرق درجتين عند ٦٧٢
+            // جوه الكارت. دلوقتي الكارت لونه واحد من فوق لتحت.
+            height: kVoiceComposerH + dockBottomPad(lctx) + Sp.x16,
+            child: IgnorePointer(
+              // (488) اتشال الـBackdropFilter: حدّ الضباب كان بيعمل خط
+              // أفقي عند حرف الكارت (الضباب بيسحب لون الصفحة اللي تحت
+              // الكارت فبيبان فرق ٥ درجات عند الحد). السطح بقى تدرّج
+              // مصمت من الشفاف للون الصفحة على ٢٤pt — الكارت بيذوب فيه
+              // من غير أي حد، والمحتوى اللي تحته مش مقروء لأن السطح مصمت.
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      p.page.withValues(alpha: 0),
+                      p.page,
+                      p.page,
+                    ],
+                    stops: const [0, .133, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        // (496) سطح الكارت بيكمل لحد حرف الكومبوزر: القص عند آخر الصف
+        // بيسيب ١٦pt بلون الصفحة بين حرف الكارت والكومبوزر، فالكارت بيبان
+        // واقف قبله بشريط لافندر. الشريط ده سطح الكارت نفسه بنفس عرضه
+        // (١٦ من الجناب) وبنفس لونه، مش عنصر جديد — والحافة المستقيمة
+        // بتقع على حرف الكومبوزر نفسه، مش جوه الكارت.
+        if (!voiceOpen)
+          Positioned(
+            left: Sp.x16,
+            right: Sp.x16,
+            bottom: kVoiceComposerH + dockBottomPad(lctx),
+            height: Sp.x16,
+            child: const IgnorePointer(
+              child: ColoredBox(color: Skin.surface),
+            ),
+          ),
         if (!voiceOpen)
         // (379) الشريط السفلي: سطر الشهر فوق إجراءين متساويين، فوق الدوك.
         Positioned(
@@ -392,6 +504,7 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
       ],
+      ),
       );
     });
   }
@@ -424,9 +537,9 @@ class HomeScreen extends ConsumerWidget {
   }) {
     return [
       header,
-      const SizedBox(height: Sp.x14),
+      const SizedBox(height: Sp.x12),
       card,
-      const SizedBox(height: Sp.x16),
+      const SizedBox(height: Sp.x12),
       entries,
     ];
   }
@@ -677,7 +790,8 @@ class _EyeCircle extends StatelessWidget {
 /// أيقونة في مربع صبغة عند حرف البداية، سطر عريض، سطر رمادي، وسهم لو
 /// الضغط بيعمل حاجة.
 Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
-    Map<String, num> bal, String cur, Map<String, Map<String, dynamic>> bank) {
+    Map<String, num> bal, String cur, Map<String, Map<String, dynamic>> bank,
+    {Widget? head}) {
   if (ws.isEmpty) return const SizedBox.shrink();
   // (425) كارت محافظ واحد، صف لكل محفظة — الشكل اللي اتختار من المعاينات.
   // بدل شرائح جنب بعض: رمز المحفظة واسمها في الأول، المبلغ في الآخر، خط شعرة
@@ -687,9 +801,6 @@ Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
     final w = ws[i];
     final last = i == ws.length - 1;
     final wc = w.cur.isEmpty ? cur : w.cur;
-    // (436) المحفظة السالبة وإجرائها قطعة واحدة: مفيش فاصل بينهم، والمسافة
-    // تحت الإجراء أضيق، فما بيبقاش صف تالت.
-    final neg = (bal[w.id] ?? 0) < 0;
     rows.add(GestureDetector(
       behavior: HitTestBehavior.opaque,
       // (425) السهم بيفتح شاشة المحافظ — نفس الوجهة اللي الإعدادات والخطة
@@ -699,25 +810,58 @@ Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
       child: Column(
         children: [
       Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: Sp.x14, vertical: Sp.x12),
-      decoration: BoxDecoration(
-        border: (last || neg)
-            ? null
-            : Border(
-                bottom: BorderSide(color: p.line.withValues(alpha: .5))),
-      ),
+      // (491) minHeight ٤٤ مش height: عند ١٣٠٪ سطر المحفظة بقى سطرين
+      // (الاسم + غطّي العجز) و٤٤ الثابتة كانت بتعمل overflow.
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x4),
+      decoration: const BoxDecoration(),
       child: Row(
         children: [
-          Icon(walletGlyph(w.ico), size: 18, color: p.mut),
-          const SizedBox(width: Sp.x10),
+          // (529bc) زي المرجع: تايل ملوّن فاتح لكل محفظة والرمز بلونها.
+          // (529bf) لوجو البنك الحقيقي لو عنده واحد، وإلا الأيقونة المرسومة.
+          Builder(builder: (_) {
+            final logo = brandAssetForName(w.name);
+            if (logo != null) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(Rd.xs),
+                child: Image.asset(logo,
+                    width: 30,
+                    height: 30,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                          width: 30,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: illTile(walletIll(w.ico)),
+                            borderRadius: BorderRadius.circular(Rd.m),
+                          ),
+                          child: IllIcon(walletIll(w.ico), size: 18),
+                        )),
+              );
+            }
+            return Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: illTile(walletIll(w.ico)),
+                borderRadius: BorderRadius.circular(Rd.xs),
+              ),
+              child: IllIcon(walletIll(w.ico), size: 18),
+            );
+          }),
+          const SizedBox(width: Sp.x12),
           Expanded(
-            child: Text(w.name.isEmpty ? 'محفظة' : w.name,
+            // (492) صف المحفظة سطر واحد زي إخواته: الاسم بس. سطر «غطّي
+            // العجز» خرج من الكارت (كان بيكرّر نفس المبلغ في نفس الصف
+            // وبيطوّل الصف عن إخواته) — الإجراء مكانه شاشة المحافظ.
+            child: Text(w.name.isEmpty ? a.tr.t('wallet') : w.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: Fs.body,
-                    fontWeight: FontWeight.w600,
+                    fontSize: Fs.bodyL,
+                    fontWeight: FontWeight.w500,
                     color: p.text)),
           ),
           // (413) الرصيد بيكتب نفسه لما يتغيّر.
@@ -729,95 +873,71 @@ Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
               builder: (ctx, v) => Text(amtText(v, wc),
                   maxLines: 1,
                   style: TextStyle(
-                      fontSize: Fs.body,
-                      fontWeight: v < 0 ? FontWeight.w800 : FontWeight.w700,
+                      fontSize: Fs.bodyL,
+                      fontWeight: v < 0 ? FontWeight.w700 : FontWeight.w600,
                       color: v < 0 ? expText(p) : p.text))),
           const SizedBox(width: 4),
-          Icon(CupertinoIcons.chevron_left, size: 13, color: p.mut),
+          Icon(disclosureIcon(c), size: 13, color: p.mut),
         ],
       ),
       ),
-          if (neg) _coverRow(c, a, p, ws, bal, w, wc),
           if (bank[w.id] != null) _bankLine(c, a, p, bank[w.id]!, wc),
+          // (487ب) فاصل شعرة رمادية (~٩٪ أسود) بيبدأ بعد التايل وبيوصل
+          // لحرف حشو الكارت — كان خط أسود على عرض الصف كله.
+          if (!last)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                  start: Sp.x16 + 30 + Sp.x12, end: Sp.x16),
+              child: Container(
+                height: 1 / MediaQuery.of(c).devicePixelRatio,
+                color: Colors.black.withValues(alpha: .09),
+              ),
+            ),
         ],
       ),
     ));
   }
 
   return Padding(
-    padding: const EdgeInsets.fromLTRB(Sp.x16, Sp.x12, Sp.x16, Sp.x4),
+    // (529bc) فجوة المرجع تحت الكارت الأزرق: ١٦ مش ١٢، وصفر تحت الكارت.
+    // (490) الحشو الأفقي اتشال: القايمة بتحط ١٦ أصلًا، فكان الكارت الأبيض
+    // بيبقى ٣٢ من الجناب والكارت الأزرق ١٦ — مينا شافها «صندوق أصغر».
+    padding: const EdgeInsets.only(top: Sp.x12),
     child: Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: p.panel,
-        borderRadius: BorderRadius.circular(Rd.l),
+        color: Skin.surface,
+        borderRadius: BorderRadius.circular(Rd.xxl),
         boxShadow: cardShadowOf(p),
       ),
-      child: Column(children: rows),
+      child: Column(children: [
+        if (head != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+                Sp.x16, Sp.x16, Sp.x16, Sp.x8),
+            child: head,
+          ),
+        ...rows,
+        // (490) آخر صف على ١٦ من حرف الكارت السفلي — نفس كل الكروت.
+        const SizedBox(height: Sp.x16),
+      ]),
     ),
   );
 }
 
-/// (435) صف واحد جوه الكارت لما المحفظة تحت الصفر: التحويل مُعبّى — الوجهة
-/// المحفظة السالبة، المبلغ العجز بالظبط، والمصدر أول محفظة واحدة تكفيه.
-/// مفيش محفظة واحدة تكفي = مفيش إجراء، ونقولها بالكلام بدل ما نعبّيها نصّ.
-Widget _coverRow(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
-    Map<String, num> bal, Wallet w, String cur) {
+/// (491) أول محفظة واحدة تكفي تغطية عجز [w]، أو null لو مفيش.
+/// (435) كانت بتحسب جوه صف الإجراء؛ (491) الصف خرج من كارت الحسابات،
+/// والحساب نفسه بقى مشترك بين سطر المحفظة وشاشة المحافظ.
+Wallet? coverFor(List<Wallet> ws, Map<String, num> bal, Wallet w) {
   final deficit = -(bal[w.id] ?? 0);
-  Wallet? cover;
+  if (deficit <= 0) return null;
   for (final x in ws) {
     if (x.id == w.id) continue;
-    if ((bal[x.id] ?? 0) >= deficit) {
-      cover = x;
-      break;
-    }
+    // (491) نفس العملة بس: تحويل من عملة تانية مش بيغطي العجز فعلًا.
+    if (x.cur != w.cur) continue;
+    if ((bal[x.id] ?? 0) >= deficit) return x;
   }
-  final t = a.tr.t;
-  if (cover == null) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x12),
-      child: Row(
-        children: [
-          Icon(CupertinoIcons.exclamationmark_circle, size: 15, color: p.mut),
-          const SizedBox(width: Sp.x6),
-          Expanded(
-            child: Text(t('neg_no_cover'),
-                style: TextStyle(fontSize: Fs.sub, color: p.mut)),
-          ),
-        ],
-      ),
-    );
-  }
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(Sp.x14, 0, Sp.x14, Sp.x12),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => showTransferSheet(c, ws,
-          from: cover!.id, to: w.id, amt: deficit),
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x10),
-        decoration: BoxDecoration(
-          color: expText(p).withValues(alpha: .08),
-          borderRadius: BorderRadius.circular(Rd.m),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                  t('neg_cover')
-                      .replaceFirst('{a}', amtText(deficit, cur))
-                      .replaceFirst('{w}', walletLabel(cover.name)),
-                  style: TextStyle(
-                      fontSize: Fs.bodyS,
-                      fontWeight: FontWeight.w700,
-                      color: expText(p))),
-            ),
-            Icon(CupertinoIcons.chevron_left, size: 13, color: expText(p)),
-          ],
-        ),
-      ),
-    ),
-  );
+  return null;
 }
 
 /// (379) معاينة ١٣: شيت المحافظ.
@@ -872,13 +992,13 @@ class WalletSheetMock extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('المحافظ',
+                child: Text(AppScope.of(context).tr.t('hero_wallets'),
                     style: TextStyle(
                         fontSize: Fs.title,
                         fontWeight: FontWeight.w800,
                         color: p.text)),
               ),
-              Text('13,080 ج.م',
+              Text(kPreviewAmount,
                   style: TextStyle(
                       fontSize: Fs.body,
                       fontWeight: FontWeight.w700,
@@ -886,9 +1006,9 @@ class WalletSheetMock extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Sp.x12),
-          row('🏦', 'بنك', '9,000 ج.م'),
-          row('📱', 'فودافون كاش', '3,080 ج.م'),
-          row('💵', 'كاش', '1,000 ج.م'),
+          row('🏦', kPreviewBank, kPreviewBankAmount),
+          row('📱', kWalVodafone, kPreviewVodafoneAmount),
+          row('💵', kWalCash, kPreviewCashAmount),
         ],
       ),
     );
@@ -1028,7 +1148,7 @@ Widget _bankLine(
       : '';
   return Padding(
     padding: const EdgeInsetsDirectional.only(
-        start: Sp.x14 + 18 + Sp.x10, end: Sp.x14, bottom: Sp.x10),
+        start: Sp.x16 + 30 + Sp.x12, end: Sp.x16, bottom: Sp.x16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1055,8 +1175,8 @@ Widget _bankLine(
                       color: Color(0xFFB07A00)),
                 ),
                 const SizedBox(width: Sp.x4),
-                const Icon(CupertinoIcons.chevron_left,
-                    size: 11, color: Color(0xFFB07A00)),
+                Icon(disclosureIcon(context),
+                    size: 11, color: const Color(0xFFB07A00)),
               ],
             ),
           ),

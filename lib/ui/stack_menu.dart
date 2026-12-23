@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:async';
 
@@ -20,6 +21,46 @@ import '../core/theme/tokens.dart';
 // (414) 340 -> 420: الزنبرك محتاج وقت أطول شوية من التباطؤ العادي.
 // (414) 340 -> 420: الزنبرك محتاج وقت أطول شوية من التباطؤ العادي.
 const kSheetMotion = Mot.big;
+
+/// (531ax) سبرينج آبل المقاس لشيت iOS: response ٠٫٣٤٤١٤٤٢٣٢٦s وζ = ١
+/// (mass 3، stiffness 1000، damping 500). التخميد حرج: مفيش أوفرشوت.
+/// الشكل المقفول لسبرينج حرج التخميد من ٠ لـ١:
+///   x(t) = 1 - e^(-ωt) (1 + ωt) ، ω = 2π / response
+/// ومنعمله normalize عشان x(نهاية المدة) = ١ بالظبط.
+class AppleSpring extends Curve {
+  const AppleSpring(this.response);
+  final Duration response;
+
+  static const double _response = 0.3441442326;
+  static double get _w => 2 * 3.141592653589793 / _response;
+
+  static double _raw(double seconds) {
+    final s = _w * seconds;
+    return 1 - math.exp(-s) * (1 + s);
+  }
+
+  @override
+  double transformInternal(double t) {
+    final end = _raw(response.inMicroseconds / 1e6);
+    if (end <= 0) return t;
+    return (_raw(t * response.inMicroseconds / 1e6) / end).clamp(0.0, 1.0);
+  }
+}
+
+/// (531ay) كارت الصوت: سطح صغير فوق الرئيسية، فالـresponse أقصر من الشيت.
+/// ٠٫٢٤: السبرينج محمّل من الأول، بيوصل ٩٠٪ في ~١٢٠ms، فبيحسّ زي الـ١٨٠
+/// easeOutCubic القديم بالظبط، بس النمو والظهور بيخلصوا مع بعض.
+const kVoiceCardMotion = Duration(milliseconds: 240);
+
+/// ستاك المحافظ: حركة مكان، مش ظهور — سايبينها ٢٨٠.
+const kStackMotion = Duration(milliseconds: 280);
+
+/// نفس السبرينج على مدة الراوت المشتركة.
+final Curve kSheetSpring = AppleSpring(kSheetMotion);
+
+/// (531ay) مصنع واحد لكل الحركات: نفس الشكل المقفول، response مختلف لكل
+/// سطح. الشيت ٠٫٣٤٤ (مقاس آبل)، والكارت الصغير والستاك ٠٫٢٨.
+Curve kAppleSpring(Duration response) => AppleSpring(response);
 
 /// تعتيم قايمة الضغط المطوّل (379): 42% زي ما كان قبل 379 بالحرف. القايمة
 /// مش شيت — الشيت بقى من غير تعتيم، والقايمة لسه بتعتّم وراها عشان تفضل
@@ -195,8 +236,8 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
                       // الخروج بيفضل easeInCubic زي ما كان.
                       .animate(CurvedAnimation(
                           parent: anim,
-                          curve: const Cubic(0.2, 1.04, 0.3, 1.0),
-                          reverseCurve: Curves.easeInCubic)),
+                          curve: kSheetSpring,
+                          reverseCurve: kSheetSpring)),
                   child: bare
                       ? child
                       : _HalfSheet(
@@ -283,7 +324,7 @@ class _HalfSheetState extends State<_HalfSheet>
   Completer<dynamic>? _pending;
   late final AnimationController _ac = AnimationController(
       vsync: this,
-      duration: noAnim ? Duration.zero : Mot.appear);
+      duration: noAnim ? Duration.zero : kSheetMotion);
 
   @override
   void initState() {
@@ -294,7 +335,7 @@ class _HalfSheetState extends State<_HalfSheet>
       _to = _full;
     }
     _ac.addListener(() => setState(
-        () => _frac = _from + (_to - _from) * Curves.easeOut.transform(_ac.value)));
+        () => _frac = _from + (_to - _from) * kSheetSpring.transform(_ac.value)));
     // (505) الشيت اللي محتواه معروف بيفتح على قده: أول فريم بيرسم على
     // ٥٥٪، وبعدها بنقيس المحتوى الطبيعي وننمو لـ max(المحتوى، ٥٥٪) — بس
     // لو المحتوى أطول. مفيش سكرول مخفي والزرار بيبان.

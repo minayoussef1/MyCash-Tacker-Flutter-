@@ -28,14 +28,18 @@ void openReminders(BuildContext c) => Navigator.of(c)
 class BellButton extends ConsumerWidget {
   /// (392) bare = من غير دايرته: بيتحط جوه كبسولة الهيدر بدل ما يبقى دايرة لوحده.
   final bool bare;
-  const BellButton({super.key, this.bare = false});
+
+  /// (529bc) always = يبان حتى لو التذكيرات مقفولة، لأن الهيدر الجديد فيه
+  /// دايرة جرس ثابتة، والشيت نفسه بيشرح إن مفيش حاجة.
+  final bool always;
+  const BellButton({super.key, this.bare = false, this.always = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final a = AppScope.of(context);
     final p = a.pal;
     final d = ref.watch(appProvider);
-    if (!RemPrefs.from(d.rest).on) return const SizedBox.shrink();
+    if (!RemPrefs.from(d.rest).on && !always) return const SizedBox.shrink();
     final now = DateTime.now();
     final near = remItems(d, a.tr, now)
         .where((x) => !x.key.startsWith('daily') && x.at.isBefore(now.add(const Duration(days: 2))))

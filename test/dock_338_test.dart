@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mycash/core/i18n/strings.dart';
 import 'package:mycash/core/models/models.dart';
 import 'package:mycash/core/theme/app_scope.dart';
+import 'package:mycash/core/theme/display_prefs.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/ui/dock.dart';
 
@@ -81,22 +82,27 @@ void main() {
     expect(taps, 0);
   });
 
-  testWidgets('531 ضغط مطوّل وسحب: الكبسولة تتبع الصباع وتستقر', (tester) async {
+  testWidgets('531 ضغط مطوّل وسحب: الكبسولة ترجع للمختار ومفيش تفعيل',
+      (tester) async {
     var tapped = -1;
     await tester.pumpWidget(_dock(onTap: (i) => tapped = i));
     await tester.pumpAndSettle();
+    final atRest = tester.getRect(_capsule).left;
     final bar = tester.getRect(_bar);
+    // دوسة على الضبط (أقصى الشمال) — الكبسولة تروح هناك وتترفع.
     final g = await tester.startGesture(
-        Offset(bar.right - bar.width * .12, bar.center.dy));
+        Offset(bar.left + bar.width * .12, bar.center.dy));
     await tester.pump(const Duration(milliseconds: 220));
+    // اسحب بعيد وسيب.
     for (var i = 0; i < 12; i++) {
-      await g.moveBy(const Offset(-24, 0));
+      await g.moveBy(const Offset(24, 0));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await g.up();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(tapped, isNot(-1), reason: 'السحب لازم يختار تاب');
-    expect(tapped, isNot(0), reason: 'الصباع مشي بعيد عن الرئيسية');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(tapped, -1, reason: 'السيب بره التاب المشدود مش بيفعّل تاب');
+    expect(tester.getRect(_capsule).left, closeTo(atRest, 1.5),
+        reason: 'الكبسولة رجعت للتاب المختار');
   });
 
   testWidgets('531 عرض الكبسولة ثابت في نص الحركة — مش بيبقى دايرة',
@@ -124,19 +130,40 @@ void main() {
         reason: 'كل التابات ليها نفس العرض النهائي (flex 1.85)');
   });
 
-  testWidgets('531 مفيش زجاج في الدوك', (tester) async {
+  // (531) الدوك بقى مربوط بمفتاح البلور: مقفول = مفيش فلتر خالص،
+  // مفتوح = فلتر واحد بس. الشادر لسه مش موصول في أي حالة.
+  testWidgets('531 الزجاج مربوط بمفتاح البلور', (tester) async {
+    addTearDown(() {
+      blurScale = 1.0;
+      liquidGlass = true;
+    });
+    blurScale = 0;
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
     expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ShaderMask), findsNothing);
+
+    blurScale = 1;
+    await tester.pumpWidget(_dock());
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsOneWidget);
     expect(find.byType(ShaderMask), findsNothing);
   });
 
   testWidgets('531 الدارك: الشريط سطح غامق والكبسولة بنفس الأكسنت',
       (tester) async {
+    addTearDown(() => blurScale = 1.0);
+    blurScale = 0;
     await tester.pumpWidget(_dock(pal: Pal.dark));
     await tester.pumpAndSettle();
-    final deco = tester.widget<Container>(_bar).decoration as BoxDecoration;
-    expect(deco.color, const Color(0xEB2C2C2E));
+    // (531) السطح الغامق بقى ColoredBox جوه الشريط مش لون على الـContainer.
+    expect(
+        tester
+            .widgetList<ColoredBox>(find.descendant(
+                of: _bar, matching: find.byType(ColoredBox)))
+            .where((c) => c.color == const Color(0xEB2C2C2E))
+            .length,
+        1);
     final cap = tester.widget<Container>(_capsule).decoration as BoxDecoration;
     expect(cap.color, const Color(0xFF306B60));
     expect(tester.widget<Text>(_label).style!.color, Colors.white);

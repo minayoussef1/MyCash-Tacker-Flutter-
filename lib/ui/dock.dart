@@ -13,34 +13,58 @@
 // اللي اتشال من الملف القديم: مسار الزجاج والعدسة بالكامل (liquid_glass_easy)،
 // _Bubble، _BlurBar، _RefBar، _GlassBar، _LensBar، _DropLens، _BarShell،
 // _ClosedBar، _Slot، dockLensDiag.
-import 'dart:async';
 
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme/app_scope.dart';
+import '../core/models/models.dart';
 import '../core/theme/display_prefs.dart';
+import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
-import 'sf_tab_icons.dart';
+import '../core/theme/app_icons.dart' show AppIcon;
+import '../core/theme/sic_data.dart'
+    show kNavHomeFilled, kNavLogFilled, kNavReportFilled, kNavGearFilled;
 
+// (531) مينا اختار ٨٢ على الشيت الكبير: «دي أحسنهم». ٨٢px @3x =
+// ٢٧٫٣٣pt — الحجم اللي هو عايزه، مش الـ٣٠٫٨٪ بتاعت المرجع.
+// للمرجع بالظبط: ارتفاع/عرض ٠٫١٦٠ (٥٨ على عرضنا ٣٦١)، الكبسولة ٨٢٫٤٪ من
+// الشريط (٤٨)، والأيقونة ٣٠٫٨٪ من ارتفاع الشريط (١٨).
 const double _kBarH = 58;
 const double _kSide = 16;
-const double _kPad = 6;
+// حشو رأسي ٥ (الكبسولة ٤٨ = ٨٢٫٨٪ من الشريط، المرجع ٨٢٫٤٪) وحشو أفقي ٦
+// (١٠٫٣٪، المرجع ١٠٫٧٪) — المرجع مش زي بعضه في الاتجاهين.
+// (488) بادينج متساوي على الأربع جهات: ٨. بكبسولة ٦ كان ركن الكبسولة
+// بيطلع برّه قوس الشريط عند الركن، فكانت بتبان كأنها سايبة الشريط.
+const double _kPad = 8;
+const double _kPadH = 8;
 const double _kCapH = _kBarH - _kPad * 2;
-const double _kIcon = 21;
+const double _kIcon = 82 / 3;
 
 /// وزن التاب النشط من وزن التاب العادي.
 const double _kSelFlex = 1.85;
 
+/// (531) مينا اختار التابات المتساوية: الكبسولة هي اللي بتاخد عرض الاسم،
+/// والأيقونات ما بتتحركش. توسيع التاب المختار ١.٨٥× بقى خلف فلاج
+/// --dart-define=SELWIDE=true للمقارنة بس.
+const bool _kSelWide = bool.fromEnvironment('SELWIDE');
+
 /// مدة ومنحنى الحركة — واحد للكبسولة وعرض التاب مع بعض.
-const Duration _kMove = Duration(milliseconds: 420);
-const Cubic _kCurve = Cubic(0.34, 1.35, 0.64, 1);
+// (531) حركة الكبسولة سبرينج حقيقي زي أبل: ω = 2π/0.4، ζ = 0.85.
+// m = 1 و k = ω² = 246.74، والتخميد ٠.٨٥.
+const double _kOmega = 2 * 3.141592653589793 / 0.4;
+const double _kStiff = _kOmega * _kOmega;
+const double _kZeta = 0.85;
+// الرفعة عند اللمس: ١.١٣٥× ارتفاع الكبسولة، بتطلع فوق حد الشريط.
+const double _kPressLift = 0.135;
+const Duration _kPressIn = Duration(milliseconds: 120);
+const Duration _kPressOut = Duration(milliseconds: 400);
 
 /// ضغط مطوّل قبل ما الكبسولة تبدأ تمشي مع الصباع.
-const Duration _kHold = Duration(milliseconds: 180);
 
 /// (339/487) مساحة الدوك تحت أي شاشة.
 double dockClearance(double inset) {
@@ -71,6 +95,106 @@ List<double> _satMatrix(double s) {
   ];
 }
 
+/// (531) زجاج ٢١٩: تعبئة ٩٢٪ + لمعة radial من فوق + تدرّج + حرف ١px،
+/// والبلور تحتها لما البلور مفتوح. نفس أرقام ٢١٩ بالحرف.
+class _GlassBar extends StatelessWidget {
+  final double radius;
+  final Perf perf;
+  final bool dark;
+  final Pal pal;
+  final bool blurOn;
+  final double blurScale;
+  const _GlassBar({
+    required this.radius,
+    required this.perf,
+    required this.dark,
+    required this.pal,
+    required this.blurOn,
+    required this.blurScale,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final base = switch (perf) {
+      Perf.low => dark ? const Color(0xFF1C1C1F) : Colors.white,
+      // (531) ٥٥٪ بدل ٩٢٪: البلور لازم يبان من ورا الشريط، و٩٢٪ كانت
+      // بتخلي الزجاج والصلب شكلهم واحد — وده اللي مينا لاحظه.
+      _ => dark
+          ? const Color(0xFF1C1C1F).withValues(alpha: .40)
+          : Colors.white.withValues(alpha: .40),
+    };
+    final rim = dark
+        ? Colors.white.withValues(alpha: perf == Perf.low ? .16 : .30)
+        : Colors.white.withValues(alpha: perf == Perf.low ? .60 : .95);
+
+    final content = DecoratedBox(
+      decoration: BoxDecoration(color: base),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (perf != Perf.low)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -1.25),
+                  radius: 1.15,
+                  colors: [
+                    Colors.white.withValues(alpha: dark ? .14 : .34),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                  stops: const [0, 1],
+                ),
+              ),
+            ),
+          if (perf != Perf.low)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: dark ? .06 : .10),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                  stops: const [0, .75],
+                ),
+              ),
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: rim, width: 1),
+            ),
+          ),
+          if (perf != Perf.low)
+            Align(
+              alignment: Alignment.topCenter,
+              child: Container(
+                height: 1.5,
+                margin: EdgeInsets.symmetric(horizontal: radius),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0),
+                      Colors.white.withValues(alpha: dark ? .45 : .95),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!blurOn) return content;
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 7 * blurScale, sigmaY: 7 * blurScale),
+      child: content,
+    );
+  }
+}
+
 class AppDock extends StatefulWidget {
   final int index;
   final ValueChanged<int> onTap;
@@ -89,12 +213,22 @@ class AppDock extends StatefulWidget {
   State<AppDock> createState() => _AppDockState();
 }
 
-class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
-  static const List<SfTab> _kinds = [
-    SfTab.home,
-    SfTab.chart,
-    SfTab.doc,
-    SfTab.gear,
+class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
+  /// (531) أيقونات 529ak زي ما هي — مستنية أيقونات مينا الجديدة.
+  // (531) أيقونات مينا الأربعة: مسارات مقفولة مرسومة على شبكة ٢٤، وبتترسم
+  // بـAppIcon.raw(filled) عشان تفضل لون واحد صلب في اللايت والدارك.
+  Widget _dockIcon(int i, bool on, Color c) => AppIcon.raw(
+        _art[i],
+        size: _kIcon,
+        color: c,
+        filled: true,
+      );
+
+  static const List<String> _art = [
+    kNavHomeFilled,
+    kNavReportFilled,
+    kNavLogFilled,
+    kNavGearFilled,
   ];
   static const List<String> _keys = [
     'nav_home',
@@ -109,23 +243,33 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
     value: widget.index.toDouble(),
   );
 
-  double _animFrom = 0;
   double _animTo = 0;
 
   List<double> _lefts = const [0, 0, 0, 0];
   List<double> _widths = const [0, 0, 0, 0];
 
-  int _hover = 0;
-  bool _dragging = false;
   double _downX = 0;
-  Timer? _hold;
+
+  /// سبرينج الحركة الحالي — بنقرا منه السرعة عشان الكبسولة تتمدد.
+  Simulation? _sim;
+  int? _pressI;
+  late final AnimationController _press = AnimationController(
+      vsync: this, duration: _kPressIn, reverseDuration: _kPressOut);
+
+  /// سرعة الكبسولة دلوقتي بوحدات التاب/ثانية.
+  double get _vel {
+    final s = _sim;
+    final d = _pos.lastElapsedDuration;
+    if (s == null || d == null || !_pos.isAnimating) return 0;
+    return s.dx(d.inMicroseconds / 1e6);
+  }
 
   @override
   void initState() {
     super.initState();
-    _animFrom = _animTo = widget.index.toDouble();
-    _hover = widget.index;
+    _animTo = widget.index.toDouble();
     _pos.addListener(_tick);
+    _press.addListener(_tick);
   }
 
   void _tick() {
@@ -135,30 +279,47 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(AppDock old) {
     super.didUpdateWidget(old);
-    if (widget.index != old.index && !_dragging) {
+    if (widget.index != old.index) {
       _go(widget.index.toDouble());
     }
   }
 
   @override
   void dispose() {
-    _hold?.cancel();
     _pos.removeListener(_tick);
+    _press.removeListener(_tick);
+    _press.dispose();
     _pos.dispose();
     super.dispose();
   }
 
   /// أنيميشن واحد للكبسولة وعرض التاب مع بعض.
   void _go(double target) {
-    _animFrom = _pos.value;
     _animTo = target;
-    _hover = target.round();
     if (noAnim) {
       _pos.value = target;
       setState(() {});
       return;
     }
-    _pos.animateTo(target, duration: _kMove, curve: _kCurve);
+    final from = _pos.value;
+    final v0 = _vel;
+    _sim = SpringSimulation(
+      SpringDescription.withDampingRatio(
+          mass: 1, stiffness: _kStiff, ratio: _kZeta),
+      from,
+      target,
+      v0,
+    );
+    _pos.animateWith(_sim!);
+    setState(() {});
+  }
+
+  /// رجوع الرفعة على ٤٠٠ms (أبل ٣٣٠–٤٦٠)، والمحتوى يفضل مصغّر لحد ما تخلص.
+  void _release() {
+    if (_pressI == null) return;
+    _press.reverse().whenComplete(() {
+      if (mounted) setState(() => _pressI = null);
+    });
     setState(() {});
   }
 
@@ -184,14 +345,6 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
     return best;
   }
 
-  void _follow(double dx) {
-    final i = _slotAt(dx);
-    if (i != _hover) {
-      HapticFeedback.selectionClick();
-      _go(i.toDouble());
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -210,25 +363,29 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
 
     final pos = _pos.value.clamp(0.0, 3.0);
 
+    // (487ج) الدوك بيقف ٢٠pt فوق حرف الشاشة بدل ما يسيب ٣٤pt فراغ
+    // (منطقة الـhome indicator) اللي كانت بتقرا شاشة ناقصة.
     return SafeArea(
       top: false,
+      bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(_kSide, 0, _kSide, 0),
+        padding: const EdgeInsets.fromLTRB(_kSide, 0, _kSide, Sp.x20),
         child: LayoutBuilder(builder: (context, box) {
           final barW = box.maxWidth;
-          final contentW = barW - _kPad * 2;
+          final contentW = barW - _kPadH * 2;
           // مجموع الأوزان ثابت (4 + 0.85) فالبار عرضه ما بيتغيّرش.
-          final unit = contentW / (4 + (_kSelFlex - 1));
+          final flex = _kSelWide ? _kSelFlex : 1.0;
+          final unit = contentW / (4 + (flex - 1));
 
           final widths = List<double>.filled(4, unit);
           for (var i = 0; i < 4; i++) {
             final e = (1 - (i - pos).abs()).clamp(0.0, 1.0).toDouble();
-            widths[i] = unit * (1 + (_kSelFlex - 1) * e);
+            widths[i] = unit * (1 + (flex - 1) * e);
           }
           // RTL: التاب 0 على اليمين. LTR: على الشمال (نفس ترتيب آبل).
           final rtl = Directionality.of(context) == TextDirection.rtl;
           final lefts = List<double>.filled(4, 0);
-          var acc = _kPad;
+          var acc = _kPadH;
           for (var i = 0; i < 4; i++) {
             lefts[i] = rtl ? barW - acc - widths[i] : acc;
             acc += widths[i];
@@ -240,53 +397,75 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
           final i1 = (i0 + 1).clamp(0, 3);
           final f = (pos - i0).clamp(0.0, 1.0).toDouble();
           final capLeft = lefts[i0] + (lefts[i1] - lefts[i0]) * f;
-          // عرض الكبسولة ثابت = عرض التاب النشط. عمره ما بيصغر في نص الحركة.
-          final capW = unit * _kSelFlex;
+          // عرض الكبسولة = عرض التاب النشط، بيتمدد في اتجاه الحركة مع السرعة.
+          final pa = _press.value;
+          final stretch = (_vel.abs() * 0.014).clamp(0.0, 0.30).toDouble();
+          final capBase = _kSelWide
+              ? unit * _kSelFlex
+              : (_kIcon + Sp.x6 + 41 + 18).clamp(0.0, unit).toDouble();
+          final capW = capBase * (1 + stretch);
+          // الرفعة: الارتفاع ×١.١٣٥ وبتطلع فوق حد الشريط شوية.
+          final capH = _kCapH * (1 + _kPressLift * pa);
+          final capTop = _kPad - (capH - _kCapH) - 2.5 * pa;
+          final capLeftS = capLeft - (capW - capBase) / 2;
 
-          final fromI = _animFrom.round().clamp(0, 3);
           final toI = _animTo.round().clamp(0, 3);
-          final span = _animTo - _animFrom;
-          final u = span.abs() < 1e-6
-              ? 1.0
-              : ((pos - _animFrom) / span).clamp(0.0, 1.0).toDouble();
-          final same = fromI == toI;
-          final showFrom = same || u < .5;
-          final labelI = showFrom ? fromI : toI;
-          final labelA = same
-              ? 1.0
-              : (u < .5
-                      ? (1 - u / .35).clamp(0.0, 1.0)
-                      : ((u - .65) / .35).clamp(0.0, 1.0))
-                  .toDouble();
+          // (531) الكبسولة بتشيل أيقونة واسم واحد بس في أي لحظة — بتاع
+          // الوجهة، بيتغيّر فوراً أول ما الحركة تبدأ. مفيش fade ولا blank.
+          final labelI = toI;
 
+          // (531) البلور مفتوح → شريط زجاج ٢١٩. مقفول → السطح الصلب ٨٦٪
+          // بتاع 529ak، ومن غير أي فلتر ولا شادر خالص.
+          final glassOn = liquidGlass && blurScale > 0;
+          final blurOn = glassOn && a.perf != Perf.low;
           final surface =
               dark ? const Color(0xEB2C2C2E) : const Color(0xDBFFFFFF);
           final rim =
               dark ? const Color(0x33FFFFFF) : const Color(0xE6FFFFFF);
-          final idle = p.mut;
+          // (531) مينا: الأيقونات الرمادية بتبان باهتة في الدارك. الدوك بقى
+          // ٧٥٪ أبيض في الدارك بدل ٦٠٪، عشان الأيقونات تفضل صلبة وواضحة.
+          final idle = dark ? const Color(0xBFEBEBF5) : p.mut;
 
           final bar = Container(
             key: const ValueKey('dock-bar'),
             width: barW,
             height: _kBarH,
             decoration: BoxDecoration(
-              color: surface,
-              borderRadius: BorderRadius.circular(Rd.pill),
-              border: Border.all(color: rim, width: .5),
+              // (488) حواف الشريط ٢٤ مش كبسولة: الكبسولة كانت بتخلي قوس
+              // الشريط يعدّي من جوه الكبسولة النشطة عند الركن.
+              borderRadius: BorderRadius.circular(Rd.xxl),
               boxShadow: const [
+                // (488) ظل واحد ناعم بدل طبقتين بمسافة كبيرة.
+                // (488) مسافة صفر: الظل بيتنفّس تحت الشريط مش بيفتح
+                // وراه شكل تاني مزيح لتحت.
                 BoxShadow(
-                    color: Color(0x14000000),
-                    blurRadius: 32,
-                    offset: Offset(0, 12)),
+                    color: Color(0x1A000000),
+                    blurRadius: 26,
+                    offset: Offset.zero),
                 BoxShadow(
                     color: Color(0x0A000000),
-                    blurRadius: 6,
-                    offset: Offset(0, 2)),
+                    blurRadius: 8,
+                    offset: Offset.zero),
               ],
             ),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(Rd.xxl),
+                    child: glassOn
+                      ? _GlassBar(
+                          radius: Rd.xxl,
+                          perf: a.perf,
+                          dark: dark,
+                          pal: p,
+                          blurOn: blurOn,
+                          blurScale: blurScale,
+                        )
+                      : ColoredBox(color: surface),
+                  ),
+                ),
                 for (var i = 0; i < 4; i++)
                   Positioned(
                     left: lefts[i] + widths[i] / 2 - _kIcon / 2,
@@ -299,19 +478,17 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                       selected: i == widget.index,
                       label: labels[i],
                       child: Transform.scale(
-                        scale: (1 - (i - pos).abs()).clamp(0.0, 1.0).toDouble() *
-                                .05 +
-                            1,
-                        child: SfTabIcon(_kinds[i], size: _kIcon, color: idle),
+                        scale: (1 - 0.1 * (_pressI == i ? pa : 0)).toDouble(),
+                        child: _dockIcon(i, false, idle),
                       ),
                     ),
                   ),
                 // الكبسولة.
                 Positioned(
-                  left: capLeft,
-                  top: _kPad,
+                  left: capLeftS,
+                  top: capTop,
                   width: capW,
-                  height: _kCapH,
+                  height: capH,
                   child: Container(
                     key: const ValueKey('dock-capsule'),
                     decoration: BoxDecoration(
@@ -328,10 +505,10 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                 ),
                 // أيقونة + اسم المختار جوه الكبسولة.
                 Positioned(
-                  left: capLeft,
-                  top: _kPad,
+                  left: capLeftS,
+                  top: capTop,
                   width: capW,
-                  height: _kCapH,
+                  height: capH,
                   child: IgnorePointer(
                     child: ExcludeSemantics(
                       child: ClipRRect(
@@ -342,20 +519,17 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                         alignment: Alignment.center,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Transform.scale(
-                            scale: 1.05,
-                            child: SfTabIcon(_kinds[labelI],
-                                size: _kIcon, color: Colors.white),
+                            scale: (1 - 0.1 * (_pressI == labelI ? pa : 0))
+                                .toDouble(),
+                            child: _dockIcon(labelI, true, Colors.white),
                           ),
                           const SizedBox(width: Sp.x6),
-                          Opacity(
-                            opacity: labelA,
-                            child: Text(
-                              key: const ValueKey('dock-label'),
-                              labels[labelI],
-                              maxLines: 1,
-                              softWrap: false,
-                              style: labelStyle,
-                            ),
+                          Text(
+                            key: const ValueKey('dock-label'),
+                            labels[labelI],
+                            maxLines: 1,
+                            softWrap: false,
+                            style: labelStyle,
                           ),
                         ]),
                       ),
@@ -363,6 +537,18 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
                     ),
                   ),
                 ),
+                // (531) حافة شعرة للسطح الصلب بس — الزجاج بيرسم حرفه بنفسه.
+                if (!glassOn)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(Rd.pill),
+                          border: Border.all(color: rim, width: .5),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           );
@@ -378,39 +564,37 @@ class _AppDockState extends State<AppDock> with SingleTickerProviderStateMixin {
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
                 _downX = _localX(ctx, e.position);
-                _hold?.cancel();
-                _hold = Timer(_kHold, () {
-                  _dragging = true;
-                  HapticFeedback.mediumImpact();
-                  _follow(_downX);
-                });
+                final s0 = _slotAt(_downX);
+                _pressI = s0;
+                _press.forward();
+                HapticFeedback.lightImpact();
+                // (531) زي أبل: الكبسولة بتروح للتاب اللي تحت الصباع من
+                // أول لمسة، والرفعة بتحصل هناك، والتفعيل بس عند السيب.
+                _go(s0.toDouble());
               },
               onPointerMove: (e) {
-                if (_dragging) _follow(_localX(ctx, e.position));
+                // (531) الكبسولة ثابتة على التاب اللي اتلمس. السحب مش
+                // بيحرّكها؛ لو الصباع ساب بره التاب بترجع للمختار.
               },
               onPointerUp: (e) {
-                _hold?.cancel();
-                if (_dragging) {
-                  _dragging = false;
-                  final i = _hover;
-                  if (i != widget.index) widget.onTap(i);
-                  _go(i.toDouble());
-                  return;
+                final s2 = _slotAt(_localX(ctx, e.position));
+                final landed = s2 == _pressI;
+                _release();
+                if (landed) {
+                  if (s2 != widget.index) {
+                    HapticFeedback.lightImpact();
+                    widget.onTap(s2);
+                  }
+                  _go(s2.toDouble());
+                } else {
+                  // سيبت بره التاب اللي دوست عليه: الكبسولة ترجع للتاب
+                  // المختار فعلاً، والصفحة ما بتتغيّرش.
+                  _go(widget.index.toDouble());
                 }
-                final i = _slotAt(_localX(ctx, e.position));
-                if (i != widget.index) {
-                  HapticFeedback.lightImpact();
-                  widget.onTap(i);
-                }
-                _go(i.toDouble());
               },
               onPointerCancel: (e) {
-                _hold?.cancel();
-                if (!_dragging) return;
-                _dragging = false;
-                final i = _hover;
-                if (i != widget.index) widget.onTap(i);
-                _go(i.toDouble());
+                _release();
+                _go(widget.index.toDouble());
               },
               child: bar,
             )),

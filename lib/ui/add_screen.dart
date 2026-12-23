@@ -19,6 +19,7 @@ import '../core/logic/plan_logic.dart';
 import '../core/logic/voice_logic.dart';
 import '../core/models/cats.dart';
 import '../core/models/models.dart';
+import '../core/models/data_keys.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/attach.dart';
 import '../core/storage/receipt_image.dart';
@@ -699,7 +700,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       ],
     );
     if (r == null) return false;
-    final cat = (r == 'p') == zFirst ? 'زكاة' : 'عشور';
+    final cat = (r == 'p') == zFirst ? kCatZakat : kCatTithe;
     final amtOut = r == 'p' ? pAmt : oAmt;
     final now = DateTime.now();
     ref.read(appProvider.notifier).addTx(Tx(
@@ -765,7 +766,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       amount = _parts.fold<num>(0, (x, e) => x + e.amt);
     }
     final cat = isDebt
-        ? 'الديون'
+        ? kCatDebts
         : (_type == 'transfer' ? '' : (partsCat ?? _cat));
     // (530) نوع الفاتورة (غاز/كهربا/مياه/نت/تليفون) بيتحفظ مع العملية
     // عشان يتفلتر عليه بعدين.
@@ -774,7 +775,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final tags = _type == 'transfer'
         ? const <String>[]
         : [
-            for (final x in _tags.text.split(RegExp(r'[,،]')))
+            for (final x in _tags.text.split(RegExp('[,\u060C]')))
               if (x.trim().isNotEmpty) x.trim()
           ];
 
@@ -1153,7 +1154,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     final wCur = walletCurOf(d, _w);
     final wRate = wCur.isEmpty ? 1 : (ratesOf(d)[wCur] ?? 0);
     final curTags = _tags.text
-        .split(RegExp(r'[,،]'))
+        .split(RegExp('[,\u060C]'))
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toSet();
@@ -1809,7 +1810,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               child: _chips(a, tagSugg, (v) {
                 setState(() {
                   final txt = _tags.text.trim();
-                  _tags.text = txt.isEmpty ? v : '$txt، $v';
+                  _tags.text = txt.isEmpty ? v : '$txt${t('sep_comma')}$v';
                   _tags.selection =
                       TextSelection.collapsed(offset: _tags.text.length);
                 });

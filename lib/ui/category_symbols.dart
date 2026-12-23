@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Colors;
-import '../core/models/cats.dart';
+import '../core/models/data_keys.dart';
 import 'app_icons.dart';
 
 
@@ -16,47 +16,47 @@ const categoryLightHeader = Color(0xFF595961);
 /// A fixed Cupertino icon for each built-in category ID. Custom categories
 /// keep their saved emoji instead of using this map.
 const builtinCategorySymbols = <String, IconData>{
-  'أكل': CupertinoIcons.bag_fill,
-  'مواصلات': CupertinoIcons.bus,
-  'فواتير': CupertinoIcons.doc_text_fill,
-  'تسوق': CupertinoIcons.cart_fill,
-  'صحة': CupertinoIcons.heart_fill,
-  'ترفيه': CupertinoIcons.game_controller_solid,
-  'تعليم': CupertinoIcons.book_fill,
-  'أخرى': CupertinoIcons.ellipsis,
-  'مرتب': CupertinoIcons.briefcase_fill,
-  'شغل إضافي': CupertinoIcons.desktopcomputer,
-  'هدية': CupertinoIcons.gift_fill,
-  'الديون': CupertinoIcons.money_dollar_circle_fill,
-  'سلفة': CupertinoIcons.money_dollar_circle_fill,
-  'استرداد': CupertinoIcons.arrow_uturn_left,
+  kCatFood: CupertinoIcons.bag_fill,
+  kCatTransport: CupertinoIcons.bus,
+  kCatBills: CupertinoIcons.doc_text_fill,
+  kCatShopping: CupertinoIcons.cart_fill,
+  kCatHealth: CupertinoIcons.heart_fill,
+  kCatFun: CupertinoIcons.game_controller_solid,
+  kCatEdu: CupertinoIcons.book_fill,
+  kCatOther: CupertinoIcons.ellipsis,
+  kCatSalary: CupertinoIcons.briefcase_fill,
+  kCatSideJob: CupertinoIcons.desktopcomputer,
+  kCatGift: CupertinoIcons.gift_fill,
+  kCatDebts: CupertinoIcons.money_dollar_circle_fill,
+  kCatLoan: CupertinoIcons.money_dollar_circle_fill,
+  kCatRefund: CupertinoIcons.arrow_uturn_left,
 };
 
 /// (363) تصنيفات مخصصة: الرمز من الاسم عن طريق جدول كلمات مفتاحية، ومفيش
 /// إيموجي في أي قايمة — خلط الإيموجي مع رموز Cupertino في عمود واحد هو
 /// اللي كان بيخلي الشاشة تبان من غير أيقونات.
 const _customKeywordSymbols = <String, IconData>{
-  'تسويق': CupertinoIcons.chart_bar_fill,
-  'سفر': CupertinoIcons.paperplane_fill,
-  'رحل': CupertinoIcons.paperplane_fill,
-  'قهوة': CupertinoIcons.flame_fill,
-  'مطاعم': CupertinoIcons.flame_fill,
-  'أكل': CupertinoIcons.bag_fill,
-  'بنزين': CupertinoIcons.car_fill,
-  'ملابس': CupertinoIcons.bag_fill,
-  'صيانة': CupertinoIcons.gear_alt_fill,
-  'اشتراك': CupertinoIcons.repeat,
-  'ضرائب': CupertinoIcons.doc_text_fill,
-  'تأمين': CupertinoIcons.checkmark_shield,
-  'هدايا': CupertinoIcons.gift_fill,
-  'هدية': CupertinoIcons.gift_fill,
-  'تعليم': CupertinoIcons.book_fill,
-  'كهربا': CupertinoIcons.bolt_fill,
-  'نت': CupertinoIcons.wifi,
-  'إنترنت': CupertinoIcons.wifi,
-  'موبايل': CupertinoIcons.device_phone_portrait,
-  'صحة': CupertinoIcons.heart_fill,
-  'دوا': CupertinoIcons.heart_fill,
+  kKwMarketing: CupertinoIcons.chart_bar_fill,
+  kKwTravel: CupertinoIcons.paperplane_fill,
+  kKwTrip: CupertinoIcons.paperplane_fill,
+  kKwCoffee: CupertinoIcons.flame_fill,
+  kKwRestaurants: CupertinoIcons.flame_fill,
+  kCatFood: CupertinoIcons.bag_fill,
+  kKwFuel: CupertinoIcons.car_fill,
+  kKwClothes: CupertinoIcons.bag_fill,
+  kKwMaintenance: CupertinoIcons.gear_alt_fill,
+  kKwSubs: CupertinoIcons.repeat,
+  kKwTax: CupertinoIcons.doc_text_fill,
+  kKwInsurance: CupertinoIcons.checkmark_shield,
+  kKwGifts: CupertinoIcons.gift_fill,
+  kCatGift: CupertinoIcons.gift_fill,
+  kCatEdu: CupertinoIcons.book_fill,
+  kKwElectric: CupertinoIcons.bolt_fill,
+  kKwNet: CupertinoIcons.wifi,
+  kKwInternet: CupertinoIcons.wifi,
+  kKwMobile: CupertinoIcons.device_phone_portrait,
+  kCatHealth: CupertinoIcons.heart_fill,
+  kKwMedicine: CupertinoIcons.heart_fill,
 };
 
 /// (363) مصدر واحد للرمز: الماب المدمج للأسماء المدمجة، وجدول الكلمات

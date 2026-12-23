@@ -59,8 +59,12 @@ void main() {
   // الكارت والرئيسية بيقروا توكنز مش مقاس مكتوب بالإيد.
   test('رقم الكارت والرئيسية بيقروا توكنز', () {
     final card = File('lib/ui/today_card.dart').readAsStringSync();
-    expect(card.contains('fontSize: Fs.p44'), isTrue, reason: 'رقم الكارت ٤٤');
-    expect(card.contains('Fs.title'), isTrue, reason: 'العملة بتوكن');
+    // (487) رقم الكارت كبر من p44 لـ p62 في الشكل الجديد (الرقم هو بطل
+    // الكارت الأزرق). الحارس لسه شغال: الرقم بيتقرا من توكن، مش مقاس إيد.
+    expect(card.contains('fontSize: Fs.p62'), isTrue, reason: 'رقم الكارت ٦٢');
+    // (488) العملة كبرت مع الرقم لما الهيرو بقى p62، فبقت على Fs.big.
+    // الحارس على إنها بتتقرا من توكن، مش على اسم التوكن نفسه.
+    expect(card.contains('Fs.big'), isTrue, reason: 'العملة بتوكن');
     final home = File('lib/ui/home_screen.dart').readAsStringSync();
     expect(home.contains('Fs.huge'), isFalse, reason: 'رقم الهيرو القديم اتشال');
     expect(home.contains('Fs.navTitle'), isFalse);

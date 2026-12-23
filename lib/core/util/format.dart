@@ -8,6 +8,12 @@ import '../models/models.dart';
 /// أول build بعد التغيير. الافتراضي western = سلوك النهارده.
 String digitStyle = 'western';
 
+/// (531) قاعدة واحدة لشكل الأرقام: عربي-هندي للعربي بس، ولأي لغة تانية غربي.
+/// مينا: «كل رقم في التطبيق يتبع اختياره». تفضيل 'western' المحفوظ بيكسب
+/// في العربي، وبيترجع لوحده لما اللغة ترجع عربي.
+String digitsFor(String lang, Object? pref) =>
+    lang == 'ar' && pref != 'western' ? 'arabic' : 'western';
+
 const String _arDigs = '٠١٢٣٤٥٦٧٨٩';
 
 /// فاصل الكسر العربي (٫) — للعرض بس، زي ما Intl بيطلعه في ar_EG.
@@ -21,8 +27,14 @@ const String kArDecimal = '٫';
 /// والدقيقة الاتنين كانوا بيطلعوا أرقام عشوائية: الدقيقة كانت باقي القسمة
 /// على ٦٠ من الملي ثانية، والساعة كانت (الملي ÷ ٦٠) باقي ٢٤. عشان كده
 /// عمليتين اتسجلوا في نفس الثانية طلعوا «11:25 م» و«11:26 م».
-String clockLabel(int epochMs, {required bool ar}) {
+String clockLabel(int epochMs, {required bool ar, String lang = 'ar'}) {
   final d = DateTime.fromMillisecondsSinceEpoch(epochMs);
+  // (531) الفرنساوي والإسباني 24 ساعة زي آبل، من غير AM/PM.
+  if (lang == 'fr' || lang == 'es') {
+    final h = d.hour.toString().padLeft(2, '0');
+    final m = d.minute.toString().padLeft(2, '0');
+    return '${d2a(h)}:${d2a(m)}';
+  }
   final h24 = d.hour;
   final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
   final mm = d.minute.toString().padLeft(2, '0');

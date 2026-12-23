@@ -45,7 +45,7 @@ String backupFullWhen(String iso, String lang) {
   if (d == null) return iso;
   final date = d2a('${d.day} ${monthNames(lang)[d.month - 1]} ${d.year}');
   final sep = lang == 'ar' ? '، ' : ', ';
-  return '$date$sep${clockLabel(d.millisecondsSinceEpoch, ar: lang == 'ar')}';
+  return '$date$sep${clockLabel(d.millisecondsSinceEpoch, ar: lang == 'ar', lang: lang)}';
 }
 
 bool _sameDay(DateTime a, DateTime b) =>

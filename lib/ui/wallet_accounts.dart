@@ -1,9 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'ill_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/accounts_data.dart';
 import '../core/models/cats.dart';
+import '../core/models/data_keys.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -42,10 +44,10 @@ String accKind(Wallet w) {
   final k = '${w.extra['kind'] ?? ''}';
   if (k.isNotEmpty) return k;
   final n = w.name;
-  if (n == 'كاش' || w.ico == '💵') return 'cash';
-  if (n == 'حساب بنكي' || w.ico == '🏦') return 'bank';
-  if (n == 'بطاقة' || w.ico == '💳') return 'visa';
-  if (n.contains('كاش') || w.ico == '📱') return 'wallet';
+  if (n == kWalCash || w.ico == '💵') return 'cash';
+  if (n == kWalBank || w.ico == '🏦') return 'bank';
+  if (n == kWalCard || w.ico == '💳') return 'visa';
+  if (n.contains(kWalCash) || w.ico == '📱') return 'wallet';
   return '';
 }
 
@@ -68,6 +70,13 @@ String accIcon(String kind) {
 /// موبايل، الكاش والفيزا كارت. Cupertino ماعندهاش ورقة فلوس، ورموزه المالية
 /// بعملة واحدة، فالكاش بياخد كارت محايد بدل ما يقول عملة غلط.
 /// محفوظ هنا جنب kAccKinds للاستخدام في أول موك بيطلب أيقونات.
+/// (529be) الأيقونة المصوّرة لكل نوع محفظة — نفس لغة المرجع.
+IllKind walletIll(String ico) => switch (ico) {
+      '🏦' => IllKind.bank,
+      '📱' => IllKind.vodafone,
+      _ => IllKind.cash,
+    };
+
 IconData walletGlyph(String ico) {
   switch (ico) {
     case '🏦':
@@ -88,6 +97,24 @@ IconData walletGlyph(String ico) {
       return CupertinoIcons.doc_text_fill;
     default:
       return CupertinoIcons.creditcard;
+  }
+}
+
+/// (529bc) لون تايل المحفظة في الرئيسية، زي المرجع: كاش أزرق فاتح،
+/// ڤودافون أحمر، بنك أزرق، والباقي رمادي محايد.
+Color walletTint(String ico) {
+  switch (ico) {
+    case '🏦':
+      return const Color(0xFF2F6FE4);
+    case '📱':
+      return const Color(0xFFE60000);
+    case '💰':
+    case '💵':
+      return const Color(0xFF2E8FFC);
+    case '📈':
+      return const Color(0xFF34C759);
+    default:
+      return const Color(0xFF8E8E93);
   }
 }
 
@@ -470,18 +497,18 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
   String _defName() {
     switch (_kind) {
       case 'bank':
-        return 'حساب بنكي';
+        return kWalBank;
       case 'visa':
-        return 'بطاقة';
+        return kWalCard;
       case 'cash':
-        return 'كاش';
+        return kWalCash;
       default:
         if (_sub == 'other') {
           final n = _name.text.trim();
-          return n.isEmpty ? 'محفظة' : n;
+          return n.isEmpty ? kWalDefault : n;
         }
         final p = accItemOf(_c.wallets, _sub);
-        return p == null ? 'محفظة' : p.nameAr;
+        return p == null ? kWalDefault : p.nameAr;
     }
   }
 

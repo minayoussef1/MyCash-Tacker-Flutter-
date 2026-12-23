@@ -8,7 +8,7 @@ import '../core/i18n/names.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart' show kSepLine;
+import '../core/theme/palette.dart' show kSepLine, expText;
 import '../core/theme/tokens.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
@@ -17,6 +17,8 @@ import 'field_dec.dart';
 import 'ios_select.dart';
 import 'ios_list.dart';
 import 'wealth_screen.dart';
+import 'home_screen.dart' show coverFor;
+import 'home_skin.dart' show disclosureIcon;
 import 'stack_menu.dart';
 import 'flight.dart';
 import 'tick_num.dart';
@@ -125,9 +127,8 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     final strips = n - 1 < 3 ? n - 1 : 3;
     // الأبعد أولاً (تحت)، واللي قدام آخر واحد
     final order = [for (var k = strips; k >= 1; k--) (sel + k) % n, sel];
-    // (523) ٢٨٠ مش من سلّم الحركة، وسايبة زي ما هي عن قصد: تست 356 بيثبّت
-    // إن حركة ستاك المحافظ تفضل زي ما هي (٢٨٠ easeOutCubic). محتاجة قرار.
-    final dur = noAnim ? Duration.zero : const Duration(milliseconds: 280);
+    // (531ay) ٢٨٠ زي ما هي، بس على سبرينج آبل بدل easeOutCubic.
+    final dur = noAnim ? Duration.zero : kStackMotion;
     void go(int to) => setState(() => _sel = (to % n + n) % n);
     return SizedBox(
       height: cardH + step * strips + 10,
@@ -138,7 +139,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             AnimatedPositioned(
               key: ValueKey(ws[i].id),
               duration: dur,
-              curve: Curves.easeOutCubic,
+              curve: kAppleSpring(dur),
               top: i == sel ? 0 : step * ((i - sel + n) % n),
               left: 0,
               right: 0,
@@ -185,6 +186,57 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   /// (356) العدّاد البصري: نقط بس. نص «كارت 3 من 20 - اسحب…» كان سطر تعليمات
   /// تحت الكروت واتشال مع اختيار التصميم (أ). فوق 7 محافظ النقط بتتقلّص لـ7
   /// زي الأول، والسحب بيفضل بيلف على الكل.
+  /// (491) سطر «غطّي العجز» للكارت المفتوح تحت الصفر — بيختفي لو مفيش
+  /// محفظة واحدة تكفي، وبيقول كده بدل ما يسيب فراغ.
+  Widget _coverAction(BuildContext c, List<Wallet> ws, Map<String, num> bal,
+      String cur) {
+    if (ws.isEmpty) return const SizedBox.shrink();
+    final a = AppScope.of(c);
+    final t = a.tr.t;
+    final p = a.pal;
+    final sel = _sel >= ws.length ? 0 : _sel;
+    final w = ws[sel];
+    final deficit = -(bal[w.id] ?? 0);
+    if (deficit <= 0) return const SizedBox.shrink();
+    final cover = coverFor(ws, bal, w);
+    final label = cover == null
+        ? t('neg_no_cover')
+        : t('neg_cover')
+            .replaceFirst('{a}', amtText(deficit, w.cur.isEmpty ? cur : w.cur))
+            .replaceFirst('{w}', walletLabel(cover.name));
+    return Padding(
+      padding: const EdgeInsets.only(top: Sp.x12),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: cover == null
+            ? null
+            : () => showTransferSheet(c, ws,
+                from: cover.id, to: w.id, amt: deficit),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x12),
+          decoration: BoxDecoration(
+            color: expText(p).withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(Rd.l),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: Fs.sub,
+                        fontWeight: FontWeight.w600,
+                        color: expText(p))),
+              ),
+              if (cover != null)
+                Icon(disclosureIcon(c), size: 13, color: expText(p)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _dots(int n, AppScope a) {
     final sel = _sel >= n ? 0 : _sel;
     final dots = n < 7 ? n : 7;
@@ -403,6 +455,11 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                   const SizedBox(height: Sp.x12),
                   _dots(d.wallets.length, a),
                 ],
+                // (491) إجراء تغطية العجز مكانه هنا كمان: الكارت المفتوح
+                // لو تحت الصفر، بندوّر على أول محفظة تكفي وبنفتح شيت
+                // التحويل بنفس أرقامه. سطر المحفظة على الرئيسية بيدوس
+                // على نفس الشيت، والاتنين بيقروا نفس الحساب (coverFor).
+                _coverAction(context, d.wallets, bal, cur),
               ],
               if (d.wallets.isNotEmpty) ...[
                 const SizedBox(height: Sp.x24),

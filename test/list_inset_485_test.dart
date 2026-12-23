@@ -108,7 +108,13 @@ void main() {
     await t.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
-  testWidgets('485 قايمة الرئيسية بتقف فوق الكومبوزر', (t) async {
+  // (487) العقد اتقلب بقرار مينا: الكومبوزر والدوك بقوا سطح سفلي واحد
+  // متجمّد، والمحتوى بيفوت وراه بدل ما يقف فوقه. الحارس بقى:
+  // ١) القايمة بتمتد ورا سطح الكومبوزر (مش بتقف عنده)،
+  // ٢) والسطح المتجمّد (BackdropFilter) قاعد فوقها جوه الرئيسية،
+  // ٣) والـsliver عنده بادينج سفلي يساوي سطح الكومبوزر + ارتفاعه + ١٦
+  //    عشان آخر صف يقدر يتسكرول لحد فوق السطح.
+  testWidgets('487 القايمة بتمتد ورا سطح الكومبوزر المتجمّد', (t) async {
     await boot(t);
     final list = find.descendant(
         of: find.byType(HomeScreen), matching: find.byType(CustomScrollView));
@@ -116,8 +122,30 @@ void main() {
     final composer = t.getRect(find.byKey(const ValueKey('home-composer')));
     // ignore: avoid_print
     print('HOME|listBottom=${listRect.bottom} composerTop=${composer.top}');
+    // (494) العقد اتغيّر بقرار مينا: القايمة نفسها بتتقص عند حرف السطح
+    // السفلي (نفس تعبير ارتفاعه) — أي صف تحته مش بيترسم خالص، عشان مفيش
+    // حرف من الصف التالي يبان فوق الكومبوزر. السكرول زي ما هو.
     expect(listRect.bottom, lessThanOrEqualTo(composer.top),
-        reason: 'مفيش صف بيتقفل ورا الكومبوزر');
+        reason: 'القايمة بتتقص عند حرف السطح قبل الكومبوزر');
+    // (488) اتشال الـBackdropFilter: حدّ الضباب كان بيسحب لون الصفحة اللي
+    // تحت حرف الكارت فيبان خط أفقي بخمس درجات. العقد الجديد: سطح مصمت
+    // بيتدرّج من الشفاف للون الصفحة على ٢٤pt — الكارت بيذوب فيه من غير حد،
+    // والمحتوى اللي تحته مش مقروء لأن السطح مصمت.
+    final surfaces = t
+        .widgetList<DecoratedBox>(find.descendant(
+            of: find.byType(HomeScreen), matching: find.byType(DecoratedBox)))
+        .map((d) => d.decoration)
+        .whereType<BoxDecoration>()
+        .map((d) => d.gradient)
+        .whereType<LinearGradient>()
+        .where((g) => g.colors.length == 3 && g.colors.first.a == 0 && g.colors.last.a == 1);
+    expect(surfaces, isNotEmpty,
+        reason: 'سطح سفلي بيتلاشى من الشفاف للمصمت');
+    expect(
+        find.descendant(
+            of: find.byType(HomeScreen), matching: find.byType(BackdropFilter)),
+        findsNothing,
+        reason: 'الضباب اتشال لأنه كان بيعمل خط عند الحد');
     await t.pump(const Duration(seconds: 4));
   });
 

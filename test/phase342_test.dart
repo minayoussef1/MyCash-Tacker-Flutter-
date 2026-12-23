@@ -209,9 +209,9 @@ void main() {
       rest: d.rest,
     )));
     await tester.pump(const Duration(milliseconds: 400));
-    // (392) سطر الشهر بقى جوه الكارت، ومابيظهرش من غير دخل.
-    expect(find.textContaining(const Tr('ar').t('card_month_budget').split(':').first),
-        findsNothing);
+    // (529bc) الشريط تحت الكارت ثلاث خانات ثابتة، فخانة الميزانية بتفضل
+    // موجودة وبقت صفر بدل ما السطر يختفي.
+    expect(find.text(const Tr('ar').t('card_month_budget_short')), findsOneWidget);
     expect(find.byType(TodayCard), findsOneWidget);
   });
 

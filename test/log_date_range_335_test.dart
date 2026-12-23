@@ -77,6 +77,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
 
+    // (529ba) الحدود بقت بتظهر بس لما «بالوقت» شغال
+    await _tapInSheet(tester, find.byKey(const ValueKey('log-range-timed')));
     expect(find.text('Any day'), findsNWidgets(2));
 
     await _pickDate(tester, 'log-range-from', DateTime(2026, 12, 2));
@@ -152,6 +154,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
+    // (529ba) لازم «بالوقت» يتفتح الأول عشان صف «من» يبان
+    await _tapInSheet(tester, find.byKey(const ValueKey('log-range-timed')));
     await _pickDate(tester, 'log-range-from', DateTime(2026, 12, 2));
     await _tapInSheet(tester, find.text('OK'));
     // (485) الصفوف بقت تحت الفولد في مساحة التست
@@ -167,6 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('log-filter')));
     await tester.pumpAndSettle();
+    // (529ba) «بالوقت» راجع مفتوح لوحده لأن الحد المحفوظ فيه وقت
     await _tapInSheet(tester, find.byKey(const ValueKey('log-range-from-x')));
     await _tapInSheet(tester, find.text('OK'));
     expect(find.textContaining('next day shop', findRichText: true),

@@ -47,6 +47,7 @@ class IosNavBar extends StatelessWidget {
         top: MediaQuery.paddingOf(context).top,
         width: MediaQuery.sizeOf(context).width - Sp.x16 * 2,
         scaler: MediaQuery.textScalerOf(context),
+        dir: Directionality.of(context),
       ),
     );
   }
@@ -60,13 +61,17 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
   final double width;
   final TextScaler scaler;
 
+  /// (531) اتجاه النص من التطبيق، مش rtl ثابت: الفرنساوي والإنجليزي LTR.
+  final TextDirection dir;
+
   _IosNavBarDelegate(
       {required this.title,
       required this.pal,
       required this.actions,
       required this.top,
       required this.width,
-      required this.scaler});
+      required this.scaler,
+      this.dir = TextDirection.rtl});
 
   /// (529n) عدد سطور العنوان الكبير على عرض الشاشة — بيتقاس مرة واحدة
   /// بالـTextPainter قبل الرسم، فالسلايفر يعرف ارتفاعه في maxExtent.
@@ -78,7 +83,7 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
               fontSize: Fs.largeTitle,
               fontWeight: FontWeight.w700,
               height: IosNavBar.largeTitleLine / 34)),
-      textDirection: TextDirection.rtl,
+      textDirection: dir,
       textScaler: scaler,
       maxLines: IosNavBar.largeTitleMaxLines,
     )..layout(maxWidth: width);

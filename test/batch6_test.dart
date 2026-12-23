@@ -119,8 +119,8 @@ void main() {
         'a11y_voice',
         'tx_row_hint',
       ]) {
-        expect("'$k':".allMatches(s).length, 2,
-            reason: '$k must exist in ar and en');
+        expect("'$k':".allMatches(s).length, 4,
+            reason: '$k must exist in ar, en, fr and es');
       }
     });
   });

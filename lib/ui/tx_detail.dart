@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,55 +8,21 @@ import '../core/models/cats.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
+import '../core/storage/attach.dart';
 import 'app_icons.dart';
 import 'tx_actions.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart';
 import '../core/theme/sys.dart';
 
-/// صفحة تفاصيل العملية (٢٤٩): نفس الكارت اللي في القايمة بيكبر لصفحة كاملة،
-/// مش شاشة جديدة بتزحف من اليمين.
+/// (531ay) صفحة تفاصيل العملية: بوش عادي زي أي صفحة تانية في التطبيق —
+/// الثيم بيحوّل كل MaterialPageRoute لانتقال Cupertino، فبقت بتزحف من
+/// اليمين زي باقي الصفحات بدل منحنى ٣٢٠/٢٤٠ الخاص اللي كان هنا.
 Future<void> openTxDetail(BuildContext context, Tx x, String cur) {
-  final rb = context.findRenderObject();
-  final rect = rb is RenderBox ? rb.localToGlobal(Offset.zero) & rb.size : null;
-  return Navigator.of(context).push(PageRouteBuilder<void>(
-    opaque: false,
-    barrierColor: Colors.transparent,
-    transitionDuration: Duration(milliseconds: noAnim ? 0 : 320),
-    reverseTransitionDuration: Duration(milliseconds: noAnim ? 0 : 240),
-    pageBuilder: (c, a1, a2) => TxDetailPage(tx: x, cur: cur),
-    transitionsBuilder: (c, anim, sec, child) {
-      final cu = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-      return AnimatedBuilder(
-        animation: cu,
-        builder: (c, ch) {
-          final t = cu.value;
-          final size = MediaQuery.of(c).size;
-          final from = rect ?? Rect.fromCenter(
-              center: size.center(Offset.zero),
-              width: size.width * .92,
-              height: size.height * .08);
-          final w = from.width.clamp(40.0, size.width);
-          final scale = (w / size.width) + (1 - w / size.width) * t;
-          final dx = (from.center.dx - size.width / 2) * (1 - t);
-          final dy = (from.center.dy - size.height / 2) * (1 - t);
-          return Opacity(
-            opacity: t.clamp(0.0, 1.0),
-            child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..translateByDouble(dx, dy, 0, 1)
-                ..scaleByDouble(scale, scale, scale, 1),
-              child: ch,
-            ),
-          );
-        },
-        child: child,
-      );
-    },
+  return Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (c) => TxDetailPage(tx: x, cur: cur),
   ));
 }
 
@@ -119,6 +87,8 @@ class TxDetailPage extends ConsumerWidget {
     ];
     final dark = Theme.of(context).brightness == Brightness.dark;
     final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
+    // (529bb) الإيصال بيبان في صفحة التفاصيل كمان، مش في الصف بس.
+    final photo = '${x.extra['img'] ?? ''}';
 
     return Scaffold(
       backgroundColor: p.page,
@@ -153,6 +123,13 @@ class TxDetailPage extends ConsumerWidget {
                 ],
               ),
             ),
+            // (529bb) المحتوى بقى بيتسكرول: صورة الإيصال زوّدت ارتفاع الصفحة
+            // وكان ممكن تعدّي الشاشة على موبايل قصير أو بخط كبير.
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.x20, Sp.x18, Sp.x20, 0),
               child: Row(
@@ -244,6 +221,35 @@ class TxDetailPage extends ConsumerWidget {
                 ),
               ),
             ),
+            if (photo.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+                child: GestureDetector(
+                  key: const ValueKey('tx-detail-photo'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => showDialog(
+                      context: context,
+                      builder: (_) => ImgView(path: photo)),
+                  child: Container(
+                    height: 200,
+                    width: double.infinity,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                        color: card,
+                        borderRadius: BorderRadius.circular(Rd.l),
+                        border: Border.all(color: p.line, width: .5)),
+                    child: Image.file(
+                      File(photo),
+                      fit: BoxFit.cover,
+                      errorBuilder: (c, e, st) => Center(
+                          child: Icon(CupertinoIcons.photo,
+                              size: 34, color: p.mut)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
@@ -270,7 +276,10 @@ class TxDetailPage extends ConsumerWidget {
                 ),
               ),
             ),
-            const Spacer(),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

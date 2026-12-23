@@ -34,9 +34,13 @@ enum VoiceAnswer { yes, no, none }
 /// واحدة، الياء موحّدة، التاء المربوطة هاء).
 const Set<String> kVoiceYes = <String>{
   'اه', 'ايوه', 'تمام', 'ماشي', 'اكيد', 'yes', 'ok', 'yeah',
+  // (531) فرنساوي: إقرار وإغلاق
+  'oui', 'ouais', 'valide', 'enregistre', 'cest bon',
 };
 const Set<String> kVoiceNo = <String>{
   'لا', 'خلاص', 'لغي', 'الغي', 'اقفل', 'قفل', 'no', 'cancel',
+  // (531) فرنساوي: إلغاء وإغلاق
+  'non', 'annule', 'annuler', 'laisse', 'laisse tomber', 'stop',
 };
 
 /// جملة من كلمة أو اتنين بس، عشان «لا قهوة ٢٥» تفضل عملية مش رد.
@@ -385,9 +389,460 @@ List<String> learnableWords(String note) => [
         if (vNorm(w).length >= 3 && !_stopAll.contains(vNorm(w))) vNorm(w)
     ];
 
+// ===================== (531) الفرنساوي =====================
+// قاموس الكلام الفرنساوي ورا المحلل: أرقام (بما فيها السبعين والتمانين
+// والتسعين الفرنساوية)، نوايا، فئات، أشخاص، وكلمات الإغلاق.
+// الفئات بترجع لمفاتيح الفئات المخزّنة في التطبيق، فالتصنيف يفضل نفس البيانات.
+
+const _frNum = <String, int>{
+  'zero': 0, 'un': 1, 'une': 1, 'deux': 2, 'trois': 3, 'quatre': 4,
+  'cinq': 5, 'six': 6, 'sept': 7, 'huit': 8, 'neuf': 9, 'dix': 10,
+  'onze': 11, 'douze': 12, 'treize': 13, 'quatorze': 14, 'quinze': 15,
+  'seize': 16, 'dixsept': 17, 'dixhuit': 18, 'dixneuf': 19, 'vingt': 20,
+  'trente': 30, 'quarante': 40, 'cinquante': 50, 'soixante': 60,
+  'cent': 100, 'mille': 1000, 'million': 1000000,
+};
+
+const _frCats = <(String, String, String)>[
+  ('expense', 'أكل', r'dejeuner|diner|repas|resto|restaurant|cafe|epicerie|courses|nourriture|snack|manger|pain'),
+  ('expense', 'مواصلات', r'taxi|uber|careem|bus|metro|train|essence|carburant|transport|parking|peage|voiture'),
+  ('expense', 'فواتير', r'facture|electricite|eau|internet|telephone|mobile|loyer|abonnement|gaz'),
+  ('expense', 'تسوق', r'achat|vetements|chemise|chaussures|amazon|magasin|boutique'),
+  ('expense', 'صحة', r'sante|medecin|pharmacie|medicament|hopital|dentiste|clinique'),
+  ('expense', 'ترفيه', r'cinema|film|jeu|netflix|concert|sortie|billet|spectacle'),
+  ('expense', 'تعليم', r'cours|livre|ecole|classe|universite|lecon'),
+  ('income', 'مرتب', r'salaire|paie|fiche de paie'),
+  ('income', 'شغل إضافي', r'freelance|prime|bonus|projet|client|heures sup'),
+  ('income', 'هدية', r'cadeau|pourboire|don'),
+];
+
+const _frStop = <String>{
+  'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'a', 'au', 'aux',
+  'et', 'puis', 'aussi', 'pour', 'sur', 'dans', 'avec', 'chez', 'mon', 'ma',
+  'mes', 'jai', 'ai', 'il', 'elle', 'on', 'cest', 'ce', 'cette', 'ca',
+  'aujourdhui', 'hier', 'avant', 'svp', 'stp', 'ajoute', 'ajouter',
+  'note', 'noter', 'enregistre', 'depense', 'depenser', 'paye', 'payer',
+  'achete', 'acheter', 'recu', 'gagne', 'revenu', 'euro', 'euros', 'livre',
+  'livres', 'environ', 'dollar', 'dollars', 'egp', 'usd', 'cent', 'mille',
+  'million',
+};
+
+String _frNorm(String s) {
+  var x = s.toLowerCase();
+  x = x.replaceAll(RegExp('[’\x27]'), ' ');
+  x = x.replaceAll(RegExp(r'[?!.,;:]'), ' ');
+  x = x.replaceAll('œ', 'oe').replaceAll('æ', 'ae');
+  x = x.replaceAll(RegExp('[àâä]'), 'a');
+  x = x.replaceAll(RegExp('[éèêë]'), 'e');
+  x = x.replaceAll(RegExp('[îï]'), 'i');
+  x = x.replaceAll(RegExp('[ôö]'), 'o');
+  x = x.replaceAll(RegExp('[ùûü]'), 'u');
+  x = x.replaceAll('ç', 'c');
+  x = x.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return x;
+}
+
+/// المبلغ بالحروف الفرنساوية: quatre-vingt-dix = 90، soixante-et-onze = 71،
+/// quatre-vingt-un = 81، cent/mille/million بتضرب وتجمع.
+num _frAmount(String c) {
+  final m = RegExp(r'\d+(?:\.\d+)?').firstMatch(c);
+  if (m != null) return num.tryParse(m.group(0)!) ?? 0;
+  final words = c
+      .replaceAll('-', ' ')
+      .replaceAll(RegExp(r'\bet\b'), ' ')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  num total = 0;
+  num cur = 0;
+  var hit = false;
+  for (var i = 0; i < words.length; i++) {
+    final w = words[i];
+    final next = i + 1 < words.length ? words[i + 1] : '';
+    if (w == 'quatre' && (next == 'vingt' || next == 'vingts')) {
+      cur += 80;
+      hit = true;
+      i++;
+      if (i + 1 < words.length) {
+        final extra = _frNum[words[i + 1]];
+        if (extra != null && extra < 20) {
+          cur += extra;
+          i++;
+        }
+      }
+      continue;
+    }
+    final n = _frNum[w];
+    if (n != null) {
+      if (n == 100) {
+        cur = (cur == 0 ? 1 : cur) * 100;
+      } else if (n == 1000) {
+        total += (cur == 0 ? 1 : cur) * 1000;
+        cur = 0;
+      } else if (n == 1000000) {
+        total += (cur == 0 ? 1 : cur) * 1000000;
+        cur = 0;
+      } else {
+        cur += n;
+      }
+      hit = true;
+    } else if (hit) {
+      break;
+    }
+  }
+  return hit ? total + cur : 0;
+}
+
+String _frIntent(String c) {
+  if (RegExp(r'\b(emprunt|emprunte|emprunter)\b').hasMatch(c)) return 'borrow';
+  if (RegExp(r'\b(prete|preter|avance)\b').hasMatch(c)) return 'loan';
+  if (RegExp(r'(ma rendu|m a rendu)').hasMatch(c)) return 'repay';
+  if (RegExp(r'\b(rembourse|rendu)\b').hasMatch(c)) return 'payback';
+  if (RegExp(r'\b(salaire|paie|recu|gagne|revenu)\b').hasMatch(c)) {
+    return 'income';
+  }
+  return 'expense';
+}
+
+String _frPerson(String c, String kind) {
+  final stop = <String>{..._frStop, ..._frNum.keys};
+  RegExpMatch? r;
+  if (kind == 'loan') {
+    r = RegExp(r'\b(?:a|pour)\s+([a-z]+)').firstMatch(c);
+  } else if (kind == 'borrow') {
+    r = RegExp(r'\b(?:de|chez)\s+([a-z]+)').firstMatch(c);
+  } else if (kind == 'repay') {
+    r = RegExp(r'\b([a-z]+)\s+m a rendu').firstMatch(c);
+  } else if (kind == 'payback') {
+    r = RegExp(r'\b(?:rembourse|rendu)\s+(?:a\s+)?([a-z]+)').firstMatch(c);
+  }
+  var m = r?.group(1);
+  if (m != null && stop.contains(m)) {
+    final alt = RegExp(r'\b(?:a|de|pour|chez)\s+([a-z]+)')
+        .allMatches(c)
+        .map((x) => x.group(1) ?? '')
+        .where((x) => x.isNotEmpty && !stop.contains(x));
+    m = alt.isEmpty ? null : alt.first;
+  }
+  if (m == null || m.isEmpty) return '';
+  return m[0].toUpperCase() + m.substring(1);
+}
+
+/// فرنساوي: نفس منطق الإنجليزي — مبلغ، نية، فئة، شخص، محفظة، وامبارح.
+VoiceResult? _parseFr(String raw, List<Wallet> wallets) {
+  final low = _frNorm(raw);
+  if (low.isEmpty) return null;
+
+  var dOff = 0;
+  if (low.contains('avant hier')) {
+    dOff = -2;
+  } else if (RegExp(r'\bhier\b').hasMatch(low)) {
+    dOff = -1;
+  }
+
+  String? wid;
+  var wl = 0;
+  for (final w in wallets) {
+    final n = _frNorm(w.name);
+    if (n.isEmpty) continue;
+    if (n.length > wl && low.contains(n)) {
+      wid = w.id;
+      wl = n.length;
+    }
+  }
+  var wname = '';
+  if (wid != null) {
+    for (final w in wallets) {
+      if (w.id == wid) wname = _frNorm(w.name);
+    }
+  }
+
+  // «vingt et un» / «soixante et onze»: الـet جوه الرقم مش فاصل بين عمليتين.
+  final joined = low.replaceAllMapped(
+      RegExp(r'\b(vingt|trente|quarante|cinquante|soixante) et (un|onze)\b'),
+      (m) => '${m[1]} ${m[2]}');
+  final parts = joined
+      .split(RegExp(r'\b(?:et puis|et|puis|aussi|plus)\b|[,;]'))
+      .map((x) => x.trim())
+      .where((x) => x.isNotEmpty);
+
+  final items = <VoiceItem>[];
+  for (final c in parts) {
+    final amt = _frAmount(c);
+    if (amt <= 0) continue;
+    final a = (amt * 100).round() / 100;
+    final kind = _frIntent(c);
+
+    if (kind == 'loan' ||
+        kind == 'borrow' ||
+        kind == 'repay' ||
+        kind == 'payback') {
+      final person = _frPerson(c, kind);
+      items.add(VoiceItem(kind, '', a, person, needsPerson: person.isEmpty));
+      continue;
+    }
+
+    final type = kind == 'income' ? 'income' : 'expense';
+    var cat = 'أخرى';
+    for (final r in _frCats) {
+      if (r.$1 != type) continue;
+      if (RegExp(r.$3).hasMatch(c)) {
+        cat = r.$2;
+        break;
+      }
+    }
+
+    var note = c;
+    if (wname.isNotEmpty) note = note.replaceAll(wname, ' ');
+    final numWords = _frNum.keys.join('|');
+    note = note
+        .replaceAll(RegExp(r'\d+(?:\.\d+)?'), ' ')
+        .replaceAll(RegExp('\\b(?:$numWords|et)\\b'), ' ')
+        .replaceAll(
+            RegExp(
+                r'\b(?:depense|depenser|paye|payer|achete|acheter|pour|a|au|aux|le|la|les|un|une|des|du|de|mon|ma|mes|jai|ai|svp|stp|ajoute|note|enregistre|aujourdhui|hier|euro|euros|environ|chez|sur|dans|avec)\b'),
+            ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (note.isEmpty) note = cat;
+    items.add(VoiceItem(type, cat, a, note));
+  }
+
+  if (items.isEmpty) {
+    final q = qkParse(raw);
+    if (q != null) items.add(VoiceItem(q.type, q.cat, q.amt, q.note));
+  }
+  if (items.isEmpty) return null;
+  return VoiceResult(items, wid, dOff);
+}
+
+
+
+// ===== (531az) الإسباني: نفس بنية الفرنساوي بالحرف — أرقام، أفعال، فئات،
+// كلمات إغلاق، أسماء أشخاص، وأمس/أول أمس.
+
+const _esNum = <String, int>{
+  'cero': 0, 'un': 1, 'uno': 1, 'una': 1, 'dos': 2, 'tres': 3, 'cuatro': 4,
+  'cinco': 5, 'seis': 6, 'siete': 7, 'ocho': 8, 'nueve': 9, 'diez': 10,
+  'once': 11, 'doce': 12, 'trece': 13, 'catorce': 14, 'quince': 15,
+  'dieciseis': 16, 'diecisiete': 17, 'dieciocho': 18, 'diecinueve': 19,
+  'veinte': 20, 'veintiuno': 21, 'veintidos': 22, 'veintitres': 23,
+  'veinticuatro': 24, 'veinticinco': 25, 'veintiseis': 26, 'veintisiete': 27,
+  'veintiocho': 28, 'veintinueve': 29, 'treinta': 30, 'cuarenta': 40,
+  'cincuenta': 50, 'sesenta': 60, 'setenta': 70, 'ochenta': 80,
+  'noventa': 90, 'cien': 100, 'ciento': 100, 'doscientos': 200,
+  'trescientos': 300, 'cuatrocientos': 400, 'quinientos': 500,
+  'seiscientos': 600, 'setecientos': 700, 'ochocientos': 800,
+  'novecientos': 900, 'mil': 1000, 'millon': 1000000,
+};
+
+const _esCats = <(String, String, String)>[
+  ('expense', 'أكل', r'comida|comi|almuerzo|cena|desayuno|restaurante|resto|cafe|cafeteria|supermercado|mercado|pan|pizza|snack|fruta'),
+  ('expense', 'مواصلات', r'taxi|uber|careem|bus|metro|tren|gasolina|combustible|transporte|parking|aparcamiento|peaje|coche|autobus'),
+  ('expense', 'فواتير', r'factura|luz|agua|internet|telefono|movil|alquiler|suscripcion|gas'),
+  ('expense', 'تسوق', r'compra|ropa|camisa|zapatos|amazon|tienda|zapatillas'),
+  ('expense', 'صحة', r'salud|medico|farmacia|medicina|hospital|dentista|clinica'),
+  ('expense', 'ترفيه', r'cine|pelicula|juego|netflix|concierto|salida|entrada|espectaculo'),
+  ('expense', 'تعليم', r'curso|libro|escuela|clase|universidad|leccion'),
+  ('income', 'مرتب', r'sueldo|salario|nomina|paga'),
+  ('income', 'شغل إضافي', r'freelance|prima|bono|proyecto|cliente|extra'),
+  ('income', 'هدية', r'regalo|propina|donacion'),
+];
+
+const _esStop = <String>{
+  'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al',
+  'a', 'en', 'con', 'para', 'por', 'mi', 'mis', 'y', 'e', 'o', 'que', 'hoy',
+  'ayer', 'anteayer', 'gaste', 'gasto', 'pague', 'pagar', 'compre', 'comprar',
+  'ingrese', 'gane', 'cobre', 'apunta', 'anota', 'registra', 'euro', 'euros',
+  'dolar', 'dolares', 'libra', 'egp', 'usd', 'aproximadamente', 'sobre',
+  'me', 'le', 'les', 'lo', 'se', 'fue', 'era', 'pesos',
+};
+
+String _esNorm(String s) {
+  var x = s.toLowerCase();
+  x = x.replaceAll(RegExp('[¿?¡!.,;:]'), ' ');
+  x = x.replaceAll(RegExp('[áàä]'), 'a');
+  x = x.replaceAll(RegExp('[éèë]'), 'e');
+  x = x.replaceAll(RegExp('[íìï]'), 'i');
+  x = x.replaceAll(RegExp('[óòö]'), 'o');
+  x = x.replaceAll(RegExp('[úùü]'), 'u');
+  x = x.replaceAll('ñ', 'n');
+  x = x.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return x;
+}
+
+num _esAmount(String c) {
+  final m = RegExp(r'\d+(?:\.\d+)?').firstMatch(c);
+  if (m != null) return num.tryParse(m.group(0)!) ?? 0;
+  final words = c
+      .replaceAll('-', ' ')
+      .replaceAll(RegExp(r'\by\b'), ' ')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  num total = 0;
+  num cur = 0;
+  var hit = false;
+  for (var i = 0; i < words.length; i++) {
+    final n = _esNum[words[i]];
+    if (n != null) {
+      if (n == 100) {
+        cur = (cur == 0 ? 1 : cur) * 100;
+      } else if (n == 1000) {
+        total += (cur == 0 ? 1 : cur) * 1000;
+        cur = 0;
+      } else if (n == 1000000) {
+        total += (cur == 0 ? 1 : cur) * 1000000;
+        cur = 0;
+      } else {
+        cur += n;
+      }
+      hit = true;
+    } else if (hit) {
+      break;
+    }
+  }
+  return hit ? total + cur : 0;
+}
+
+String _esIntent(String c) {
+  if (RegExp(r'\b(me presto|me prestaron|pedi prestado|tome prestado|debo)\b')
+      .hasMatch(c)) {
+    return 'borrow';
+  }
+  if (RegExp(r'\b(preste|prestar|le preste)\b').hasMatch(c)) return 'loan';
+  if (RegExp(r'\b(me devolvio|me devolvieron|me pago|me pagaron)\b')
+      .hasMatch(c)) {
+    return 'repay';
+  }
+  if (RegExp(r'\b(devolvi|pague la deuda|salde)\b').hasMatch(c)) {
+    return 'payback';
+  }
+  if (RegExp(r'\b(sueldo|salario|nomina|cobre|gane|ingreso|ingrese)\b')
+      .hasMatch(c)) {
+    return 'income';
+  }
+  return 'expense';
+}
+
+String _esPerson(String c, String kind) {
+  final stop = <String>{..._esStop, ..._esNum.keys};
+  RegExpMatch? r;
+  if (kind == 'loan') {
+    r = RegExp(r'\b(?:a|para)\s+([a-z]+)').firstMatch(c);
+  } else if (kind == 'borrow') {
+    r = RegExp(r'\b(?:me presto|me prestaron|de)\s+([a-z]+)').firstMatch(c);
+  } else if (kind == 'repay') {
+    r = RegExp(r'\b(?:me devolvio|me devolvieron|me pago|me pagaron)\s+([a-z]+)')
+            .firstMatch(c) ??
+        RegExp(r'\b([a-z]+)\s+me\s+(?:devolvio|pago)').firstMatch(c);
+  } else if (kind == 'payback') {
+    r = RegExp(r'\b(?:devolvi|pague)\s+(?:a\s+)?([a-z]+)').firstMatch(c);
+  }
+  var m = r?.group(1);
+  if (m != null && stop.contains(m)) {
+    final alt = RegExp(r'\b(?:a|de|para)\s+([a-z]+)')
+        .allMatches(c)
+        .map((x) => x.group(1) ?? '')
+        .where((x) => x.isNotEmpty && !stop.contains(x));
+    m = alt.isEmpty ? null : alt.first;
+  }
+  if (m == null || m.isEmpty) return '';
+  return m[0].toUpperCase() + m.substring(1);
+}
+
+VoiceResult? _parseEs(String raw, List<Wallet> wallets) {
+  final low = _esNorm(raw);
+  if (low.isEmpty) return null;
+
+  var dOff = 0;
+  if (low.contains('anteayer') || low.contains('antes de ayer')) {
+    dOff = -2;
+  } else if (RegExp(r'\bayer\b').hasMatch(low)) {
+    dOff = -1;
+  }
+
+  String? wid;
+  var wl = 0;
+  for (final w in wallets) {
+    final n = _esNorm(w.name);
+    if (n.isEmpty) continue;
+    if (n.length > wl && low.contains(n)) {
+      wid = w.id;
+      wl = n.length;
+    }
+  }
+  var wname = '';
+  if (wid != null) {
+    for (final w in wallets) {
+      if (w.id == wid) wname = _esNorm(w.name);
+    }
+  }
+
+  // «treinta y cinco» / «ciento veinte»: الـy جوه الرقم مش فاصل بين عمليتين.
+  final joined = low.replaceAllMapped(
+      RegExp(r'\b(treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa) y (un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b'),
+      (m) => '${m[1]} ${m[2]}');
+  final parts = joined
+      .split(RegExp(r'\b(?:y|e|tambien|luego|mas)\b|[,;]'))
+      .map((x) => x.trim())
+      .where((x) => x.isNotEmpty);
+
+  final items = <VoiceItem>[];
+  for (final c in parts) {
+    final amt = _esAmount(c);
+    if (amt <= 0) continue;
+    final a = (amt * 100).round() / 100;
+    final kind = _esIntent(c);
+
+    if (kind == 'loan' ||
+        kind == 'borrow' ||
+        kind == 'repay' ||
+        kind == 'payback') {
+      final person = _esPerson(c, kind);
+      items.add(VoiceItem(kind, '', a, person, needsPerson: person.isEmpty));
+      continue;
+    }
+
+    final type = kind == 'income' ? 'income' : 'expense';
+    var cat = 'أخرى';
+    for (final r in _esCats) {
+      if (r.$1 != type) continue;
+      if (RegExp(r.$3).hasMatch(c)) {
+        cat = r.$2;
+        break;
+      }
+    }
+
+    var note = c;
+    if (wname.isNotEmpty) note = note.replaceAll(wname, ' ');
+    final numWords = _esNum.keys.join('|');
+    note = note
+        .replaceAll(RegExp(r'\d+(?:\.\d+)?'), ' ')
+        .replaceAll(RegExp('\\b(?:$numWords)\\b'), ' ')
+        .replaceAll(
+            RegExp(
+                r'\b(?:gaste|gasto|pague|pagar|compre|comprar|ingrese|gane|cobre|apunta|anota|registra|para|por|con|en|el|la|los|las|un|una|unos|unas|de|del|al|a|mi|mis|y|e|o|que|hoy|ayer|anteayer|euro|euros|dolar|dolares|aproximadamente|sobre|en)\b'),
+            ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (note.isEmpty) note = cat;
+    items.add(VoiceItem(type, cat, a, note));
+  }
+
+  if (items.isEmpty) {
+    final q = qkParse(raw);
+    if (q != null) items.add(VoiceItem(q.type, q.cat, q.amt, q.note));
+  }
+  if (items.isEmpty) return null;
+  return VoiceResult(items, wid, dOff);
+}
+
 VoiceResult? parseVoice(String raw, List<Wallet> wallets, String lang,
     {Map<String, dynamic>? learned, Map<String, dynamic>? learnedW}) {
   if (lang == 'en') return _parseEn(raw, wallets);
+  if (lang == 'fr') return _parseFr(raw, wallets);
+  if (lang == 'es') return _parseEs(raw, wallets);
   final orig = raw
       .replaceAllMapped(RegExp(r'(\d),(\d{3})'), (m) => '${m[1]}${m[2]}')
       .replaceAll(RegExp('[،,؟?!]'), ' ')

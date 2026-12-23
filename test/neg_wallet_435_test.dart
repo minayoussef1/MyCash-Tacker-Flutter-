@@ -61,14 +61,19 @@ void main() {
     expect(neg, findsWidgets);
     final txt = t.widgetList<Text>(neg).first;
     expect(txt.style?.color, expText(Pal.light));
-    expect(txt.style?.fontWeight, FontWeight.w800);
+    // (488) أوزان صف الحسابات اتعادت مع رندر الصف اللي مينا وافق عليه:
+    // الرصيد العادي w600 والسالب w700 (أتقل من جاره، مش w800 القديم).
+    expect(txt.style?.fontWeight, FontWeight.w700);
 
-    // وإجراء واحد مكتوب فيه العجز والمصدر.
+    // (492) إجراء التغطية خرج من كارت الحسابات: مينا شافه بيكرّر نفس
+    // المبلغ في نفس الصف وبيطوّل الصف عن إخوته. مكانه بقى شاشة المحافظ،
+    // والصف على الرئيسية اسم + مبلغ + سهم بس.
     final cover = const Tr('ar')
         .t('neg_cover')
         .replaceFirst('{a}', amtText(134, 'ج.م'))
         .replaceFirst('{w}', 'بنك');
-    expect(find.text(cover), findsOneWidget);
+    expect(find.text(cover), findsNothing);
+    expect(find.text(amtText(-134, 'ج.م')), findsOneWidget);
   });
 
   testWidgets('435 مفيش محفظة واحدة تكفي: مفيش إجراء، وفيه سطر بيقول كده',
@@ -81,7 +86,9 @@ void main() {
       Wallet(id: 'w2', name: 'بنك', open: 100),
     ])));
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.text(const Tr('ar').t('neg_no_cover')), findsOneWidget);
+    // (492) سطر «مفيش محفظة واحدة تكفي» مكانه شاشة المحافظ كمان، فالكارت
+    // على الرئيسية مالوش أي سطر إجراء — لا اسم بنك ولا «مفيش».
+    expect(find.text(const Tr('ar').t('neg_no_cover')), findsNothing);
     expect(find.textContaining(const Tr('ar').t('neg_cover').split('{')[0]),
         findsNothing);
   });
