@@ -75,6 +75,18 @@ double dockClearance(double inset) {
 /// (530) سحب الصباع بين التابات متفعّل.
 bool get dockDragEnabled => true;
 
+/// (497) حرف الشريط من تحت الشاشة: الحشو + ارتفاع الشريط (+ الكيبورد لما
+/// تطلع، لأن الشل بيرفع الشريط بنفس المسافة). التلاشي اللي فوق الشريط
+/// بيتحسب من الرقم ده عشان يفضل ملزوق في حرفه بالظبط.
+double dockBarTop(BuildContext c) {
+  final insetB = MediaQuery.paddingOf(c).bottom;
+  final kb = MediaQuery.viewInsetsOf(c).bottom;
+  final bottomPad = kb > 0 ? 8.0 : (insetB > 0 ? 8.0 : 24.0);
+  // Sp.x20: الحشو اللي تحت الشريط جوه SafeArea (شفنا الحرف بالمسطرة عند
+  // ٧٦٦ = ٨٦ من تحت الشاشة = ٢٠ + ٨ + ٥٨).
+  return Sp.x20 + bottomPad + _kBarH + (kb > 0 ? kb : 0);
+}
+
 
 /// فلتر الزجاج بتاع شريط «تراجع» (HUD) — لسه مستخدم في status_bar.dart.
 /// الدوك نفسه مابيستعملوش: سطحه صلب.
@@ -116,7 +128,13 @@ class _GlassBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = switch (perf) {
-      Perf.low => dark ? const Color(0xFF1C1C1F) : Colors.white,
+      // (497) مينا: الشريط كان بيقرا كبسولة بيضاء مسطحة «مش زجاج بيكسر
+      // اللي وراه». السبب في الأداء المنخفض: تعبئة مصمتة تمامًا ومن غير
+      // بلور، فأي حاجة وراه بتختفي. دلوقتي ٦٦٪ شفافة برضه (من غير بلور)
+      // — المحتوى بيبان من وراها، مش بيتقطع على حرفها.
+      Perf.low => dark
+          ? const Color(0xFF1C1C1F).withValues(alpha: .66)
+          : Colors.white.withValues(alpha: .66),
       // (531) ٥٥٪ بدل ٩٢٪: البلور لازم يبان من ورا الشريط، و٩٢٪ كانت
       // بتخلي الزجاج والصلب شكلهم واحد — وده اللي مينا لاحظه.
       _ => dark
@@ -365,7 +383,25 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
 
     // (487ج) الدوك بيقف ٢٠pt فوق حرف الشاشة بدل ما يسيب ٣٤pt فراغ
     // (منطقة الـhome indicator) اللي كانت بتقرا شاشة ناقصة.
-    return SafeArea(
+    // (497) المنطقة اللي تحت الشريط (٢٠ + حشو) كانت بتبيّن المحتوى اللي
+    // بيسكرول ورا الدوك، فالصف اللي بيعدّي من تحت كان بيتقطع على حرفه
+    // السفلي بنفس شكل القطع اللي فوق. بلوك بلون الصفحة بيتحط تحت الشريط
+    // بالظبط (قبل ما الشريط نفسه يترسم، فظله بيفضل باين) والمحتوى بيمر
+    // من وراه من غير ما يبان.
+    final insetB = MediaQuery.paddingOf(context).bottom;
+    final kbUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bottomPad = kbUp ? 8.0 : (insetB > 0 ? 8.0 : 24.0);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -_kSide,
+          right: -_kSide,
+          bottom: 0,
+          height: Sp.x20 + bottomPad,
+          child: IgnorePointer(child: ColoredBox(color: p.page)),
+        ),
+        SafeArea(
       top: false,
       bottom: false,
       child: Padding(
@@ -416,8 +452,11 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
 
           // (531) البلور مفتوح → شريط زجاج ٢١٩. مقفول → السطح الصلب ٨٦٪
           // بتاع 529ak، ومن غير أي فلتر ولا شادر خالص.
-          final glassOn = liquidGlass && blurScale > 0;
-          final blurOn = glassOn && a.perf != Perf.low;
+          // (497) الزجاج مش مربوط بمفتاح البلور: لو البلور مقفول، الشريط
+          // بيفضل زجاج شفاف من غير تمويه — أحسن من إنه يرجع سطح مصمت
+          // يقطع اللي وراه.
+          final glassOn = liquidGlass;
+          final blurOn = glassOn && blurScale > 0 && a.perf != Perf.low;
           final surface =
               dark ? const Color(0xEB2C2C2E) : const Color(0xDBFFFFFF);
           final rim =
@@ -553,11 +592,6 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
             ),
           );
 
-          final insetB = MediaQuery.paddingOf(context).bottom;
-          final kbUp = MediaQuery.viewInsetsOf(context).bottom > 0;
-          final bottomPad =
-              kbUp ? 8.0 : (insetB > 0 ? 8.0 : 24.0);
-
           return Padding(
             padding: EdgeInsets.only(bottom: bottomPad),
             child: Builder(builder: (ctx) => Listener(
@@ -601,6 +635,8 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
           );
         }),
       ),
+    ),
+      ],
     );
   }
 }

@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/legal/legal.dart';
+import '../core/state/app_state.dart';
 import '../core/util/build_info.dart';
 import '../core/util/changelog.dart';
 import 'env_diag_card.dart';
@@ -172,9 +174,61 @@ class AboutScreen extends StatelessWidget {
             // (230) كارت التشخيص: مكانه هنا جنب علامة النسخة، عشان نطلب من
             // مينا حاجة واحدة بس (نسخة + حالة الزجاج والتمويه والسحب) بدل
             // ما نخمّن من الصور. مفيش تسجيل دخول ومفيش أي تعديل على الشكل.
+            const _PerfHudToggle(),
             const EnvDiagCard(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// (498) مفتاح قارئ زمن الفريم — جنب كارت التشخيص زي ما مينا طلب. القارئ
+/// نفسه بيتعرض فوق الشاشة (perf_hud.dart) عشان يتقاس وانت بتسكرول.
+class _PerfHudToggle extends ConsumerWidget {
+  const _PerfHudToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = AppScope.of(context);
+    final p = a.pal;
+    final t = a.tr.t;
+    final on = ref.watch(appProvider.select((d) => d.rest['perfHud'])) == true;
+    return IosCard(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x14, vertical: 7.5),
+        child: Row(children: [
+          Container(
+            width: Ic.tile,
+            height: Ic.tile,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: Sys.indigoLight,
+                borderRadius: BorderRadius.circular(Rd.xs)),
+            child: const Icon(CupertinoIcons.speedometer,
+                size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('perf_hud'),
+                    style: TextStyle(
+                        fontSize: Fs.title,
+                        fontWeight: FontWeight.w500,
+                        color: p.text)),
+                const SizedBox(height: 2),
+                Text(t('perf_hud_hint'),
+                    style: TextStyle(fontSize: Fs.cap, color: p.mut)),
+              ],
+            ),
+          ),
+          IosSwitch(
+              value: on,
+              onChanged: (v) =>
+                  ref.read(appProvider.notifier).setRest('perfHud', v)),
+        ]),
       ),
     );
   }

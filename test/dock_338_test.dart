@@ -156,14 +156,17 @@ void main() {
     blurScale = 0;
     await tester.pumpWidget(_dock(pal: Pal.dark));
     await tester.pumpAndSettle();
-    // (531) السطح الغامق بقى ColoredBox جوه الشريط مش لون على الـContainer.
+    // (497) السطح الغامق بقى زجاج ٤٠٪ (0x661C1C1F) مش مصمت 0xEB2C2C2E:
+    // المصمت كان بيقطع المحتوى اللي ورا الشريط على حرفه.
     expect(
         tester
-            .widgetList<ColoredBox>(find.descendant(
-                of: _bar, matching: find.byType(ColoredBox)))
-            .where((c) => c.color == const Color(0xEB2C2C2E))
-            .length,
-        1);
+            .widgetList<DecoratedBox>(find.descendant(
+                of: _bar, matching: find.byType(DecoratedBox)))
+            .map((d) => d.decoration)
+            .whereType<BoxDecoration>()
+            .map((d) => d.color)
+            .contains(const Color(0x661C1C1F)),
+        isTrue);
     final cap = tester.widget<Container>(_capsule).decoration as BoxDecoration;
     expect(cap.color, const Color(0xFF306B60));
     expect(tester.widget<Text>(_label).style!.color, Colors.white);

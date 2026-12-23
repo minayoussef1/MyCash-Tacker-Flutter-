@@ -104,10 +104,16 @@ class TodayEntries extends StatelessWidget {
               child: head,
             ),
           for (var i = 0; i < entries.length; i++) ...[
+            // (497) الفاصل بيتزح ١٦ لتحت: القايمة بتتقص عند حرف
+            // الكومبوزر، فلو الفاصل فضل عند حرف الصف كان هيبان خط رفيع
+            // فوق الكومبوزر وبعده أبيض. كده الفاصل والصفحة اللي بعده
+            // تحت الحرف خالص، والصف الأول ليه ١٦ أبيض تحته زي صفوف
+            // المحافظ بالحرف.
             if (i > 0)
               Padding(
                 padding: const EdgeInsetsDirectional.only(
-                    start: Sp.x16 + 30 + Sp.x12, end: Sp.x16),
+                    start: Sp.x16 + 30 + Sp.x12, end: Sp.x16,
+                    top: Sp.x12, bottom: Sp.x4),
                 child: Container(
                     height: 1 / MediaQuery.of(context).devicePixelRatio,
                     color: Colors.black.withValues(alpha: .09)),

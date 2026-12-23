@@ -72,7 +72,9 @@ void main() {
 
   // (531) السطح الصلب بقى هو حالة البلور المقفول بس. الظلين على الشريط
   // في الحالتين، والحافة الشعرة واللون ٨٦٪ في الصلب بس.
-  testWidgets('531 البلور مقفول: سطح أبيض ٨٦٪ بحافة وظلين', (t) async {
+  // (497) البلور المقفول بقى يشيل التمويه بس: السطح زجاج ٤٠٪ مش ٨٦٪
+  // مصمت — الشريط المصمت كان بيقطع المحتوى اللي وراه على حرفه.
+  testWidgets('497 البلور مقفول: زجاج ٤٠٪ بحافة وظلين', (t) async {
     addTearDown(() {
       blurScale = 1.0;
       liquidGlass = true;
@@ -87,12 +89,14 @@ void main() {
     expect(deco.boxShadow, hasLength(2), reason: 'ظلين زي الموك');
     expect(
         t
-            .widgetList<ColoredBox>(find.descendant(
-                of: _bar, matching: find.byType(ColoredBox)))
-            .where((c) => c.color == const Color(0xDBFFFFFF))
-            .length,
-        1,
-        reason: 'سطح أبيض ٨٦٪');
+            .widgetList<DecoratedBox>(find.descendant(
+                of: _bar, matching: find.byType(DecoratedBox)))
+            .map((d) => d.decoration)
+            .whereType<BoxDecoration>()
+            .map((d) => d.color)
+            .contains(const Color(0x66FFFFFF)),
+        isTrue,
+        reason: 'زجاج أبيض ٤٠٪');
     expect(find.byType(BackdropFilter), findsNothing);
     expect(
         find.descendant(

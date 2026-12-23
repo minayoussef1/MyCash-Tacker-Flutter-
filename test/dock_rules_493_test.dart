@@ -174,7 +174,9 @@ void main() {
         findsNothing);
   });
 
-  testWidgets('531 الدوك: صلب مع البلور المقفول وزجاج مع المفتوح', (t) async {
+  // (497) القاعدة الجديدة: الدوك زجاج في الحالتين؛ مفتاح البلور بيشيل
+  // التمويه بس. قبل كده كان بيرجع سطح مصمت ٨٦٪ بيقطع المحتوى على حرفه.
+  testWidgets('497 الدوك: زجاج مع البلور المقفول والمفتوح', (t) async {
     t.view.physicalSize = const Size(393, 852);
     t.view.devicePixelRatio = 1.0;
     t.view.padding = const FakeViewPadding(top: 47, bottom: 34);
@@ -189,21 +191,29 @@ void main() {
         of: find.byKey(const ValueKey('dock-bar')),
         matching: find.byType(BackdropFilter));
 
-    // (531) البلور مقفول → السطح الصلب ٨٦٪ بتاع 529ak، ومن غير فلتر خالص.
+    // (497) البلور مقفول → زجاج ٤٠٪ من غير فلتر (مش سطح مصمت).
     for (final perf in [Perf.high, Perf.low]) {
       blurScale = 0;
       await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0, perf: perf));
       await t.pumpAndSettle();
-      expect(dockFilter, findsNothing, reason: 'مفيش زجاج ($perf)');
+      expect(dockFilter, findsNothing, reason: 'مفيش فلتر ($perf)');
+      // الزجاج شفاف في الحالتين: ٤٠٪ على الأداء العالي و٦٦٪ على المنخفض
+      // (المنخفض مالوش بلور، فالتعبئة أتقل شوية عشان الأيقونات).
+      final fills = t
+          .widgetList<DecoratedBox>(find.descendant(
+              of: find.byKey(const ValueKey('dock-bar')),
+              matching: find.byType(DecoratedBox)))
+          .map((x) => x.decoration)
+          .whereType<BoxDecoration>()
+          .map((x) => x.color)
+          .whereType<Color>()
+          .toList();
       expect(
-          t
-              .widgetList<ColoredBox>(find.descendant(
-                  of: find.byKey(const ValueKey('dock-bar')),
-                  matching: find.byType(ColoredBox)))
-              .where((c) => c.color == const Color(0xDBFFFFFF))
-              .length,
-          1,
-          reason: 'سطح أبيض ٨٦٪ زي الموك ($perf)');
+          fills.any((c) => c.a > .3 && c.a < .9 && c.r == 1 && c.g == 1),
+          isTrue,
+          reason: 'زجاج شفاف ($perf)');
+      expect(fills.contains(const Color(0xDBFFFFFF)), isFalse,
+          reason: 'مفيش سطح مصمت ($perf)');
       final box = t.widget<Container>(find.byKey(const ValueKey('dock-bar')));
       expect((box.decoration as BoxDecoration).boxShadow, isNotEmpty,
           reason: 'ظل ناعم ($perf)');

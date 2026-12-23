@@ -116,6 +116,7 @@ lib/core/notif/notif_sources.dart
 lib/core/notify/low_bal_bg.dart
 lib/core/notify/reminders.dart
 lib/core/notify/widget_sync.dart
+lib/core/perf/frame_stats.dart
 lib/core/security/app_lock.dart
 lib/core/security/screen_secure.dart
 lib/core/sms/bank_sms.dart
@@ -207,6 +208,7 @@ lib/ui/month_report_sheet.dart
 lib/ui/motion.dart
 lib/ui/notif_apps_screen.dart
 lib/ui/onboarding_screen.dart
+lib/ui/perf_hud.dart
 lib/ui/plan_screen.dart
 lib/ui/profile_screen.dart
 lib/ui/profiles_screen.dart

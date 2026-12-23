@@ -15,6 +15,7 @@ import '../core/theme/display_prefs.dart';
 import 'debts_screen.dart';
 import 'add_screen.dart';
 import 'dock.dart';
+import 'perf_hud.dart';
 import 'home_screen.dart';
 import 'log_screen.dart';
 import 'month_report_sheet.dart';
@@ -288,6 +289,39 @@ class _ShellState extends ConsumerState<Shell>
                   child: _dock(),
                 )
               : _dock(),
+        ),
+        // (497) مينا: الصف اللي ورا الشريط بيتقطع على حرفه — «بيتقطع على
+        // الزجاج». المحتوى لازم يتلاشى قبل ما يوصل، على كل شاشة الشريط
+        // بيمشي عليها. تلاشي ٢٤pt فوق حرف الشريط بلون الصفحة: المحتوى
+        // بيخف لحد ما يختفي عند الحرف، والشريط الزجاج بيفضل وراه حاجة
+        // يكسرها (المحتوى اللي تحته لسه بيتسكرول تحته).
+        // (498) قارئ زمن الفريم: بيتفتح من الضبط جنب كارت التشخيص، وبيتعرض
+        // فوق كل الشاشات عشان يتقاس وانت بتسكرول السجل أو الرئيسية.
+        if (ref.watch(appProvider.select((d) => d.rest['perfHud'])) == true)
+          Positioned(
+            left: Sp.x8,
+            bottom: dockBarTop(context) + Sp.x8,
+            child: const FrameHud(),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: dockBarTop(context),
+          height: Sp.x24,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppScope.of(context).pal.page.withValues(alpha: 0),
+                    AppScope.of(context).pal.page,
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
         ]),
       ),

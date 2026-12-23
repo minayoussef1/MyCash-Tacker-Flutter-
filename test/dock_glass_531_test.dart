@@ -37,18 +37,32 @@ void main() {
     liquidGlass = true;
   });
 
-  testWidgets('531 بلور مقفول: مفيش أي فلتر، والسطح صلب ٨٦٪', (tester) async {
+  // (497) مينا: «الشريط مش هو اللي اتفقنا عليه إنه يكسر اللي وراه» —
+  // الشريط المصمت كان بيقطع المحتوى على حرفه. القاعدة الجديدة: الدوك
+  // زجاج دايمًا (٤٠٪)، ومفتاح البلور بيشيل التمويه بس مش الزجاج.
+  testWidgets('497 بلور مقفول: مفيش فلتر، والسطح زجاج ٤٠٪ مش مصمت',
+      (tester) async {
     liquidGlass = true;
     blurScale = 0;
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
 
     expect(_inside(BackdropFilter), findsNothing);
-    final solids = tester
-        .widgetList<ColoredBox>(_inside(ColoredBox))
-        .where((c) => c.color == const Color(0xDBFFFFFF))
+    final fills = tester
+        .widgetList<DecoratedBox>(_inside(DecoratedBox))
+        .map((d) => d.decoration)
+        .whereType<BoxDecoration>()
+        .map((d) => d.color)
         .toList();
-    expect(solids.length, 1, reason: 'السطح الصلب لازم يكون 0xDBFFFFFF');
+    expect(fills.contains(const Color(0x66FFFFFF)), isTrue,
+        reason: 'زجاج أبيض ٤٠٪ حتى مع البلور المقفول');
+    expect(
+        tester
+            .widgetList<ColoredBox>(_inside(ColoredBox))
+            .where((c) => c.color == const Color(0xDBFFFFFF))
+            .length,
+        0,
+        reason: 'مفيش سطح مصمت ٨٦٪ تاني');
   });
 
   testWidgets('531 بلور مفتوح: فلتر واحد وسطح شفاف ٤٠٪', (tester) async {
@@ -84,20 +98,23 @@ void main() {
     );
   });
 
-  testWidgets('531 غامق: الصلب 0xEB2C2C2E من غير فلتر', (tester) async {
+  // (497) نفس القاعدة في الدارك: زجاج ٤٠٪ من 0xFF1C1C1F من غير فلتر،
+  // مش سطح 0xEB2C2C2E مصمت.
+  testWidgets('497 غامق + بلور مقفول: زجاج 0x661C1C1F من غير فلتر',
+      (tester) async {
     liquidGlass = true;
     blurScale = 0;
     await tester.pumpWidget(_dock(pal: Pal.dark));
     await tester.pumpAndSettle();
 
     expect(_inside(BackdropFilter), findsNothing);
-    expect(
-      tester
-          .widgetList<ColoredBox>(_inside(ColoredBox))
-          .where((c) => c.color == const Color(0xEB2C2C2E))
-          .length,
-      1,
-    );
+    final fills = tester
+        .widgetList<DecoratedBox>(_inside(DecoratedBox))
+        .map((d) => d.decoration)
+        .whereType<BoxDecoration>()
+        .map((d) => d.color)
+        .toList();
+    expect(fills.contains(const Color(0x661C1C1F)), isTrue);
   });
 
   testWidgets('531 أداء منخفض: الزجاج شفاف بس من غير فلتر', (tester) async {
