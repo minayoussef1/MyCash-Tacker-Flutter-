@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/security/app_lock.dart';
+import '../core/perf/frame_stats.dart';
 import '../core/state/app_state.dart';
 
 import '../core/logic/daily_questions.dart';
@@ -46,6 +47,25 @@ class _ShellState extends ConsumerState<Shell>
   /// الـentry لوحدها وجوّاها RepaintBoundary، فالتحديث بيرسم شريحة صغيرة.
   OverlayEntry? _hudEntry;
   bool _hudOn = false;
+
+  /// (540) مفاتيح التابات لأداة القياس: الشاشة الحالية ووصف التنقّل.
+  static const List<String> _tabIds = [
+    'nav_home',
+    'nav_reports',
+    'nav_log',
+    'nav_settings',
+    'nav_debts',
+  ];
+  int _lastTab = 0;
+
+  void _onTabIndex() {
+    final to = homeTabIndex.value;
+    if (to == _lastTab || to < 0 || to >= _tabIds.length) return;
+    final from = _lastTab;
+    _lastTab = to;
+    FrameStats.setScreen(_tabIds[to]);
+    FrameStats.markNavigation('${_tabIds[from]}>${_tabIds[to]}');
+  }
 
   /// (345) تبديل التاب مش قطع لحظي بين فريمين: المحتوى الجديد بيدخل على
   /// 380ms (نفس رقم الموك للـ opacity/filter). التابات نفسها بتفضل عايشة
@@ -122,11 +142,15 @@ class _ShellState extends ConsumerState<Shell>
   void initState() {
     super.initState();
     remRoute.addListener(_onRoute);
+    // (540) الأداة بتسجّل الشاشة الحالية والتنقّل من غير ما ترسم حاجة.
+    _lastTab = homeTabIndex.value;
+    homeTabIndex.addListener(_onTabIndex);
     // (270) ضغطة من ويدجت الشاشة الرئيسية
     widgetIntent.addListener(_onWidget);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      FrameStats.setScreen(_tabIds[_lastTab]);
       _syncHud(ref.read(appProvider).rest['perfHud'] == true);
       _onRoute();
       _onWidget();
@@ -180,6 +204,7 @@ class _ShellState extends ConsumerState<Shell>
     _hudEntry = null;
     WidgetsBinding.instance.removeObserver(this);
     remRoute.removeListener(_onRoute);
+    homeTabIndex.removeListener(_onTabIndex);
     widgetIntent.removeListener(_onWidget);
     super.dispose();
   }

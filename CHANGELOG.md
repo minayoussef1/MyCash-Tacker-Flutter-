@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 540 - a silent frame recorder
+
+- The readout is silent now: a ring buffer keeps the last 600 frames (build
+  and raster) without drawing anything while it records. Nothing on screen
+  changes, so the tool adds no cost to what it measures.
+- Settings, About: one card with a single button, «ابدأ قياس» / «وقف». After
+  you stop it shows the worst frame, p90 and p50 per screen, and the same for
+  each tab transition, so «open Settings, go back, open it again» answers by
+  itself.
+- Each frame is tagged with the screen it happened on, and the 900ms after a
+  tab change is tagged as that navigation, so a transition's worst frame is
+  attributed to the transition, not to the screen it landed on.
+- The live chip (534/539) is still there as a second option in the same card,
+  off by default.
+- New file: `lib/ui/perf_report_card.dart`; `frame_stats.dart` became the
+  recorder.
+
 ## 539 - the frame readout no longer measures itself
 
 - The readout moved out of the shell's Stack into its own OverlayEntry,

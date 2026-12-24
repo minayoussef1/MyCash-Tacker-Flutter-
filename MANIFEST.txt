@@ -208,6 +208,7 @@ lib/ui/motion.dart
 lib/ui/notif_apps_screen.dart
 lib/ui/onboarding_screen.dart
 lib/ui/perf_hud.dart
+lib/ui/perf_report_card.dart
 lib/ui/plan_screen.dart
 lib/ui/profile_screen.dart
 lib/ui/profiles_screen.dart
@@ -388,6 +389,7 @@ test/neg_wallet_435_test.dart
 test/neg_wallet_still.dart
 test/notif_gate_test.dart
 test/number_group_512_test.dart
+test/perf_recorder_540_test.dart
 test/period_test.dart
 test/phase336_test.dart
 test/phase337_test.dart
