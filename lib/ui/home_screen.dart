@@ -408,17 +408,21 @@ class HomeScreen extends ConsumerWidget {
               // الكارت فبيبان فرق ٥ درجات عند الحد). السطح بقى تدرّج
               // مصمت من الشفاف للون الصفحة على ٢٤pt — الكارت بيذوب فيه
               // من غير أي حد، والمحتوى اللي تحته مش مقروء لأن السطح مصمت.
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      p.page.withValues(alpha: 0),
-                      p.page,
-                      p.page,
-                    ],
-                    stops: const [0, .133, 1],
+              // (543) سطح ثابت فوق محتوى بيتحرك: حدود بتخليه طبقة متخزّنة
+              // بدل ما يتدرّج من أول وجديد كل فريم. نفس البكسلات.
+              child: RepaintBoundary(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        p.page.withValues(alpha: 0),
+                        p.page,
+                        p.page,
+                      ],
+                      stops: const [0, .133, 1],
+                    ),
                   ),
                 ),
               ),
@@ -437,7 +441,10 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 // (392) الكومبوزر زي المرجع: كبسولة بيضا، دايرة زرقا بأيقونة
                   // موجة في الطرف، حقل رمادي جواها، وطيّارة ورقة في الطرف التاني.
-                  _Composer(
+                  // (543) الكومبوزر ثابت فوق قايمة بتتحرك: حدود بتخليه طبقة
+                  // متخزّنة بدل ما يتدرّج/يتقص كل فريم. نفس البكسلات.
+                  RepaintBoundary(
+                    child: _Composer(
                     // (406) المايك بيفتح التقاط الصوت نفسه، مش قائمة ذاكرة
                     // الصوت. القايمة لسه موجودة من الإعدادات.
                     // (437) وبيفتح الفورم والتسجيل شغال في الكومبوزر بتاعه
@@ -451,7 +458,7 @@ class HomeScreen extends ConsumerWidget {
                     // والكتابة بتفتح شيت الإضافة على المبلغ في التركيز،
                     // مش على شاشة اختيار.
                     onWrite: () => openAddScreen(context, focusAmount: true),
-                  ),
+                  )),
               ],
             ),
           ),

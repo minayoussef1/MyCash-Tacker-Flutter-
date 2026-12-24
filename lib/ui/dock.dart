@@ -634,7 +634,10 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                 _release();
                 _go(widget.index.toDouble());
               },
-              child: bar,
+              // (543) الشريط ثابت فوق محتوى بيتحرك: حدود بتخليه طبقة
+              // متخزّنة (زجاج + ظل + كبسولة) بدل ما يترسم كل فريم سكرول.
+              // نفس البكسلات بالحرف.
+              child: RepaintBoundary(child: bar),
             )),
           );
         }),

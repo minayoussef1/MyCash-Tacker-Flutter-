@@ -40,21 +40,30 @@ class HomeBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // (543) الخلفية ثابتة تمامًا (تدرّج + ٣ هالات بـMaskFilter.blur ٤٠).
+    // من غير RepaintBoundary كانت بتترسم من أول وجديد مع كل فريم سكرول،
+    // لأنها في نفس طبقة المحتوى المتحرك. الحدود بتخليها طبقة متخزّنة
+    // بتتحرك بس — نفس البكسلات بالحرف.
     return Stack(
       children: [
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Skin.top, Skin.upper, Skin.lower, Skin.wash],
-                stops: [0, .34, .72, 1],
+        RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Skin.top, Skin.upper, Skin.lower, Skin.wash],
+                    stops: [0, .34, .72, 1],
+                  ),
+                ),
               ),
-            ),
+              CustomPaint(painter: _GlowPainter()),
+            ],
           ),
         ),
-        Positioned.fill(child: CustomPaint(painter: _GlowPainter())),
         child,
       ],
     );

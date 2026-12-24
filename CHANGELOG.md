@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 543 - the home background stops being repainted on every scroll frame
+
+- The home backdrop (a full-screen gradient plus three blurred glow circles,
+  `MaskFilter.blur` 40) shared a layer with the scrolling viewport, so it was
+  painted again on every scroll frame. It now sits behind a RepaintBoundary
+  and is cached: scrolling only moves the layer.
+- Same for the bottom fade above the list, the composer, and the dock bar.
+- Nothing was redrawn differently: a still of the home tab at a fixed scroll
+  offset before and after is pixel-identical (0 differing pixels, max channel
+  delta 0).
+- No file removed, no layout or colour touched.
 ## 542 - the home tab no longer disappears from the card
 
 - The per-screen and per-navigation numbers were read out of the 600-frame
