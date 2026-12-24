@@ -56,13 +56,16 @@ const bool _kSelWide = bool.fromEnvironment('SELWIDE');
 /// مدة ومنحنى الحركة — واحد للكبسولة وعرض التاب مع بعض.
 // (531) حركة الكبسولة سبرينج حقيقي زي أبل: ω = 2π/0.4، ζ = 0.85.
 // m = 1 و k = ω² = 246.74، والتخميد ٠.٨٥.
-const double _kOmega = 2 * 3.141592653589793 / 0.4;
+// (546) قرار مينا 24 ديسمبر: التنقّل ٤٢٠ ← ٣٠٠ بصلابة أعلى.
+// ω = 2π/0.3، ζ = 0.85 زي ما هي — أسرع من غير ما يبقى مرتد.
+const double _kOmega = 2 * 3.141592653589793 / 0.3;
 const double _kStiff = _kOmega * _kOmega;
 const double _kZeta = 0.85;
 // الرفعة عند اللمس: ١.١٣٥× ارتفاع الكبسولة، بتطلع فوق حد الشريط.
 const double _kPressLift = 0.135;
 const Duration _kPressIn = Duration(milliseconds: 120);
-const Duration _kPressOut = Duration(milliseconds: 400);
+// (546) قرار مينا 24 ديسمبر: رجوع الرفعة ٤٠٠ ← ٢٦٠.
+const Duration _kPressOut = Duration(milliseconds: 260);
 
 /// ضغط مطوّل قبل ما الكبسولة تبدأ تمشي مع الصباع.
 
@@ -337,7 +340,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     setState(() {});
   }
 
-  /// رجوع الرفعة على ٤٠٠ms (أبل ٣٣٠–٤٦٠)، والمحتوى يفضل مصغّر لحد ما تخلص.
+  /// (546) رجوع الرفعة على ٢٦٠ms بقرار مينا، والمحتوى يفضل مصغّر لحد ما تخلص.
   void _release() {
     if (_pressI == null) return;
     _press.reverse().whenComplete(() {

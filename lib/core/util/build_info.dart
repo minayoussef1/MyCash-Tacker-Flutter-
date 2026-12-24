@@ -8,7 +8,7 @@
 /// بيتغلطوا مع الدفعات. ولو حد بنى محليًا من غير الـworkflow،
 /// `test/build_info_test.dart` بيمسك أي فرق بينهم قبل ما يتحوّل لزيب.
 const String kAppVersion = '1.1.91';
-const int kBuildNumber = 545;
+const int kBuildNumber = 546;
 
 /// نفس الرقم بشكل نصّي، لسطر التشخيص.
 const String kBuildPhase = '$kAppVersion+$kBuildNumber';

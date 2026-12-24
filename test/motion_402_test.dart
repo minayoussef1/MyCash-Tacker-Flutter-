@@ -68,8 +68,10 @@ void main() {
   tearDown(() => noAnim = false);
 
   test('المدد في المدى اللي اتطلب', () {
-    // رقم: ٦٠٠–٨٠٠ms. سطر: ٢٥٠–٣٥٠ms.
-    expect(Mot.num.inMilliseconds, inInclusiveRange(600, 800));
+    // (546) المدى اتغيّر بقرار من مينا في 24 ديسمبر: العدّاد ٧٠٠ ← ٤٠٠
+    // عشان الرقم يقرأ أسرع. كان المدى ٦٠٠–٨٠٠ في 402.
+    // رقم: ٣٥٠–٤٥٠ms. سطر: ٢٥٠–٣٥٠ms.
+    expect(Mot.num.inMilliseconds, inInclusiveRange(350, 450));
     expect(Mot.row.inMilliseconds, inInclusiveRange(250, 350));
     // السبينر مش بيقعد أكتر من حركة السطر، عشان ما يبقاش هو اللي بيأخر.
     expect(Mot.refreshMin.inMilliseconds,

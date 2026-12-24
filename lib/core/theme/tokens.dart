@@ -172,11 +172,15 @@ class Sh {
 /// التوزيع اتعمل بقاعدة واحدة: أقرب خطوة للقيمة القديمة، ولو القيمة في نص
 /// المسافة بين خطوتين بالظبط بتاخد الأقصر (الحركة الأسرع).
 class Mot {
-  static const Duration press = Duration(milliseconds: 120);
-  static const Duration state = Duration(milliseconds: 180);
-  static const Duration appear = Duration(milliseconds: 220);
+  // (546) قرار مينا 24 ديسمبر: اللمسة تبان فورًا — ١٢٠ ← ٩٠.
+  static const Duration press = Duration(milliseconds: 90);
+  // (546) ١٨٠ ← ١٦٠: أقرب للفوري ولسه ناعم.
+  static const Duration state = Duration(milliseconds: 160);
+  // (546) ٢٢٠ ← ٢٠٠: أقل من ربع ثانية.
+  static const Duration appear = Duration(milliseconds: 200);
   static const Duration move = Duration(milliseconds: 300);
-  static const Duration big = Duration(milliseconds: 500);
+  // (546) ٥٠٠ ← ٣٤٠: أطول من حد ٣٥٠ كان بيخلي الانتقال يحس بطيء.
+  static const Duration big = Duration(milliseconds: 340);
 
   /// (523) كاروسيل الأونبوردينج: ٢٤٠٠ms فضلت لوحدها زي ما اتطلب — دي مش
   /// حركة انتقال، دي إيقاع عرض.
@@ -190,7 +194,8 @@ class Mot {
 
   /// (402) رقم بيكتب نفسه: ٧٠٠ms — بره السلّم عن قصد: ده عدّاد رقم مش انتقال،
   /// ومداه مثبّت في تست 402 (٦٠٠–٨٠٠). شوف «محتاج قرار» في تقرير ٥٢٣.
-  static const Duration num = Duration(milliseconds: 700);
+  // (546) قرار مينا 24 ديسمبر: العدّاد ٧٠٠ ← ٤٠٠. تِست 402 اتحدّث معاه.
+  static const Duration num = Duration(milliseconds: 400);
 
   /// (402) سطر جديد بيفتح مكانه. بقت خطوة `move` من السلّم (كانت ٣٢٠).
   static const Duration row = move;

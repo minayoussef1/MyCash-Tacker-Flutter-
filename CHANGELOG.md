@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 546 - the timing ladder, one step faster
+
+- press 120 -> 90, state 180 -> 160, appear 220 -> 200, big 500 -> 340,
+  num 700 -> 400 (Mina's call, Dec 24).
+- Dock: capsule lift release 400 -> 260, and the tab spring goes from
+  omega = 2pi/0.4 to 2pi/0.3 (stiffer, settles near 300ms) with the same
+  damping ratio.
+- Because sheets use Mot.big, every sheet now opens in 340ms instead of 500
+  (inside the 320-350 target); transfer, wallets-enter, row-flash and
+  onboarding animations shorten with it.
+- Unchanged: Mot.move 300, stack sheet 280, voice card 240, carousel 2400,
+  refresh spinner 350. Blur, glass, shadows and colours untouched.
+- motion_402's counter range moves to 350-450 with the decision recorded in
+  the test.
 ## 545 - gradients without rebuilding their shaders
 
 - The three home glows build their shader and Paint once per size instead of
