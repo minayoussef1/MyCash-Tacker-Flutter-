@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 544 - isolation switches instead of guesses
+
+- Three measurement-only switches in the card, all off by default so the
+  build looks exactly like 543 (a home still before and after is
+  pixel-identical): no shadows, no gradients, no home content.
+- They flip while recording, so four readings fit in one session.
+- A builds-per-frame figure for the home tab joins frames/s, still % and p50.
+- The switches and the counter are temporary; they come out once the number
+  names the cause.
 ## 543 - the home background stops being repainted on every scroll frame
 
 - The home backdrop (a full-screen gradient plus three blurred glow circles,

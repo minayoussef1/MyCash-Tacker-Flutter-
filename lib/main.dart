@@ -447,6 +447,13 @@ class MyCashApp extends ConsumerWidget {
     blurScale = noBlur ? 0.0 : blurSaved;
     // (541) تلات حالات الزجاج من كارت القياس: كامل / أخف / بدون. الافتراضي
     // كامل، فأرقام 540 بتفضل زي ما هي بالحرف لو مينا مالمسش السويتش.
+    // (544) سويتشات القياس
+    noShadows =
+        ref.watch(appProvider.select((d) => d.rest['perfNoShadows'])) == true;
+    noGradients =
+        ref.watch(appProvider.select((d) => d.rest['perfNoGradients'])) == true;
+    noHomeContent =
+        ref.watch(appProvider.select((d) => d.rest['perfNoContent'])) == true;
     glassLevel =
         (int.tryParse('${ref.watch(appProvider.select((d) => d.rest['glassLevel'])) ?? ''}') ?? 0)
             .clamp(0, 2);

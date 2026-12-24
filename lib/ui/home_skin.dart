@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../core/theme/display_prefs.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart' show PressDim;
@@ -50,9 +51,10 @@ class HomeBackdrop extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
+                  color: noGradients ? Skin.upper : null,
+                  gradient: noGradients ? null : const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [Skin.top, Skin.upper, Skin.lower, Skin.wash],
@@ -73,6 +75,8 @@ class HomeBackdrop extends StatelessWidget {
 class _GlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
+    // (544) للقياس: بدون تدرجات = من غير الهالات كمان.
+    if (noGradients) return;
     void glow(Offset at, double r, Color c) {
       final paint = Paint()
         ..shader = RadialGradient(
@@ -118,7 +122,7 @@ class HomeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF1C1C1E) : Skin.surface,
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
+        boxShadow: noShadows ? null : [
           BoxShadow(
             color: Colors.black.withValues(alpha: dark ? .28 : .05),
             blurRadius: 18,

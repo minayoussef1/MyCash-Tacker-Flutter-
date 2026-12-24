@@ -95,6 +95,7 @@ class FrameStats {
   }
 
   static void _cumClear() {
+    _builds = 0;
     _cumRaster.clear();
     _cumTimes.clear();
     _cumScreen.clear();
@@ -144,6 +145,12 @@ class FrameStats {
   }
 
   static void setScreen(String key) => _screen = key;
+
+  /// (544) كام مرة اتبنت شاشة الرئيسية من أول القياس — بيتقسم على عدد
+  /// الفريمات في الكارت. أكتر من ١ معناها rebuild كل فريم.
+  static int _builds = 0;
+  static int get builds => _builds;
+  static void noteBuild() => _builds++;
 
   /// (540) بيتنادى من الشل عند تغيير التاب: «nav_home>nav_log».
   static void markNavigation(String label) {

@@ -134,6 +134,10 @@ class _PerfReportCardState extends ConsumerState<PerfReportCard> {
               Row(children: [
                 Text('${t('perf_still')} ${run.stillPct.round()}%',
                     style: TextStyle(fontSize: Fs.cap, color: p.text)),
+                const SizedBox(width: Sp.x8),
+                Text(
+                    '${t('perf_builds')} ${(FrameStats.builds / (run.summary.n == 0 ? 1 : run.summary.n)).toStringAsFixed(2)}',
+                    style: TextStyle(fontSize: Fs.cap, color: p.mut)),
               ]),
               const SizedBox(height: Sp.x8),
               Container(height: .5, color: p.line),
@@ -238,6 +242,24 @@ class _PerfReportCardState extends ConsumerState<PerfReportCard> {
                 ),
               ),
           ]),
+          // (544) سويتشات عزل للقياس بس: كلها مقفولة = الشكل زي 543.
+          for (final e in [
+            ('perf_no_shadows', 'perfNoShadows'),
+            ('perf_no_gradients', 'perfNoGradients'),
+            ('perf_no_content', 'perfNoContent'),
+          ])
+            Row(children: [
+              Expanded(
+                child: Text(t(e.$1),
+                    style: TextStyle(fontSize: Fs.cap, color: p.text)),
+              ),
+              IosSwitch(
+                  value: ref.watch(
+                          appProvider.select((d) => d.rest[e.$2])) ==
+                      true,
+                  onChanged: (v) =>
+                      ref.read(appProvider.notifier).setRest(e.$2, v)),
+            ]),
         ],
       ),
     );

@@ -1,7 +1,7 @@
 name: mycash
 description: My Cash Tracker
 publish_to: "none"
-version: 1.1.91+543
+version: 1.1.91+544
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

@@ -41,6 +41,7 @@ import '../core/logic/home_prefs.dart';
 import '../core/theme/tokens.dart';
 import 'home_skin.dart';
 import 'plan_screen.dart' show openPlan;
+import '../core/perf/frame_stats.dart';
 import '../core/theme/display_prefs.dart';
 import 'stack_menu.dart' show showAppSheet;
 
@@ -72,6 +73,8 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // (544) عدّاد البناء: لو أكتر من واحد في الفريم يبقى فيه rebuild كل فريم.
+    FrameStats.noteBuild();
     final a = AppScope.of(context);
     final t = a.tr.t;
     final p = a.pal;
@@ -108,7 +111,7 @@ class HomeScreen extends ConsumerWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
-            boxShadow: [
+            boxShadow: noShadows ? null : [
               BoxShadow(
                 color: Colors.black.withValues(alpha: .07),
                 blurRadius: 12,
@@ -355,6 +358,9 @@ class HomeScreen extends ConsumerWidget {
         // بسطحه، مش شريط بره الكارت (شريط ٤٩٦ كان بيبان لمّا مفيش كارت).
         // الصف الأول كامل بذيوله، والفاصل بينه وبين الصف التاني بيتزح
         // ١٦ لتحت (today_actions) فبيقع تحت حرف الكومبوزر.
+        // (544) للقياس: بدون محتوى = القايمة بتتشال، تفضل الخلفية
+        // والكومبوزر والدوك بس.
+        if (!noHomeContent)
         Positioned(
           top: 0,
           left: 0,

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../core/logic/finance.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
@@ -213,7 +214,7 @@ class TodayCard extends StatelessWidget {
           colors: [Color(0xFF0552DE), Color(0xFF0340C7), Color(0xFF0032AF)],
           stops: [0, .55, 1],
         ),
-        boxShadow: [
+        boxShadow: noShadows ? null : [
           // (529bd) ظل منتشر مش طبقة تانية: بلور أوسع وشفافية أقل ومسافة
           // أقصر، فالحرف بيذوب في الخلفية بدل ما يبان مستطيل متدوّر وراه.
           // (535) ظل واحد بدل اتنين: التاني كان blurRadius ٧٠ مع spreadRadius
@@ -306,7 +307,7 @@ class TodayCard extends StatelessWidget {
                               border: Border.all(
                                   color: Colors.white.withValues(alpha: .26),
                                   width: .6),
-                              boxShadow: [
+                              boxShadow: noShadows ? null : [
                                 BoxShadow(
                                   color: Colors.white.withValues(alpha: .12),
                                   blurRadius: 14,
