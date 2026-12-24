@@ -3,7 +3,6 @@
 .sheet_src/lib__ui__ios_list.dart
 .sheet_src/lib__ui__stack_menu.dart
 CHANGELOG.md
-MANIFEST.txt
 REMOVED.txt
 assets/brands/aaib.png
 assets/brands/aaib@2x.png

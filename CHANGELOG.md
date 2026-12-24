@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 539 - the frame readout no longer measures itself
+
+- The readout moved out of the shell's Stack into its own OverlayEntry,
+  wrapped in a RepaintBoundary. Before, every number change dirtied the
+  layer holding the whole screen, so the tool was adding the cost it was
+  reporting.
+- The numbers update four times a second (a 250ms window average) instead
+  of on every frame, and the peak is still the worst single frame in that
+  window.
+- Nothing else changed: same chip, same place above the dock, same toggle.
+
 ## 534 - frame time readout
 
 - الضبط ← عن التطبيق has a toggle, «قارئ زمن الفريم», next to the glass

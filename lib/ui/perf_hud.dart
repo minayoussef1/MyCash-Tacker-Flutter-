@@ -38,7 +38,10 @@ class _FrameHudState extends State<FrameHud> {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
+    // (539) الـHUD في RepaintBoundary لوحده: تحديث الرقم مابيوسّخشش
+    // طبقة الصفحة اللي تحته، والصفحة مابتترسمش من الأول عشان رقم اتغيّر.
+    return RepaintBoundary(
+      child: IgnorePointer(
       child: ValueListenableBuilder<FrameSample>(
         valueListenable: FrameStats.last,
         builder: (c, s, _) => ValueListenableBuilder<FrameSample>(
@@ -70,6 +73,7 @@ class _FrameHudState extends State<FrameHud> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

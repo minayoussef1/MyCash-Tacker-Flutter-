@@ -40,6 +40,13 @@ class _ShellState extends ConsumerState<Shell>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _i = 0;
 
+  /// (539) قارئ زمن الفريم بقى في OverlayEntry مستقلة، مش جوّه Stack الشل.
+  /// قبل كده كان child في نفس الـStack، وكل ما الرقم يتغيّر كان الـlayer
+  /// اللي فيه الشاشة كلها بيتوسّخ — يعني الأداة كانت بتحسب نفسها. دلوقتي
+  /// الـentry لوحدها وجوّاها RepaintBoundary، فالتحديث بيرسم شريحة صغيرة.
+  OverlayEntry? _hudEntry;
+  bool _hudOn = false;
+
   /// (345) تبديل التاب مش قطع لحظي بين فريمين: المحتوى الجديد بيدخل على
   /// 380ms (نفس رقم الموك للـ opacity/filter). التابات نفسها بتفضل عايشة
   /// في الـIndexedStack، فمفيش إعادة بناء ولا ضياع سكرول.
@@ -119,6 +126,8 @@ class _ShellState extends ConsumerState<Shell>
     widgetIntent.addListener(_onWidget);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncHud(ref.read(appProvider).rest['perfHud'] == true);
       _onRoute();
       _onWidget();
       // (439) إجابات الإشعارات اللي اتلمست والتطبيق مقفول بتتدمج هنا.
@@ -167,6 +176,8 @@ class _ShellState extends ConsumerState<Shell>
 
   @override
   void dispose() {
+    _hudEntry?.remove();
+    _hudEntry = null;
     WidgetsBinding.instance.removeObserver(this);
     remRoute.removeListener(_onRoute);
     widgetIntent.removeListener(_onWidget);
@@ -235,9 +246,36 @@ class _ShellState extends ConsumerState<Shell>
     });
   }
 
+  /// (539) إدخال/شيل قارئ زمن الفريم من الـOverlay.
+  void _syncHud(bool on) {
+    if (!mounted || on == _hudOn) return;
+    _hudOn = on;
+    if (!on) {
+      _hudEntry?.remove();
+      _hudEntry = null;
+      return;
+    }
+    final entry = OverlayEntry(
+      builder: (c) => Positioned(
+        left: Sp.x8,
+        bottom: dockBarTop(c) + Sp.x8,
+        child: const FrameHud(),
+      ),
+    );
+    _hudEntry = entry;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_hudOn || _hudEntry != entry) return;
+      Overlay.of(context, rootOverlay: true).insert(entry);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     _syncDockExtra();
+    // (539) المفتاح بيتفتح من الضبط — بنسمع عليه هنا بدل ما نبني الـHUD
+    // جوّه الشجرة.
+    ref.listen(appProvider.select((d) => d.rest['perfHud'] == true),
+        (prev, next) => _syncHud(next));
     // (206) رجوع أندرويد: من أي تاب غير الرئيسية يرجّع للرئيسية الأول،
     // ويخرج من التطبيق من الرئيسية بس. أي شاشة/شيت مفتوح فوق الشل بيتقفل
     // قبل كده لوحده (Navigator)، فده بيشتغل بس لما الشل هو اللي ظاهر.
@@ -295,14 +333,6 @@ class _ShellState extends ConsumerState<Shell>
         // بيمشي عليها. تلاشي ٢٤pt فوق حرف الشريط بلون الصفحة: المحتوى
         // بيخف لحد ما يختفي عند الحرف، والشريط الزجاج بيفضل وراه حاجة
         // يكسرها (المحتوى اللي تحته لسه بيتسكرول تحته).
-        // (534) قارئ زمن الفريم: بيتفتح من الضبط جنب كارت التشخيص، وبيتعرض
-        // فوق كل الشاشات عشان يتقاس وانت بتسكرول السجل أو الرئيسية.
-        if (ref.watch(appProvider.select((d) => d.rest['perfHud'])) == true)
-          Positioned(
-            left: Sp.x8,
-            bottom: dockBarTop(context) + Sp.x8,
-            child: const FrameHud(),
-          ),
         Positioned(
           left: 0,
           right: 0,
