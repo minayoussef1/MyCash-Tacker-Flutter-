@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state/app_state.dart';
 import '../core/storage/store.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'backup_screen.dart';
@@ -278,53 +279,59 @@ class _UndoBarState extends ConsumerState<_UndoBar> {
       // شفافة في الوضعين — الشريط ده سطح طاير فوق المحتوى، والفاتح على فاتح
       // كان بيكاد يختفي. النص أبيض، و«تراجع» بلون الأكسنت. من غير ظل،
       // وحدود hairline في الغامق بس.
+      // (541) الشريط نفسه زي ما هو؛ اللي بيتغيّر هو الفلتر اللي حواليه.
+      final bar = Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1C1C1E).withValues(alpha: .82),
+          borderRadius: BorderRadius.circular(22),
+          border: dark ? Border.all(color: p.line, width: .5) : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                t(widget.entry.label),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: Fs.body,
+                    fontWeight: FontWeight.w400,
+                    color: Colors.white,
+                    decoration: TextDecoration.none),
+              ),
+            ),
+            const SizedBox(width: Sp.x16),
+            GestureDetector(
+              onTap: () => ref.read(appProvider.notifier).undoLast(),
+              child: Text(
+                t('undo_action'),
+                style: TextStyle(
+                    fontSize: Fs.body,
+                    fontWeight: FontWeight.w600,
+                    color: dark
+                        ? hexColor(kAccents['blue']![1])
+                        : hexColor(kAccents['green']![0]),
+                    decoration: TextDecoration.none),
+              ),
+            ),
+          ],
+        ),
+      );
       return Center(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
-          child: BackdropFilter(
-            filter: glassFilter(),
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.x16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C1C1E).withValues(alpha: .82),
-                borderRadius: BorderRadius.circular(22),
-                border: dark ? Border.all(color: p.line, width: .5) : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      t(widget.entry.label),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: Fs.body,
-                          fontWeight: FontWeight.w400,
-                          color: Colors.white,
-                          decoration: TextDecoration.none),
-                    ),
-                  ),
-                  const SizedBox(width: Sp.x16),
-                  GestureDetector(
-                    onTap: () => ref.read(appProvider.notifier).undoLast(),
-                    child: Text(
-                      t('undo_action'),
-                      style: TextStyle(
-                          fontSize: Fs.body,
-                          fontWeight: FontWeight.w600,
-                          color: dark
-                              ? hexColor(kAccents['blue']![1])
-                              : hexColor(kAccents['green']![0]),
-                          decoration: TextDecoration.none),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          // (541) «كامل» = نفس فلتر 490 بالحرف (14 + تشبع 1.5)، «أخف» = 8،
+          // و«بدون» = مفيش BackdropFilter في الشجرة خالص.
+          child: glassSigma <= 0 || !blurOn
+              ? bar
+              : BackdropFilter(
+                  filter: glassFilter(blurScale: glassSigma),
+                  child: bar,
+                ),
         ),
       );
     }

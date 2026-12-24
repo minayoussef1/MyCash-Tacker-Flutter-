@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'ios_list.dart';
@@ -124,6 +125,16 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
     final line = pal.line;
     final dark = pal.brightness == Brightness.dark;
 
+    // (542) سطح الشريط مرة واحدة: الفلتر بيتشال لما التمويه يتقفل، والسطح
+    // نفسه (الشفافية + الحد) بيفضل زي ما هو.
+    final navSurface = Container(
+      key: const ValueKey('nav-surface'),
+      decoration: BoxDecoration(
+        color: surface.withValues(alpha: (dark ? .80 : .86) * ((t - .05) / .35).clamp(0.0, 1.0)),
+        border: Border(bottom: BorderSide(color: line, width: .5)),
+      ),
+    );
+
     // (374) البار عقدة واحدة بمفتاح ترتيب ٠: المفتاح اللي على زرار الرجوع
     // لوحده مكانش بيفيد، لأن الـSliverList جنبه من غير مفتاح فالمقارنة بتقع
     // على الترتيب الهندسي — وفي العربي الترتيب الهندسي بيحط المحتوى قبل
@@ -144,19 +155,16 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
           // بتوريك سطح شبه شفاف من غير بلور تحته — ده مش اللي بيتبعت على
           // الجهاز. عشان كده الجولدنز بتتقص من فوق (١٠٣ + ٥٢) ومابتشهدش
           // على شكل البار.
+          // (542) سطح الشريط زي ما هو؛ الفلتر هو اللي بيتشال لما التمويه
+          // يتقفل — الشفافية والتدرّج بيفضلوا، البلور لأ.
           Positioned.fill(
             child: ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-                child: Container(
-                  key: const ValueKey('nav-surface'),
-                  decoration: BoxDecoration(
-                    color: surface.withValues(alpha: (dark ? .80 : .86) * ((t - .05) / .35).clamp(0.0, 1.0)),
-                    border:
-                        Border(bottom: BorderSide(color: line, width: .5)),
-                  ),
-                ),
-              ),
+              child: blurOn
+                  ? BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+                      child: navSurface,
+                    )
+                  : navSurface,
             ),
           ),
           // الصف الصغير: رجوع على اليمين (RTL) وعنوان في النص.

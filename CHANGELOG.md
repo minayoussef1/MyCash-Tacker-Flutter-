@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## 542 - the home tab no longer disappears from the card
+
+- The per-screen and per-navigation numbers were read out of the 600-frame
+  ring buffer, so the screen measured first was evicted before the user
+  pressed stop: Home vanished from the card while Reports, Log and Settings
+  stayed. They are now accumulated over the whole run; the ring buffer only
+  feeds the live chip.
+- frames/s, still % and p50 are whole-session too.
+- No visual change and no other behaviour touched.
+## 541 - measuring the blur instead of guessing
+
+- The card now answers the question the numbers asked: `frames/s` and
+  `still %` (share of 100ms windows with no frame at all) next to p50. High
+  still means nothing is drawing while the app stands idle; zero still means
+  something is looping.
+- Glass has three states instead of on/off: full (exactly 540), lighter
+  (8/14 of the radius, so the dock goes 3.5 to 2 and the back bar 14 to 8),
+  and off (no filter at all, the solid path). Default is full, so nothing
+  looks different unless the switch is touched. It changes live, so three
+  measurements fit in one session.
+- `FrameRec` timing: the recorder keeps each frame's offset in ms, which is
+  where frames/s and still % come from.
+- No other file changed; no deletions.
 ## 540 - a silent frame recorder
 
 - The readout is silent now: a ring buffer keeps the last 600 frames (build

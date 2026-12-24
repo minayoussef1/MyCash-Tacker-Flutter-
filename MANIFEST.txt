@@ -389,6 +389,8 @@ test/neg_wallet_435_test.dart
 test/neg_wallet_still.dart
 test/notif_gate_test.dart
 test/number_group_512_test.dart
+test/perf_541_test.dart
+test/perf_542_test.dart
 test/perf_recorder_540_test.dart
 test/period_test.dart
 test/phase336_test.dart

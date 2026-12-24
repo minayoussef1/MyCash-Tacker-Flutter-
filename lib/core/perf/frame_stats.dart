@@ -44,6 +44,17 @@ class FrameSummary {
   bool get isEmpty => n == 0;
 }
 
+/// (541) إحصائية الجلسة كلها: كام فريم في الثانية، ونسبة الوقت اللي
+/// مافيهوش أي فريم خالص («ساكن»). لو الساكن عالي يبقى مفيش حاجة بتترسم
+/// وانت واقف، ولو صفر يبقى فيه حاجة بتلف.
+@immutable
+class RunStats {
+  final double fps;
+  final double stillPct;
+  final FrameSummary summary;
+  const RunStats(this.fps, this.stillPct, this.summary);
+}
+
 class FrameStats {
   /// آخر ٦٠٠ فريم — حوالي ١٠ ثواني على ٦٠ هرتز.
   static const int cap = 600;
@@ -53,6 +64,42 @@ class FrameStats {
   static const Duration navWindow = Duration(milliseconds: 900);
 
   static final List<FrameRec> _buf = <FrameRec>[];
+
+  /// (541) وقت كل فريم بالمللي من أول القياس، بنفس ترتيب _buf.
+  static final List<int> _times = <int>[];
+  static DateTime? _t0;
+
+  /// (542) تراكم الجلسة كلها. الـring buffer بيمسح أقدم فريم بعد ٦٠٠،
+  /// فالشاشة اللي اتقاست الأول (الرئيسية) كانت بتختفي من الكارت قبل ما
+  /// يوقف القياس. الأرقام اللي في الكارت بقت من التراكم ده، والـring
+  /// بيفضل للشريحة الحية بس.
+  static const int cumCap = 40000;
+  static final List<double> _cumRaster = <double>[];
+  static final List<int> _cumTimes = <int>[];
+  static final Map<String, List<double>> _cumScreen = <String, List<double>>{};
+  static final Map<String, List<double>> _cumNav = <String, List<double>>{};
+
+  static void _cumAdd(double raster, int ms, String screen, String? nav) {
+    _cumRaster.add(raster);
+    _cumTimes.add(ms);
+    final sc = (_cumScreen[screen] ??= <double>[])..add(raster);
+    if (sc.length > cumCap) sc.removeAt(0);
+    if (nav != null) {
+      final nv = (_cumNav[nav] ??= <double>[])..add(raster);
+      if (nv.length > cumCap) nv.removeAt(0);
+    }
+    if (_cumRaster.length > cumCap) {
+      _cumRaster.removeAt(0);
+      _cumTimes.removeAt(0);
+    }
+  }
+
+  static void _cumClear() {
+    _cumRaster.clear();
+    _cumTimes.clear();
+    _cumScreen.clear();
+    _cumNav.clear();
+  }
   static bool _on = false;
   static String _screen = 'nav_home';
   static String? _nav;
@@ -69,10 +116,32 @@ class FrameStats {
     while (_buf.length > cap) {
       _buf.removeAt(0);
     }
+    for (final r in rs) {
+      _cumAdd(r.raster, 0, r.screen, r.nav);
+    }
   }
 
   @visibleForTesting
-  static void debugClear() => _buf.clear();
+  static void debugClear() {
+    _buf.clear();
+    _times.clear();
+    _cumClear();
+  }
+
+  /// (541) للتستات: فريمات بوقت معروف. من غير أوقات، الإحصائية بترجع null.
+  @visibleForTesting
+  static void debugFeedTimes(List<FrameRec> rs, List<int> times) {
+    _buf.addAll(rs);
+    _times.addAll(times);
+    while (_buf.length > cap) {
+      _buf.removeAt(0);
+      _times.removeAt(0);
+    }
+    for (var i = 0; i < rs.length; i++) {
+      _cumAdd(rs[i].raster, i < times.length ? times[i] : 0, rs[i].screen,
+          rs[i].nav);
+    }
+  }
 
   static void setScreen(String key) => _screen = key;
 
@@ -86,6 +155,9 @@ class FrameStats {
     if (_on) return;
     _on = true;
     _buf.clear();
+    _times.clear();
+    _cumClear();
+    _t0 = DateTime.now();
     SchedulerBinding.instance.addTimingsCallback(_tick);
   }
 
@@ -113,11 +185,18 @@ class FrameStats {
       _nav = null;
       _navUntil = null;
     }
+    final t0 = _t0 ??= now;
+    final ms = now.difference(t0).inMilliseconds;
     for (final t in ts) {
       final b = t.buildDuration.inMicroseconds / 1000.0;
       final r = t.rasterDuration.inMicroseconds / 1000.0;
       _buf.add(FrameRec(b, r, _screen, _nav));
-      if (_buf.length > cap) _buf.removeAt(0);
+      _times.add(ms);
+      _cumAdd(r, ms, _screen, _nav);
+      if (_buf.length > cap) {
+        _buf.removeAt(0);
+        _times.removeAt(0);
+      }
       _bSum += b;
       _rSum += r;
       if (b > _bMax) _bMax = b;
@@ -142,28 +221,43 @@ class FrameStats {
   }
 
   // ---- الملخص ----
-  static FrameSummary summarize(Iterable<FrameRec> rs) {
-    final v = rs.map((e) => e.raster).toList()..sort();
+  static FrameSummary summarize(Iterable<FrameRec> rs) =>
+      summarizeRaster(rs.map((e) => e.raster));
+
+  static FrameSummary summarizeRaster(Iterable<double> vals) {
+    final v = vals.toList()..sort();
     if (v.isEmpty) return FrameSummary.empty;
     double at(double q) => v[math.min(v.length - 1, (q * (v.length - 1)).round())];
     return FrameSummary(v.length, at(.5), at(.9), v.last);
   }
 
-  static Map<String, FrameSummary> byScreen() {
-    final m = <String, List<FrameRec>>{};
-    for (final r in _buf) {
-      (m[r.screen] ??= <FrameRec>[]).add(r);
+  /// (541) فريم/ث ونسبة «ساكن» للجلسة كلها. نافذة ١٠٠ مللي: أي نافذة
+  /// فيها فريم واحد على الأقل بتحسب مشغولة، والفاضية بتحسب ساكنة.
+  static RunStats? runStats() {
+    if (_cumRaster.length < 2 || _cumTimes.length != _cumRaster.length) {
+      return null;
     }
-    return {for (final e in m.entries) e.key: summarize(e.value)};
+    final span = _cumTimes.last - _cumTimes.first;
+    if (span <= 0) return null;
+    const win = 100;
+    final total = span ~/ win + 1;
+    final used = <int>{for (final t in _cumTimes) (t - _cumTimes.first) ~/ win};
+    final still = (1 - used.length / total) * 100;
+    return RunStats(
+      (_cumRaster.length - 1) * 1000 / span,
+      still.clamp(0, 100).toDouble(),
+      summarizeRaster(_cumRaster),
+    );
   }
 
-  static Map<String, FrameSummary> byNav() {
-    final m = <String, List<FrameRec>>{};
-    for (final r in _buf) {
-      final k = r.nav;
-      if (k == null) continue;
-      (m[k] ??= <FrameRec>[]).add(r);
-    }
-    return {for (final e in m.entries) e.key: summarize(e.value)};
-  }
+  /// (542) من التراكم مش من الـring: كل تاب فضل في القياس حتى لو عدّى
+  /// عليه أكتر من ٦٠٠ فريم.
+  static Map<String, FrameSummary> byScreen() => {
+        for (final e in _cumScreen.entries)
+          e.key: summarizeRaster(e.value),
+      };
+
+  static Map<String, FrameSummary> byNav() => {
+        for (final e in _cumNav.entries) e.key: summarizeRaster(e.value),
+      };
 }

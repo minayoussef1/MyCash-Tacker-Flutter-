@@ -6,3 +6,5 @@ lib/ui/voice_sheet.dart      removed in phase-441, replaced by lib/ui/add_choose
 test/voice_rec_still.dart    removed in phase-441, its assertions moved into test/voice_composer_437_test.dart
 test/zz_still.dart          removed in phase-533, render harness (never shipped in a zip, so nothing to delete in your checkout)
 test/zz_still540.dart     removed in phase-540, render harness (never shipped in a zip, so nothing to delete in your checkout)
+test/zz_still541.dart    removed in phase-541, render harness (never shipped in a zip, so nothing to delete in your checkout)
+test/zz_diag541.dart     removed in phase-541, frame-source diagnostic harness (never shipped in a zip)

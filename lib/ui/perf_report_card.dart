@@ -30,6 +30,13 @@ class _PerfReportCardState extends ConsumerState<PerfReportCard> {
         ref.watch(appProvider.select((d) => d.rest['perfHud'])) == true;
     final screens = FrameStats.byScreen();
     final navs = FrameStats.byNav();
+    final run = FrameStats.runStats();
+    // (541) تلات حالات للزجاج، مقفولة على «كامل» افتراضيًا = صفر تغيير شكل.
+    final glassLvl =
+        (int.tryParse(
+                    '${ref.watch(appProvider.select((d) => d.rest['glassLevel'])) ?? ''}') ??
+                0)
+            .clamp(0, 2);
 
     // (540) فاصل التنقّل كلمة «ثم» مش سهم: الرمز كان بيطلع مربع فاضي
     // في الخط. تلات خانات منفصلة بمسافات صريحة: السطر الواحد اللي فيه عربي
@@ -113,6 +120,25 @@ class _PerfReportCardState extends ConsumerState<PerfReportCard> {
             const SizedBox(height: Sp.x10),
             Container(height: .5, color: p.line),
             const SizedBox(height: Sp.x8),
+            // (541) فريم/ث + p50 في سطر، ونسبة «ساكن» في سطر تحته.
+            if (run != null) ...[
+              Row(children: [
+                Text('${t('perf_fps')} ${run.fps.toStringAsFixed(1)}',
+                    style: TextStyle(fontSize: Fs.cap, color: p.text)),
+                const SizedBox(width: Sp.x8),
+                Text('p50 ${run.summary.p50.toStringAsFixed(1)}',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(fontSize: Fs.cap, color: p.mut)),
+              ]),
+              const SizedBox(height: Sp.x6),
+              Row(children: [
+                Text('${t('perf_still')} ${run.stillPct.round()}%',
+                    style: TextStyle(fontSize: Fs.cap, color: p.text)),
+              ]),
+              const SizedBox(height: Sp.x8),
+              Container(height: .5, color: p.line),
+              const SizedBox(height: Sp.x8),
+            ],
             if (screens.isEmpty)
               Text(t('perf_none'),
                   style: TextStyle(fontSize: Fs.cap, color: p.mut))
@@ -173,6 +199,44 @@ class _PerfReportCardState extends ConsumerState<PerfReportCard> {
                 value: live,
                 onChanged: (v) =>
                     ref.read(appProvider.notifier).setRest('perfHud', v)),
+          ]),
+          // (541) الزجاج: تلات حالات بدل مفتاحين، وبيتغيّر وانت بتقيس
+          // عشان تلات قياسات يبقوا في جلسة واحدة. الافتراضي «كامل».
+          const SizedBox(height: Sp.x6),
+          Container(height: .5, color: p.line),
+          const SizedBox(height: Sp.x8),
+          Row(children: [
+            Expanded(
+              child: Text(t('perf_glass_lvl'),
+                  style: TextStyle(fontSize: Fs.cap, color: p.text)),
+            ),
+            for (final e in [
+              (0, 'perf_glass_full'),
+              (1, 'perf_glass_light'),
+              (2, 'perf_glass_none'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: Sp.x6),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => ref
+                      .read(appProvider.notifier)
+                      .setRest('glassLevel', e.$1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Sp.x12, vertical: Sp.x6),
+                    decoration: BoxDecoration(
+                      color: glassLvl == e.$1 ? a.acc[0] : p.page,
+                      borderRadius: BorderRadius.circular(Rd.s),
+                    ),
+                    child: Text(t(e.$2),
+                        style: TextStyle(
+                            fontSize: Fs.cap,
+                            fontWeight: FontWeight.w600,
+                            color: glassLvl == e.$1 ? Colors.white : p.mut)),
+                  ),
+                ),
+              ),
           ]),
         ],
       ),

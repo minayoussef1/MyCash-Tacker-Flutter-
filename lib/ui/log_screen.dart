@@ -791,12 +791,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 noAnim ? Duration.zero : Mot.appear,
             opacity: _scrollShade ? 1 : 0,
             child: ClipRect(
-                child: BackdropFilter(
-              filter: ImageFilter.blur(
-                  sigmaX: blurScale > 0 ? 12 : 0,
-                  sigmaY: blurScale > 0 ? 12 : 0),
-              child: ColoredBox(color: p.page.withValues(alpha: .83)),
-            )),
+                // (542) مقفول = مفيش طبقة فلتر خالص، مش sigma صفر.
+                child: blurOn
+                    ? BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                        child: ColoredBox(color: p.page.withValues(alpha: .83)),
+                      )
+                    : ColoredBox(color: p.page.withValues(alpha: .83))),
           )),
         ),
       ]),
@@ -1772,7 +1773,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             CurvedAnimation(parent: anim, curve: Curves.easeOutCubic).value;
         return Stack(
           children: [
-            if (blurOk)
+            if (blurOk && blurOn)
               Positioned.fill(
                 top: MediaQuery.of(ctx).padding.top,
                 child: IgnorePointer(

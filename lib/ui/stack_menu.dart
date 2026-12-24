@@ -189,16 +189,20 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget child,
               // مش بلور تقيل. التكلفة على الجهاز بتفضل صغيرة لأن البلور
               // ثابت طول ما الشيت مفتوح (مفيش إعادة حساب كل فريم)، والتعتيم
               // الأسود اتخفّض لأنه بقى معاه طبقة بيضاء.
+              final scrimBox = ColoredBox(
+                key: const Key('sheetScrim'),
+                color: Color.fromRGBO(0, 0, 0, dimBehind * k * .55),
+                // (530) طبقة بيضاء شفافة فوق التعتيم: ده اللي بيدي
+                // الإحساس الناعم بتاع آيفون بدل البلور التقيل.
+                child: ColoredBox(
+                    color: Colors.white.withValues(alpha: .14 * k)),
+              );
+              // (542) مفتاح التمويه بيقفل ده كمان — كان شغّال دايمًا، وهو
+              // اللي مينا شافه بيضبّب ورا شيت «إضافة عملية» والتمويه مقفول.
+              if (!blurOn) return scrimBox;
               return BackdropFilter(
                 filter: ui.ImageFilter.blur(sigmaX: 5 * k, sigmaY: 5 * k),
-                child: ColoredBox(
-                  key: const Key('sheetScrim'),
-                  color: Color.fromRGBO(0, 0, 0, dimBehind * k * .55),
-                  // (530) طبقة بيضاء شفافة فوق التعتيم: ده اللي بيدي
-                  // الإحساس الناعم بتاع آيفون بدل البلور التقيل.
-                  child: ColoredBox(
-                      color: Colors.white.withValues(alpha: .14 * k)),
-                ),
+                child: scrimBox,
               );
             },
           ),

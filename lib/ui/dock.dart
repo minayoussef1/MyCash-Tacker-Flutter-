@@ -210,7 +210,9 @@ class _GlassBar extends StatelessWidget {
       // (535) sigma ٧ → ٣٫٥: تكلفة البلور بتزيد مع مربع نصف القطر تقريبًا،
       // فالنص هنا بيربّع التكلفة لربعها تقريبًا. الفرق بالعين على شريط
       // ٥٨pt شبه مش باين — الزجاج لسه بيكسر اللي وراه.
-      filter: ImageFilter.blur(sigmaX: 3.5 * blurScale, sigmaY: 3.5 * blurScale),
+      filter: ImageFilter.blur(
+          sigmaX: 3.5 * blurScale * glassSigma,
+          sigmaY: 3.5 * blurScale * glassSigma),
       child: content,
     );
   }
@@ -459,7 +461,10 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
           // بيفضل زجاج شفاف من غير تمويه — أحسن من إنه يرجع سطح مصمت
           // يقطع اللي وراه.
           final glassOn = liquidGlass;
-          final blurOn = glassOn && blurScale > 0 && a.perf != Perf.low;
+          // (541) glassSigma = 1 كامل، 8/14 أخف، 0 بدون — صفر معناها مفيش
+          // فلتر خالص، مش sigma صفر (الطبقة الفاضية بتتكلف برضه).
+          final blurOn =
+              glassOn && blurScale > 0 && glassSigma > 0 && a.perf != Perf.low;
           final surface =
               dark ? const Color(0xEB2C2C2E) : const Color(0xDBFFFFFF);
           final rim =
