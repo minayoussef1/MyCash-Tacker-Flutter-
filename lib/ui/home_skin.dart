@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
+import 'grad_paint.dart';
 import 'ios_list.dart' show PressDim;
 
 /// (529bc) جلد الرئيسية: الخلفية المتدرّجة، سطح الكارت، رسم المحفظة،
@@ -52,15 +53,18 @@ class HomeBackdrop extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: noGradients ? Skin.upper : null,
-                  gradient: noGradients ? null : const LinearGradient(
+              // (547) تدرّج الخلفية بشيدر متخزّن بدل ما RenderDecoratedBox
+              // يبني الشيدر كل مرة. نفس الشيدر ونفس المستطيل = نفس البكسلات.
+              CustomPaint(
+                painter: ShaderRectPainter(
+                  'home-bg',
+                  gradient: const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [Skin.top, Skin.upper, Skin.lower, Skin.wash],
                     stops: [0, .34, .72, 1],
                   ),
+                  solid: noGradients ? Skin.upper : null,
                 ),
               ),
               CustomPaint(painter: _GlowPainter()),

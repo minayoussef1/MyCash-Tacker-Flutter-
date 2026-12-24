@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/logic/finance.dart';
 import '../core/theme/display_prefs.dart';
+import 'grad_paint.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
@@ -208,12 +209,6 @@ class TodayCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(kHomeCardRadius),
         // (487ب) تدرّج المرجع أفقي مش قطري: فاتح عند المحفظة (نهاية
         // الاتجاه) وغامق عند بداية السطر، بالألوان المأخوذة منه بالقياس.
-        gradient: const LinearGradient(
-          begin: AlignmentDirectional.centerEnd,
-          end: AlignmentDirectional.centerStart,
-          colors: [Color(0xFF0552DE), Color(0xFF0340C7), Color(0xFF0032AF)],
-          stops: [0, .55, 1],
-        ),
         boxShadow: noShadows ? null : [
           // (529bd) ظل منتشر مش طبقة تانية: بلور أوسع وشفافية أقل ومسافة
           // أقصر، فالحرف بيذوب في الخلفية بدل ما يبان مستطيل متدوّر وراه.
@@ -230,11 +225,31 @@ class TodayCard extends StatelessWidget {
       ),
       child: Stack(
         children: [
+          // (547) سطح الكارت: نفس تدرّج 487ب لكن بشيدر متخزّن.
+          Positioned.fill(
+            child: CustomPaint(
+              painter: ShaderRectPainter(
+                'today-base',
+                gradient: const LinearGradient(
+                  begin: AlignmentDirectional.centerEnd,
+                  end: AlignmentDirectional.centerStart,
+                  colors: [
+                    Color(0xFF0552DE),
+                    Color(0xFF0340C7),
+                    Color(0xFF0032AF)
+                  ],
+                  stops: [0, .55, 1],
+                ),
+                solid: noGradients ? const Color(0xFF0552DE) : null,
+              ),
+            ),
+          ),
           // لمعة دائرية فوق شمال + لمعة قطرية رقيقة على السطح.
           Positioned.fill(
             child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
+              child: CustomPaint(
+                painter: ShaderRectPainter(
+                  'today-gloss',
                   gradient: RadialGradient(
                     center: const Alignment(-.75, -.95),
                     radius: .95,
@@ -243,14 +258,16 @@ class TodayCard extends StatelessWidget {
                       Colors.white.withValues(alpha: 0),
                     ],
                   ),
+                  solid: noGradients ? Colors.transparent : null,
                 ),
               ),
             ),
           ),
           Positioned.fill(
             child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
+              child: CustomPaint(
+                painter: ShaderRectPainter(
+                  'today-sheen',
                   gradient: LinearGradient(
                     begin: AlignmentDirectional.centerEnd,
                     end: AlignmentDirectional.centerStart,
@@ -260,6 +277,7 @@ class TodayCard extends StatelessWidget {
                     ],
                     stops: const [0, .62],
                   ),
+                  solid: noGradients ? Colors.transparent : null,
                 ),
               ),
             ),
@@ -267,8 +285,9 @@ class TodayCard extends StatelessWidget {
           // (487ب) غمقان رأسي خفيف زي المرجع (أغمق ~٥٪ تحت).
           Positioned.fill(
             child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
+              child: CustomPaint(
+                painter: ShaderRectPainter(
+                  'today-bottom',
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
@@ -278,6 +297,7 @@ class TodayCard extends StatelessWidget {
                     ],
                     stops: const [.55, 1],
                   ),
+                  solid: noGradients ? Colors.transparent : null,
                 ),
               ),
             ),

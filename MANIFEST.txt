@@ -189,6 +189,7 @@ lib/ui/env_diag_card.dart
 lib/ui/export_sheet.dart
 lib/ui/field_dec.dart
 lib/ui/flight.dart
+lib/ui/grad_paint.dart
 lib/ui/help_screen.dart
 lib/ui/hero_swap.dart
 lib/ui/home_screen.dart

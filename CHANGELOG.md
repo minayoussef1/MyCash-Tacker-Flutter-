@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 547 - the two gradients that were still live
+
+- The home background gradient and the balance card's four gradients now draw
+  through a painter that keeps one shader per size instead of letting
+  DecoratedBox rebuild the shader on every paint. Same shader, same rect:
+  a home still before and after is pixel-identical (0 differing pixels).
+- The new painter counts its own paints; on a scroll the background gradient
+  paints exactly once (before=1, after=1), so the layer is not being
+  invalidated frame by frame.
+- The measurement switch now also covers the card's gradients.
+
 ## 546 - the timing ladder, one step faster
 
 - press 120 -> 90, state 180 -> 160, appear 220 -> 200, big 500 -> 340,
