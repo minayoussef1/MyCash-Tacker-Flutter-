@@ -1232,7 +1232,7 @@ class Tr {
       'dbk_on_google': 'مفعّل · جوجل',
       'dbk_a_copy_of_your': 'نسخة من بياناتك بتتخزّن في مساحة خاصة بالتطبيق على جوجل درايف',
       'dbk_account': 'الحساب',
-      // (498) وحدات وصفوف شاشة النسخ بأسلوب iCloud Backup
+      // (534) وحدات وصفوف شاشة النسخ بأسلوب iCloud Backup
       'unit_kb': 'ك.ب',
       'dbk_backup_location': 'مكان النسخة',
       'dbk_google_drive_short': 'جوجل درايف',

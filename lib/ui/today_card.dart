@@ -216,16 +216,14 @@ class TodayCard extends StatelessWidget {
         boxShadow: [
           // (529bd) ظل منتشر مش طبقة تانية: بلور أوسع وشفافية أقل ومسافة
           // أقصر، فالحرف بيذوب في الخلفية بدل ما يبان مستطيل متدوّر وراه.
+          // (535) ظل واحد بدل اتنين: التاني كان blurRadius ٧٠ مع spreadRadius
+          // ١٠ — أغلى ظل في الشاشة، بيتحسب كل فريم وهو شبه مش باين تحت
+          // الأول. الشفافية اتجمّعت في الظل الواحد (٠٫١٠ + ٠٫٠٦ ≈ ٠٫١٤)
+          // فالعمق زي ما هو تقريبًا وطبقة الـsaveLayer اتشالت.
           BoxShadow(
-            color: const Color(0xFF1B4FA0).withValues(alpha: .10),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: const Color(0xFF1B4FA0).withValues(alpha: .06),
-            blurRadius: 70,
-            spreadRadius: 10,
-            offset: const Offset(0, 22),
+            color: const Color(0xFF1B4FA0).withValues(alpha: .14),
+            blurRadius: 30,
+            offset: const Offset(0, 12),
           ),
         ],
       ),

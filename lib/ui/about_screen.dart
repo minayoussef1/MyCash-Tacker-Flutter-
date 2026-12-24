@@ -183,7 +183,7 @@ class AboutScreen extends StatelessWidget {
   }
 }
 
-/// (498) مفتاح قارئ زمن الفريم — جنب كارت التشخيص زي ما مينا طلب. القارئ
+/// (534) مفتاح قارئ زمن الفريم — جنب كارت التشخيص زي ما مينا طلب. القارئ
 /// نفسه بيتعرض فوق الشاشة (perf_hud.dart) عشان يتقاس وانت بتسكرول.
 class _PerfHudToggle extends ConsumerWidget {
   const _PerfHudToggle();

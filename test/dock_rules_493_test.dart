@@ -176,7 +176,7 @@ void main() {
 
   // (497) القاعدة الجديدة: الدوك زجاج في الحالتين؛ مفتاح البلور بيشيل
   // التمويه بس. قبل كده كان بيرجع سطح مصمت ٨٦٪ بيقطع المحتوى على حرفه.
-  testWidgets('497 الدوك: زجاج مع البلور المقفول والمفتوح', (t) async {
+  testWidgets('533 الدوك: زجاج مع البلور المقفول والمفتوح', (t) async {
     t.view.physicalSize = const Size(393, 852);
     t.view.devicePixelRatio = 1.0;
     t.view.padding = const FakeViewPadding(top: 47, bottom: 34);

@@ -74,7 +74,7 @@ void main() {
   // في الحالتين، والحافة الشعرة واللون ٨٦٪ في الصلب بس.
   // (497) البلور المقفول بقى يشيل التمويه بس: السطح زجاج ٤٠٪ مش ٨٦٪
   // مصمت — الشريط المصمت كان بيقطع المحتوى اللي وراه على حرفه.
-  testWidgets('497 البلور مقفول: زجاج ٤٠٪ بحافة وظلين', (t) async {
+  testWidgets('533 البلور مقفول: زجاج ٤٠٪ بحافة وظل واحد', (t) async {
     addTearDown(() {
       blurScale = 1.0;
       liquidGlass = true;
@@ -86,7 +86,9 @@ void main() {
     // (488) حافة البار بقت Rd.xxl بدل الكبسولة الكاملة — نفس قرار الشكل
     // اللي اتطبّق على الكروت، والظل بقى بلا إزاحة.
     expect(deco.borderRadius, BorderRadius.circular(Rd.xxl));
-    expect(deco.boxShadow, hasLength(2), reason: 'ظلين زي الموك');
+    // (535) ظل واحد بدل اتنين: طبقة blur تانية على شريط بيتحرك كل فريم
+    // مش بتفرق بالعين، والـsaveLayer بتاعتها بتتحسب مع كل فريم.
+    expect(deco.boxShadow, hasLength(1), reason: 'ظل واحد للشريط');
     expect(
         t
             .widgetList<DecoratedBox>(find.descendant(

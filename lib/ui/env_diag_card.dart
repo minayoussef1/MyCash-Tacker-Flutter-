@@ -37,7 +37,7 @@ class _EnvDiagCardState extends State<EnvDiagCard> {
         'blur: ${blurScale > 0 ? 'on' : 'off'} (noBlur=$noBlur, '
         'saved=${blurSaved.toStringAsFixed(2)}, '
         'effective=${blurScale.toStringAsFixed(2)})\n'
-        // (497) الدوك مش مصمت ولا فيه عدسة: زجاج ٤٠٪ + بلور ٧ (أو ٦٦٪
+        // (533) الدوك مش مصمت ولا فيه عدسة: زجاج ٤٠٪ + بلور ٧ (أو ٦٦٪
         // من غير بلور في الأداء المنخفض / لما البلور يكون مقفول).
         'dock: glass ${liquidGlass ? '40% + blur 7' : 'off (solid)'}, '
             'tap navigation';

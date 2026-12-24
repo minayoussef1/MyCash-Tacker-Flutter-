@@ -1,4 +1,4 @@
-// (498) قارئ زمن الفريم على الشاشة: رقمين حيّين — البناء والرستر بالمللي
+// (534) قارئ زمن الفريم على الشاشة: رقمين حيّين — البناء والرستر بالمللي
 // لآخر فريم — وذروة من آخر تصفير. مينا: «التطبيق بطيء»؛ الرقم بيتقاس على
 // جهازه، والـHUD ده هو المسطرة.
 import 'package:flutter/material.dart';
@@ -14,7 +14,7 @@ class FrameHud extends StatefulWidget {
 }
 
 const TextStyle _st = TextStyle(
-  // (498) خط التطبيق نفسه: المونوسبيس مش مضمون على كل جهاز، وفي الرندر
+  // (534) خط التطبيق نفسه: المونوسبيس مش مضمون على كل جهاز، وفي الرندر
   // طلع مربعات فاضية بدل الأرقام.
   fontSize: Fs.cap,
   fontWeight: FontWeight.w600,
@@ -47,7 +47,7 @@ class _FrameHudState extends State<FrameHud> {
             padding: const EdgeInsets.symmetric(
                 horizontal: Sp.x6, vertical: Sp.x4),
             decoration: BoxDecoration(
-              // (498) مينا: الشريحة كانت بتغطي عنوان الشهر — بقت شفافة
+              // (534) مينا: الشريحة كانت بتغطي عنوان الشهر — بقت شفافة
               // وسطرين قصيرين في الركن، فوق الدوك، مش فوق أي حاجة بتتقرا.
               color: Colors.black.withValues(alpha: .55),
               borderRadius: BorderRadius.circular(Rd.xs),

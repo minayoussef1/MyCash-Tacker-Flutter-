@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## 534 - frame time readout
+
+- الضبط ← عن التطبيق has a toggle, «قارئ زمن الفريم», next to the glass
+  condition card. It turns on a two-line readout in the shell showing the
+  last frame's build and raster milliseconds and the peak since it was
+  turned on.
+- The numbers come from `SchedulerBinding.addTimingsCallback`, so they work
+  in the build Mina installs: `showPerformanceOverlay` is a no-op in release.
+  New files: `lib/core/perf/frame_stats.dart`, `lib/ui/perf_hud.dart`.
+
+## 533 - dock glass, and content that dissolves before it
+
+- Content approaching the dock fades out over the 24pt above the bar's top
+  edge on every screen the dock sits over, so nothing is cut on the bar's
+  edge. The 28pt below the bar is covered the same way.
+- The dock is glass in every state: 40% white with a 7pt backdrop blur, 66%
+  without blur on low-performance devices, and still glass when the blur
+  switch is off instead of falling back to a solid 86% surface.
+- `test/dock_glass_531_test.dart`, `test/dock_231_487_test.dart`,
+  `test/dock_338_test.dart` and `test/dock_rules_493_test.dart` were updated
+  from the 531 contract ("blur off means a solid surface") to this one.
+
+## 532 - the composer band
+
+- The white band that sat above the composer capsule is gone. The
+  transactions card's own surface reaches the composer's edge, and with no
+  card above it there is nothing to draw.
+- The divider between rows moved down 12pt so it falls under the composer's
+  edge; the last visible row keeps 16pt of card under it, like the wallet
+  rows.
+
 ## 529 - iOS conformance pass, and the hardening audit
 
 1. Grouped sheet surface everywhere: `showAppSheet` paints the iOS grouped
