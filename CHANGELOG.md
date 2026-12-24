@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 545 - gradients without rebuilding their shaders
+
+- The three home glows build their shader and Paint once per size instead of
+  on every paint.
+- The wallet illustration is recorded into a Picture once and replayed; its
+  eight gradient shaders and path building no longer run per paint.
+- Both changes replay the same drawing commands on the same surface, so a
+  home still at a fixed scroll offset before and after is pixel-identical
+  (0 differing pixels).
+- Pre-rendering the gradients into a ui.Image was tried and rejected for now:
+  Skia dithers gradients, so the baked image differs from the live shader by
+  up to 20/255 on 638k pixels. It is the only way to make radial gradients
+  truly free, and it needs a decision.
 ## 544 - isolation switches instead of guesses
 
 - Three measurement-only switches in the card, all off by default so the

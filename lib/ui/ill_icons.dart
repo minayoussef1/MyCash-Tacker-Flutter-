@@ -1,5 +1,7 @@
 // (529be) مجموعة أيقونات مصوّرة: كل أيقونة بتونين على الأقل + تفصيلة داخلية
 // بتدي عمق، مش شكل بلون واحد. مرسومة كلها بـCustomPaint على شبكة ٢٤.
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 enum IllKind { coins, cash, vodafone, bank, clock, car, food, transfer }
@@ -74,8 +76,27 @@ class _IllPainter extends CustomPainter {
       colors: dark ? [pal.main, pal.deep] : [pal.light, pal.main],
     ).createShader(r);
 
+  // (545) الرسمة بتتسجل مرة واحدة في Picture وبتتعاد: نفس الأوامر بالحرف،
+  // فمفيش فرق بكسل، والشيدرات وبناء المسارات مابيتكرّروش مع كل رسم.
+  static final Map<String, ui.Picture> _pics = <String, ui.Picture>{};
+
+  ui.Picture _record(Size size) {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    _draw(c, size);
+    return rec.endRecording();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final key = '${kind.name}|${pal.hashCode}|'
+        '${size.width.toStringAsFixed(2)}x${size.height.toStringAsFixed(2)}';
+    if (_pics.length > 48) _pics.clear();
+    canvas.drawPicture(_pics[key] ??= _record(size));
+  }
+
+  void _draw(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
     switch (kind) {

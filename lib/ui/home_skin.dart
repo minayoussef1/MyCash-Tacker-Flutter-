@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -73,26 +74,41 @@ class HomeBackdrop extends StatelessWidget {
 }
 
 class _GlowPainter extends CustomPainter {
+  // (545) الشيدرات والـPaint بتتبني مرة واحدة لكل مقاس بدل ما تتبني في
+  // كل استدعاء لـpaint. نفس الشيدر بالحرف، فالبكسلات ما بتتغيّرش.
+  static final Map<String, List<Paint>> _cache = <String, List<Paint>>{};
+
+  List<Paint> _paints(Size size) {
+    final key = '${size.width.toStringAsFixed(1)}x${size.height.toStringAsFixed(1)}';
+    final hit = _cache[key];
+    if (hit != null) return hit;
+    Paint p(Offset at, double r, Color c) => Paint()
+      ..shader = RadialGradient(colors: [c, c.withValues(alpha: 0)])
+          .createShader(Rect.fromCircle(center: at, radius: r))
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40);
+    final made = <Paint>[
+      p(Offset(size.width * .92, size.height * .04), size.width * .62,
+          const Color(0xCCFFFFFF)),
+      p(Offset(size.width * .04, size.height * .52), size.width * .58,
+          const Color(0xB3DCE4FB)),
+      p(Offset(size.width * .70, size.height * .78), size.width * .55,
+          const Color(0x8CD3DCFA)),
+    ];
+    if (_cache.length > 8) _cache.clear();
+    return _cache[key] = made;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     // (544) للقياس: بدون تدرجات = من غير الهالات كمان.
     if (noGradients) return;
-    void glow(Offset at, double r, Color c) {
-      final paint = Paint()
-        ..shader = RadialGradient(
-          colors: [c, c.withValues(alpha: 0)],
-        ).createShader(Rect.fromCircle(center: at, radius: r))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40);
-      canvas.drawCircle(at, r, paint);
-    }
-
-    // هالة بيضا فوق يمين، وهالة لافندر تحت شمال — زي المرجع.
-    glow(Offset(size.width * .92, size.height * .04), size.width * .62,
-        const Color(0xCCFFFFFF));
-    glow(Offset(size.width * .04, size.height * .52), size.width * .58,
-        const Color(0xB3DCE4FB));
-    glow(Offset(size.width * .70, size.height * .78), size.width * .55,
-        const Color(0x8CD3DCFA));
+    final ps = _paints(size);
+    canvas.drawCircle(
+        Offset(size.width * .92, size.height * .04), size.width * .62, ps[0]);
+    canvas.drawCircle(
+        Offset(size.width * .04, size.height * .52), size.width * .58, ps[1]);
+    canvas.drawCircle(
+        Offset(size.width * .70, size.height * .78), size.width * .55, ps[2]);
   }
 
   @override
@@ -241,8 +257,28 @@ class WalletArt extends StatelessWidget {
 }
 
 class _WalletPainter extends CustomPainter {
+  // (545) الرسمة كلها بتتسجل مرة واحدة في Picture وبعدها بتتعاد — نفس
+  // الأوامر بالحرف على نفس السطح، فالبكسلات ما بتتغيّرش، والشيدرات الثمانية
+  // وبناء المسارات مابيتكرّروش كل مرة.
+  static final Map<String, ui.Picture> _pics = <String, ui.Picture>{};
+
+  ui.Picture _record(Size size) {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    _draw(c, size);
+    return rec.endRecording();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final key =
+        '${size.width.toStringAsFixed(2)}x${size.height.toStringAsFixed(2)}';
+    if (_pics.length > 8) _pics.clear();
+    canvas.drawPicture(_pics[key] ??= _record(size));
+  }
+
+  void _draw(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     canvas.save();
     canvas.scale(w / 130, h / 120);
