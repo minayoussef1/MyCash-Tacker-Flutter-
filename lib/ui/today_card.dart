@@ -34,8 +34,15 @@ class TodayCard extends StatelessWidget {
   final String cur;
   final bool hidden;
 
-  /// (392) ميزانية الشهر جوه الكارت: اللي اتصرف واللي دخل.
-  final num monthSpent, monthIncome;
+  /// (392) اللي اتصرف الشهر ده (لسه مستخدم في سطر الميزانية).
+  final num monthSpent;
+
+  /// (548) صافي الديون: اللي ليك ناقص اللي عليك. موجب = ليك أكتر.
+  final num debtsNet;
+
+  /// (548) الخلية التالتة بقت مدخل شاشة الديون — كانت ميزانية الشهر
+  /// والخطة بقى مدخلها رسمة المحفظة.
+  final VoidCallback? onDebtsTap;
 
   /// (529bc) «رصيد النهارده» في الشريط: الرقم اللي كان في الهيدر.
   final num balance;
@@ -57,7 +64,8 @@ class TodayCard extends StatelessWidget {
     this.hidden = false,
     this.runway,
     this.monthSpent = 0,
-    this.monthIncome = 0,
+    this.debtsNet = 0,
+    this.onDebtsTap,
     this.balance = 0,
     this.onPlanTap,
   });
@@ -108,7 +116,12 @@ class TodayCard extends StatelessWidget {
     // موجب وهو سالب، فالكارت كان بيقول رصيد غلط.
     String m(num v) => hidden ? kMask : '${fmtNum(v.round())} $cur';
 
-    Widget cell(IconData icon, String label, num value, {VoidCallback? onTap}) {
+    // (548) valueColor/valueText: خلية الديون بتلوّن الرقم حسب الإشارة
+    // وبتكتبه بنص جاهز (عشان علامة LRM قبل الإشارة).
+    Widget cell(IconData icon, String label, num value,
+        {VoidCallback? onTap,
+        Color valueColor = Colors.white,
+        String? valueText}) {
       final content = Padding(
         padding: const EdgeInsets.symmetric(vertical: Sp.x12),
         child: Column(
@@ -141,12 +154,12 @@ class TodayCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: AnimNum(
               value: value,
-              builder: (c, v) => Text(m(v),
+              builder: (c, v) => Text(valueText ?? m(v),
                   maxLines: 1,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: Fs.p13_5,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white)),
+                      color: valueColor)),
             ),
           ),
         ],
@@ -194,9 +207,30 @@ class TodayCard extends StatelessWidget {
                 available),
           ),
           const _StripDivider(),
+          // (548) الخلية التالتة: صافي الديون، وهي مدخل شاشة الديون —
+          // الشاشة كانت مبنية في الشل من غير أي زرار بيوصلها.
           Expanded(
-            child: cell(CupertinoIcons.chart_bar_fill, t('card_month_budget_short'),
-                monthIncome, onTap: onPlanTap),
+            child: cell(
+              CupertinoIcons.person_2,
+              t('nav_debts'),
+              debtsNet,
+              onTap: onDebtsTap,
+              // موجب/سالب لونهم بيتغيّر؛ الصفر بيفضل لون الخلية العادي.
+              valueColor: debtsNet < 0
+                  ? const Color(0xFFFF7B72)
+                  : debtsNet > 0
+                      ? const Color(0xFF4BE07A)
+                      : Colors.white,
+              // (548) علامة LRM قبل الإشارة: من غيرها «+4,200» بتطلع
+              // «4,200+» و«-2,950» بتطلع «ج.م -2,950» في نص عربي.
+              valueText: hidden
+                  ? kMask
+                  : debtsNet == 0
+                      ? m(0)
+                      : debtsNet > 0
+                          ? '\u200E+${m(debtsNet)}'
+                          : '\u200E-${m(debtsNet.abs())}',
+            ),
           ),
         ],
         ),

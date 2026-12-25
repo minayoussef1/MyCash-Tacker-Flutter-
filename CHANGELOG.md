@@ -1,5 +1,105 @@
 # CHANGELOG
 
+## 553 - one gate for the voice reply, on both voice paths
+
+- `saySaved(context, ref, items)` in `lib/ui/tx_actions.dart` is the only place
+  that decides whether the app speaks after a save: it reads `rest['ttsOn']`
+  itself, so no caller decides and no screen can forget the switch.
+- Both voice save points call it: the home voice card (`voice_card._done`,
+  which saved silently in 552) and `AddScreen(voice: true)` (`_saveNow`).
+  Manual saves, quick add, duplicate, transfer, recurring entries and bank
+  messages stay silent, and a test asserts each of those.
+- A source guard reads the files: every voice save point must call `saySaved`,
+  and any file that turns voice items into transactions must speak. A new voice
+  path added later fails the test instead of failing quietly in his hand.
+- When the switch is on and the engine cannot speak, both paths show «الصوت مش
+  متاح» with the reason; the card shows it before it closes, the form after it
+  closes.
+
+## 552 - the voice reply comes back, and the blur slider is heard
+
+- The spoken confirmation returns. After a successful save on the voice path
+  (`AddScreen(voice: true)`, the flow that replaced `voice_sheet.dart` in 441)
+  the app reads `rest['ttsOn']` and, when it is true, speaks the saved entry
+  through the existing `Tts.speakAndWait(ttsReply(...))`: «تمام، سجلت ١٠٠٠ ج.م
+  سلفة لمندي». Off means silence, with no channel call at all.
+- If the switch is on and the engine cannot speak, the save shows «الصوت مش
+  متاح» with the reason that already existed (`tts_why` + `tts_r_*`) instead of
+  failing quietly. The old result keys `tts_spoke` / `tts_no` have a use again.
+- `Tts.replyIfOn` holds the gate in one place: off, no call; on and ready,
+  speak; on and not ready, the line.
+- «قوة التمويه» reaches two places that hardcoded it: the navigation bar
+  (26) and the log's scroll shade (12) now multiply by `blurScale`. The third
+  site already used `blurScale` through its own `amt`, so it is unchanged. The
+  blur on/off switch is untouched, and the default strength is 1.0, so nothing
+  moves until someone picks «خفيف».
+
+## 551 - the dismissal closes in place
+
+- The fly-to-bell is gone. Swiping the renewal section away now closes it where
+  it stands: the header fades out in the first 120ms (easeOut), the card shrinks
+  to 0.92 around its own centre while it fades over 200ms
+  (Cubic(0.4, 0.0, 0.2, 1)), and the section's height closes from 140ms to
+  260ms (easeOutCubic) so what is below settles up into the gap. Nothing crosses
+  the screen and the card never leaves its own bounds.
+- The bell swings 6 degrees and back over 240ms (easeInOut), the badge scales
+  0.6 to 1.15 to 1 over 300ms on Cubic(0.2, 1.6, 0.35, 1), and the count rolls
+  180ms on the existing DigitRoll. The reminder logic is untouched: when the
+  bell already counted the renewal, the bell and the badge still move and the
+  number stays where it is.
+- DigitRoll takes an optional roll duration; every amount in the app keeps 260ms.
+- The overlay travel path, its entry, its timers and the anchor measuring are
+  all removed with the motion they served.
+
+## 550 - the renewal section
+
+- The renewal card is an inset grouped section now: a quiet «الجاي قريب» header
+  (13, w600, muted, 6pt under it, a little more air above it) over one white
+  card, the same surface, radius and shadow as «حساباتك» under it.
+- The row carries a 30pt bell tile, the name at 16 w600, the date at 12 w500
+  muted, the amount at 16 w600 in the primary text colour and a 13pt chevron.
+  The amount is no longer 20 w700 and no longer red: a scheduled renewal is not
+  a loss, and 250 should not out-shout a 44,000 balance.
+- More than one renewal is a row each, separated by the same hairline as the
+  wallet rows, nearest first. The whole card opens the plan screen.
+- Swiping the section away flies it into the bell: 360ms on
+  Cubic(0.35, 0.0, 0.85, 0.35), the shrink done in the first 30%, the header
+  gone by 40%, the card fading over the last 40%, and a 220ms easeOutBack pulse
+  on the bell from 300ms.
+- The dismissed renewal becomes a real unread reminder: it enters the bell's
+  list with the renewal date in its line, the badge counts it, and «تم» clears
+  it. The badge number changes at the peak of the pulse, not before.
+- The home is 6pt longer than 549 with one renewal (the header line and its
+  6pt gap, less the 12pt gap the old card needed).
+
+## 549 - the source suggestion moves into the accounts card
+
+- The "this number sends you money messages" card left the home feed. Nothing
+  sits between the balance card and «حساباتك» now except the renewal card.
+- The question is a single row at the end of the accounts card instead: the
+  sender, a 30pt tile, a 13pt chevron, 44pt tall, hairline above it at the same
+  insets as the wallet rows. It exists only while a detected sender is not
+  registered yet.
+- Tapping the row opens the app's own sheet with the full explanation,
+  «أضفه كمصدر» and «تجاهل», at the same metrics as the app's other sheets.
+- «تجاهل» now records the sender in a skip list, so a later message from that
+  number never asks again; before, ignoring only removed the current entry.
+- The renewal card keeps its styling; only the 12pt gap above it stays.
+- VoiceOver: the row reads as one button with the sender and a hint, and both
+  sheet buttons carry their own labels.
+## 548 - the debts cell
+
+- The balance card's third cell now shows the debts net (owed to you minus
+  what you owe) instead of the month budget: red FFFF7B72 when you owe more,
+  green 4BE07A when you are owed more, the ordinary cell colour at zero.
+- The sign carries an LRM so it sits on the left of the number in Arabic
+  ("-700 ج.م", "+4,200 ج.م").
+- Tapping the cell opens the debts screen, which until now had no entry
+  point anywhere in the app. The month plan keeps its way in through the
+  wallet illustration.
+- The month-income field is gone with the cell it fed; month-spent stays.
+  Two tests moved to the new cell, and a new test covers the net and the
+  sign.
 ## 547 - the two gradients that were still live
 
 - The home background gradient and the balance card's four gradients now draw

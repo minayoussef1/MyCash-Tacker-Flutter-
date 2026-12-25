@@ -25,6 +25,7 @@ import '../core/storage/attach.dart';
 import '../core/storage/receipt_image.dart';
 import '../core/theme/app_scope.dart';
 import '../core/util/format.dart';
+import '../core/voice/tts.dart';
 import 'app_icons.dart';
 import 'category_symbols.dart';
 import 'wallet_accounts.dart';
@@ -37,6 +38,7 @@ import 'widgets.dart';
 import 'cat_picker.dart';
 import 'split_sheet.dart';
 import 'row_flash.dart';
+import 'tx_actions.dart' show saySaved;
 import 'kit.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/sys.dart';
@@ -215,6 +217,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
   List<TxPart> _parts = const [];
   final _qk = TextEditingController();
   String? _img, _voice;
+  // (552) آخر مبلغ/بند اتحفظوا — الرد الصوتي بيتكلم عنهم.
+  num _lastAmt = 0;
+  String _lastCat = '';
   bool _imgBusy = false;
   final AudioRecorder _rec = AudioRecorder();
   bool _recOn = false;
@@ -822,6 +827,9 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     }
     if (!mounted) return false;
     _lastWarn = budgetWarning(ref.read(appProvider), a.tr, _type, cat);
+    // (552) الرد الصوتي بيكلم عن اللي اتحفظ فعلًا.
+    _lastAmt = amount;
+    _lastCat = cat;
     return true;
   }
 
@@ -924,12 +932,23 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     if (!ok || !mounted) return;
     final warn = _lastWarn;
     lastSavedTx.value = _lastId;
+    // (552) مسار الصوت بيرد بالكلام — والمفتاح هو اللي بيقرر.
+    final said = widget.voice
+        ? await saySaved(context, ref, [
+            TtsItem(_type, _lastCat, _lastAmt,
+                name: _payee.text.trim().isNotEmpty
+                    ? _payee.text.trim()
+                    : _note.text.trim())
+          ])
+        : null;
+    if (!mounted) return;
     Navigator.of(context).pop();
-    if (warn != null && mounted) {
+    final lines = [if (warn != null) warn, if (said != null) said];
+    if (lines.isNotEmpty && mounted) {
       await showIosAlert<void>(
         context,
         title: Text(a.tr.t('saved'), style: TextStyle(color: a.pal.text)),
-        content: Text(warn, style: TextStyle(color: a.pal.mut)),
+        content: Text(lines.join('\n'), style: TextStyle(color: a.pal.mut)),
         actions: [IosAlertAction(a.tr.t('ok'), null, bold: true)],
       );
     }

@@ -45,7 +45,9 @@ void main() {
             cur: 'ج.م'));
     expect(find.text('15'), findsOneWidget);
     // (529bc) الشريط تحت الكارت بثلاث خانات، والقيم لوحدها من غير بادئة.
-    expect(find.text('ميزانية الشهر'), findsOneWidget);
+    // (548) الخلية التالتة بقت «الديون» بدل «ميزانية الشهر» — بقرار مينا
+    // في 24 ديسمبر، والشاشة اللي بتفتح بقت شاشة الديون.
+    expect(find.text('الديون'), findsOneWidget);
     expect(find.text('المتاح'), findsOneWidget);
     expect(find.text('رصيد النهارده'), findsOneWidget);
     expect(find.text('4,260 ج.م'), findsOneWidget);
@@ -248,7 +250,7 @@ void main() {
             available: 4260,
             cur: 'ج.م',
             monthSpent: 535,
-            monthIncome: 8500));
+            debtsNet: 8500));
     final box = t.widgetList<Container>(find.ancestor(
         of: find.text(tr.t('today_can_spend')),
         matching: find.byType(Container)));

@@ -1,6 +1,5 @@
 import 'field_dec.dart';
 import 'ios_select.dart';
-import 'kit.dart' show chev;
 import 'ios_list.dart';
 import '../core/theme/tokens.dart';
 import 'wheel_pickers.dart';
@@ -84,17 +83,6 @@ Widget _title(AppScope a, String s) => Center(
       child: Text(s,
           style: TextStyle(fontSize: Fs.p18, fontWeight: FontWeight.w800, color: a.pal.text)),
     );
-
-/// (529v) تاريخ قصير «٢٢/١٢» من نص ISO.
-String _ddmm(String iso) {
-  final p = iso.length >= 10 ? iso.substring(0, 10).split('-') : iso.split('-');
-  if (p.length < 3) return iso;
-  // (529v) نفس منسّق الأرقام اللي المبالغ بتستخدمه (fmtNum) عشان التاريخ
-  // يطلع بنفس أرقام الشاشة — عربي-هندي في العربي، غربي في الغربي.
-  final d = int.tryParse(p[2]) ?? 0;
-  final m = int.tryParse(p[1]) ?? 0;
-  return '${fmtNum(d)}/${fmtNum(m)}';
-}
 
 Widget _box(AppScope a, Widget child, {VoidCallback? onTap}) => GestureDetector(
       onTap: onTap,
@@ -469,77 +457,6 @@ class _SubFormState extends ConsumerState<SubForm> {
           }, primary: false, fg: Sem.exp),
         ],
       ],
-    );
-  }
-}
-
-/// تنبيه الاشتراكات القريبة في الرئيسية (خلال 3 أيام)
-class SubsAlert extends ConsumerWidget {
-  const SubsAlert({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = AppScope.of(context);
-    final t = a.tr.t;
-    final p = a.pal;
-    final d = ref.watch(appProvider);
-    final cur = d.settings.cur;
-    final due = [
-      for (final s in CommitData.from(d.rest).subs)
-        if (daysTo(s.next) <= 3) (s, daysTo(s.next))
-    ]..sort((x, y) => x.$2.compareTo(y.$2));
-    if (due.isEmpty) return const SizedBox.shrink();
-    return _box(
-      a,
-      Column(
-        children: [
-          for (final o in due.take(2))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Sp.x4),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0x38FF9500),
-                      borderRadius: BorderRadius.circular(Rd.m),
-                    ),
-                    child: const Icon(CupertinoIcons.bell_fill,
-                        size: 18, color: Sys.warningLight),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(o.$1.name,
-                            style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                        // (529v) السطر بيقول التاريخ نفسه بدل صياغة نسبية
-                        // كانت بتطلع غامضة («الآخر تحديثه»). «يتجدد في ٢٢/١٢».
-                        Text(
-                          (o.$2 < 0
-                                  ? t('sub_renews_overdue')
-                                  : t('sub_renews_on'))
-                              .replaceFirst('{d}', _ddmm(o.$1.next)),
-                          style: TextStyle(fontSize: Fs.small, color: p.mut),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(amtText(o.$1.amt, cur).trim(),
-                      style: TextStyle(fontWeight: FontWeight.w800, color: expText(p))),
-                  // (529v) الكارت بيفتح شاشة الخطة، فبياخد نفس سهم صف الحساب
-                  // اللي تحته — الصفين يبقوا نفس النوع.
-                  const SizedBox(width: 6),
-                  chev(context, size: 12),
-                ],
-              ),
-            ),
-        ],
-      ),
-      onTap: () => openPlan(context),
     );
   }
 }

@@ -26,21 +26,23 @@ void main() {
             available: 7315,
             cur: 'ج.م',
             monthSpent: 535,
-            monthIncome: 1420,
-            onPlanTap: () => taps++,
+            // (548) الخلية التالتة بقت صافي الديون، ودوسها بيفتح شاشة
+            // الديون بدل الخطة. ميزانية الشهر مدخلها بقى رسمة المحفظة.
+            debtsNet: -1420,
+            onDebtsTap: () => taps++,
           ),
         ),
       ),
     ));
-    expect(find.textContaining('ميزانية الشهر'), findsOneWidget);
-    await t.tap(find.textContaining('ميزانية الشهر'));
+    expect(find.textContaining('الديون'), findsOneWidget);
+    await t.tap(find.textContaining('الديون'));
     await t.pump();
     expect(taps, 1);
     // منطقة الدوس ٤٤ على الأقل.
     // (529bc) الخلية بقت ConstrainedBox(minHeight: 44) بدل SizedBox ثابت،
     // عشان تكبر مع خط ١٣٠٪ من غير overflow.
     final box = t.getSize(find.ancestor(
-        of: find.textContaining('ميزانية الشهر'),
+        of: find.textContaining('الديون'),
         matching: find.byType(ConstrainedBox)).first);
     expect(box.height, greaterThanOrEqualTo(44));
   });

@@ -161,7 +161,9 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
             child: ClipRect(
               child: blurOn
                   ? BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+                      // (552) قوة التمويه من السلايدر — كانت ٢٦ ثابتة.
+                      filter: ImageFilter.blur(
+                          sigmaX: 26 * blurScale, sigmaY: 26 * blurScale),
                       child: navSurface,
                     )
                   : navSurface,

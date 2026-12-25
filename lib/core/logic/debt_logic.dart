@@ -47,3 +47,8 @@ List<OpenItem> openOf(String type, List<Tx> tx) {
 }
 
 num sumRem(List<OpenItem> l) => l.fold<num>(0, (v, e) => v + e.rem);
+
+/// (548) صافي الديون: اللي ليك (loan) ناقص اللي عليك (borrow).
+/// موجب = ليك أكتر، سالب = عليك أكتر.
+num debtsNetOf(List<Tx> tx) =>
+    sumRem(openOf('loan', tx)) - sumRem(openOf('borrow', tx));

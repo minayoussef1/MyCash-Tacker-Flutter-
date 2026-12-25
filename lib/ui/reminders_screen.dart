@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import '../core/notify/reminders.dart';
 import '../core/theme/app_icons.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/display_prefs.dart' show noAnim;
 import '../core/theme/palette.dart';
 import '../core/util/format.dart';
 import 'ios_list.dart';
@@ -17,6 +20,7 @@ import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
 import 'kit.dart';
+import 'digit_roll.dart';
 import 'ios_feedback.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/sys.dart';
@@ -24,8 +28,24 @@ import '../core/theme/sys.dart';
 void openReminders(BuildContext c) => Navigator.of(c)
     .push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen()));
 
+/// (550) نبضة الجرس: كل زيادة في القيمة = نبضة واحدة. الكارت اللي بيطير من
+/// سكشن «الجاي قريب» بيزوّدها لما يبقى في الهوا.
+final ValueNotifier<int> bellPulse = ValueNotifier(0);
+
+/// (550) مكان الجرس في الهيدر.
+final GlobalKey bellAnchor = GlobalKey();
+
+/// (551) زاوية دقّة الجرس: ±٦ درجات.
+const double kBellSwingDeg = 6;
+
+/// تحويل الدرجات لراديان للرسم.
+double bellSwingRadians(double deg) => deg * math.pi / 180;
+
+/// (551) لفّة رقم البادج: ١٨٠ms.
+const int kBadgeRollMs = 180;
+
 /// جرس الإشعارات في الرئيسية: بيظهر لما التذكيرات مفعّلة
-class BellButton extends ConsumerWidget {
+class BellButton extends ConsumerStatefulWidget {
   /// (392) bare = من غير دايرته: بيتحط جوه كبسولة الهيدر بدل ما يبقى دايرة لوحده.
   final bool bare;
 
@@ -35,42 +55,145 @@ class BellButton extends ConsumerWidget {
   const BellButton({super.key, this.bare = false, this.always = false});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BellButton> createState() => _BellButtonState();
+}
+
+class _BellButtonState extends ConsumerState<BellButton>
+    with TickerProviderStateMixin {
+  // (551) البادج: ٣٠٠ms، بيدخل من ٠٫٦ لـ١٫١٥ ويرجع ١ بمنحنى مرن.
+  // بيبدأ على ١ عشان البادج الواقف يترسم بحجمه الطبيعي مش ٠٫٦.
+  late final AnimationController _pulse = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 300), value: 1);
+  late final Animation<double> _badge = TweenSequence<double>([
+    TweenSequenceItem(
+        tween: Tween<double>(begin: .6, end: 1.15)
+            .chain(CurveTween(curve: const Cubic(0.2, 1.6, 0.35, 1))),
+        weight: 45),
+    TweenSequenceItem(
+        tween: Tween<double>(begin: 1.15, end: 1)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 55),
+  ]).animate(_pulse);
+
+  // (551) دقّة الجرس: ٠ → ٦ → -٦ → ٠ في ٢٤٠ms، easeInOut، وترجع صفر.
+  late final AnimationController _swing = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 240));
+  late final Animation<double> _deg = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween<double>(begin: 0, end: kBellSwingDeg), weight: 25),
+    TweenSequenceItem(tween: Tween<double>(begin: kBellSwingDeg, end: -kBellSwingDeg), weight: 50),
+    TweenSequenceItem(tween: Tween<double>(begin: -kBellSwingDeg, end: 0), weight: 25),
+  ]).animate(CurvedAnimation(parent: _swing, curve: Curves.easeInOut));
+  int _seen = 0;
+
+  /// (551) مقاس رقم البادج بنص عادي — نفس مقاس ٥٥٠ بالظبط، واللف جوّه.
+  static const TextStyle _numStyle =
+      TextStyle(color: Colors.white, fontSize: Fs.p10, fontWeight: FontWeight.w800);
+  double _numW = 0;
+  double _numH = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = bellPulse.value;
+    bellPulse.addListener(_bump);
+  }
+
+  void _bump() {
+    if (bellPulse.value == _seen) return;
+    _seen = bellPulse.value;
+    if (noAnim) return;
+    _pulse.forward(from: 0);
+    _swing.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    bellPulse.removeListener(_bump);
+    _pulse.dispose();
+    _swing.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final a = AppScope.of(context);
     final p = a.pal;
     final d = ref.watch(appProvider);
-    if (!RemPrefs.from(d.rest).on && !always) return const SizedBox.shrink();
+    if (!RemPrefs.from(d.rest).on && !widget.always) {
+      return const SizedBox.shrink();
+    }
     final now = DateTime.now();
     final near = remItems(d, a.tr, now)
         .where((x) => !x.key.startsWith('daily') && x.at.isBefore(now.add(const Duration(days: 2))))
         .length;
+    // المقاس بيتقاس بالخط الفعلي (نفس اللي النص بيرثه)، مش بخط المنصة.
+    final numStyle = DefaultTextStyle.of(context).style.merge(_numStyle);
+    final tp = TextPainter(
+        text: TextSpan(text: d2a(near), style: numStyle),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    _numW = tp.width;
+    _numH = tp.height;
     return GestureDetector(
       onTap: () => showAppSheet(context, const _BellSheet()),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Container(
-            width: bare ? 44 : 48,
-            height: bare ? 44 : 48,
-            decoration: bare
+            // (550) مثبّت الجرس في الهيدر.
+            key: widget.always ? bellAnchor : null,
+            width: widget.bare ? 44 : 48,
+            height: widget.bare ? 44 : 48,
+            decoration: widget.bare
                 ? null
                 : BoxDecoration(
                     color: iosSurfaceOf(p),
                     shape: BoxShape.circle,
 
                   ),
-            child: Center(child: AppIcon('bell', size: 24, color: p.text)),
+            // (551) الجرس بيدق ±٦ درجات ويرجع — الحركة على الأيقونة نفسها،
+            // والباج ثابت في مكانه.
+            child: Center(
+              child: AnimatedBuilder(
+                animation: _deg,
+                builder: (c, w) => Transform.rotate(
+                  angle: bellSwingRadians(_deg.value),
+                  child: w,
+                ),
+                child: AppIcon('bell', size: 24, color: p.text),
+              ),
+            ),
           ),
           if (near > 0)
             Positioned(
               top: -3,
               left: -3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(color: Sem.exp, borderRadius: BorderRadius.circular(Rd.s)),
-                child: Text(d2a(near),
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: Fs.p10, fontWeight: FontWeight.w800)),
+              // (551) البادج بيدخل/بينبض بحركة مرنة، والرقم بيلف لو اتغيّر.
+              // اللف محصور جوّه مقاس النص العادي، فشكل البادج زي ٥٥٠ بالحرف.
+              child: AnimatedBuilder(
+                animation: _badge,
+                builder: (c, w) => Transform.scale(scale: _badge.value, child: w),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(color: Sem.exp, borderRadius: BorderRadius.circular(Rd.s)),
+                  child: ClipRect(
+                    child: SizedBox(
+                      width: _numW,
+                      height: _numH,
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minWidth: 0,
+                        maxWidth: double.infinity,
+                        minHeight: 0,
+                        maxHeight: double.infinity,
+                        child: DigitRoll(
+                            text: d2a(near),
+                            ms: kBadgeRollMs,
+                            style: _numStyle),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],

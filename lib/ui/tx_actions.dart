@@ -14,6 +14,35 @@ import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'digit_roll.dart';
 import '../core/theme/tokens.dart';
+import '../core/voice/tts.dart';
+
+/// (553) الرد الصوتي بعد أي حفظ صوتي. مكانه هنا — جنب مسار الحفظ المشترك —
+/// مش جوّه شاشة، عشان أي مسار صوتي جديد يعدي على نفس البوابة.
+///
+/// المفتاح `rest['ttsOn']` بيتقرأ هنا: المستدعي ما بيقررش حاجة. مقفول =
+/// سكوت تام ومن غير أي نداء للجسر. مفتوح والمحرك مش قادر = بيرجع سطر
+/// «الصوت مش متاح» بالسبب عشان اللي حواليه يعرضه.
+Future<String?> saySaved(
+    BuildContext c, WidgetRef ref, List<TtsItem> items) async {
+  if (items.isEmpty) return null;
+  final a = AppScope.of(c);
+  final t = a.tr.t;
+  final d = ref.read(appProvider);
+  final reply = ttsReply(items, ar: a.tr.isAr, cur: d.settings.cur);
+  return Tts.replyIfOn(
+    on: d.rest['ttsOn'] == true,
+    text: reply,
+    lang: a.tr.isAr ? 'ar' : 'en',
+    noLine: t('tts_no'),
+    whyLine: t('tts_why'),
+    reasons: {
+      TtsStatus.missingBridge: t('tts_r_bridge'),
+      TtsStatus.noEngine: t('tts_r_engine'),
+      TtsStatus.noLanguage: t('tts_r_lang'),
+      TtsStatus.failed: t('tts_r_other'),
+    },
+  );
+}
 
 /// أكشنز صف المعاملة (مرحلة 166): سحب = تعديل/حذف، وضغطة مطوّلة = قائمة
 /// تعديل/تكرار/حذف. الحذف دايمًا بتأكيد، والتعديل بيحافظ على باقي حقول العملية

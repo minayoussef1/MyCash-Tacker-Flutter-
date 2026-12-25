@@ -67,6 +67,13 @@ DateTime _at(String ds, int h, int m) {
 String _iso(int y, int m, int d) =>
     '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
 
+/// «٢٧/١٢» — نفس شكل التاريخ اللي سكشن «الجاي قريب» بيكتبه.
+String _dayMonth(String iso) {
+  final p = iso.length >= 10 ? iso.substring(0, 10).split('-') : iso.split('-');
+  if (p.length < 3) return iso;
+  return '${fmtNum(int.tryParse(p[2]) ?? 0)}/${fmtNum(int.tryParse(p[1]) ?? 0)}';
+}
+
 /// كل التذكيرات القادمة (خلال 35 يوم) بنفس منطق النسخة القديمة + الاشتراكات.
 List<RemItem> remItems(AppData d, Tr tr, DateTime now) {
   final rem = RemPrefs.from(d.rest);
@@ -124,11 +131,28 @@ List<RemItem> remItems(AppData d, Tr tr, DateTime now) {
             w, 'loan', it.tx.id));
       }
     }
+    // (550) التجديد اللي اتشال من سكشن «الجاي قريب» بيدخل الجرس فورًا كتذكير
+    // لسه ما اتشافش، بدل ما يستنى ميعاد التنبيه بتاعه. نفس المفتاح
+    // (`sub<id><date>`) عشان «تم» في الجرس تشيله من الاتنين، ومكانه دلوقتي
+    // (مش بكرة) عشان يبان فوق القايمة وعداد الجرس يحسبه.
+    final snooze = d.rest['renewSnooze'];
+    final snoozed = snooze is Map ? snooze : const {};
     for (final s in c.subs) {
       if (s.next.length < 10) continue;
       final w = _at(s.next, 9, 0).subtract(const Duration(days: 1));
-      if (w.isAfter(now) && w.isBefore(end)) {
-        out.add(RemItem('sub${s.id}${s.next}', '📺 ${s.name}',
+      final key = 'sub${s.id}${s.next}';
+      if (snoozed[s.id] == s.next) {
+        // (550) جسم مختلف عن تنبيه «بكرة»: ده ممكن يكون بعد يومين أو تلاتة،
+        // والسطر بيقول التاريخ بنفسه.
+        out.add(RemItem(
+            key,
+            '📺 ${s.name}',
+            fill('rem_renew_body', {'d': _dayMonth(s.next), 'a': f(s.amt), 'c': cur}),
+            now,
+            'sub',
+            s.id));
+      } else if (w.isAfter(now) && w.isBefore(end)) {
+        out.add(RemItem(key, '📺 ${s.name}',
             fill('rem_sub_body', {'a': f(s.amt), 'c': cur}), w, 'sub', s.id));
       }
     }
@@ -424,6 +448,9 @@ class Reminders {
       if (!RemPrefs.from(d.rest).on) return;
       final items = remItems(d, Tr(d.settings.lang), DateTime.now());
       for (final i in items) {
+        // (550) اللي وقته عدّى مش بيتجدول: تذكير الجرس الداخلي (تجديد اتشال
+        // بالبنان) مكانه دلوقتي، وكان هيطلع إشعار نظام في نفس لحظة السحب.
+        if (!i.at.isAfter(DateTime.now())) continue;
         final u = i.at.toUtc();
         await _plugin.zonedSchedule(
           i.id,

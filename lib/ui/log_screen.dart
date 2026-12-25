@@ -794,7 +794,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 // (542) مقفول = مفيش طبقة فلتر خالص، مش sigma صفر.
                 child: blurOn
                     ? BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                        // (552) قوة التمويه من السلايدر — كانت ١٢ ثابتة.
+                        filter: ImageFilter.blur(
+                            sigmaX: 12 * blurScale, sigmaY: 12 * blurScale),
                         child: ColoredBox(color: p.page.withValues(alpha: .83)),
                       )
                     : ColoredBox(color: p.page.withValues(alpha: .83))),
@@ -1780,6 +1782,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                   child: ClipRect(
                     child: BackdropFilter(
                       enabled: t > 0,
+                      // (552) هنا amt = blurScale أصلًا، فمفيش ضرب تاني.
                       filter: ImageFilter.blur(
                           sigmaX: 8 * amt * t, sigmaY: 8 * amt * t),
                       child: const SizedBox.expand(),

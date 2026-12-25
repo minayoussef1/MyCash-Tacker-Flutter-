@@ -19,7 +19,8 @@ import '../core/logic/voice_logic.dart';
 import '../core/models/cats.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import 'stack_menu.dart' show kAppleSpring, kVoiceCardMotion;
+import 'stack_menu.dart'
+    show kAppleSpring, kVoiceCardMotion, showIosAlert, IosAlertAction;
 import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
@@ -31,6 +32,8 @@ import 'category_symbols.dart'
 import 'field_dec.dart';
 import 'ios_list.dart';
 import 'voice_composer.dart';
+import '../core/voice/tts.dart' show TtsItem;
+import 'tx_actions.dart' show saySaved;
 import '../core/theme/sys.dart';
 
 /// (467) ارتفاع حقلين التحرير اللي بيفتحوا تحت الصف (٤٠ لكل حقل + حشو).
@@ -256,7 +259,7 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
     }
   }
 
-  void _done(String text) {
+  Future<void> _done(String text) async {
     final t = AppScope.of(context).tr.t;
     final d = ref.read(appProvider);
     final items = text.trim().isEmpty ? _items : _parseVisible(text);
@@ -281,6 +284,20 @@ class _VoiceCardState extends ConsumerState<VoiceCard> {
       _manual = <VoiceItem>[];
       _open = null;
     });
+    // (553) نفس بوابة الحفظ الصوتي المشتركة — الكارت مش استثناء.
+    final said = await saySaved(context, ref, [
+      for (final it in ok) TtsItem(it.type, it.cat, it.amt, name: it.note)
+    ]);
+    if (!mounted) return;
+    if (said != null) {
+      await showIosAlert<void>(
+        context,
+        title: Text(t('saved'), style: TextStyle(color: AppScope.of(context).pal.text)),
+        content: Text(said, style: TextStyle(color: AppScope.of(context).pal.mut)),
+        actions: [IosAlertAction(t('ok'), null, bold: true)],
+      );
+      if (!mounted) return;
+    }
     _close();
   }
 

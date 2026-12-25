@@ -88,6 +88,28 @@ class Tts {
     return _spokeLast;
   }
 
+  /// (552) الرد الصوتي بعد حفظ مدخل صوتي: بيتكلم بس لو المفتاح مفتوح
+  /// والمحرك فيه صوت عربي. بيرجع سطر «الصوت مش متاح» لو المفتاح مفتوح
+  /// والمحرك مش قادر — السكوت مش إجابة. المفتاح مقفول = سكوت تمامًا.
+  static Future<String?> replyIfOn({
+    required bool on,
+    required String text,
+    String lang = 'ar',
+    required String noLine,
+    required String whyLine,
+    required Map<TtsStatus, String> reasons,
+  }) async {
+    if (!on || text.trim().isEmpty) return null;
+    final st = await check(lang: lang);
+    if (st != TtsStatus.ok) {
+      final r = reasons[st] ?? reasons[TtsStatus.failed] ?? '';
+      return '$noLine · ${whyLine.replaceFirst('{r}', r)}';
+    }
+    // مش بنستنى الكلام: الشاشة بتقفل والحفظ خلص، والصوت بيكمل لوحده.
+    unawaited(speakAndWait(text, lang: lang));
+    return null;
+  }
+
   static Future<void> stop() async {
     try {
       await _ch.invokeMethod<void>('stop');

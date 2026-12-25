@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/logic/debt_logic.dart';
 import '../core/logic/finance.dart';
 import '../core/logic/daily_questions.dart';
 import '../core/notify/reminders.dart';
@@ -22,10 +23,13 @@ import 'brand_logos.dart';
 import 'ill_icons.dart';
 import 'ios_list.dart';
 import 'app_icons.dart';
-import 'commit_pages.dart' show SubsAlert;
+import '../core/sms/sms_ask.dart';
+import 'renew_soon.dart' show RenewSoon;
+import 'sms_ask_row.dart';
 import 'kit.dart';
 import 'motion.dart';
 import 'add_screen.dart';
+import 'debts_screen.dart';
 import 'today_actions.dart';
 import 'voice_card.dart';
 import 'tx_detail.dart';
@@ -210,9 +214,11 @@ class HomeScreen extends ConsumerWidget {
       // (389) نفس سرعة الصرف اللي التوقع بيستخدمها، بالقيمة الأساسية وعلى
       // الأيام اللي عدّت — مش متوسط تالت على ٣٠ يوم.
       runway: runwayDays(availNow, avgVarSpendPerDay(L, per, now)),
-      // (392) ميزانية الشهر جوه الكارت
+      // (392) اللي اتصرف الشهر ده
       monthSpent: sm.expense,
-      monthIncome: sm.income,
+      // (548) صافي الديون في الخلية التالتة، ودوسها بيفتح شاشة الديون.
+      debtsNet: debtsNetOf(d.tx),
+      onDebtsTap: () => openDebts(context),
       // (529bc) «رصيد النهارده» في شريط الكارت: الرقم اللي كان في الهيدر.
       balance: total,
     );
@@ -282,6 +288,9 @@ class HomeScreen extends ConsumerWidget {
         }
         bank[w.id] = {'amt': amt, 'ts': ts, 'diff': diff};
       }
+      // (549) اقتراح المصدر: صف في آخر الكارت، وبيظهر بس طول ما فيه مرسل
+      // متلقط ومش متسجل ومش متجاهَل.
+      final asks = SmsAsk.all(d);
       // (529bc) عنوان «حساباتك» وكبسولة «عرض الكل» جوه الكارت نفسه.
       blocks.insert(
           3,
@@ -293,6 +302,9 @@ class HomeScreen extends ConsumerWidget {
             bal,
             cur,
             bank,
+            tail: asks.isEmpty
+                ? null
+                : SmsAskRow(who: '${asks.first['s'] ?? ''}'),
             head: SectionHead(
               title: t('home_accounts'),
               art: const IllIcon(IllKind.coins, size: 28),
@@ -321,7 +333,17 @@ class HomeScreen extends ConsumerWidget {
     // (529u) تنبيه الاشتراكات: كان موجود كودجت (`SubsAlert`) بس مش محطوط على
     // الرئيسية خالص، فالمفتاح في المظهر كان بيشتغل على حاجة مش موجودة.
     // مقفول افتراضيًا زي سؤال اليوم (HomeWidgets: subs == true بس).
-    if (hw.subs) blocks.insert(3, const SubsAlert());
+    // (549) الكارت كان بيتحط فوق كارت الرصيد مباشرة من غير فجوة، فحرفه
+    // الأبيض كان بياكل الحرف المتدوّر الأزرق وبيبان كأنه فوق الخلايا
+    // التلاتة. الفجوة بقت جزء من الإدخال نفسه.
+    // (550) بقى سكشن مجمّع بعنوان هادي فوقه (`RenewSoon`)، والفجوة ١٢ + ٦
+    // فوق العنوان عشان ما يلزقش في ظل الكارت الأزرق.
+    if (hw.subs) {
+      blocks.insertAll(3, [
+        const SizedBox(height: Sp.x12),
+        const RenewSoon(),
+      ]);
+    }
 
     // (522) باب الخطة والجمعيات: سطر «ميزانية الشهر» جوه الكارت الأزرق هو
     // المدخل — بيتداس ويفتح `openPlan`. مفيش صف ولا كارت جديد في الرئيسية.
@@ -787,7 +809,9 @@ class _EyeCircle extends StatelessWidget {
 /// الضغط بيعمل حاجة.
 Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
     Map<String, num> bal, String cur, Map<String, Map<String, dynamic>> bank,
-    {Widget? head}) {
+    {Widget? head,
+    // (549) صف زيادة في آخر الكارت (اقتراح مصدر) — بيتشال لوحده لما يخلص.
+    Widget? tail}) {
   if (ws.isEmpty) return const SizedBox.shrink();
   // (425) كارت محافظ واحد، صف لكل محفظة — الشكل اللي اتختار من المعاينات.
   // بدل شرائح جنب بعض: رمز المحفظة واسمها في الأول، المبلغ في الآخر، خط شعرة
@@ -914,6 +938,7 @@ Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
             child: head,
           ),
         ...rows,
+        if (tail != null) tail,
         // (490) آخر صف على ١٦ من حرف الكارت السفلي — نفس كل الكروت.
         const SizedBox(height: Sp.x16),
       ]),

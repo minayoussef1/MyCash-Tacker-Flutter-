@@ -10,7 +10,12 @@ import '../core/theme/display_prefs.dart';
 class DigitRoll extends StatelessWidget {
   final String text;
   final TextStyle style;
-  const DigitRoll({super.key, required this.text, required this.style});
+
+  /// (551) مدة اللفة. ٢٦٠ هي الافتراضية لكل المبالغ في التطبيق؛ البادج في
+  /// الجرس بيلف أسرع (١٨٠) عشان الحركة بتاعته أقصر.
+  final int ms;
+  const DigitRoll(
+      {super.key, required this.text, required this.style, this.ms = 260});
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +38,7 @@ class DigitRoll extends StatelessWidget {
             _RollColumn(
               ch: chars[i],
               style: style,
+              ms: ms,
               index: chars.length - 1 - i,
             ),
         ],
@@ -44,9 +50,10 @@ class DigitRoll extends StatelessWidget {
 class _RollColumn extends StatefulWidget {
   final String ch;
   final TextStyle style;
+  final int ms;
   final int index;
   const _RollColumn(
-      {required this.ch, required this.style, required this.index});
+      {required this.ch, required this.style, required this.ms, required this.index});
 
   @override
   State<_RollColumn> createState() => _RollColumnState();
@@ -57,7 +64,7 @@ class _RollColumnState extends State<_RollColumn>
   late String _prev = widget.ch;
   late final AnimationController _c = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: noAnim ? 0 : 260),
+      duration: Duration(milliseconds: noAnim ? 0 : widget.ms),
       value: 1);
 
   @override

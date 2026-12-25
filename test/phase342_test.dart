@@ -209,9 +209,9 @@ void main() {
       rest: d.rest,
     )));
     await tester.pump(const Duration(milliseconds: 400));
-    // (529bc) الشريط تحت الكارت ثلاث خانات ثابتة، فخانة الميزانية بتفضل
-    // موجودة وبقت صفر بدل ما السطر يختفي.
-    expect(find.text(const Tr('ar').t('card_month_budget_short')), findsOneWidget);
+    // (548) الخلية التالتة بقت «الديون» بدل «ميزانية الشهر» — الشريط لسه
+    // ثلاث خانات ثابتة، والخانة بتفضل موجودة وبتبقى صفر لو مفيش ديون.
+    expect(find.text(const Tr('ar').t('nav_debts')), findsOneWidget);
     expect(find.byType(TodayCard), findsOneWidget);
   });
 
