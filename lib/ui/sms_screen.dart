@@ -237,6 +237,37 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
         ),
       );
 
+  /// (562) باب واحد للإجراءات: «+» في شريط العنوان بيفتح شيت آبل.
+  Widget _addAction(AppScope a, List<SmsPending> pend) => Semantics(
+        button: true,
+        label: a.tr.t('sms_actions'),
+        // القارئ يقرا اسم الزرار مرة واحدة، مش الأيقونة مع الاسم.
+        excludeSemantics: true,
+        onTap: _busy ? null : () => _openActions(a, pend),
+        child: PressHighlight(
+          onTap: _busy ? null : () => _openActions(a, pend),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(CupertinoIcons.add, size: 22, color: a.acc[0]),
+          ),
+        ),
+      );
+
+  Future<void> _openActions(AppScope a, List<SmsPending> pend) async {
+    await showAppSheet<void>(
+      context,
+      _SmsActions(
+        onPaste: _paste,
+        onCheck: _bridge ? _check : null,
+        onClear:
+            pend.isEmpty ? null : () => ref.read(appProvider.notifier).smsClear(),
+      ),
+      compact: true,
+      fitContent: true,
+    );
+  }
+
   Widget _card(AppScope a, BankSms b, String cur) {
     final t = a.tr.t;
     final p = a.pal;
@@ -397,7 +428,7 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
         backgroundColor: Colors.transparent,
         body: CustomScrollView(
           slivers: [
-            IosNavBar(title: t('sms_title')),
+            IosNavBar(title: t('sms_title'), actions: [_addAction(a, pend)]),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(Sp.x14, Sp.x10, Sp.x14, Sp.x30),
               sliver: SliverList.list(children: [
@@ -539,7 +570,6 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     style: TextStyle(fontSize: Fs.small, color: p.mut, height: 1.5)),
               ),
             if (!_bridge && _native) _btn(a, t('sms_perm_btn'), _askPerm),
-            _btn(a, t('sms_paste'), _paste, primary: true),
             if (_clipErr != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(Sp.x4, 0, Sp.x4, Sp.x10),
@@ -547,11 +577,6 @@ class _BankSmsScreenState extends ConsumerState<BankSmsScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: Fs.small, color: p.mut)),
               ),
-            if (_bridge) _btn(a, t('sms_check'), _check),
-            if (pend.isNotEmpty)
-              _btn(a, t('sms_clear'), () {
-                ref.read(appProvider.notifier).smsClear();
-              }),
               ]),
             ),
           ],
@@ -794,5 +819,80 @@ class SmsBanksScreen extends ConsumerWidget {
         .any((s) => s.name.toLowerCase() == name.toLowerCase());
     if (!exists) n.addSmsSource(SmsSource(name, 'bank'));
     n.setWalletSource(walletId, SmsRoute.keyFor(name));
+  }
+}
+
+/// (562) شيت إجراءات آبل: مجموعة واحدة، كل الصفوف بنفس الشكل والوزن، واللون
+/// في نص الإجراء الأساسي بس. «إلغاء» في مجموعة لوحدها تحته.
+class _SmsActions extends StatelessWidget {
+  final VoidCallback onPaste;
+  final VoidCallback? onCheck;
+  final VoidCallback? onClear;
+  const _SmsActions({required this.onPaste, this.onCheck, this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AppScope.of(context);
+    final t = a.tr.t;
+    final p = a.pal;
+
+    Widget row(String label, VoidCallback? f,
+        {bool accent = false, bool bold = false}) {
+      // كل صف بيقفل الشيت الأول وبعدين بينفّذ، زي شيتات iOS.
+      final act = f == null
+          ? null
+          : () {
+              Navigator.of(context).pop();
+              f();
+            };
+      return Semantics(
+        button: true,
+        enabled: act != null,
+        label: label,
+        excludeSemantics: true,
+        onTap: act,
+        child: PressHighlight(
+          onTap: act,
+          child: SizedBox(
+            height: 50,
+            child: Center(
+              child: Text(label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+                      fontSize: Fs.bodyL,
+                      color: act == null
+                          ? p.mut
+                          : (accent ? a.acc[0] : p.text))),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      scopesRoute: true,
+      namesRoute: true,
+      label: t('sms_actions'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.x8, 0, Sp.x8, Sp.x8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IosGroup(dividerIndent: 0, marginBottom: Sp.x8, rows: [
+              row(t('sms_paste'), onPaste, accent: true),
+              if (onCheck != null) row(t('sms_check'), onCheck),
+              if (onClear != null) row(t('sms_clear'), onClear),
+            ]),
+            IosGroup(dividerIndent: 0, marginBottom: 0, rows: [
+              row(t('cancel'), () {}, bold: true),
+            ]),
+          ],
+        ),
+      ),
+    );
   }
 }

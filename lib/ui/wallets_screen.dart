@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/logic/finance.dart';
 import '../core/models/cats.dart';
 import '../core/i18n/names.dart';
+import '../core/i18n/fill.dart';
 import '../core/models/models.dart';
+import '../core/sms/sms_inbox.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart' show kSepLine, expText;
@@ -116,6 +118,30 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
 
   /// كروت متراكبة: اللي مختار قدام بالكامل، وتحته لحد 3 شرايط من اللي بعده
   /// (كل كروت الحسابات بتتفرد بالسحب يمين وشمال، فالعدد مش بيكبّر الستاك).
+  /// (561) سطر هادي تحت الكارت المفتوح، بيتغيّر مع الكارت في الستاك.
+  Widget _bankLine(
+      AppScope a, AppData d, Map<String, num> bal, String cur) {
+    final p = a.pal;
+    if (d.wallets.isEmpty) return const SizedBox.shrink();
+    final w = d.wallets[_sel >= d.wallets.length ? 0 : _sel];
+    final line = SmsInbox.lineOf(d, w.id, bal[w.id] ?? 0);
+    if (line == null) return const SizedBox.shrink();
+    final t = a.tr.t;
+    final bank = fmtNum(line.bank.round());
+    final diff = line.diff.abs() < .5
+        ? ''
+        : line.diff > 0
+            ? '\u200E+${fmtNum(line.diff.round())}'
+            : '\u200E-${fmtNum(line.diff.abs().round())}';
+    final text = diff.isEmpty
+        ? fill(t('bank_line_same'), {'b': bank, 'c': cur})
+        : fill(t('bank_line_diff'), {'b': bank, 'c': cur, 'd': diff});
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: Sp.x8, start: Sp.x4),
+      child: Text(text, style: TextStyle(fontSize: Fs.small, color: p.mut)),
+    );
+  }
+
   Widget _stack(List<Wallet> ws, Map<String, num> bal, String cur) {
     // (391) الكارت بيكبر مع حجم النص بدل ما يقصّه: على ٢٠٠٪ كان بيطلع
     // ٥٧px برّه الكارت في كل تكبير شاشة. ١٧٢ + ٨٠ عند ٢٠٠٪.
@@ -451,6 +477,9 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 )
               else ...[
                 _stack(d.wallets, bal, cur),
+                // (561) سطر البنك تحت الكارت المفتوح: آخر رصيد من رسالة
+                // البنك وفرقه عن رصيد المحفظة. مفيش رسالة رصيد = مفيش سطر.
+                _bankLine(a, d, bal, cur),
                 if (two) ...[
                   const SizedBox(height: Sp.x12),
                   _dots(d.wallets.length, a),

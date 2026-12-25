@@ -77,6 +77,17 @@ List<String> wdNames(String lang, {bool short = false}) =>
 List<String> monthNames(String lang, {bool short = false}) =>
     (short ? mnShort : mnLong)[lang] ?? (short ? mnShort : mnLong)['en']!;
 
+/// (562) تاريخ قصير بالترتيب اللي اللغة بتكتبه: «25 ديسمبر 2026»،
+/// "December 25, 2026"، "25 de diciembre de 2026". نفس منطق [longDateIn]
+/// من غير اسم اليوم.
+String stampDateIn(DateTime d, String lang) {
+  if (lang == 'zh' || lang == 'ja') return d2a('${d.year}年${d.month}月${d.day}日');
+  final mo = monthNames(lang)[d.month - 1];
+  if (lang == 'es') return d2a('${d.day} de $mo de ${d.year}');
+  if (lang == 'en') return d2a('$mo ${d.day}, ${d.year}');
+  return d2a('${d.day} $mo ${d.year}');
+}
+
 /// التاريخ الطويل. الصيني والياباني بالأرقام، والباقي بنفس شكل العربي/الإنجليزي.
 String longDateIn(DateTime d, String lang) {
   if (lang == 'zh' || lang == 'ja') return d2a('${d.year}年${d.month}月${d.day}日');

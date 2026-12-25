@@ -1,3 +1,5 @@
+import 'sms_fail.dart';
+
 /// قراءة رسائل البنك والمحفظة على الجهاز نفسه.
 ///
 /// مفيش أي شبكة هنا: الرسالة بتتفك محلياً وبيتخزن منها المبلغ والاتجاه
@@ -10,6 +12,12 @@ class BankSms {
   final String kind;
   final num amount;
   final DateTime when;
+
+  /// (559) هل [when] وقت وصول حقيقي؟ البريدج بيبعت وقت وصول الرسالة في `ts`،
+  /// والرسالة نفسها ممكن يكون فيها تاريخ غلط أو مش فيه تاريخ خالص. لو الاتنين
+  /// مش موجودين، [when] بيبقى تخمين (وقت القراءة) وده بيعلّم false عشان
+  /// الشيت يقول «الوقت مش معروف» بدل تاريخ شكله صح وهو غلط.
+  final bool whenKnown;
 
   /// اسم الطرف التاني في التحويل الوارد أو الاسترداد.
   final String? party;
@@ -49,6 +57,7 @@ class BankSms {
     this.source = 'alexbank',
     this.currency,
     this.guess = false,
+    this.whenKnown = true,
   });
 
   bool get isIn => kind == 'in' || kind == 'refund';
@@ -64,6 +73,7 @@ class BankSms {
         'kind': kind,
         'amt': amount,
         'ts': when.millisecondsSinceEpoch,
+        if (!whenKnown) 'wk': false,
         'src': source,
         if (party != null && party!.isNotEmpty) 'party': party,
         if (account != null && account!.isNotEmpty) 'acct': account,
@@ -87,6 +97,9 @@ class BankSms {
       kind: '${j['kind'] ?? 'out'}',
       amount: amt,
       when: DateTime.fromMillisecondsSinceEpoch(ts is num ? ts.toInt() : 0),
+      // (559) الرسائل القديمة اتخزنت وفيها تاريخ (حتى لو غلط) — بنقراها
+      // معروفة، والجديد بس هو اللي بيتعلّم.
+      whenKnown: j['wk'] != false,
       party: j['party'] == null ? null : '${j['party']}',
       account: j['acct'] == null ? null : '${j['acct']}',
       terminal: j['term'] == null ? null : '${j['term']}',
@@ -175,6 +188,9 @@ class BankSmsParser {
       r'الرصيد(?:\s+الحالي)?\s+هو\s*(?:EGP|جم)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)');
   static final RegExp _balVf = RegExp(
       r'رصيد\s*(?:محفظتك|حسابك)[^0-9]{0,40}?([0-9][0-9,]*(?:\.[0-9]+)?)');
+  /// (559) «يوم 2026/12/25» أو «يوم 2026-12-25»: سنة أولًا.
+  static final RegExp _whenIso = RegExp(
+      r'يوم\s*([0-9]{4})[/-]([0-9]{1,2})[/-]([0-9]{1,2})(?:\s*(?:في|الساعة)\s*([0-9]{1,2}):([0-9]{2}))?');
   static final RegExp _when = RegExp(
       r'يوم\s*([0-9]{1,2})/([0-9]{1,2})/([0-9]{2,4})(?:\s*(?:في|الساعة)\s*([0-9]{1,2}):([0-9]{2}))?');
   static final RegExp _tx = RegExp(r'رقم المعاملة\s*([0-9A-Za-z]+)');
@@ -193,18 +209,35 @@ class BankSmsParser {
 
   /// family: 'alexbank' | 'vfcash' بيفرض قوالب مصدر معيّن (192) من غير فحص المرسل،
   /// وبيستخدمه SmsRoute لما المصدر معروف من النص أو من اختيار المستخدم.
-  static BankSms? parse(String raw, {String? sender, DateTime? now, String? family}) {
-    if (family == null && sender != null && sender.isNotEmpty && !isBank(sender)) return null;
+  static BankSms? parse(String raw,
+      {String? sender,
+      DateTime? now,
+      String? family,
+      // (559) وقت وصول الرسالة من البريدج (`ts`). ده الحقيقة: الرسالة نفسها
+      // ممكن تكتب تاريخ غلط، ووقت الوصول هو اللي المستخدم شايفه على تليفونه.
+      DateTime? arrivedAt,
+      // (558) سبب الفشل بيتبعت هنا بدل ما الشاشة تخمّنه.
+      void Function(String code)? fail}) {
+    if (family == null && sender != null && sender.isNotEmpty && !isBank(sender)) {
+      fail?.call(SmsFail.unknown);
+      return null;
+    }
     final s = trimTail(normalize(raw));
-    if (s.length < 12) return null;
+    if (s.length < 12) {
+      fail?.call(SmsFail.short);
+      return null;
+    }
     final vf = family != null
         ? family == 'vfcash'
         : (s.contains('فودافون كاش') || s.contains('محفظتك') || s.contains('تاريخ العملية'));
-    return vf ? _vf(s, now) : _alex(s, now);
+    return vf
+        ? _vf(s, now, fail, arrivedAt)
+        : _alex(s, now, fail, arrivedAt);
   }
 
   // ---------- ALEXBANK ----------
-  static BankSms? _alex(String s, DateTime? now) {
+  static BankSms? _alex(String s, DateTime? now,
+      [void Function(String code)? fail, DateTime? arrivedAt]) {
     String kind;
     if (s.contains('ماكينة السحب')) {
       kind = 'atm';
@@ -213,14 +246,38 @@ class BankSmsParser {
     } else if (s.contains('قمت بتحويل') || s.contains('تم تحويل') || s.contains('تم خصم')) {
       kind = 'out';
     } else {
+      fail?.call(SmsFail.direction);
       return null;
     }
 
     final amount = _numOf(_amount.firstMatch(s)?.group(1));
-    if (amount == null) return null;
+    if (amount == null) {
+      fail?.call(SmsFail.amount);
+      return null;
+    }
 
-    var when = now ?? DateTime.now();
-    final wm = _when.firstMatch(s);
+    // (559) وقت الوصول أولًا. تاريخ النص بيتقرا بس لما مفيش وقت وصول،
+    // وبيرجّع whenKnown=false لو مفيش ولا واحد فيهم.
+    var when = arrivedAt ?? now ?? DateTime.now();
+    var known = arrivedAt != null;
+    // (559) «يوم 2026/12/25»: صيغة سنة أولًا. من غير الفحص ده الـregex
+    // بيدخل جوّه السنة ويقرا «26/12/25» → يوم ٢٦ شهر ١٢ سنة ٢٠٢٥ (غلط في
+    // السنة واليوم مع بعض).
+    final iso = arrivedAt == null ? _whenIso.firstMatch(s) : null;
+    final wm = (arrivedAt == null && iso == null) ? _when.firstMatch(s) : null;
+    if (iso != null) {
+      final y = int.parse(iso.group(1)!);
+      final mo = int.parse(iso.group(2)!);
+      final dd = int.parse(iso.group(3)!);
+      final hh = int.tryParse(iso.group(4) ?? '') ?? 0;
+      final mm = int.tryParse(iso.group(5) ?? '') ?? 0;
+      if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || hh > 23 || mm > 59) {
+        fail?.call(SmsFail.date);
+        return null;
+      }
+      when = DateTime(y, mo, dd, hh, mm);
+      known = true;
+    }
     if (wm != null) {
       final a = int.parse(wm.group(1)!);
       final b = int.parse(wm.group(2)!);
@@ -233,8 +290,12 @@ class BankSmsParser {
       final month = dmy ? b : a;
       final hh = int.tryParse(wm.group(4) ?? '') ?? 0;
       final mm = int.tryParse(wm.group(5) ?? '') ?? 0;
-      if (month < 1 || month > 12 || day < 1 || day > 31 || hh > 23 || mm > 59) return null;
+      if (month < 1 || month > 12 || day < 1 || day > 31 || hh > 23 || mm > 59) {
+        fail?.call(SmsFail.date);
+        return null;
+      }
       when = DateTime(y, month, day, hh, mm);
+      known = true;
     }
 
     final tx = _tx.firstMatch(s)?.group(1) ?? '';
@@ -253,11 +314,13 @@ class BankSmsParser {
       terminal: term,
       balance: bal,
       source: 'alexbank',
+      whenKnown: known,
     );
   }
 
   // ---------- VF-Cash ----------
-  static BankSms? _vf(String s, DateTime? now) {
+  static BankSms? _vf(String s, DateTime? now,
+      [void Function(String code)? fail, DateTime? arrivedAt]) {
     final refund = s.contains('استرداد') || s.contains('استرجاع');
     final out = s.contains('تم تحويل');
     final pay = s.contains('تم دفع');
@@ -283,18 +346,26 @@ class BankSmsParser {
           RegExp(r'تم\s*دفع\s*(?:مبلغ)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)').firstMatch(s)?.group(1));
       party = RegExp(r'(?:جنيه|جنية|جم)\s*ل\s*([^\s.,:]+)').firstMatch(s)?.group(1);
     } else {
+      fail?.call(SmsFail.direction);
       return null;
     }
-    if (amount == null) return null;
+    if (amount == null) {
+      fail?.call(SmsFail.amount);
+      return null;
+    }
 
     final bal = _numOf(_balVf.firstMatch(s)?.group(1));
 
-    var when = now ?? DateTime.now();
+    var when = arrivedAt ?? now ?? DateTime.now();
+    var known = arrivedAt != null;
     int? hh, mm, d1, d2, y;
     // الترتيب الأول (الاسترداد والتحويل): «تاريخ العملية 13:30 28-11-26»
-    final dt = RegExp(
-            r'تاريخ\s*العملية\s*([0-9]{1,2}):([0-9]{2})\s*([0-9]{1,2})-([0-9]{1,2})-([0-9]{2,4})')
-        .firstMatch(s);
+    // (559) تاريخ النص بيتقرا بس لو مفيش وقت وصول.
+    final dt = arrivedAt != null
+        ? null
+        : RegExp(
+                r'تاريخ\s*العملية\s*([0-9]{1,2}):([0-9]{2})\s*([0-9]{1,2})-([0-9]{1,2})-([0-9]{2,4})')
+            .firstMatch(s);
     if (dt != null) {
       hh = int.parse(dt.group(1)!);
       mm = int.parse(dt.group(2)!);
@@ -303,9 +374,11 @@ class BankSmsParser {
       y = int.parse(dt.group(5)!);
     } else {
       // الترتيب التاني (الدفع لتاجر): «تاريخ العملية 28-11-26 13:29»
-      final dt2 = RegExp(
-              r'تاريخ\s*العملية\s*([0-9]{1,2})-([0-9]{1,2})-([0-9]{2,4})\s*([0-9]{1,2}):([0-9]{2})')
-          .firstMatch(s);
+      final dt2 = arrivedAt != null
+          ? null
+          : RegExp(
+                  r'تاريخ\s*العملية\s*([0-9]{1,2})-([0-9]{1,2})-([0-9]{2,4})\s*([0-9]{1,2}):([0-9]{2})')
+              .firstMatch(s);
       if (dt2 != null) {
         d1 = int.parse(dt2.group(1)!);
         d2 = int.parse(dt2.group(2)!);
@@ -320,6 +393,7 @@ class BankSmsParser {
       // فودافون بتكتب يوم-شهر-سنة.
       if (d1 < 1 || d1 > 31 || d2 < 1 || d2 > 12 || hh > 23 || mm > 59) return null;
       when = DateTime(yy, d2, d1, hh, mm);
+      known = true;
     }
 
     final id = RegExp(r'(?:رقم\s*العملية|العملية\s*رقم)\s*:?\s*([0-9]{6,})')
@@ -336,6 +410,7 @@ class BankSmsParser {
       balance: bal,
       fee: fee,
       source: 'vfcash',
+      whenKnown: known,
     );
   }
 }

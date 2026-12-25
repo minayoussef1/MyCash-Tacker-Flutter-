@@ -8,6 +8,7 @@ import '../core/storage/profiles.dart';
 import '../core/i18n/names.dart';
 import '../core/logic/finance.dart';
 import '../core/models/cats.dart';
+import '../core/i18n/fill.dart';
 import '../core/i18n/strings.dart';
 import '../core/models/models.dart';
 import '../core/state/app_state.dart';
@@ -321,14 +322,8 @@ class ProfileSettingsScreen extends ConsumerWidget {
   // (402) أربع صيغ جمع عربية = أربع مفاتيح، والإنجليزي صيغتين.
   String _sinceLine(BuildContext c, int months) {
     final tr = AppScope.of(c).tr;
-    final key = months <= 1
-        ? 'pf_since_1'
-        : months == 2
-            ? 'pf_since_2'
-            : months <= 10
-                ? 'pf_since_few'
-                : 'pf_since_many';
-    return tr.t(key).replaceFirst('{n}', d2a(months));
+    // (560) نفس صيغة الجمع ونفس التعبئة زي السجل — مكان واحد.
+    return sinceLabelFor(tr.t, months);
   }
 
   void _editField(BuildContext context, String title, String label, String value,
@@ -575,11 +570,13 @@ List<_Insight> _insights(AppData d, String lang) {
         icon: CupertinoIcons.chart_pie_fill,
         color: Sys.tealLight,
         title: t('pf_ins_less').replaceFirst('{cat}', best.key),
-        line: t('pf_ins_less_line')
-            .replaceFirst('{from}', fmtNum(best.value))
-            .replaceFirst('{to}', fmtNum(now0))
-            .replaceFirst('{cur}', cur)
-            .replaceFirst('{saved}', fmtNum(saved)),
+        // (560) القالب فيه {cur} مرتين، فالتعبئة من `fill` مش replaceFirst.
+        line: fill(t('pf_ins_less_line'), {
+          'from': fmtNum(best.value),
+          'to': fmtNum(now0),
+          'cur': cur,
+          'saved': fmtNum(saved),
+        }),
         stake: saved,
       ));
     }

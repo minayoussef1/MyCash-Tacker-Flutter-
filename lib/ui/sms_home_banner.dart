@@ -58,7 +58,7 @@ class SmsHomeBanner extends ConsumerWidget {
           : (b.kind == 'atm'
               ? t('sms_home_atm').replaceFirst('{a}', amt)
               : t('sms_home_out').replaceFirst('{a}', amt));
-      sub = smsStamp(b.when);
+      sub = b.whenKnown ? smsStamp(b.when) : t('sms_when_unknown');
     }
 
     return IosCard(
@@ -263,7 +263,7 @@ class _SmsStartSheetState extends ConsumerState<SmsStartSheet> {
           : (b.kind == 'atm'
               ? t('sms_home_atm').replaceFirst('{a}', amt)
               : t('sms_home_out').replaceFirst('{a}', amt));
-      sub = smsStamp(b.when);
+      sub = b.whenKnown ? smsStamp(b.when) : t('sms_when_unknown');
     }
 
     Widget act(String label, Color bg, Color fg, VoidCallback onTap) => Expanded(

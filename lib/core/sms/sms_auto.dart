@@ -34,6 +34,13 @@ class SmsAuto {
     for (final m in msgs) {
       final body = '${m['body'] ?? ''}';
       final sender = m['sender'] == null ? null : '${m['sender']}';
+      // (559) وقت وصول الرسالة من البريدج — ده اللي بيتعرض، مش تاريخ مقروء
+      // من نص الرسالة (اللي طلع غلط سنة ويوم على جهاز مينا).
+      final ts = m['ts'];
+      final tsMs = ts is num ? ts.toInt() : int.tryParse('${ts ?? ''}');
+      final arrived = tsMs == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(tsMs);
       if (body.trim().isEmpty) continue;
       if (sender != null && sender.isNotEmpty) {
         final type = SmsInbox.typeOf(d, sender);
@@ -46,28 +53,23 @@ class SmsAuto {
           continue;
         }
         if (type == 'bills') {
-          final b = BillSmsParser.parse(body, sender: sender);
+          String? why;
+          final b = BillSmsParser.parse(body,
+              sender: sender, now: arrived, fail: (r) => why ??= r);
           if (b != null) {
             bills.add(b);
           } else {
-            // (294) من غير أي نص: المرسل والوقت بس.
-            unread.add({
-              's': sender,
-              't': DateTime.now().millisecondsSinceEpoch,
-            });
+            unread.add(SmsUnread.entry(sender, body, why));
           }
           continue;
         }
       }
-      final b = SmsRoute.parseAuto(body, sender, d);
+      final p = SmsRoute.parseAutoParsed(body, sender, d, arrivedAt: arrived);
+      final b = p.tx;
       if (b != null) {
         banks.add(b);
       } else if (sender != null && sender.isNotEmpty) {
-        // (294) من غير أي نص: المرسل والوقت بس.
-        unread.add({
-          's': sender,
-          't': DateTime.now().millisecondsSinceEpoch,
-        });
+        unread.add(SmsUnread.entry(sender, body, p.why));
       }
     }
     if (unread.isNotEmpty) SmsUnread.add(n, d, unread);

@@ -78,6 +78,7 @@ lib/core/data/accounts_data.dart
 lib/core/export/pdf_doc.dart
 lib/core/export/report_docx.dart
 lib/core/export/report_pdf.dart
+lib/core/i18n/fill.dart
 lib/core/i18n/names.dart
 lib/core/i18n/strings.dart
 lib/core/legal/legal.dart
@@ -126,6 +127,7 @@ lib/core/sms/sms_ask.dart
 lib/core/sms/sms_auto.dart
 lib/core/sms/sms_bridge.dart
 lib/core/sms/sms_detect.dart
+lib/core/sms/sms_fail.dart
 lib/core/sms/sms_inbox.dart
 lib/core/sms/sms_review.dart
 lib/core/sms/sms_unread.dart
@@ -172,6 +174,7 @@ lib/ui/appearance_screens.dart
 lib/ui/ask_card.dart
 lib/ui/backup_hub_screen.dart
 lib/ui/backup_nudge.dart
+lib/ui/backup_pass_sheet.dart
 lib/ui/backup_screen.dart
 lib/ui/backup_watcher.dart
 lib/ui/blue_accounts.dart
@@ -299,7 +302,9 @@ test/ar_count_449_test.dart
 test/ask_card_530_test.dart
 test/ask_logic_530_test.dart
 test/backup498_test.dart
+test/backup_auto_560_test.dart
 test/backup_stamp_358_test.dart
+test/bank_line_561_test.dart
 test/batch10_test.dart
 test/batch11_test.dart
 test/batch12_test.dart
@@ -330,6 +335,7 @@ test/committed_389_test.dart
 test/crash_log_test.dart
 test/daily_allowance_379_test.dart
 test/debts_cell_548_test.dart
+test/debts_word_561_test.dart
 test/delete_roundtrip_484_test.dart
 test/digits_dir_514_test.dart
 test/display_refresh_554_test.dart
@@ -375,6 +381,7 @@ test/home_today_stills.dart
 test/home_wallets_still.dart
 test/i18n_literals_guard_test.dart
 test/i18n_parity_test.dart
+test/i18n_placeholders_560_test.dart
 test/icons_guard_test.dart
 test/import_test.dart
 test/ios_back_gesture_412_test.dart
@@ -433,8 +440,12 @@ test/sheet_real_stills.dart
 test/sheet_step_test.dart
 test/shot.dart
 test/sms_ask_row_549_test.dart
+test/sms_backup_559_test.dart
 test/sms_banks_489_test.dart
+test/sms_date_559_test.dart
 test/sms_review_527_test.dart
+test/sms_sheet_562_test.dart
+test/sms_unread_558_test.dart
 test/spanish_531_test.dart
 test/startup_boot_402_test.dart
 test/step_back_530_test.dart

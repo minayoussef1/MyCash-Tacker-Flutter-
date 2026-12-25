@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../core/i18n/fill.dart';
 import '../core/i18n/names.dart';
 import '../core/util/backup_stamp.dart';
 import '../core/state/app_state.dart';
@@ -15,6 +16,7 @@ import '../core/theme/app_scope.dart';
 import '../core/theme/palette.dart';
 import '../core/theme/display_prefs.dart';
 import '../core/util/format.dart';
+import 'backup_pass_sheet.dart';
 import 'backup_screen.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
@@ -55,6 +57,9 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
   bool _hasPass = false;
   bool _busy = false;
   bool _notExempt = false;
+
+  /// (560) سبب إن المفتاح رجع مقفول: بيظهر سطر واحد تحت المجموعة.
+  String? _why;
 
   /// تنبيه البطارية اترفض في الجلسة دي - مش هنرجّعه تاني فيها.
   static bool _batDismissed = false;
@@ -827,6 +832,21 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     return d2a('${d.day} ${monthNames(lang)[d.month - 1]}');
   }
 
+  /// (560) سبب فشل آخر محاولة، بلغة الواجهة.
+  String _errWhy(String code) {
+    final t = AppScope.of(context).tr.t;
+    switch (code) {
+      case 'pass':
+        return t('dbk_err_pass');
+      case 'auth':
+        return t('dbk_err_auth');
+      case 'offline':
+        return t('dbk_err_offline');
+      default:
+        return t('dbk_err_fail');
+    }
+  }
+
   String _freqLabel(String f) {
     switch (f) {
       case 'daily':
@@ -904,6 +924,50 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     await _setFreq(picked!);
   }
 
+  /// (560) كلمة سر النسخة: يا يولّدها التطبيق (الافتراضي، ضغطة واحدة)،
+  /// يا يكتب واحدة. الاتنين بيتعرضوا مرة واحدة قبل الحفظ وخلاص.
+  Future<String?> _ensurePass() async {
+    final choice = await showBackupPassChoice(context);
+    if (!mounted) return null;
+    if (choice == null || choice.isEmpty) return null;
+    String p;
+    if (choice == 'gen') {
+      p = genBackupPass();
+    } else {
+      final typed = await _askPass(
+          confirm: true,
+          note: AppScope.of(context).tr.t('dbk_this_password_is_stored'));
+      if (typed == null || !mounted) return null;
+      p = typed;
+    }
+    // بتتعرض مرة واحدة، ومعاها «انسخها» وتحذير إنها مش هتتعرض تاني.
+    if (!await _confirmSavedOnce(p)) return null;
+    if (!mounted) return null;
+    final ok = await DriveAuto.savePass(p);
+    if (!ok) {
+      if (mounted) _alert(AppScope.of(context).tr.t('dbk_could_not_save_the'));
+      return null;
+    }
+    await _refreshPassFlag();
+    return p;
+  }
+
+  /// (560) «غيّر كلمة السر»: النسخ اللي اترفعت قبل كده بتفضل بكلمة السر القديمة.
+  Future<void> _changePass() async {
+    final typed = await _askPass(
+        confirm: true,
+        note: AppScope.of(context).tr.t('dbk_this_password_is_stored'));
+    if (typed == null || !mounted) return;
+    if (!await _confirmSavedOnce(typed)) return;
+    if (!mounted) return;
+    final ok = await DriveAuto.savePass(typed);
+    if (!ok) {
+      if (mounted) _alert(AppScope.of(context).tr.t('dbk_could_not_save_the'));
+      return;
+    }
+    await _refreshPassFlag();
+  }
+
   Future<void> _setFreq(String f) async {
     final n = ref.read(appProvider.notifier);
     if (f == 'off') {
@@ -916,23 +980,20 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
     }
     var pass = await DriveAuto.savedPass();
     if (pass == null || pass.length < _kBackupPassMin) {
-      final p = await _askPass(
-        confirm: true,
-        note: AppScope.of(context).tr.t('dbk_this_password_is_stored'),
-      );
-      if (p == null || !mounted) return;
-      // (370) نفس البوابة قبل ما تتحفظ وتشتغل لوحدها.
-      if (!await _confirmSavedOnce(p)) return;
-      if (!mounted) return;
-      final ok = await DriveAuto.savePass(p);
-      if (!ok) {
+      final p = await _ensurePass();
+      if (p == null) {
+        // (560) رجع من غير كلمة سر = مفيش نسخة. المفتاح بيفضل مقفول
+        // وبنقول السبب في سطر واحد بدل ما يعدّي في صمت.
         if (mounted) {
-          _alert(AppScope.of(context).tr.t('dbk_could_not_save_the'));
+          setState(() =>
+              _why = AppScope.of(context).tr.t('dbk_auto_off_no_pass'));
         }
+        await _refreshPassFlag();
         return;
       }
       pass = p;
     }
+    if (mounted) setState(() => _why = null);
     n.setRest('driveAuto', f);
     await DriveAuto.syncSchedule(ref.read(appProvider));
     await _checkBattery();
@@ -997,6 +1058,18 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                   onAction: _busy ? null : _backup,
                 ),
               ),
+              // (560) فشل آخر محاولة بيتقال في سطر هادي بدل ما اليوم يعدّي
+              // في صمت. «لسه مفيش نسخة» جاي من بلوك الحالة فوق.
+              if ('${d.rest['lastBkErr'] ?? ''}'.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Sp.x8, 0, Sp.x8, Sp.x10),
+                  child: Text(
+                      fill(AppScope.of(context).tr.t('dbk_last_try_failed'), {
+                        'why': _errWhy('${d.rest['lastBkErr']}'),
+                      }),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                ),
               IosGroup(
                 marginBottom: 0,
                 dividerIndent: 16,
@@ -1018,7 +1091,9 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                   // الباسورد ويسجّل المهمة. الشاشة والمحرّك على مفتاح واحد.
                   _SwitchRow(
                       label: AppScope.of(context).tr.t('dbk_cloud_backup'),
-                      value: freq != 'off',
+                      // (560) المفتاح ما يبانش شغّال غير لما النسخة تقدر
+                      // تشتغل فعلًا: مفيش كلمة سر = مقفول.
+                      value: freq != 'off' && _hasPass,
                       onChanged: _busy
                           ? null
                           : (v) => _setFreq(v ? (freq == 'off' ? 'daily' : freq) : 'off')),
@@ -1028,6 +1103,11 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                           : _freqLabel(freq),
                       enabled: freq != 'off',
                       onTap: _busy || freq == 'off' ? null : _pickFreq),
+                  if (_hasPass)
+                    _NavRow(
+                        label: AppScope.of(context).tr.t('dbk_change_pass'),
+                        enabled: true,
+                        onTap: _busy ? null : _changePass),
                   // (498) مفتاح «بيانات الموبايل» بقى بيقرا ويكتب من نفس
                   // الوصول اللي المحرّك بيستخدمه (DriveAuto.cellOk /
                   // setCellAllowed) بدل ما الشاشة تقرا الخزنة لوحدها.
@@ -1040,6 +1120,21 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                               ref.read(appProvider.notifier), d, v)),
                 ],
               ),
+              // (560) مفتاح شغّال من غير كلمة سر = نسخة ما بتشتغلش. بنقولها.
+              if (freq != 'off' && !_hasPass)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Sp.x8, 0, Sp.x8, Sp.x8),
+                  child: Text(AppScope.of(context).tr.t('dbk_no_pass_stored'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                ),
+              if (_why != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Sp.x8, 0, Sp.x8, Sp.x8),
+                  child: Text(_why!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: Fs.small, color: p.mut)),
+                ),
               _GroupFooter(AppScope.of(context).tr.t('dbk_when_backups_run')),
               if (_notExempt && !_batDismissed && freq != 'off') _batteryCard(a),
               IosGroupHeader(title: AppScope.of(context).tr.t('dbk_copies_on_drive')),
@@ -1068,6 +1163,8 @@ class _DriveBackupScreenState extends ConsumerState<DriveBackupScreen> {
                 AppScope.of(context).tr.t('dbk_the_backup_is_encrypted_2'),
                 AppScope.of(context).tr.t('dbk_the_backup_lives_in_2'),
                 if (_hasPass) AppScope.of(context).tr.t('dbk_the_new_backup_will'),
+                if (_hasPass)
+                  AppScope.of(context).tr.t('dbk_old_backups_old_pass'),
                 AppScope.of(context).tr.t('dbk_forgot_it_the_forgot'),
               ].join('\n\n')),
               const SizedBox(height: 10),

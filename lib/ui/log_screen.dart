@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'dart:ui' show ImageFilter;
+import '../core/i18n/fill.dart';
 import '../core/logic/finance.dart';
 
 import 'package:flutter/cupertino.dart';
@@ -799,7 +800,9 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                             sigmaX: 12 * blurScale, sigmaY: 12 * blurScale),
                         child: ColoredBox(color: p.page.withValues(alpha: .83)),
                       )
-                    : ColoredBox(color: p.page.withValues(alpha: .83))),
+                    // (561) من غير بلور، ٨٣٪ بتسيب الصفوف تتقرا من ورا
+                    // الشريط. مقفول = مصمت.
+                    : ColoredBox(color: p.page)),
           )),
         ),
       ]),
@@ -808,17 +811,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   // (402) صيغ الجمع بقت مفاتيح زي أي نص تاني.
-  String _moreRowsLabel(AppScope a, int count) {
-    final n = d2a(count);
-    final key = count == 1
-        ? 'log_more_1'
-        : count == 2
-            ? 'log_more_2'
-            : (count >= 3 && count <= 10)
-                ? 'log_more_few'
-                : 'log_more_many';
-    return a.tr.t(key).replaceFirst('{n}', n);
-  }
+  String _moreRowsLabel(AppScope a, int count) =>
+      // (560) «(+{n})» في القالب بيظهر مرتين، و`replaceFirst` كان بيملأ
+      // الأول وبس → «عرض 4 عمليات إضافية (+n)». التعبئة بقت من `fill`.
+      moreRowsLabelFor(a.tr.t, count);
 
   Widget _quickFilter(AppScope a) {
     // (529d) الفلتر بقى IosSeg — نفس UISegmentedControl المستخدم في شيت

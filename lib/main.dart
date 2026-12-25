@@ -449,6 +449,7 @@ class MyCashApp extends ConsumerWidget {
     // الاختيار بتاعه يكسب (القيمة المحفوظة 'western').
     final digitPref = ref.watch(appProvider.select((d) => d.rest['digits']));
     digitStyle = digitsFor(s.lang, digitPref);
+    uiLang = s.lang;
     noAnim = ref.watch(appProvider.select((d) => d.rest['noAnim'])) == true;
     stackOpen = ref.watch(appProvider.select((d) => d.rest['stackOpen'])) == true;
     // (213) زجاج الدوك: شغال افتراضيًا (المفتاح مش موجود = شغال)، وبس المستخدم

@@ -231,6 +231,18 @@ class SmsInbox {
     return v;
   }
 
+  /// (561) سطر البنك تحت المحفظة: آخر رصيد بنك معروف، وفرقه عن رصيد
+  /// المحفظة المحسوب. null = مفيش رسالة رصيد للمحفظة دي، فمفيش سطر خالص.
+  ///
+  /// الرصيد هنا هو رصيد الرسالة معدّل بالحركات البنكية المؤكدة بعدها
+  /// ([bankBalance])، عشان الفرق ما يتغيّرش كل ما تتسجل حركة جديدة:
+  /// الحركة بتزوّد الطرفين بنفس المقدار، فالفرق بيفضل هو نفسه.
+  static ({num bank, num diff})? lineOf(AppData d, String walletId, num walletBal) {
+    final b = bankBalance(d, walletId);
+    if (b == null) return null;
+    return (bank: b, diff: b - walletBal);
+  }
+
   /// آخر فرق اتلقط بين رصيد الرسالة والرصيد المتوقع.
   static Map<String, dynamic>? noteOf(AppData d, String walletId) =>
       _sub(d, 'balNote', walletId);

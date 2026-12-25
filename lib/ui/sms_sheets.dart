@@ -25,7 +25,11 @@ import '../core/theme/sys.dart';
 
 // (516) التاريخ بمنسّق اللغة: كان «2026/12/18 14:05» بشرطات إنجليزي حتى
 // مع الأرقام العربية.
-String smsStamp(DateTime d) => fmtDateTime(d, 'y/M/d H:mm');
+// (562) آبل بتكتب التاريخ باسم الشهر وترتيب اللغة («25 ديسمبر 2026»)، مش
+// y/M/d. الترتيب جاي من shortDateIn، والأرقام من d2a (نفس مفتاح digitStyle)،
+// والساعة من fmtDateTime.
+String smsStamp(DateTime d) =>
+    '${stampDateIn(d, uiLang)} · ${fmtDateTime(d, 'H:mm')}';
 
 InputDecoration smsDec(AppScope a, String label) => fieldDec(a, label);
 
@@ -239,7 +243,10 @@ class _SmsReviewSheetState extends ConsumerState<SmsReviewSheet> {
         ),
         const SizedBox(height: 6),
         Center(
-          child: Text('$head · ${smsStamp(b.when)}',
+          // (559) التاريخ اللي بيتعرض هو وقت وصول الرسالة. لو مش معروف،
+          // بنقول كده بدل تاريخ شكله صح وهو غلط.
+          child: Text(
+              '$head · ${b.whenKnown ? smsStamp(b.when) : t('sms_when_unknown')}',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: Fs.p12_5, color: p.mut)),
         ),

@@ -127,10 +127,19 @@ class _IosNavBarDelegate extends SliverPersistentHeaderDelegate {
 
     // (542) سطح الشريط مرة واحدة: الفلتر بيتشال لما التمويه يتقفل، والسطح
     // نفسه (الشفافية + الحد) بيفضل زي ما هو.
+    // (561) لما التمويه مقفول مفيش بلور يحمي النص اللي بيمر تحت الشريط،
+    // فسطح ٨٦٪ كان بيسيب المحتوى يتقرا من ورا العنوان. القاعدة اللي مينا
+    // حددها: «الزجاج مقفول = مصمت، مش شفاف أصلًا». فالسطح بيبقى مصمت تمامًا
+    // أول ما المحتوى يبدأ يعدّي تحته، والتدرّج قصير عشان ما يبقاش فيه لحظة
+    // شفافة والمحتوى باين.
+    final fade = blurOn
+        ? ((t - .05) / .35).clamp(0.0, 1.0)
+        : ((t - .02) / .10).clamp(0.0, 1.0);
+    final alpha = (blurOn ? (dark ? .80 : .86) : 1.0) * fade;
     final navSurface = Container(
       key: const ValueKey('nav-surface'),
       decoration: BoxDecoration(
-        color: surface.withValues(alpha: (dark ? .80 : .86) * ((t - .05) / .35).clamp(0.0, 1.0)),
+        color: surface.withValues(alpha: alpha),
         border: Border(bottom: BorderSide(color: line, width: .5)),
       ),
     );

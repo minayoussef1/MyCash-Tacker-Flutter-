@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../i18n/strings.dart';
 import '../models/cats.dart';
 import '../models/models.dart';
+import '../sms/sms_unread.dart';
 import '../util/format.dart';
 import 'xlsx.dart';
 
@@ -28,7 +29,26 @@ class ImportResult {
 
 /// نسخ احتياطي واستيراد: JSON بنفس شكل النسخة القديمة + Excel + نسخ تلقائي جوه التطبيق.
 class Backup {
-  static String exportJson(AppData d) => jsonEncode(d.toJson());
+  static String exportJson(AppData d) => jsonEncode(withoutSmsText(d.toJson()));
+
+  /// (559) نص رسائل البنك اللي مقدرناش نقراها بيفضل على التليفون.
+  /// أي نسخة بتطلع من التطبيق — الدرايف المشفّر، ملف النسخة، الكليبورد —
+  /// بتشيل نص الرسالة من كل صف وبنسيب المرسل والوقت والسبب. اللي بيطلع
+  /// محدد في [SmsUnread.exportKeys]، فأي مفتاح جديد في الصف مش بيطلع
+  /// غير لما يتضاف هناك بقرار.
+  static Map<String, dynamic> withoutSmsText(Map<String, dynamic> j) {
+    final list = j[SmsUnread.key];
+    if (list is! List) return j;
+    final rows = <Map<String, dynamic>>[];
+    for (final e in list) {
+      if (e is! Map) continue;
+      rows.add({
+        for (final k in SmsUnread.exportKeys)
+          if (e.containsKey(k)) k: e[k],
+      });
+    }
+    return {...j, SmsUnread.key: rows};
+  }
 
   /// يقبل نسخة التطبيق القديم أو نسخة التطبيق ده. بيرجع null لو النص مش صحيح.
   static AppData? parse(String text) {
@@ -76,7 +96,7 @@ class Backup {
 
   /// نسخة كاملة فيها المرفقات (صور وصوت) مكتوبة base64 جوه الـ JSON.
   static Future<String> exportFull(AppData d) async {
-    final j = Map<String, dynamic>.from(d.toJson());
+    final j = withoutSmsText(Map<String, dynamic>.from(d.toJson()));
     final files = <String, String>{};
     final txs = j['tx'];
     if (txs is List) {

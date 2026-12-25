@@ -143,22 +143,40 @@ class DriveAuto {
     if (!cellOk(d) && !await _unmeteredNow()) return null;
     _lastTry = now;
     final pass = await savedPass();
-    if (pass == null || pass.length < 6) return 'pass';
+    // (560) مفتاح التلقائي شغّال ومفيش كلمة سر = مفيش نسخة بتشتغل. السبب
+    // بيتسجّل في rest عشان الشاشة تقوله بدل ما اليوم يعدّي في صمت.
+    if (pass == null || pass.length < 6) {
+      _noteFail(n, 'pass');
+      return 'pass';
+    }
     final email = await DriveSync.silent();
-    if (email == null) return 'auth';
+    if (email == null) {
+      _noteFail(n, 'auth');
+      return 'auth';
+    }
     try {
       await _upload(d, pass, now);
       n.setRest('lastAutoBk', now.toIso8601String());
       n.setRest('lastBackup', backupStampNow(now));
+      n.setRest('lastBkErr', '');
+      n.setRest('lastBkErrAt', 0);
       return null;
     } catch (e) {
       // (287) «مفيش نت» مشكلة تانية خالص عن «الحساب/الرفع فشل»: بنفرّقهم
       // عشان الرسالة تقول الحقيقة بدل «النسخة فشلت وهنجرب تاني».
       if (e is SocketException || e is TimeoutException || e is HttpException) {
+        _noteFail(n, 'offline');
         return 'offline';
       }
+      _noteFail(n, 'fail');
       return 'fail';
     }
+  }
+
+  /// (560) آخر محاولة فشلت: الكود ووقتها، عشان الشاشة تعرض سبب حقيقي.
+  static void _noteFail(AppNotifier n, String code) {
+    n.setRest('lastBkErr', code);
+    n.setRest('lastBkErrAt', DateTime.now().millisecondsSinceEpoch);
   }
 
   /// الرفع نفسه مشترك بين تشغيل التطبيق المفتوح ومهمة الخلفية.

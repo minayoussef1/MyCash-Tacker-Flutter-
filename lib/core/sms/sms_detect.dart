@@ -1,6 +1,7 @@
 import '../data/accounts_data.dart';
 import '../models/models.dart';
 import 'bank_sms.dart';
+import 'sms_fail.dart';
 import 'bill_sms.dart';
 import 'sms_inbox.dart';
 
@@ -258,8 +259,19 @@ class SmsRoute {
   /// القراءة التلقائية: الرسالة جاية من مرسل معلن (نوعه بنك أو محفظة).
   /// القالب الأول، وبعده المفكّك العام بشرط صارم (اتجاه + مرجع أو رصيد أو تاريخ)
   /// عشان إعلانات المرسل ما تتحولش حركات. بيرجع null لو مش حركة.
-  static BankSms? parseAuto(String body, String? sender, AppData d, {DateTime? now}) {
-    if (sender == null || sender.isEmpty) return BankSmsParser.parse(body, now: now);
+  static BankSms? parseAuto(String body, String? sender, AppData d,
+          {DateTime? now}) =>
+      parseAutoParsed(body, sender, d, now: now).tx;
+
+  /// (558) نفس القراءة التلقائية، بس بترجّع سبب الفشل كمان عشان قايمة
+  /// «رسائل مقدرناش نقراها» تقول السبب الحقيقي بدل كلمة مطاطة.
+  static SmsParsed parseAutoParsed(String body, String? sender, AppData d,
+      {DateTime? now, DateTime? arrivedAt}) {
+    if (sender == null || sender.isEmpty) {
+      final t = BankSmsParser.parse(body, now: now, arrivedAt: arrivedAt);
+      return SmsParsed(
+          tx: t, key: t?.source ?? '', why: t == null ? SmsFail.amount : '');
+    }
     SmsSource? src;
     final sf = fold(sender);
     for (final s in SmsInbox.sources(d)) {
@@ -269,15 +281,31 @@ class SmsRoute {
         break;
       }
     }
-    if (src == null) return null;
+    if (src == null) {
+      return const SmsParsed(why: SmsFail.unknown);
+    }
     final key = keyFor(src.name);
     final fam = _family(key);
+    String? famWhy;
     if (fam != null) {
-      final t = BankSmsParser.parse(body, now: now, family: fam);
-      if (t != null) return t;
+      final t = BankSmsParser.parse(body,
+          now: now,
+          family: fam,
+          arrivedAt: arrivedAt,
+          fail: (r) => famWhy ??= r);
+      if (t != null) return SmsParsed(tx: t, key: t.source, type: src.type);
     }
     final text = BankSmsParser.trimTail(BankSmsParser.normalize(body));
-    return GenericSmsParser.parse(text, key, src.type, now: now, strict: true).tx;
+    // (559) المفكّك العام بياخد وقت الوصول كـ«الآن»: لو الرسالة مفيهاش تاريخ
+    // بيستخدمه، ولو فيها تاريخ من غير سنة بيكمّل بسنة الوصول.
+    final g = GenericSmsParser.parse(text, key, src.type,
+        now: arrivedAt ?? now, strict: true);
+    if (g.ok) return g;
+    // سبب قالب البنك أدق من سبب المفكّك العام لما الاتنين فشلوا.
+    return SmsParsed(
+        key: key,
+        type: src.type,
+        why: famWhy ?? (g.why.isEmpty ? SmsFail.unknown : g.why));
   }
 }
 

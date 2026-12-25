@@ -233,13 +233,17 @@ class TodayCard extends StatelessWidget {
                       : Colors.white,
               // (548) علامة LRM قبل الإشارة: من غيرها «+4,200» بتطلع
               // «4,200+» و«-2,950» بتطلع «ج.م -2,950» في نص عربي.
+              // (561) الاتجاه في كلام مش في لون بس: «ليك» أو «عليك» جنب
+              // الرقم، والتسمية «الديون» زي ما هي. الرقم والكلمة في سطر
+              // واحد جوه FittedBox، فمهما كبر المبلغ السطر بيصغر مش بيكسر
+              // العمود.
               valueText: hidden
                   ? kMask
                   : debtsNet == 0
                       ? m(0)
                       : debtsNet > 0
-                          ? '\u200E+${m(debtsNet)}'
-                          : '\u200E-${m(debtsNet.abs())}',
+                          ? '\u200E+${m(debtsNet)} ${t('debts_for_you')}'
+                          : '\u200E-${m(debtsNet.abs())} ${t('debts_you_owe')}',
             ),
           ),
         ],

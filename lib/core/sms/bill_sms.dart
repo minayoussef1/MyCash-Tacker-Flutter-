@@ -1,4 +1,5 @@
 import 'bank_sms.dart';
+import 'sms_fail.dart';
 
 /// فاتورة جاية من رسالة (أورنج DSL دلوقتي، وقابلة للزيادة).
 class BillSms {
@@ -75,18 +76,31 @@ class BillSmsParser {
   static final RegExp _amount = RegExp(r'بمبلغ\s+([0-9][0-9,]*(?:\.[0-9]+)?)');
   static final RegExp _days = RegExp(r'خلال\s+([0-9]{1,2})\s*(?:ايام|أيام|يوم)');
 
-  static BillSms? parse(String raw, {String? sender, DateTime? now}) {
-    if (sender != null && sender.isNotEmpty && !isProvider(sender)) return null;
+  static BillSms? parse(String raw,
+      {String? sender, DateTime? now, void Function(String code)? fail}) {
+    if (sender != null && sender.isNotEmpty && !isProvider(sender)) {
+      fail?.call(SmsFail.unknown);
+      return null;
+    }
     // نفس التوحيد بتاع رسائل البنك: علامات اتجاه، أرقام عربية، مسافات، وقص اللينكات.
     final s = BankSmsParser.trimTail(BankSmsParser.normalize(raw));
-    if (!s.contains('فاتورة') || !s.contains('بمبلغ')) return null;
+    if (!s.contains('فاتورة') || !s.contains('بمبلغ')) {
+      fail?.call(SmsFail.billShape);
+      return null;
+    }
 
     final amtRaw = _amount.firstMatch(s)?.group(1);
     final amt = amtRaw == null ? null : num.tryParse(amtRaw.replaceAll(',', ''));
-    if (amt == null || amt <= 0) return null;
+    if (amt == null || amt <= 0) {
+      fail?.call(SmsFail.billAmount);
+      return null;
+    }
 
     final lineRaw = _line.firstMatch(s)?.group(1) ?? '';
-    if (lineRaw.length < 4) return null;
+    if (lineRaw.length < 4) {
+      fail?.call(SmsFail.billLine);
+      return null;
+    }
     final tail = lineRaw.substring(lineRaw.length - 4);
 
     final title = (_title.firstMatch(s)?.group(1) ?? 'Orange').trim();

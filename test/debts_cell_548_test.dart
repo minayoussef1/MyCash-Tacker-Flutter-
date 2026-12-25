@@ -62,7 +62,8 @@ void main() {
     final cellText = t
         .widgetList<Text>(find.byType(Text))
         .firstWhere((w) => (w.data ?? '').contains('700'));
-    expect(cellText.data, '\u200E-700 ج.م');
+    // (561) الاتجاه بقى في كلام جنب الرقم كمان، مش في اللون بس.
+    expect(cellText.data, '\u200E-700 ج.م ${const Tr('ar').t('debts_you_owe')}');
     expect(cellText.style!.color, const Color(0xFFFF7B72));
   });
 }
