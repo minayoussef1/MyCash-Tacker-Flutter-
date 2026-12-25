@@ -9,6 +9,7 @@ import 'package:mycash/core/state/app_state.dart';
 import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
+import 'package:mycash/ui/blue_accounts.dart';
 import 'package:mycash/ui/home_screen.dart';
 
 AppData _d(List<Wallet> ws) => AppData(
@@ -45,6 +46,8 @@ Widget _app(AppData d) => ProviderScope(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // (557) حالة الفتح للجلسة، فبتترجع مقفولة قبل كل تست.
+  setUp(() => blueAccountsOpen.value = false);
 
   testWidgets('435 محفظة سالبة: الرقم أحمر وإجراء التغطية ظاهر', (t) async {
     t.view.physicalSize = const Size(393, 900);
@@ -55,12 +58,15 @@ void main() {
       Wallet(id: 'w2', name: 'بنك', open: 3241.81),
     ])));
     await t.pump(const Duration(milliseconds: 300));
+    // (557) المحافظ بقت جوّه الكارت الأزرق ومقفولة افتراضيًا — بنفتحها.
+    blueAccountsOpen.value = true;
+    await t.pumpAndSettle();
 
-    // الرقم نفسه بأحمر المصروف.
+    // الرقم نفسه بأحمر على الأزرق (نفس أحمر خلية الديون في نفس الكارت).
     final neg = find.text(amtText(-134, 'ج.م'));
     expect(neg, findsWidgets);
     final txt = t.widgetList<Text>(neg).first;
-    expect(txt.style?.color, expText(Pal.light));
+    expect(txt.style?.color, kBlueNegAmount);
     // (488) أوزان صف الحسابات اتعادت مع رندر الصف اللي مينا وافق عليه:
     // الرصيد العادي w600 والسالب w700 (أتقل من جاره، مش w800 القديم).
     expect(txt.style?.fontWeight, FontWeight.w700);
@@ -102,8 +108,10 @@ void main() {
       Wallet(id: 'w2', name: 'بنك', open: 3241.81),
     ])));
     await t.pump(const Duration(milliseconds: 300));
+    blueAccountsOpen.value = true;
+    await t.pumpAndSettle();
     final txt = t.widgetList<Text>(find.text(amtText(120, 'ج.م'))).first;
-    expect(txt.style?.color, Pal.light.text);
+    expect(txt.style?.color, kBlueAmount);
     expect(find.text(const Tr('ar').t('neg_no_cover')), findsNothing);
   });
 }

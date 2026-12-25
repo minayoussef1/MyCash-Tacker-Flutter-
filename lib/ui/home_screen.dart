@@ -15,32 +15,24 @@ import '../core/models/models.dart';
 import '../core/models/data_keys.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
-import '../core/theme/palette.dart';
 import '../core/util/memo.dart';
 import '../core/util/format.dart';
 import '../core/theme/app_icons.dart';
-import 'brand_logos.dart';
 import 'ill_icons.dart';
 import 'ios_list.dart';
 import 'app_icons.dart';
-import '../core/sms/sms_ask.dart';
-import 'renew_soon.dart' show RenewSoon;
-import 'sms_ask_row.dart';
 import 'kit.dart';
-import 'motion.dart';
 import 'add_screen.dart';
 import 'debts_screen.dart';
 import 'today_actions.dart';
 import 'voice_card.dart';
 import 'tx_detail.dart';
+import 'blue_accounts.dart';
+import 'forecast_tip_card.dart';
 import 'today_card.dart';
-import 'wallet_accounts.dart';
 import 'wallets_screen.dart';
-import 'sms_screen.dart';
-import 'sms_home_banner.dart';
-import 'sms_sheets.dart';
-import '../core/sms/sms_inbox.dart';
 import 'reminders_screen.dart';
+import '../core/logic/home_logic.dart';
 import '../core/logic/home_prefs.dart';
 import '../core/theme/tokens.dart';
 import 'home_skin.dart';
@@ -221,6 +213,20 @@ class HomeScreen extends ConsumerWidget {
       onDebtsTap: () => openDebts(context),
       // (529bc) «رصيد النهارده» في شريط الكارت: الرقم اللي كان في الهيدر.
       balance: total,
+      // (557) المحافظ جوّه الكارت: الاسم والمبلغ، والوزن بالقيمة الأساسية
+      // عشان نسبة الشريط تفضل صح لو محفظة بعملة تانية.
+      wallets: [
+        for (final w in d.wallets)
+          BlueWallet(
+            name: w.name.isEmpty ? t('wallet') : w.name,
+            amount: walletBalance(w, d.tx),
+            weight: w.cur.isEmpty
+                ? walletBalance(w, d.tx)
+                : walletBalance(w, d.tx) * rateOf(d, w.cur),
+          )
+      ],
+      onWalletsTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
     );
     final entriesBlock = TodayEntries(
       head: SectionHead(
@@ -255,96 +261,52 @@ class HomeScreen extends ConsumerWidget {
       entries: entriesBlock,
     );
 
-    // (383) المحافظ بقت جزء من الرئيسية المسلّمة، مش معاينة: بتترسم بعد
-    // الكارت الأزرق على طول، وبس لو فيه محافظ عند المستخدم.
-    // (425) الشكل بقى كارت واحد بصفوف بدل الشرائح.
-    if (d.wallets.isNotEmpty) {
-      final bal = {for (final w in d.wallets) w.id: walletBalance(w, d.tx)};
-      // (528) المحافظ المربوطة ببنك: آخر رصيد جه في رسالة (وتاريخه) والفرق
-      // اللي اتلقط. الرصيد المحسوب هو الأساسي، والبنك سطر صغير تحته.
-      final bank = <String, Map<String, dynamic>>{};
-      for (final w in d.wallets) {
-        if (SmsInbox.sourceOf(d, w.id) == null) continue;
-        final anchor = d.rest['balAnchor'];
-        final a1 = anchor is Map ? anchor[w.id] : null;
-        if (a1 is! Map) continue;
-        final note = SmsInbox.noteOf(d, w.id);
-        final amt = a1['amt'];
-        final ts = a1['ts'];
-        num? diff = note == null ? null : note['diff'] as num?;
-        // (528) شبكة أمان: لو مفيش فرق محفوظ (زي محفظة اتعملت من مراجعة
-        // أول تشغيل) بنحسبه هنا بنفس معادلة الكابتشر: رصيد الرسالة ناقص
-        // الرصيد المتوقع وقت الرسالة. الفرق مينفعش يختفي.
-        if (diff == null && amt is num && ts is num) {
-          var after = 0.0;
-          for (final x in d.tx) {
-            if (x.w != w.id) continue;
-            if (x.t <= ts) continue;
-            after += x.type == 'income' ? x.amt : -x.amt;
-          }
-          final expected = (bal[w.id] ?? 0) - after;
-          final dd = amt - expected;
-          if (dd.abs() >= .5) diff = dd;
-        }
-        bank[w.id] = {'amt': amt, 'ts': ts, 'diff': diff};
-      }
-      // (549) اقتراح المصدر: صف في آخر الكارت، وبيظهر بس طول ما فيه مرسل
-      // متلقط ومش متسجل ومش متجاهَل.
-      final asks = SmsAsk.all(d);
-      // (529bc) عنوان «حساباتك» وكبسولة «عرض الكل» جوه الكارت نفسه.
-      blocks.insert(
-          3,
-          _walletChipsReal(
-            context,
-            a,
-            p,
-            d.wallets,
-            bal,
-            cur,
-            bank,
-            tail: asks.isEmpty
-                ? null
-                : SmsAskRow(who: '${asks.first['s'] ?? ''}'),
-            head: SectionHead(
-              title: t('home_accounts'),
-              art: const IllIcon(IllKind.coins, size: 28),
-              trailing: SeeAllPill(
-                label: t('see_all'),
-                onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => const WalletsScreen())),
-              ),
-            ),
-          ));
-    }
+    // (557) كارت «حساباتك» المستقل خرج من الرئيسية: المحافظ بقت جوّه الكارت
+    // الأزرق (سهم + شريط نِسَب + صفوف)، والرئيسية بقت تلات بلوكات —
+    // الأزرق، المعاملات الأخيرة، وكارت التوقع/النصيحة. حاجة رابعة مفيش.
+    // (557) صف اقتراح المصدر (SmsAskRow) كان آخر الكارت ده؛ اتنقل لشيت
+    // الجرس بدل ما يختفي من التطبيق.
 
     // (522) كارت «توقع نهاية الشهر» انتقل لشاشة التقارير — مكانه الطبيعي.
 
     // (526) كارت تنبيه رسايل البنك: تحت الكارت الأزرق وفوق المحافظ.
     // بيرجع SizedBox.shrink() لو مفيش اقتراح، فمش بيبان غير لما يبقى فيه حاجة.
     // (527) وبيفتح ويقفل من مفتاح المظهر — مش بيظهر دايمًا.
+    // (555) كارت رسالة البنك خرج من الرئيسية: بقت صف في الجرس.
     final hw = HomeWidgets.from(d.rest);
-    if (hw.sms) blocks.insert(3, const SmsHomeBanner());
 
     // (444) كارت السؤال اليومي: أول بلوك بعد الهيرو. السؤال بوقته اتبنى
     // في ٤٣٩ فوق كارت كان متشال من الرئيسية، فمكانش بيظهر في التطبيق خلاص.
     if (hw.daily) blocks.insert(3, const _DailyQCard());
 
-    // (529u) تنبيه الاشتراكات: كان موجود كودجت (`SubsAlert`) بس مش محطوط على
-    // الرئيسية خالص، فالمفتاح في المظهر كان بيشتغل على حاجة مش موجودة.
-    // مقفول افتراضيًا زي سؤال اليوم (HomeWidgets: subs == true بس).
-    // (549) الكارت كان بيتحط فوق كارت الرصيد مباشرة من غير فجوة، فحرفه
-    // الأبيض كان بياكل الحرف المتدوّر الأزرق وبيبان كأنه فوق الخلايا
-    // التلاتة. الفجوة بقت جزء من الإدخال نفسه.
-    // (550) بقى سكشن مجمّع بعنوان هادي فوقه (`RenewSoon`)، والفجوة ١٢ + ٦
-    // فوق العنوان عشان ما يلزقش في ظل الكارت الأزرق.
-    if (hw.subs) {
-      blocks.insertAll(3, [
-        const SizedBox(height: Sp.x12),
-        const RenewSoon(),
-      ]);
-    }
+    // (556) نصيحة اليوم رجعت للرئيسية: المنطق كان موجود (getTip) ومكانش
+    // فيه حاجة بترسمه. القيم كلها من اللي الرئيسية بتحسبه أصلًا.
+    final titheAmt = sm.income * d.settings.tithe / 100;
+    final tip = getTip(
+      d: d,
+      tr: a.tr,
+      s: sm,
+      avail: availNow,
+      p: per,
+      L: L,
+      left: left,
+      tithe: d.settings.tithe > 0 ? titheAmt : 0,
+      now: now,
+    );
+    // (557) كارت واحد بتابين: «توقع نهاية الشهر» و«نصيحة اليوم» — الشكل C.
+    // التوقع بيتحسب هنا بنفس دالة التقارير، والكارت بيعرض بس.
+    final fc = forecast(d, per, L, left, sm.bal, now);
+    blocks.add(ForecastTipCard(
+      fc: fc,
+      tip: tip,
+      cur: cur,
+      // (557) المفتاحين بقوا شغالين: كل واحد بيشيل تابّه من الكارت.
+      showForecast: d.rest['showForecast'] != false,
+      showTip: d.rest['showTip'] != false,
+    ));
 
+    // (555) سكشن «الجاي قريب» خرج من الرئيسية بالكامل (عنوان وكارت وسطر):
+    // التجديد بقى صف في الجرس مع رسايل البنك والتذكيرات، زي آبل.
     // (522) باب الخطة والجمعيات: سطر «ميزانية الشهر» جوه الكارت الأزرق هو
     // المدخل — بيتداس ويفتح `openPlan`. مفيش صف ولا كارت جديد في الرئيسية.
 
@@ -802,150 +764,6 @@ class _EyeCircle extends StatelessWidget {
 
 
 
-/// (379) معاينة ٤: نفس الحقيقة في صورة «رقم + سطر» — الرقم بحجم مقروء
-/// (أصغر بكتير من ٥٦٠ اللي على الكارت) والسطر تحته، الاتنين في النص.
-/// (379) معاينة: كارت انتباه بشكل iOS — مستطيل مدوّر على الخلفية المجمّعة،
-/// أيقونة في مربع صبغة عند حرف البداية، سطر عريض، سطر رمادي، وسهم لو
-/// الضغط بيعمل حاجة.
-Widget _walletChipsReal(BuildContext c, AppScope a, Pal p, List<Wallet> ws,
-    Map<String, num> bal, String cur, Map<String, Map<String, dynamic>> bank,
-    {Widget? head,
-    // (549) صف زيادة في آخر الكارت (اقتراح مصدر) — بيتشال لوحده لما يخلص.
-    Widget? tail}) {
-  if (ws.isEmpty) return const SizedBox.shrink();
-  // (425) كارت محافظ واحد، صف لكل محفظة — الشكل اللي اتختار من المعاينات.
-  // بدل شرائح جنب بعض: رمز المحفظة واسمها في الأول، المبلغ في الآخر، خط شعرة
-  // بين الصفوف، وسهم في آخر كل صف. مفيش سكرول ومفيش تحديد.
-  final rows = <Widget>[];
-  for (var i = 0; i < ws.length; i++) {
-    final w = ws[i];
-    final last = i == ws.length - 1;
-    final wc = w.cur.isEmpty ? cur : w.cur;
-    rows.add(GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      // (425) السهم بيفتح شاشة المحافظ — نفس الوجهة اللي الإعدادات والخطة
-      // بيفتحوها، مش وجهة جديدة.
-      onTap: () => Navigator.of(c).push(
-          MaterialPageRoute<void>(builder: (_) => const WalletsScreen())),
-      child: Column(
-        children: [
-      Container(
-      // (491) minHeight ٤٤ مش height: عند ١٣٠٪ سطر المحفظة بقى سطرين
-      // (الاسم + غطّي العجز) و٤٤ الثابتة كانت بتعمل overflow.
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: Sp.x16, vertical: Sp.x4),
-      decoration: const BoxDecoration(),
-      child: Row(
-        children: [
-          // (529bc) زي المرجع: تايل ملوّن فاتح لكل محفظة والرمز بلونها.
-          // (529bf) لوجو البنك الحقيقي لو عنده واحد، وإلا الأيقونة المرسومة.
-          Builder(builder: (_) {
-            final logo = brandAssetForName(w.name);
-            if (logo != null) {
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(Rd.xs),
-                child: Image.asset(logo,
-                    width: 30,
-                    height: 30,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                          width: 30,
-                          height: 30,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: illTile(walletIll(w.ico)),
-                            borderRadius: BorderRadius.circular(Rd.m),
-                          ),
-                          child: IllIcon(walletIll(w.ico), size: 18),
-                        )),
-              );
-            }
-            return Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: illTile(walletIll(w.ico)),
-                borderRadius: BorderRadius.circular(Rd.xs),
-              ),
-              child: IllIcon(walletIll(w.ico), size: 18),
-            );
-          }),
-          const SizedBox(width: Sp.x12),
-          Expanded(
-            // (492) صف المحفظة سطر واحد زي إخواته: الاسم بس. سطر «غطّي
-            // العجز» خرج من الكارت (كان بيكرّر نفس المبلغ في نفس الصف
-            // وبيطوّل الصف عن إخواته) — الإجراء مكانه شاشة المحافظ.
-            child: Text(w.name.isEmpty ? a.tr.t('wallet') : w.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: Fs.bodyL,
-                    fontWeight: FontWeight.w500,
-                    color: p.text)),
-          ),
-          // (413) الرصيد بيكتب نفسه لما يتغيّر.
-          // (435) تحت الصفر: الرقم نفسه بأحمر المصروف وبوزن أتقل، ويفضل
-          // أحمر لحد ما المحفظة ترجع صفر أو فوق — الحالة مشتقة من الرصيد،
-          // فبترجع في نفس الفريم اللي بتتغطى فيه.
-          AnimNum(
-              value: bal[w.id] ?? 0,
-              builder: (ctx, v) => Text(amtText(v, wc),
-                  maxLines: 1,
-                  style: TextStyle(
-                      fontSize: Fs.bodyL,
-                      fontWeight: v < 0 ? FontWeight.w700 : FontWeight.w600,
-                      color: v < 0 ? expText(p) : p.text))),
-          const SizedBox(width: 4),
-          Icon(disclosureIcon(c), size: 13, color: p.mut),
-        ],
-      ),
-      ),
-          if (bank[w.id] != null) _bankLine(c, a, p, bank[w.id]!, wc),
-          // (487ب) فاصل شعرة رمادية (~٩٪ أسود) بيبدأ بعد التايل وبيوصل
-          // لحرف حشو الكارت — كان خط أسود على عرض الصف كله.
-          if (!last)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                  start: Sp.x16 + 30 + Sp.x12, end: Sp.x16),
-              child: Container(
-                height: 1 / MediaQuery.of(c).devicePixelRatio,
-                color: Colors.black.withValues(alpha: .09),
-              ),
-            ),
-        ],
-      ),
-    ));
-  }
-
-  return Padding(
-    // (529bc) فجوة المرجع تحت الكارت الأزرق: ١٦ مش ١٢، وصفر تحت الكارت.
-    // (490) الحشو الأفقي اتشال: القايمة بتحط ١٦ أصلًا، فكان الكارت الأبيض
-    // بيبقى ٣٢ من الجناب والكارت الأزرق ١٦ — مينا شافها «صندوق أصغر».
-    padding: const EdgeInsets.only(top: Sp.x12),
-    child: Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Skin.surface,
-        borderRadius: BorderRadius.circular(Rd.xxl),
-        boxShadow: cardShadowOf(p),
-      ),
-      child: Column(children: [
-        if (head != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-                Sp.x16, Sp.x16, Sp.x16, Sp.x8),
-            child: head,
-          ),
-        ...rows,
-        if (tail != null) tail,
-        // (490) آخر صف على ١٦ من حرف الكارت السفلي — نفس كل الكروت.
-        const SizedBox(height: Sp.x16),
-      ]),
-    ),
-  );
-}
-
 /// (491) أول محفظة واحدة تكفي تغطية عجز [w]، أو null لو مفيش.
 /// (435) كانت بتحسب جوه صف الإجراء؛ (491) الصف خرج من كارت الحسابات،
 /// والحساب نفسه بقى مشترك بين سطر المحفظة وشاشة المحافظ.
@@ -1152,57 +970,4 @@ class _Composer extends StatelessWidget {
       ),
     );
   }
-}
-
-/// (528) سطر البنك تحت الرصيد المحسوب: «البنك: 13,500 ج.م — رسالة ٢٠ ديسمبر»،
-/// وتحته تنبيه الفرق لما يبقى فيه فرق. مفيش أي حاجة لما الفرق = ٠.
-/// الرقم هنا للعرض بس — مش بيدخل الدفتر ولا بيعدّل المحفظة من نفسه.
-Widget _bankLine(
-    BuildContext context, AppScope a, Pal p, Map<String, dynamic> info, String cur) {
-  final t = a.tr.t;
-  final amt = info['amt'];
-  final ts = info['ts'];
-  final diff = info['diff'];
-  if (amt is! num) return const SizedBox.shrink();
-  final when = ts is num
-      ? smsStamp(DateTime.fromMillisecondsSinceEpoch(ts.toInt()))
-      : '';
-  return Padding(
-    padding: const EdgeInsetsDirectional.only(
-        start: Sp.x16 + 30 + Sp.x12, end: Sp.x16, bottom: Sp.x16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t('w_bank_line')
-              .replaceFirst('{a}', amtText(amt, cur))
-              .replaceFirst('{d}', when),
-          style: TextStyle(fontSize: Fs.small, color: p.mut),
-        ),
-        if (diff is num && diff.abs() > 0) ...[
-          const SizedBox(height: Sp.x3),
-          // (529j) الفرق بيفتح رسائل البنك — من هنا بيتظبط الرقم.
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => openBankSms(context),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  t('w_bank_gap').replaceFirst('{a}', amtText(diff.abs(), cur)),
-                  style: const TextStyle(
-                      fontSize: Fs.small,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFB07A00)),
-                ),
-                const SizedBox(width: Sp.x4),
-                Icon(disclosureIcon(context),
-                    size: 11, color: const Color(0xFFB07A00)),
-              ],
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
 }

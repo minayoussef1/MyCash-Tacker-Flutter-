@@ -8,6 +8,7 @@
 // من الأداة على اللي بتقيسه. الشريحة الحية بقت اختيار تاني بيتغذّى من نفس
 // التسجيل، والافتراضي إنها مقفولة.
 import 'dart:math' as math;
+import 'dart:ui' show FramePhase;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -67,7 +68,11 @@ class FrameStats {
 
   /// (541) وقت كل فريم بالمللي من أول القياس، بنفس ترتيب _buf.
   static final List<int> _times = <int>[];
-  static DateTime? _t0;
+  /// (554) بداية القياس بميكروثانية من vsyncStart بتاع أول فريم. وقت
+  /// الدفعة نفسه مش صالح: كل فريمات الدفعة كانوا بياخدوا نفس الطابع
+  /// الزمني، فالمسافة بين الفريمات جوه الدفعة كانت بتختفي والـfps بيطلع
+  /// أعلى من الحقيقة.
+  static int? _t0us;
 
   /// (542) تراكم الجلسة كلها. الـring buffer بيمسح أقدم فريم بعد ٦٠٠،
   /// فالشاشة اللي اتقاست الأول (الرئيسية) كانت بتختفي من الكارت قبل ما
@@ -164,7 +169,7 @@ class FrameStats {
     _buf.clear();
     _times.clear();
     _cumClear();
-    _t0 = DateTime.now();
+    _t0us = null;
     SchedulerBinding.instance.addTimingsCallback(_tick);
   }
 
@@ -192,9 +197,11 @@ class FrameStats {
       _nav = null;
       _navUntil = null;
     }
-    final t0 = _t0 ??= now;
-    final ms = now.difference(t0).inMilliseconds;
     for (final t in ts) {
+      // (554) وقت الفريم من vsyncStart بتاعه هو، مش وقت وصول الدفعة.
+      final us = t.timestampInMicroseconds(FramePhase.vsyncStart);
+      final base = _t0us ??= us;
+      final ms = (us - base) ~/ 1000;
       final b = t.buildDuration.inMicroseconds / 1000.0;
       final r = t.rasterDuration.inMicroseconds / 1000.0;
       _buf.add(FrameRec(b, r, _screen, _nav));

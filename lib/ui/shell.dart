@@ -10,6 +10,7 @@ import '../core/state/app_state.dart';
 import '../core/logic/daily_questions.dart';
 import '../core/logic/dq_answers.dart';
 import '../core/notify/reminders.dart';
+import '../core/sms/sms_inbox.dart';
 import '../core/notify/widget_sync.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/display_prefs.dart';
@@ -18,9 +19,12 @@ import 'add_screen.dart';
 import 'dock.dart';
 import 'perf_hud.dart';
 import 'home_screen.dart';
+import 'sms_home_banner.dart';
 import 'log_screen.dart';
 import 'month_report_sheet.dart';
 import 'plan_screen.dart';
+import 'sms_screen.dart';
+import 'stack_menu.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'tour_screen.dart';
@@ -157,6 +161,8 @@ class _ShellState extends ConsumerState<Shell>
       // (439) إجابات الإشعارات اللي اتلمست والتطبيق مقفول بتتدمج هنا.
       unawaited(_mergeDqAnswers());
       _maybeTour();
+      // (555) رسالة بنك لسه ما اتأكدتش = شيت بيفتح لوحده أول ما التطبيق يفتح.
+      _maybeSmsSheet();
       if (mounted) maybeMonthReport(context, ref);
       // (343) تسخين التابات بعد ما أول شاشة تظهر
       if (!noAnim) unawaited(_prewarm());
@@ -241,6 +247,22 @@ class _ShellState extends ConsumerState<Shell>
     openAddScreen(context, preType: 'expense', focusAmount: true);
   }
 
+  /// (555) رسالة البنك بقت شيت عند الفتح مش كارت في الرئيسية. مرة واحدة
+  /// لكل رسالة: الإغلاق بأي طريق بيسجّلها متشافتة.
+  void _maybeSmsSheet() {
+    if (!mounted) return;
+    final d = ref.read(appProvider);
+    final pend = SmsInbox.pending(d);
+    if (pend.isEmpty) return;
+    final shown = d.rest['smsSheetShown'];
+    final seen = shown is Map ? shown : const {};
+    // (555) كل رسالة بتفتح مرة واحدة: قفل الشيت (بأي طريق) بيسجّلها هنا،
+    // فمش بيفتح تاني لنفس الرسالة — والصف في الجرس بيفضل مكانه.
+    final next = pend.where((p) => seen[p.pid] == null).toList();
+    if (next.isEmpty) return;
+    showAppSheet(context, SmsStartSheet(pid: next.first.pid), compact: true);
+  }
+
   /// فتح الشاشة المناسبة لما تدوس على إشعار أو على عنصر في الجرس
   void _onRoute() {
     final r = remRoute.value;
@@ -255,6 +277,9 @@ class _ShellState extends ConsumerState<Shell>
       case 'bills':
       case 'sub':
         openPlan(context);
+      case 'sms':
+        // (555) صف رسالة بنك في الجرس بيفتح رسايل البنك.
+        openBankSms(context);
       case 'loan':
         openDebts(context);
     }

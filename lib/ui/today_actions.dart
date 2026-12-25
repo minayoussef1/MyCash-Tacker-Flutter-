@@ -82,19 +82,10 @@ class TodayEntries extends StatelessWidget {
       );
     }
     // (499) كارت واحد بصفوف عادية + فواصل بتقف بعد الأيقونة.
+    // (556) الديكور من مكان واحد: homeCardDeco في home_skin.dart.
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Skin.surface,
-        borderRadius: BorderRadius.circular(Rd.xxl),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      decoration: homeCardDeco(p),
       child: Column(
         children: [
           if (head != null)

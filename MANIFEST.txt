@@ -112,9 +112,11 @@ lib/core/notif/capture_dup.dart
 lib/core/notif/notif_bridge.dart
 lib/core/notif/notif_capture.dart
 lib/core/notif/notif_sources.dart
+lib/core/notify/bell_rows.dart
 lib/core/notify/low_bal_bg.dart
 lib/core/notify/reminders.dart
 lib/core/notify/widget_sync.dart
+lib/core/perf/display_mode.dart
 lib/core/perf/frame_stats.dart
 lib/core/security/app_lock.dart
 lib/core/security/screen_secure.dart
@@ -172,6 +174,7 @@ lib/ui/backup_hub_screen.dart
 lib/ui/backup_nudge.dart
 lib/ui/backup_screen.dart
 lib/ui/backup_watcher.dart
+lib/ui/blue_accounts.dart
 lib/ui/brand_logos.dart
 lib/ui/cat_picker.dart
 lib/ui/category_symbols.dart
@@ -189,6 +192,7 @@ lib/ui/env_diag_card.dart
 lib/ui/export_sheet.dart
 lib/ui/field_dec.dart
 lib/ui/flight.dart
+lib/ui/forecast_tip_card.dart
 lib/ui/grad_paint.dart
 lib/ui/help_screen.dart
 lib/ui/hero_swap.dart
@@ -237,6 +241,7 @@ lib/ui/stack_group.dart
 lib/ui/stack_menu.dart
 lib/ui/status_bar.dart
 lib/ui/tick_num.dart
+lib/ui/tip_card.dart
 lib/ui/today_actions.dart
 lib/ui/today_card.dart
 lib/ui/tour_screen.dart
@@ -254,6 +259,8 @@ lib/ui/widgets.dart
 native/check_kotlin.py
 native/dev/DevBridge.kt
 native/dev/install.py
+native/display/DisplayBridge.kt
+native/display/install.py
 native/dq/install.py
 native/gallery/GalleryBridge.kt
 native/gallery/install.py
@@ -310,6 +317,8 @@ test/batch6_test.dart
 test/batch7_test.dart
 test/batch8_test.dart
 test/batch9_test.dart
+test/bell_555_test.dart
+test/blue_fold_557_test.dart
 test/bud503_test.dart
 test/build_info_test.dart
 test/card_negative_mock.dart
@@ -323,6 +332,7 @@ test/daily_allowance_379_test.dart
 test/debts_cell_548_test.dart
 test/delete_roundtrip_484_test.dart
 test/digits_dir_514_test.dart
+test/display_refresh_554_test.dart
 test/display_zoom_test.dart
 test/dock_231_487_test.dart
 test/dock_335_test.dart
@@ -345,6 +355,8 @@ test/drive_roundtrip_369_test.dart
 test/emoji_stills.dart
 test/empty_states_376_test.dart
 test/expr_pct_388_test.dart
+test/fc_switch_557_test.dart
+test/fc_tip_557_test.dart
 test/feel_test.dart
 test/floating_band_484_test.dart
 test/fonts/Cairo-400.ttf
@@ -432,6 +444,7 @@ test/stills_486.dart
 test/store_health_test.dart
 test/tap522_test.dart
 test/theme_356_test.dart
+test/tip_card_556_test.dart
 test/today_card_379_test.dart
 test/tokens_guard_test.dart
 test/touch_targets_377_test.dart

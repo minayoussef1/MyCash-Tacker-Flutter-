@@ -2,7 +2,7 @@
 
 الجرد من شجرة التطبيق المصدر، مش من APK. الشجرة فيها قوالب Kotlin وسكربتات بتركبها في مشروع Android وقت البيلد، ومفيهاش مشروع Xcode أو Swift حالي. تصريح إن ميزة «بتشتغل على iOS» محتاج بيلد واختبار جهاز منفصلين.
 
-## الجسور الأصلية: 7 قنوات، 8 ملفات Kotlin
+## الجسور الأصلية: 8 قنوات، 9 ملفات Kotlin
 
 | الجسر | ملفات Android | قرار iOS المقترح |
 |---|---|---|
@@ -13,6 +13,7 @@
 | `mycash/bank_sms`، إذن SMS، قراءة صندوق الوارد وطابور الرسائل الجديدة | `native/sms/SmsBridge.kt`، `native/sms/SmsReceiver.kt`، `native/sms/install.py`، `native/sms/uninstall.py` | لا تنقل قارئ البريد الوارد أو الـBroadcastReceiver. IdentityLookup فلتر لمجموعة محدودة من الرسائل الواردة، مش واجهة تقرأ السجل. ابدأ بإدخال نص يختاره المستخدم؛ خلّي محلل البنك في Dart، واقفل الالتقاط التلقائي على iOS بدل زر إذن لا يعمل. |
 | `mycash/bank_notif`، التقاط إشعارات تطبيقات أخرى وتطبيق قائمة المصادر | `native/notif/NotifBridge.kt`، `native/notif/NotifListener.kt`، `native/notif/install.py` | لا تستبدله بـ`UNNotificationServiceExtension`: امتداد تعديل إشعارات تطبيقنا مش `NotificationListenerService` لكل الجهاز. أخفِ الالتقاط وقائمة مصادره على iOS. تذكيرات MyCash ميزة مختلفة وتفضل مدعومة بواجهة iOS. |
 | `mycash/priv`، مفتاح منع لقطة الشاشة | مفيش `.kt` مستقل؛ `native/priv/install.py` يحقن `FLAG_SECURE` في `MainActivity` | ما توعدش بمنع لقطات الشاشة على iOS. ممكن غطاء نافذة عند خلفية التطبيق، وسلوك منفصل أثناء التسجيل لو اتطلب. إشعار لقطة الشاشة العادية بيوصل بعدها، مش قبلها. |
+| `mycash/display`، معدل تحديث الشاشة: قراءة أوضاع العرض وطلب معدل الوضع الحالي (554) | `native/display/DisplayBridge.kt` + `native/display/install.py` | ما تحاولش تفرض ١٢٠: iOS بياخد المعدل من النظام، و`UIScreen.maximumFramesPerSecond` هو السقف. لو احتجت تثبيت استخدم `CADisplayLink.preferredFrameRateRange` بنفس المعدل اللي النظام عليه، ولو مفيش قراءة سيبها زي ما هي. |
 
 `native/check_kotlin.py` يتحقق من خطوات Kotlin بعد التركيب، و`native/proguard-rules.pro` إعداد تصغير Android. ما يتنقلوش لـSwift. خطوات Xcode للـentitlements وplist وتوقيع WidgetKit مستقلة عن سكربتات حقن Android.
 

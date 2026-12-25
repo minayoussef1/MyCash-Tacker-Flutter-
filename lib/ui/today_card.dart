@@ -7,6 +7,7 @@ import 'grad_paint.dart';
 import '../core/theme/app_scope.dart';
 import '../core/theme/tokens.dart';
 import '../core/util/format.dart';
+import 'blue_accounts.dart';
 import 'home_skin.dart';
 import 'ios_list.dart' show PressDim;
 import 'motion.dart';
@@ -47,6 +48,13 @@ class TodayCard extends StatelessWidget {
   /// (529bc) «رصيد النهارده» في الشريط: الرقم اللي كان في الهيدر.
   final num balance;
 
+  /// (557) المحافظ اللي جوه الكارت: سهم «حساباتك» + شريط النسب + الصفوف.
+  /// فاضية = مفيش سهم خالص (زي مستخدم لسه ماعملش محفظة).
+  final List<BlueWallet> wallets;
+
+  /// (557) وجهة صف المحفظة: شاشة المحافظ كلها.
+  final VoidCallback? onWalletsTap;
+
   /// (522) سطر ميزانية الشهر بيفتح الخطة. الكارت نفسه مش بيتداس.
   final VoidCallback? onPlanTap;
 
@@ -68,6 +76,8 @@ class TodayCard extends StatelessWidget {
     this.onDebtsTap,
     this.balance = 0,
     this.onPlanTap,
+    this.wallets = const [],
+    this.onWalletsTap,
   });
 
   /// تحت كده المدة قصيرة: أسبوع. فوق كده الرقم بيتكلم لوحده.
@@ -461,6 +471,20 @@ class TodayCard extends StatelessWidget {
                   ],
                 ),
               ),
+              // (557) الحسابات جوّه الكارت: السهم تحت الرقم، والجسم بيتفتح
+              // بين السهم والشريط — الشريط التلات خانات بيفضل آخر حاجة في
+              // الكارت زي ما هو.
+              if (wallets.isNotEmpty)
+                ValueListenableBuilder<bool>(
+                  valueListenable: blueAccountsOpen,
+                  builder: (c, open, _) => BlueAccountsFold(
+                    rows: wallets,
+                    cur: cur,
+                    open: open,
+                    onToggle: () => blueAccountsOpen.value = !open,
+                    onOpenWallet: onWalletsTap,
+                  ),
+                ),
               strip,
             ],
           ),

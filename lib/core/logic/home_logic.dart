@@ -87,7 +87,11 @@ WeekSummary? weekSummary(List<Tx> all, DateTime now) {
 // =====================================================================
 class Tip {
   final String icon, text;
-  const Tip(this.icon, this.text);
+
+  /// (556) نوع النصيحة — بيحدد لون مربع الأيقونة في كارت «نصيحة اليوم».
+  /// القيمة دي بتتحدد في نفس الفرع اللي بيرجّع النصيحة، مش بتخمين من النص.
+  final String kind;
+  const Tip(this.icon, this.text, [this.kind = 'habit']);
 }
 
 Tip getTip({
@@ -102,37 +106,37 @@ Tip getTip({
   required DateTime now,
 }) {
   final t = tr.t;
-  if (L.isEmpty) return Tip('👋', t('tip_start'));
-  if (s.income <= 0) return Tip('📝', t('tip_income'));
+  if (L.isEmpty) return Tip('👋', t('tip_start'), 'start');
+  if (s.income <= 0) return Tip('📝', t('tip_income'), 'income');
   final plan = PlanData.from(d.rest);
   final spentBy = <String, num>{};
   for (final x in L) {
     if (x.type == 'expense') spentBy[x.cat] = (spentBy[x.cat] ?? 0) + x.base;
   }
   final ov = [for (final e in plan.budgets.entries) if ((spentBy[e.key] ?? 0) > e.value) e.key];
-  if (ov.isNotEmpty) return Tip('🚧', t('tip_budget').replaceFirst('{c}', ov.map((k) => catLabel(k, tr.lang)).join(', ')));
+  if (ov.isNotEmpty) return Tip('🚧', t('tip_budget').replaceFirst('{c}', ov.map((k) => catLabel(k, tr.lang)).join(', ')), 'budget');
   final td0 = isoDay(now);
   final lb = [
     for (final b in plan.bills)
       if (!billPaid(b, L) && billDueIso(b, p, d.settings.startDay).compareTo(td0) < 0) b.name
   ];
-  if (lb.isNotEmpty) return Tip('⏰', t('tip_bill').replaceFirst('{c}', lb.join(', ')));
+  if (lb.isNotEmpty) return Tip('⏰', t('tip_bill').replaceFirst('{c}', lb.join(', ')), 'bill');
 
   final total = (p.e.difference(p.s).inHours / 24).round() + 1;
   final el = (total - left + 1) / total;
   final r = s.expense / s.income;
   final good = [
-    Tip('✅', t('tip_good1')),
-    Tip('💰', t('tip_good2')),
-    Tip('📐', t('tip_good3')),
+    Tip('✅', t('tip_good1'), 'habit'),
+    Tip('💰', t('tip_good2'), 'habit'),
+    Tip('📐', t('tip_good3'), 'habit'),
   ];
   List<Tip> pool;
   if (avail < 0) {
-    pool = [Tip('🚨', t('tip_neg1')), Tip('⏳', t('tip_neg2')), Tip('✂️', t('tip_neg3'))];
+    pool = [Tip('🚨', t('tip_neg1'), 'budget'), Tip('⏳', t('tip_neg2'), 'budget'), Tip('✂️', t('tip_neg3'), 'budget')];
   } else if (r > el + .15) {
-    pool = [Tip('⚡', t('tip_fast1')), Tip('🎯', t('tip_fast2'))];
+    pool = [Tip('⚡', t('tip_fast1'), 'habit'), Tip('🎯', t('tip_fast2'), 'habit')];
   } else if (r < .4 && el > .5) {
-    pool = [Tip('🌱', t('tip_low')), ...good];
+    pool = [Tip('🌱', t('tip_low'), 'habit'), ...good];
   } else {
     pool = [...good];
   }
@@ -141,12 +145,12 @@ Tip getTip({
       : (spentBy.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first;
   if (top != null && s.expense > 0 && top.value / s.expense > .4) {
     pool.add(Tip('📊',
-        t('tip_top').replaceFirst('{c}', catLabel(top.key, tr.lang)).replaceFirst('{p}', d2a('${(top.value / s.expense * 100).round()}'))));
+        t('tip_top').replaceFirst('{c}', catLabel(top.key, tr.lang)).replaceFirst('{p}', d2a('${(top.value / s.expense * 100).round()}')), 'habit'));
   }
-  if (openOf('borrow', d.tx).isNotEmpty) pool.add(Tip('⚖️', t('tip_debts')));
-  if (openOf('loan', d.tx).isNotEmpty) pool.add(Tip('🤝', t('tip_loans')));
+  if (openOf('borrow', d.tx).isNotEmpty) pool.add(Tip('⚖️', t('tip_debts'), 'debts'));
+  if (openOf('loan', d.tx).isNotEmpty) pool.add(Tip('🤝', t('tip_loans'), 'debts'));
   if (avail >= 0 && tithe > 0) {
-    pool.add(Tip('🙏', t('tip_tithe').replaceFirst('{a}', '${fmtNum(tithe.round())} ${d.settings.cur}'.trim())));
+    pool.add(Tip('🙏', t('tip_tithe').replaceFirst('{a}', '${fmtNum(tithe.round())} ${d.settings.cur}'.trim()), 'tithe'));
   }
   return pool[now.day % pool.length];
 }

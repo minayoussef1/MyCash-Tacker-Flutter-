@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/display_prefs.dart';
 import '../core/theme/app_scope.dart';
+import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'grad_paint.dart';
 import 'ios_list.dart' show PressDim;
@@ -35,6 +36,21 @@ class Skin {
   /// كبسولة «عرض الكل».
   static const pill = Color(0xFFE0E9FB);
 }
+
+/// (556) ديكور كارت الرئيسية: نفس السطح ونفس الحرف ونفس الظل لكل كارت
+/// جوه الصفحة — كارت الحركات وكارت النصيحة بياخدوه من هنا، مش أرقام
+/// متكرّرة في كل ملف. القيم دي هي اللي كان كارت الحركات بيرسمها بنفسه.
+BoxDecoration homeCardDeco(Pal p) => BoxDecoration(
+      color: Skin.surface,
+      borderRadius: BorderRadius.circular(Rd.xxl),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: .05),
+          blurRadius: 18,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    );
 
 /// خلفية الرئيسية: تدرّج رأسي + هالات كبيرة ناعمة.
 class HomeBackdrop extends StatelessWidget {

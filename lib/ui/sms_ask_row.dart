@@ -20,7 +20,12 @@ import 'stack_menu.dart';
 /// تايل 30، فجوة 12)، وخط الشعرة فوقه بنفس إزاحة باقي الصفوف.
 class SmsAskRow extends ConsumerWidget {
   final String who;
-  const SmsAskRow({super.key, required this.who});
+
+  /// (557) الصف اتنقل لشيت الجرس وبقى أول صف في الكارت المجمّع، فالفاصل
+  /// اللي فوقه بيتشال لما يبقى فوقه حرف الكارت.
+  final bool topDivider;
+
+  const SmsAskRow({super.key, required this.who, this.topDivider = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,14 +35,15 @@ class SmsAskRow extends ConsumerWidget {
     final label = t('sms_ask_row_sem').replaceFirst('{s}', who);
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(
-              start: Sp.x16 + 30 + Sp.x12, end: Sp.x16),
-          child: Container(
-            height: 1 / MediaQuery.of(context).devicePixelRatio,
-            color: Colors.black.withValues(alpha: .09),
+        if (topDivider)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+                start: Sp.x16 + 30 + Sp.x12, end: Sp.x16),
+            child: Container(
+              height: 1 / MediaQuery.of(context).devicePixelRatio,
+              color: Colors.black.withValues(alpha: .09),
+            ),
           ),
-        ),
         Semantics(
           button: true,
           label: label,

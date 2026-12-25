@@ -405,6 +405,11 @@ class AppearanceScreen extends ConsumerWidget {
               _switchRow(a, CupertinoIcons.chart_bar_fill, Sys.indigoLight,
                   t('tg_forecast'), d.rest['showForecast'] != false,
                   (v) => n.setRest('showForecast', v)),
+              // (557) مفتاح «نصيحة اليوم»: كان مفيش مفتاح ليها أصلًا، والكارت
+              // الجديد بيجمعها مع التوقع فبقى ليها تاب لازم يتحكم فيه.
+              _switchRow(a, CupertinoIcons.lightbulb_fill, Sys.tealLight,
+                  t('tip_title'), d.rest['showTip'] != false,
+                  (v) => n.setRest('showTip', v)),
               _switchRow(a, CupertinoIcons.creditcard_fill, Sys.expenseLight,
                   t('tg_debts'), d.rest['showDebts'] != false,
                   (v) => n.setRest('showDebts', v)),

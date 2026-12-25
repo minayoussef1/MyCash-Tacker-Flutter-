@@ -11,6 +11,7 @@ import 'package:mycash/core/theme/app_scope.dart';
 import 'package:mycash/core/theme/palette.dart';
 import 'package:mycash/core/util/format.dart';
 import 'package:mycash/ui/home_screen.dart';
+import 'package:mycash/ui/reminders_screen.dart' show bellAnchor;
 
 const _sender = 'Vodafone365';
 
@@ -48,6 +49,13 @@ Widget _app(AppNotifier n) => ProviderScope(
       ),
     );
 
+// (557) الصف خرج من كارت «حساباتك» (الكارت نفسه خرج من الرئيسية) واتنقل
+// لشيت الجرس — فالتست بيفتح الجرس الأول.
+Future<void> _bell(WidgetTester t) async {
+  await t.tap(find.byKey(bellAnchor));
+  await t.pumpAndSettle(const Duration(milliseconds: 50));
+}
+
 Future<void> _boot(WidgetTester t, AppNotifier n) async {
   t.view.physicalSize = const Size(393, 852);
   t.view.devicePixelRatio = 1.0;
@@ -75,8 +83,9 @@ void main() {
     expect(SmsAsk.all(n.state), isEmpty);
   });
 
-  testWidgets('549 الصف في آخر الكارت وبيعرض اسم المرسل', (t) async {
+  testWidgets('549 الصف في الجرس وبيعرض اسم المرسل', (t) async {
     await _boot(t, AppNotifier(_data()));
+    await _bell(t);
     expect(find.byKey(const ValueKey('smsAskRow')), findsOneWidget);
     expect(find.text(_sender), findsOneWidget);
   });
@@ -84,6 +93,7 @@ void main() {
   testWidgets('549 الضغط بيفتح الشيت، و«تجاهل» بيشيل الصف', (t) async {
     final n = AppNotifier(_data());
     await _boot(t, n);
+    await _bell(t);
 
     await t.tap(find.byKey(const ValueKey('smsAskRow')));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
@@ -107,6 +117,7 @@ void main() {
   testWidgets('549 «أضفه كمصدر» بيضيف المرسل كـ«بنك» ويشيل الصف', (t) async {
     final n = AppNotifier(_data());
     await _boot(t, n);
+    await _bell(t);
 
     await t.tap(find.byKey(const ValueKey('smsAskRow')));
     await t.pumpAndSettle(const Duration(milliseconds: 50));

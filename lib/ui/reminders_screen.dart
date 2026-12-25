@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../core/logic/daily_questions.dart';
+import '../core/models/models.dart';
+import '../core/notify/bell_rows.dart';
 import '../core/notify/reminders.dart';
+import '../core/sms/sms_ask.dart';
 import '../core/theme/app_icons.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/app_scope.dart';
@@ -16,6 +19,7 @@ import '../core/util/format.dart';
 import 'ios_list.dart';
 import 'ios_nav_bar.dart';
 import 'settings_screen.dart' show SettingsRow, DailyQSheet;
+import 'sms_ask_row.dart';
 import 'stack_menu.dart';
 import 'wheel_pickers.dart';
 import 'widgets.dart';
@@ -123,9 +127,8 @@ class _BellButtonState extends ConsumerState<BellButton>
       return const SizedBox.shrink();
     }
     final now = DateTime.now();
-    final near = remItems(d, a.tr, now)
-        .where((x) => !x.key.startsWith('daily') && x.at.isBefore(now.add(const Duration(days: 2))))
-        .length;
+    // (555) البادج بيعدّ صفوف الجرس نفسها: رقم حقيقي مش تقدير.
+    final near = bellRows(d, a.tr, now).length;
     // المقاس بيتقاس بالخط الفعلي (نفس اللي النص بيرثه)، مش بخط المنصة.
     final numStyle = DefaultTextStyle.of(context).style.merge(_numStyle);
     final tp = TextPainter(
@@ -213,9 +216,12 @@ class _BellSheet extends ConsumerWidget {
     final d = ref.watch(appProvider);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final items = remItems(d, a.tr, now)
-        .where((x) => !x.key.startsWith('daily') && x.at.isBefore(now.add(const Duration(days: 8))))
-        .toList();
+    // (555) قايمة واحدة: تجديدات + رسايل بنك + تذكيرات، مرتّبة بالوقت.
+    final items = bellRows(d, a.tr, now);
+    // (557) اقتراح المصدر كان آخر كارت «حساباتك» في الرئيسية، والكارت ده
+    // خرج. مكانه الطبيعي الجرس: هو الحاجة الوحيدة في التطبيق اللي بتقول
+    // «فيه رقم بيبعتلك فلوس، تسجّله كمصدر؟».
+    final asks = SmsAsk.all(d);
 
     String when(DateTime at) {
       final dd = DateTime(at.year, at.month, at.day).difference(today).inDays;
@@ -240,51 +246,103 @@ class _BellSheet extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        if (items.isEmpty)
-          EmptyState(a: a, icon: CupertinoIcons.bell, title: t('bell_empty')),
-        for (final it in items)
-          GestureDetector(
-            onTap: () {
-              Navigator.pop(context);
-              remRoute.value = (it.to, it.ref);
-            },
-            child: Container(
-              margin: const EdgeInsets.only(bottom: Sp.x8),
-              padding: const EdgeInsets.symmetric(horizontal: Sp.x12, vertical: Sp.x10),
-              decoration: BoxDecoration(
-                color: p.inp,
-                borderRadius: BorderRadius.circular(Rd.l),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        if (items.isEmpty && asks.isEmpty)
+          EmptyState(a: a, icon: CupertinoIcons.bell, title: t('bell_empty'))
+        else
+          // (555) زي القوايم المجمّعة في iOS: الشيت خلفيته رمادية مجمّعة
+          // والصفوف بيضة بخط شعرة بينها — عكس اللي كان (صفوف رمادية على
+          // شيت أبيض)، وده اللي مينا علّم عليه.
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: iosSurfaceOf(p),
+              borderRadius: BorderRadius.circular(Rd.l),
+            ),
+            child: Column(children: [
+              if (asks.isNotEmpty)
+                SmsAskRow(
+                    who: '${asks.first['s'] ?? ''}', topDivider: false),
+              if (asks.isNotEmpty && items.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: Sp.x16),
+                  child: Container(
+                    height: 1 / MediaQuery.of(context).devicePixelRatio,
+                    color: p.line,
+                  ),
+                ),
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: Sp.x16),
+                    child: Container(
+                      height: 1 / MediaQuery.of(context).devicePixelRatio,
+                      color: p.line,
+                    ),
+                  ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pop(context);
+                    remRoute.value = (items[i].to, items[i].ref);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Sp.x16, vertical: Sp.x12),
+                    child: Row(
                       children: [
-                        Text(it.title, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-                        Text(it.body, style: TextStyle(fontSize: Fs.small, color: p.mut)),
-                        Text(when(it.at), style: TextStyle(fontSize: Fs.cap, color: a.acc[0])),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(items[i].title,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w700, color: p.text)),
+                            if (items[i].body.isNotEmpty)
+                              Text(items[i].body,
+                                  style: TextStyle(
+                                      fontSize: Fs.small, color: p.mut)),
+                            Text(when(items[i].at),
+                                style: TextStyle(
+                                    fontSize: Fs.cap, color: a.acc[0])),
+                          ],
+                        ),
+                      ),
+                      // (322) CupertinoButton بدل IconButton
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(44, 44),
+                        child: Icon(CupertinoIcons.xmark, size: 18, color: p.mut),
+                        onPressed: () => _dismissRow(ref, d, items[i]),
+                      ),
                       ],
                     ),
                   ),
-                  // (322) CupertinoButton بدل IconButton
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(44, 44),
-                    child: Icon(CupertinoIcons.xmark, size: 18, color: p.mut),
-                    onPressed: () {
-                      final cur = d.rest['remDone'];
-                      final m = cur is Map ? Map<String, dynamic>.from(cur) : <String, dynamic>{};
-                      m[it.key] = 1;
-                      ref.read(appProvider.notifier).setRest('remDone', m);
-                    },
-                  ),
-                ],
-              ),
-            ),
+                ),
+              ],
+            ]),
           ),
       ],
     );
+  }
+
+  /// (555) × على أي صف بيشيله من القايمة. لكل نوع طريقته:
+  /// رسالة بنك = تتشال من الانتظار وتتسجل متشافتة، والتجديد = يتسجل snooze
+  /// لنفس الدورة (نفس سلوك السحب اللي كان)، والباقي = remDone بالمفتاح.
+  void _dismissRow(WidgetRef ref, AppData d, BellRow row) {
+    final n = ref.read(appProvider.notifier);
+    if (row.to == 'sms') {
+      n.smsDismiss(row.ref);
+      return;
+    }
+    final cur = d.rest['remDone'];
+    final m = cur is Map ? Map<String, dynamic>.from(cur) : <String, dynamic>{};
+    m[row.key] = 1;
+    n.setRest('remDone', m);
+    if (row.to == 'sub' && row.next.isNotEmpty) {
+      final raw = d.rest['renewSnooze'];
+      final s = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      s[row.ref] = row.next;
+      n.setRest('renewSnooze', s);
+    }
   }
 }
 

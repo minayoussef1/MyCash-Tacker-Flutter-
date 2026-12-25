@@ -24,6 +24,7 @@ import 'core/storage/store.dart';
 import 'core/voice/tts.dart';
 import 'core/models/cats.dart';
 import 'core/models/models.dart';
+import 'core/perf/display_mode.dart';
 import 'core/security/app_lock.dart';
 import 'core/security/screen_secure.dart';
 import 'core/theme/app_scope.dart';
@@ -349,11 +350,37 @@ class _App extends StatefulWidget {
   State<_App> createState() => _AppState();
 }
 
-class _AppState extends State<_App> {
+class _AppState extends State<_App> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _afterBoot(widget.data));
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _afterBoot(widget.data);
+      // (554) بنطلب معدل الشاشة اللي النظام عليه (مش أعلى معدل). أول مرة
+      // هنا، وبعدها كل رجوع للتطبيق أو تغيير إعداد الشاشة.
+      unawaited(DisplayRefresh.requestHighRefresh());
+    });
+  }
+
+  /// (554) المستخدم ممكن يغيّر معدل الشاشة من إعدادات النظام والتطبيق فاتح:
+  /// بنقرا من جديد ونمشي على اللي بقى، مش نفضل على القديم.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(DisplayRefresh.requestHighRefresh());
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    unawaited(DisplayRefresh.requestHighRefresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override

@@ -1,5 +1,107 @@
 # CHANGELOG
 
+## 557 - the accounts live inside the blue card, and home is three blocks
+
+- The standalone accounts card is gone from home. Its wallets now sit inside
+  the blue balance card: a small «حساباتك» chevron under the figure, and when
+  it opens the card grows to show a share bar across its width and one row per
+  wallet. Collapsed by default, and the open state lives in memory for the
+  session only, so the app always starts closed.
+- The share bar is proportions and nothing else: each wallet's slice of the
+  card width, in that wallet's own system colour. No number is printed on it
+  or beside it, and the total is still written once, in «رصيد النهارده» in the
+  stat strip at the bottom of the same card.
+- New `lib/ui/blue_accounts.dart` holds the fold, the bar and the rows. The
+  card itself does not change shape while it grows: same corner constant, same
+  single shadow, and the card's own gradients fill the new area because they
+  are painted by `Positioned.fill` inside the card's stack. Height and chevron
+  animate together at 300ms easeInOut.
+- The chevron announces itself as a button with its expanded state, and each
+  row reads its name then its amount. A row opens the whole wallets screen;
+  there is no per-wallet screen to open.
+- The forecast and the tip of the day become one card with two tabs,
+  «توقع نهاية الشهر» and «نصيحة اليوم», in `lib/ui/forecast_tip_card.dart`. The
+  chosen tab is remembered for the session only, and the default is the
+  forecast when it has something to say, otherwise the tip.
+- `showForecast` in appearance settings stops being a switch nothing reads: it
+  now removes the forecast tab, and a new «نصيحة اليوم» switch does the same for
+  the tip. Both off, or the tip switch off with no forecast to show, and the
+  card is not there at all. One tab left, and the card renders as the plain
+  single card with no segmented control.
+- The source suggestion row that used to sit at the end of the accounts card
+  moved to the bell sheet instead of disappearing with the card.
+
+## 556 - the tip of the day comes back as a card at the end of home
+
+- `getTip` in `lib/core/logic/home_logic.dart` was still there with its whole
+  rotation and every string in four languages, but nothing called it since the
+  old section was removed. The home now calls it with the values it already
+  computes and renders the result as the last block, after the transactions
+  card.
+- New `lib/ui/tip_card.dart`: icon and «نصيحة اليوم» on one line with the icon
+  in a 32 tinted square at the trailing edge, the tip underneath at reading
+  weight across the card. No chevron, no header, no button.
+- The card takes its surface, corner and shadow from `homeCardDeco` in
+  `home_skin.dart`, which the transactions card now uses too. That decoration
+  was copied inside `today_actions.dart` before; there is one place for it now,
+  so a second card shape cannot drift in.
+- The icon square is coloured by the tip's own branch: `Tip` carries a `kind`
+  (`start`, `income`, `budget`, `bill`, `habit`, `debts`, `tithe`) set where the
+  tip is chosen, and `tipTint` maps it to one of Apple's system colours as a
+  quiet tint over the card surface, stronger in dark so it stays visible.
+- An empty tip renders nothing at all: no empty card.
+
+## 555 - alerts live in the bell, and the home has nothing between the cards
+
+- The renewal section leaves the home completely: no header, no card, no line.
+  `RenewSoon` stays in the tree (nothing is deleted) but nothing mounts it.
+- The bank message card leaves the home feed too. A bank message now opens as a
+  sheet when the app starts, only while it is still unconfirmed, with the three
+  decisions it used to carry: confirm, edit, ignore. Closing that sheet by any
+  route records that it was shown for that message and never removes the
+  message: only a completed confirm or edit takes it out.
+- The bell is one list with one row shape, sorted by time: near renewals (three
+  days, the same window the home section used), bank messages waiting for a
+  decision, and the reminders that were already there. Tapping a renewal opens
+  the plan screen, a bank message opens the bank messages screen, and the rest
+  route as they did.
+- The × removes a row: a renewal records its snooze for this cycle, a bank
+  message is dismissed and marked seen, anything else is marked done by key.
+- The badge counts the rows of that list, so the number is the list.
+- The sheet surface is an inset grouped list now: light grouped grey behind
+  white rows with hairline separators, the opposite of the grey rows on a white
+  sheet it had.
+
+## 554 - the app follows the screen's own refresh rate
+
+- Nothing in the app was asking Android for a refresh rate, so the window
+  stayed on the mode it started in and he had to force 120 from system settings
+  before it felt usable.
+- The app now reads the refresh rate of the display's **current** mode and asks
+  for exactly that one. Nothing is forced: phone at 60 means the app at 60,
+  phone at 120 means the app at 120. A faster mode is never requested, even
+  when one exists at the same resolution.
+- New `native/display/DisplayBridge.kt` + `native/display/install.py`, the same
+  shape as the other `native/*` bridges. The channel reports the display's
+  modes, and applies the rate through `Surface.setFrameRate(rate,
+  FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)` on the view's surface when it can be
+  reached, falling back to `preferredDisplayModeId` for the mode that matches
+  both the current resolution and the current refresh rate. A build without the
+  bridge, an old API level, or a refusal leaves the app exactly as it is today.
+- The choice is made in one tested place, `lib/core/perf/display_mode.dart`:
+  same physical width and height as the current mode, same refresh rate, no
+  nearest-match guessing. When the current rate cannot be read, nothing is
+  requested at all.
+- Re-applied at start, on every resume, and on a configuration change, so
+  changing the phone's setting while the app is open is followed instead of
+  being ignored.
+- The perf rig now stamps each frame with its own
+  `timestampInMicroseconds(FramePhase.vsyncStart)` instead of the time the
+  timing batch arrived, which gave every frame in a batch the same timestamp.
+  `fps`, `stillPct`, `p50` and `p90` keep their names and meaning; only the
+  per-frame spacing got real.
+- The renderer is untouched: no Impeller change in this phase.
+
 ## 553 - one gate for the voice reply, on both voice paths
 
 - `saySaved(context, ref, items)` in `lib/ui/tx_actions.dart` is the only place
