@@ -13,6 +13,10 @@
 // اللي اتشال من الملف القديم: مسار الزجاج والعدسة بالكامل (liquid_glass_easy)،
 // _Bubble، _BlurBar، _RefBar، _GlassBar، _LensBar، _DropLens، _BarShell،
 // _ClosedBar، _Slot، dockLensDiag.
+//
+// (563) رجع من الملف القديم: عدسة ٢١٩ (LiquidGlassLens) على الشريط الحالي —
+// الانكسار بس. لسه مشيلين: تمطيط الكبسولة السائل، دايرة الـ+ بره الشريط،
+// وشادر الموجة.
 
 import 'dart:ui' show ImageFilter;
 
@@ -20,6 +24,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 import '../core/theme/app_scope.dart';
 import '../core/models/models.dart';
@@ -187,6 +192,25 @@ class _GlassBar extends StatelessWidget {
               border: Border.all(color: rim, width: 1),
             ),
           ),
+          // (562) الظل الداخلي: القرار (٢٤ ديسمبر) كان أربع حاجات —
+          // تعبئة شفافة + حرف + لمعة + ظل داخلي، من غير انكسار. التلاتة
+          // الأولى كانوا موجودين، وده الرابع. تدرّج واحد بيلزق في الحرف
+          // السفلي ويدّي الشريط سماكة، من غير أي فلتر أو saveLayer.
+          DecoratedBox(
+            key: const ValueKey('dock-inner-shadow'),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0),
+                  Colors.black.withValues(alpha: dark ? .20 : .07),
+                ],
+                stops: const [.62, 1],
+              ),
+            ),
+          ),
           if (perf != Perf.low)
             Align(
               alignment: Alignment.topCenter,
@@ -217,6 +241,116 @@ class _GlassBar extends StatelessWidget {
           sigmaX: 3.5 * blurScale * glassSigma,
           sigmaY: 3.5 * blurScale * glassSigma),
       child: content,
+    );
+  }
+}
+
+// (564) أرقام عدسة الشريط — مكان واحد، تتعدّل من غير ما نلمس الجسم.
+// blur 0.4 = بلور خفيف جدًا: كفاية إن الشريط يقرا زجاج مش شفاف، ومش كفاية
+// يضبّب اللي تحته (كان ٢.٠ في ٥٦٣ فبقى يقرا بلور). الباند ٣٠ = الحرف العريض
+// اللي بيحنـي اللي تحت، والباقي بيسيب النص زي ما هو. index 1.2 = انحناء باين
+// من غير ما يشدّ ألوان اللي ورا الشريط.
+const double _kLensBlur = 0.4;
+const double _kLensBand = 30;
+const double _kLensIndex = 1.2;
+
+/// (563) بوابة عدسة الدوك — نفس شروط ٢١٩ بالحرف: مفتاح الزجاج + التمويه +
+/// الشادر اتحمّل فعلًا + الجهاز بيدعم شادر الفلتر + مش أداء منخفض. مقفولة =
+/// زجاج ٥٦٢ زي ما هو (fallback، مش رمي).
+@visibleForTesting
+bool dockLensOn({
+  required bool glass,
+  required bool blur,
+  required bool shaderLoaded,
+  required bool filterOk,
+  required Perf perf,
+}) =>
+    glass && blur && shaderLoaded && filterOk && perf != Perf.low;
+
+/// (563) عدسة ٢١٩ على الشريط الحالي: شادر انكسار بيقرا اللي ورا الشريط ويحنيه
+/// في باند عند الحرف، فالمحتوى اللي بيسكرول تحته بيتكسر. الصبغة ٨٪ وسبيكولار
+/// وجلو زي ٢١٩، والفصل اللوني صفر (هو اللي كان بيعمل اللطخات الحمرا والزرقا).
+///
+/// (564) الأرقام اللي بتتحكم في قوة الانكسار بقت ثوابت فوق الملف:
+/// `_kLensBlur` و`_kLensBand` و`_kLensIndex`. التمويه نزل من ٢.٠ لـ٠.٤ لأن
+/// الضباب كان بيغطي معظم الشريط فالشكل بيقرا بلور مش عدسة (وطلب مينا: نسبة
+/// صغيرة جدًا مش صفر عشان ما يبانش شفاف)، والباند اتوسّع من ١٨ لـ٣٠ عشان الحرف
+/// هو اللي يبان بيتكسّر.
+///
+/// والحرف الواضح فوق الشادر: شادر الزجاج بياخد لون اللي وراه فبيختفي على خلفية
+/// فاتحة أو غامقة، فخط ١px هو اللي بيعرّف حدود الشريط (أبيض ٢٢٪ في الداكن،
+/// أسود ٧٪ في الفاتح) + لمعة رفيعة فوق زي شريط آيفون.
+///
+/// اللي مش هنا (طلب مينا): مفيش تمطيط سائل للكبسولة، مفيش دايرة +، مفيش شادر
+/// موجة. الكبسولة والأيقونات والحركة بتاعة ٥٦٢ زي ما هي.
+class DockLens extends StatelessWidget {
+  final double radius;
+  final bool dark;
+  const DockLens({super.key, required this.radius, required this.dark});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        LiquidGlassLens(
+          key: const ValueKey('dock-lens'),
+          style: LiquidGlassStyle(
+            shape: LiquidGlassShape.roundedRectangle(cornerRadius: radius),
+            refractionIndex: _kLensIndex,
+            refractionWidth: _kLensBand,
+            blur: _kLensBlur,
+            saturation: 1.12,
+            dispersion: 0,
+            color: dark ? const Color(0x140C0C10) : const Color(0x14FFFFFF),
+            specular: const LiquidGlassLight.specular(
+              thickness: 2.0,
+              sharpness: 0.55,
+              angle: 39,
+              spread: 0.95,
+              intensity: 1.6,
+            ),
+            glow: const LiquidGlassLight.glow(
+              thickness: 12,
+              angle: 90,
+              spread: 0.55,
+              intensity: 0.6,
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                color: dark
+                    ? Colors.white.withValues(alpha: .22)
+                    : Colors.black.withValues(alpha: .07),
+                width: 1,
+              ),
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              height: 1.2,
+              margin: EdgeInsets.symmetric(horizontal: radius),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(2),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0),
+                    Colors.white.withValues(alpha: dark ? .38 : .92),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -468,6 +602,16 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
           // فلتر خالص، مش sigma صفر (الطبقة الفاضية بتتكلف برضه).
           final blurOn =
               glassOn && blurScale > 0 && glassSigma > 0 && a.perf != Perf.low;
+          // (563) عدسة ٢١٩: بتشتغل مكان مادة ٥٦٢ بالظبط. مقفولة (تمويه مقفول،
+          // أو مفتاح الزجاج مقفول، أو الشادر ما اتحمّلش، أو الجهاز مش بيدعم
+          // شادر الفلتر) = مادة ٥٦٢ زي ما هي، من غير رمي.
+          final lensOn = dockLensOn(
+            glass: glassOn,
+            blur: blurOn,
+            shaderLoaded: glassShaderOk,
+            filterOk: ImageFilter.isShaderFilterSupported,
+            perf: a.perf,
+          );
           final surface =
               dark ? const Color(0xEB2C2C2E) : const Color(0xDBFFFFFF);
           final rim =
@@ -501,15 +645,17 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(Rd.xxl),
                     child: glassOn
-                      ? _GlassBar(
-                          radius: Rd.xxl,
-                          perf: a.perf,
-                          dark: dark,
-                          pal: p,
-                          blurOn: blurOn,
-                          blurScale: blurScale,
-                        )
-                      : ColoredBox(color: surface),
+                        ? (lensOn
+                            ? DockLens(radius: Rd.xxl, dark: dark)
+                            : _GlassBar(
+                                radius: Rd.xxl,
+                                perf: a.perf,
+                                dark: dark,
+                                pal: p,
+                                blurOn: blurOn,
+                                blurScale: blurScale,
+                              ))
+                        : ColoredBox(color: surface),
                   ),
                 ),
                 for (var i = 0; i < 4; i++)

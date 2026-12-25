@@ -346,6 +346,8 @@ test/dock_338_test.dart
 test/dock_481_stills.dart
 test/dock_clip_487.dart
 test/dock_glass_531_test.dart
+test/dock_glass_562_test.dart
+test/dock_lens_563_test.dart
 test/dock_rules_493_test.dart
 test/dock_stills.dart
 test/dock_transition_clip.dart
