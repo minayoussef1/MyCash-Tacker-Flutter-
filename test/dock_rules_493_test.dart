@@ -197,32 +197,33 @@ void main() {
       await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0, perf: perf));
       await t.pumpAndSettle();
       expect(dockFilter, findsNothing, reason: 'مفيش فلتر ($perf)');
-      // الزجاج شفاف في الحالتين: ٤٠٪ على الأداء العالي و٦٦٪ على المنخفض
-      // (المنخفض مالوش بلور، فالتعبئة أتقل شوية عشان الأيقونات).
-      final fills = t
-          .widgetList<DecoratedBox>(find.descendant(
+      // (565) مع قفل البلور الشريط مصمت ٨٦٪ في الحالتين — الزجاج ٤٠٪
+      // اللي كان بين الشفاف والمصمت اتشال بقرار مينا.
+      final solids = t
+          .widgetList<ColoredBox>(find.descendant(
               of: find.byKey(const ValueKey('dock-bar')),
-              matching: find.byType(DecoratedBox)))
-          .map((x) => x.decoration)
-          .whereType<BoxDecoration>()
-          .map((x) => x.color)
-          .whereType<Color>()
-          .toList();
-      expect(
-          fills.any((c) => c.a > .3 && c.a < .9 && c.r == 1 && c.g == 1),
-          isTrue,
-          reason: 'زجاج شفاف ($perf)');
-      expect(fills.contains(const Color(0xDBFFFFFF)), isFalse,
-          reason: 'مفيش سطح مصمت ($perf)');
+              matching: find.byType(ColoredBox)))
+          .where((c) => c.color == const Color(0xDBFFFFFF))
+          .length;
+      expect(solids, 1, reason: 'سطح مصمت ($perf)');
       final box = t.widget<Container>(find.byKey(const ValueKey('dock-bar')));
       expect((box.decoration as BoxDecoration).boxShadow, isNotEmpty,
           reason: 'ظل ناعم ($perf)');
     }
 
-    // (531) البلور مفتوح → شريط زجاج ٢١٩ بفلتر واحد، ومفيش سطح صلب.
+    // (565) البلور مفتوح في بيئة الاختبار = مفيش شادر فلتر = مصمت برضه.
     blurScale = 1;
     await t.pumpWidget(_shell(d, HomeScreen(onGo: (_) {}), 0, perf: Perf.high));
     await t.pumpAndSettle();
-    expect(dockFilter, findsOneWidget, reason: 'الزجاج مربوط بمفتاح البلور');
+    expect(dockFilter, findsNothing,
+        reason: 'العدسة محتاجة شادر، والهارنس مالوش — فالاحتياطي مصمت');
+    expect(
+        t
+            .widgetList<ColoredBox>(find.descendant(
+                of: find.byKey(const ValueKey('dock-bar')),
+                matching: find.byType(ColoredBox)))
+            .where((c) => c.color == const Color(0xDBFFFFFF))
+            .length,
+        1);
   });
 }

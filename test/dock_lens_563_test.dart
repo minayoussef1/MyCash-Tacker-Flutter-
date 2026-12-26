@@ -134,16 +134,16 @@ void main() {
     expect(on(perf: Perf.low), isFalse, reason: 'أداء منخفض');
   });
 
-  testWidgets('563 العدسة بأرقامها (564: blur 0.4، باند 30)', (t) async {
+  testWidgets('563 العدسة بأرقامها (565: blur 0.4، باند 12، index 1.06)', (t) async {
     await t.pumpWidget(_lens(dark: true));
     await t.pump(const Duration(milliseconds: 100));
 
     final lens = t.widget<LiquidGlassLens>(find.byType(LiquidGlassLens));
     final s = lens.style;
-    // (564) الأرقام بقت ثوابت في dock.dart: blur 0.4، باند 30، index 1.2.
+    // (565) الأرقام بقت ثوابت في dock.dart: blur 0.4، باند 12، index 1.06.
     // التست بيربطها بالثوابت عشان أي تعديل يبان هنا.
-    expect(s.refractionIndex, 1.2);
-    expect(s.refractionWidth, 30);
+    expect(s.refractionIndex, 1.06);
+    expect(s.refractionWidth, 12);
     expect(s.blur, .4);
     expect(s.saturation, 1.12);
     expect(s.dispersion, 0);
@@ -177,48 +177,88 @@ void main() {
     expect(await rimOf(false), Colors.black.withValues(alpha: .07));
   });
 
-  testWidgets('563 التمويه مقفول: مفيش عدسة، وزجاج ٥٦٢ زي ما هو', (t) async {
-    dp.liquidGlass = true;
-    dp.blurScale = 0;
-    await t.pumpWidget(_app(_data()));
-    await t.pump(const Duration(milliseconds: 300));
+  // (565) حالتين بس للشريط: عدسة، أو سطح مصمت ٨٦٪. الحالة اللي بينهم (زجاج
+  // ٤٠٪ من غير بلور) اتشالت.
+  Future<void> expectSolid(WidgetTester t) async {
     expect(find.byType(LiquidGlassLens), findsNothing);
-    expect(find.byKey(const ValueKey('dock-inner-shadow')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dock-inner-shadow')), findsNothing);
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('dock-bar')),
             matching: find.byType(BackdropFilter)),
         findsNothing);
+    final box = t.widget<ColoredBox>(find
+        .descendant(
+            of: find.byKey(const ValueKey('dock-bar')),
+            matching: find.byType(ColoredBox))
+        .first);
+    expect(box.color, const Color(0xDBFFFFFF));
+  }
+
+  testWidgets('565 الزجاج مقفول: الشريط مصمت ٨٦٪ من غير عدسة ولا بلور',
+      (t) async {
+    dp.liquidGlass = false;
+    dp.blurScale = 1;
+    await t.pumpWidget(_app(_data()));
+    await t.pump(const Duration(milliseconds: 300));
+    await expectSolid(t);
   });
 
-  testWidgets('563 مفيش شادر فلتر في بيئة الاختبار: العدسة بتقف وزجاج ٥٦٢ بيلعب',
+  testWidgets('565 التمويه مقفول لوحده: الشريط مصمت برضه', (t) async {
+    dp.liquidGlass = true;
+    dp.blurScale = 0;
+    await t.pumpWidget(_app(_data()));
+    await t.pump(const Duration(milliseconds: 300));
+    await expectSolid(t);
+  });
+
+  test('565 قفل الزجاج بيقفل التمويه معاه', () {
+    final n = AppNotifier(_data());
+    expect(n.state.rest['noBlur'], isNot(true));
+    n.setRest('liquidGlass', false);
+    expect(n.state.rest['noBlur'], isTrue,
+        reason: 'المفتاحين بقوا متزامنين');
+    n.setRest('liquidGlass', true);
+    expect(n.state.rest['noBlur'], isTrue,
+        reason: 'فتح الزجاج مش بيرجّع التمويه لوحده');
+  });
+
+  testWidgets('565 مفيش شادر فلتر في بيئة الاختبار: الشريط بيرجع مصمت',
       (t) async {
     // البوابة بتشترط دعم شادر الفلتر (زي ٢١٩)، وده مش متاح في بيئة الاختبار،
     // فاللي بيترسم هنا هو الـfallback بالظبط — نفس اللي بيحصل على جهاز من
-    // غير Impeller.
+    // غير Impeller: سطح مصمت، مش عدسة ومش ٤٠٪.
     expect(ImageFilter.isShaderFilterSupported, isFalse);
     dp.liquidGlass = true;
     dp.blurScale = 1;
     await t.pumpWidget(_app(_data()));
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.byType(LiquidGlassLens), findsNothing);
-    expect(
-        find.descendant(
-            of: find.byKey(const ValueKey('dock-bar')),
-            matching: find.byType(BackdropFilter)),
-        findsOneWidget);
+    await expectSolid(t);
   });
 
-  test('563 الدوك بيركّب العدسة على مادة ٥٦٢ (حرس على المصدر)', () {
+  test('565 العدسة تحت الأيقونات والكبسولة (حرس على المصدر)', () {
+    // الأيقونات والكبسولة مش جوه مسار العدسة: العدسة أول طبقة في الستاك،
+    // وبعدها الأيقونات، وبعدها الكبسولة. فالانكسار بياخد اللي ورا الشريط بس.
+    final src = File('lib/ui/dock.dart').readAsStringSync();
+    final lens = src.indexOf('DockLens(radius: Rd.xxl, dark: dark)');
+    final icons = src.indexOf('_dockIcon(i, false, idle)');
+    final cap = src.indexOf("ValueKey('dock-capsule')");
+    expect(lens > 0 && icons > lens && cap > icons, isTrue,
+        reason: 'الترتيب لازم يكون: عدسة ← أيقونات ← كبسولة');
+    expect(src.contains('ShaderMask'), isFalse,
+        reason: 'مفيش أي شادر بيتطبق على الأيقونات');
+  });
+
+  test('565 الدوك: عدسة أو مصمت، مفيش مادة تالتة (حرس على المصدر)', () {
     final src = File('lib/ui/dock.dart').readAsStringSync();
     expect(src.contains('final lensOn = dockLensOn('), isTrue,
         reason: 'البوابة لازم تتندّه من الدوك');
-    final i = src.indexOf('? (lensOn');
-    final j = src.indexOf(': ColoredBox(color: surface)');
-    expect(i > 0 && j > i, isTrue, reason: 'فرع العدسة لازم يكون جوه اختيار الزجاج');
+    final i = src.indexOf('child: lensOn');
+    final j = src.indexOf('ColoredBox(color: surface)', i);
+    expect(i > 0 && j > i, isTrue, reason: 'اختيار الشريط لازم يبدأ بالعدسة');
     final branch = src.substring(i, j);
     expect(branch.contains('DockLens('), isTrue);
-    expect(branch.contains('_GlassBar('), isTrue,
-        reason: 'زجاج ٥٦٢ هو الـfallback لما العدسة تقف');
+    expect(branch.contains('_GlassBar'), isFalse,
+        reason: 'زجاج ٤٠٪ اتشال في ٥٦٥ — حالتين بس');
   });
 }

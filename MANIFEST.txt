@@ -127,6 +127,7 @@ lib/core/sms/sms_ask.dart
 lib/core/sms/sms_auto.dart
 lib/core/sms/sms_bridge.dart
 lib/core/sms/sms_detect.dart
+lib/core/sms/sms_extract.dart
 lib/core/sms/sms_fail.dart
 lib/core/sms/sms_inbox.dart
 lib/core/sms/sms_review.dart
@@ -345,8 +346,8 @@ test/dock_335_test.dart
 test/dock_338_test.dart
 test/dock_481_stills.dart
 test/dock_clip_487.dart
+test/dock_drag_566_test.dart
 test/dock_glass_531_test.dart
-test/dock_glass_562_test.dart
 test/dock_lens_563_test.dart
 test/dock_rules_493_test.dart
 test/dock_stills.dart
@@ -445,6 +446,7 @@ test/sms_ask_row_549_test.dart
 test/sms_backup_559_test.dart
 test/sms_banks_489_test.dart
 test/sms_date_559_test.dart
+test/sms_extract_567_test.dart
 test/sms_review_527_test.dart
 test/sms_sheet_562_test.dart
 test/sms_unread_558_test.dart

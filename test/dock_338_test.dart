@@ -82,27 +82,27 @@ void main() {
     expect(taps, 0);
   });
 
-  testWidgets('531 ضغط مطوّل وسحب: الكبسولة ترجع للمختار ومفيش تفعيل',
+  // (566) القاعدة اتغيرت مع الضغطة المطولة: الضغطة القصيرة مبقاش فيها زقّ
+  // فوري للكبسولة، فالتفعيل بقى على التاب اللي تحت الصباع لحظة السيب — زي أي
+  // ضغطة عادية على تاب. حالة «مفيش تفعيل» بقت محصورة في المطولة اللي بتتساب
+  // مكانها (متغطية في dock_drag_566_test).
+  testWidgets('566 ضغطة قصيرة مع سحب: التفعيل على تاب السيب',
       (tester) async {
     var tapped = -1;
     await tester.pumpWidget(_dock(onTap: (i) => tapped = i));
     await tester.pumpAndSettle();
-    final atRest = tester.getRect(_capsule).left;
     final bar = tester.getRect(_bar);
-    // دوسة على الضبط (أقصى الشمال) — الكبسولة تروح هناك وتترفع.
     final g = await tester.startGesture(
         Offset(bar.left + bar.width * .12, bar.center.dy));
-    await tester.pump(const Duration(milliseconds: 220));
-    // اسحب بعيد وسيب.
+    await tester.pump(const Duration(milliseconds: 120));
+    // حركة أكبر من الـslop قبل الـ٣٥٠ms: بتلغي المطولة، فتبقى ضغطة عادية.
     for (var i = 0; i < 12; i++) {
       await g.moveBy(const Offset(24, 0));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await g.up();
     await tester.pump(const Duration(milliseconds: 700));
-    expect(tapped, -1, reason: 'السيب بره التاب المشدود مش بيفعّل تاب');
-    expect(tester.getRect(_capsule).left, closeTo(atRest, 1.5),
-        reason: 'الكبسولة رجعت للتاب المختار');
+    expect(tapped, 1, reason: 'التفعيل على التاب اللي تحت الصباع عند السيب');
   });
 
   testWidgets('531 عرض الكبسولة ثابت في نص الحركة — مش بيبقى دايرة',
@@ -146,8 +146,18 @@ void main() {
     blurScale = 1;
     await tester.pumpWidget(_dock());
     await tester.pumpAndSettle();
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    // (565) العدسة محتاجة شادر الفلتر، وده مش متاح في بيئة الاختبار، فالشريط
+    // بيرجع مصمت — مش ٤٠٪ ومش فلتر.
+    expect(find.byType(BackdropFilter), findsNothing);
     expect(find.byType(ShaderMask), findsNothing);
+    expect(
+        tester
+            .widgetList<ColoredBox>(find.descendant(
+                of: _bar, matching: find.byType(ColoredBox)))
+            .where((c) => c.color == const Color(0xDBFFFFFF))
+            .length,
+        1,
+        reason: 'مصمت ٨٦٪');
   });
 
   testWidgets('531 الدارك: الشريط سطح غامق والكبسولة بنفس الأكسنت',
@@ -156,17 +166,14 @@ void main() {
     blurScale = 0;
     await tester.pumpWidget(_dock(pal: Pal.dark));
     await tester.pumpAndSettle();
-    // (497) السطح الغامق بقى زجاج ٤٠٪ (0x661C1C1F) مش مصمت 0xEB2C2C2E:
-    // المصمت كان بيقطع المحتوى اللي ورا الشريط على حرفه.
+    // (565) السطح الغامق رجع مصمت 0xEB2C2C2E زي قرار مينا الأخير.
     expect(
         tester
-            .widgetList<DecoratedBox>(find.descendant(
-                of: _bar, matching: find.byType(DecoratedBox)))
-            .map((d) => d.decoration)
-            .whereType<BoxDecoration>()
-            .map((d) => d.color)
-            .contains(const Color(0x661C1C1F)),
-        isTrue);
+            .widgetList<ColoredBox>(find.descendant(
+                of: _bar, matching: find.byType(ColoredBox)))
+            .where((c) => c.color == const Color(0xEB2C2C2E))
+            .length,
+        1);
     final cap = tester.widget<Container>(_capsule).decoration as BoxDecoration;
     expect(cap.color, const Color(0xFF306B60));
     expect(tester.widget<Text>(_label).style!.color, Colors.white);

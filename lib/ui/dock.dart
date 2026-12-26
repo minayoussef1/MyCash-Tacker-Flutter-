@@ -18,6 +18,7 @@
 // الانكسار بس. لسه مشيلين: تمطيط الكبسولة السائل، دايرة الـ+ بره الشريط،
 // وشادر الموجة.
 
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
@@ -29,7 +30,6 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import '../core/theme/app_scope.dart';
 import '../core/models/models.dart';
 import '../core/theme/display_prefs.dart';
-import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/app_icons.dart' show AppIcon;
 import '../core/theme/sic_data.dart'
@@ -71,6 +71,13 @@ const double _kPressLift = 0.135;
 const Duration _kPressIn = Duration(milliseconds: 120);
 // (546) قرار مينا 24 ديسمبر: رجوع الرفعة ٤٠٠ ← ٢٦٠.
 const Duration _kPressOut = Duration(milliseconds: 260);
+
+// (566) الضغطة المطولة: ٣٥٠ms قبل ما الكبسولة تتعلّق بالصباع، و٨px حركة قبلها
+// بتلغيها — فالضغط العادي والسكرول ما بيفتحوهاش بالغلط.
+const Duration _kHold = Duration(milliseconds: 350);
+const double _kHoldSlop = 8;
+// أقصى تمطيط للكبسولة وهي ماسكة الصباع (١٠٪ — «تطول شوية» مش تتمدد).
+const double _kDragStretch = 0.10;
 
 /// ضغط مطوّل قبل ما الكبسولة تبدأ تمشي مع الصباع.
 
@@ -115,144 +122,15 @@ List<double> _satMatrix(double s) {
   ];
 }
 
-/// (531) زجاج ٢١٩: تعبئة ٩٢٪ + لمعة radial من فوق + تدرّج + حرف ١px،
-/// والبلور تحتها لما البلور مفتوح. نفس أرقام ٢١٩ بالحرف.
-class _GlassBar extends StatelessWidget {
-  final double radius;
-  final Perf perf;
-  final bool dark;
-  final Pal pal;
-  final bool blurOn;
-  final double blurScale;
-  const _GlassBar({
-    required this.radius,
-    required this.perf,
-    required this.dark,
-    required this.pal,
-    required this.blurOn,
-    required this.blurScale,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final base = switch (perf) {
-      // (533) مينا: الشريط كان بيقرا كبسولة بيضاء مسطحة «مش زجاج بيكسر
-      // اللي وراه». السبب في الأداء المنخفض: تعبئة مصمتة تمامًا ومن غير
-      // بلور، فأي حاجة وراه بتختفي. دلوقتي ٦٦٪ شفافة برضه (من غير بلور)
-      // — المحتوى بيبان من وراها، مش بيتقطع على حرفها.
-      Perf.low => dark
-          ? const Color(0xFF1C1C1F).withValues(alpha: .66)
-          : Colors.white.withValues(alpha: .66),
-      // (531) ٥٥٪ بدل ٩٢٪: البلور لازم يبان من ورا الشريط، و٩٢٪ كانت
-      // بتخلي الزجاج والصلب شكلهم واحد — وده اللي مينا لاحظه.
-      _ => dark
-          ? const Color(0xFF1C1C1F).withValues(alpha: .40)
-          : Colors.white.withValues(alpha: .40),
-    };
-    final rim = dark
-        ? Colors.white.withValues(alpha: perf == Perf.low ? .16 : .30)
-        : Colors.white.withValues(alpha: perf == Perf.low ? .60 : .95);
-
-    final content = DecoratedBox(
-      decoration: BoxDecoration(color: base),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (perf != Perf.low)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -1.25),
-                  radius: 1.15,
-                  colors: [
-                    Colors.white.withValues(alpha: dark ? .14 : .34),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                  stops: const [0, 1],
-                ),
-              ),
-            ),
-          if (perf != Perf.low)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.white.withValues(alpha: dark ? .06 : .10),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                  stops: const [0, .75],
-                ),
-              ),
-            ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: rim, width: 1),
-            ),
-          ),
-          // (562) الظل الداخلي: القرار (٢٤ ديسمبر) كان أربع حاجات —
-          // تعبئة شفافة + حرف + لمعة + ظل داخلي، من غير انكسار. التلاتة
-          // الأولى كانوا موجودين، وده الرابع. تدرّج واحد بيلزق في الحرف
-          // السفلي ويدّي الشريط سماكة، من غير أي فلتر أو saveLayer.
-          DecoratedBox(
-            key: const ValueKey('dock-inner-shadow'),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0),
-                  Colors.black.withValues(alpha: dark ? .20 : .07),
-                ],
-                stops: const [.62, 1],
-              ),
-            ),
-          ),
-          if (perf != Perf.low)
-            Align(
-              alignment: Alignment.topCenter,
-              child: Container(
-                height: 1.5,
-                margin: EdgeInsets.symmetric(horizontal: radius),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0),
-                      Colors.white.withValues(alpha: dark ? .45 : .95),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-    if (!blurOn) return content;
-    return BackdropFilter(
-      // (535) sigma ٧ → ٣٫٥: تكلفة البلور بتزيد مع مربع نصف القطر تقريبًا،
-      // فالنص هنا بيربّع التكلفة لربعها تقريبًا. الفرق بالعين على شريط
-      // ٥٨pt شبه مش باين — الزجاج لسه بيكسر اللي وراه.
-      filter: ImageFilter.blur(
-          sigmaX: 3.5 * blurScale * glassSigma,
-          sigmaY: 3.5 * blurScale * glassSigma),
-      child: content,
-    );
-  }
-}
-
-// (564) أرقام عدسة الشريط — مكان واحد، تتعدّل من غير ما نلمس الجسم.
+// (564/565) أرقام عدسة الشريط — مكان واحد، تتعدّل من غير ما نلمس الجسم.
 // blur 0.4 = بلور خفيف جدًا: كفاية إن الشريط يقرا زجاج مش شفاف، ومش كفاية
-// يضبّب اللي تحته (كان ٢.٠ في ٥٦٣ فبقى يقرا بلور). الباند ٣٠ = الحرف العريض
-// اللي بيحنـي اللي تحت، والباقي بيسيب النص زي ما هو. index 1.2 = انحناء باين
-// من غير ما يشدّ ألوان اللي ورا الشريط.
+// يضبّب اللي تحته. الباند = عرض الحرف اللي بيحنـي اللي تحت؛ والباقي بيسيب النص
+// زي ما هو. index = قوة الانحناء.
+// (565) على الجهاز: باند ٣٠ وindex ١.٢ كانوا بياخدوا صف كامل ويحمّوه
+// («بيكسر جامد قوي») — نزلوا لـ١٢ و١.٠٦. البلور زي ما هو.
 const double _kLensBlur = 0.4;
-const double _kLensBand = 30;
-const double _kLensIndex = 1.2;
+const double _kLensBand = 12;
+const double _kLensIndex = 1.06;
 
 /// (563) بوابة عدسة الدوك — نفس شروط ٢١٩ بالحرف: مفتاح الزجاج + التمويه +
 /// الشادر اتحمّل فعلًا + الجهاز بيدعم شادر الفلتر + مش أداء منخفض. مقفولة =
@@ -410,6 +288,18 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
 
   double _downX = 0;
 
+  /// (566) حالة الضغطة المطولة والسحب.
+  Timer? _hold;
+  bool _drag = false;
+  int? _pointer;
+  int _lastT = 0;
+  double _dragV = 0;
+  /// عرض الكبسولة الأساسي (من غير تمطيط) — بيتحسب في build وبيستخدم في عكس
+  /// موضع الصباع لوحدة التاب.
+  double _capBase = 60;
+  /// موضع التخطيط المتجمّد أثناء السحب (عروض التابات وأماكن الأيقونات).
+  double _layoutPos = 0;
+
   /// سبرينج الحركة الحالي — بنقرا منه السرعة عشان الكبسولة تتمدد.
   Simulation? _sim;
   int? _pressI;
@@ -446,6 +336,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _hold?.cancel();
     _pos.removeListener(_tick);
     _press.removeListener(_tick);
     _press.dispose();
@@ -505,6 +396,31 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
     return best;
   }
 
+  /// (566) عكس الموضع: الصباع على بكسل معيّن ← الكبسولة على أنهي وحدة تاب.
+  /// نفس معادلة الرسم (capLeft = lefts[i] + (lefts[i+1]-lefts[i])*f) مع عرض
+  /// الكبسولة الثابت، فالكبسولة بتقع تحت الصباع بالظبط.
+  double _unitFor(double dx) {
+    final half = _capBase / 2;
+    double c(int i) => _lefts[i] + half;
+    // في LTR التاب ٠ على الشمال (المراكز بتزيد مع x)، وفي RTL العكس.
+    final rising = c(3) > c(0);
+    final first = rising ? c(0) : c(3);
+    final last = rising ? c(3) : c(0);
+    if (dx <= first) return rising ? 0 : 3;
+    if (dx >= last) return rising ? 3 : 0;
+    for (var i = 0; i < 3; i++) {
+      final a = c(i);
+      final b = c(i + 1);
+      final lo = a < b ? a : b;
+      final hi = a < b ? b : a;
+      if (dx >= lo && dx <= hi) {
+        final f = (dx - lo) / (hi - lo);
+        return a < b ? i + f : i + 1 - f;
+      }
+    }
+    return 3;
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = AppScope.of(context);
@@ -521,7 +437,10 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
       color: Colors.white,
     );
 
-    final pos = _pos.value.clamp(0.0, 3.0);
+    // (566) وهي ماسكة الصباع: الكبسولة بتتحرك، لكن تخطيط التابات (عروضها
+    // وأماكن الأيقونات) بيتجمّد — الأيقونات ما بتتحركش ولا بتتغيّر أثناء السحب.
+    final fingerPos = _pos.value.clamp(0.0, 3.0);
+    final pos = _drag ? _layoutPos : fingerPos;
 
     // (487ج) الدوك بيقف ٢٠pt فوق حرف الشاشة بدل ما يسيب ٣٤pt فراغ
     // (منطقة الـhome indicator) اللي كانت بتقرا شاشة ناقصة.
@@ -571,17 +490,21 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
           _lefts = lefts;
           _widths = widths;
 
-          final i0 = pos.floor().clamp(0, 3);
+          final i0 = fingerPos.floor().clamp(0, 3);
           final i1 = (i0 + 1).clamp(0, 3);
-          final f = (pos - i0).clamp(0.0, 1.0).toDouble();
+          final f = (fingerPos - i0).clamp(0.0, 1.0).toDouble();
           final capLeft = lefts[i0] + (lefts[i1] - lefts[i0]) * f;
           // عرض الكبسولة = عرض التاب النشط، بيتمدد في اتجاه الحركة مع السرعة.
           final pa = _press.value;
-          final stretch = (_vel.abs() * 0.014).clamp(0.0, 0.30).toDouble();
+          // (566) وهي ماسكة: التمطيط بيجي من سرعة الصباع نفسه مش من الأنيميشن.
+          final stretch = _drag
+              ? (_dragV.abs() * 0.02).clamp(0.0, _kDragStretch).toDouble()
+              : (_vel.abs() * 0.014).clamp(0.0, 0.30).toDouble();
           final capBase = _kSelWide
               ? unit * _kSelFlex
               : (_kIcon + Sp.x6 + 41 + 18).clamp(0.0, unit).toDouble();
           final capW = capBase * (1 + stretch);
+          _capBase = capBase;
           // الرفعة: الارتفاع ×١.١٣٥ وبتطلع فوق حد الشريط شوية.
           final capH = _kCapH * (1 + _kPressLift * pa);
           final capTop = _kPad - (capH - _kCapH) - 2.5 * pa;
@@ -644,17 +567,12 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                 Positioned.fill(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(Rd.xxl),
-                    child: glassOn
-                        ? (lensOn
-                            ? DockLens(radius: Rd.xxl, dark: dark)
-                            : _GlassBar(
-                                radius: Rd.xxl,
-                                perf: a.perf,
-                                dark: dark,
-                                pal: p,
-                                blurOn: blurOn,
-                                blurScale: blurScale,
-                              ))
+                    // (565) حالتين بس: عدسة (الزجاج + التمويه مفتوحين ومعاهم
+                    // شادر) أو سطح مصمت ٨٦٪. الحالة اللي بينهم (زجاج ٤٠٪ شفاف
+                    // من غير بلور) اتشالت بقرار مينا: «شبه شفاف وواخد نقطة
+                    // تغميق» مش اللي عايزينه.
+                    child: lensOn
+                        ? DockLens(radius: Rd.xxl, dark: dark)
                         : ColoredBox(color: surface),
                   ),
                 ),
@@ -665,6 +583,7 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
                     width: _kIcon,
                     height: _kIcon,
                     child: Semantics(
+                      key: ValueKey('dock-icon-$i'),
                       button: true,
                       excludeSemantics: true,
                       selected: i == widget.index,
@@ -749,37 +668,87 @@ class _AppDockState extends State<AppDock> with TickerProviderStateMixin {
             padding: EdgeInsets.only(bottom: bottomPad),
             child: Builder(builder: (ctx) => Listener(
               behavior: HitTestBehavior.opaque,
+              // (566) الضغطة المطولة: نزول ← مؤقّت ٣٥٠ms من غير أي حركة؛
+              // بعدها الكبسولة تتعلّق بالصباع؛ رفع ← تاب أو رجوع سبرينج.
+              // الضغطة العادية (أقل من ٣٥٠ms) بتفضل زي ٥٦٥: تروح للتاب عند
+              // السيب، من غير زقّ فوري للكبسولة.
               onPointerDown: (e) {
+                if (_pointer != null) return; // صباع تاني أثناء السحب: يتجاهل
+                _pointer = e.pointer;
                 _downX = _localX(ctx, e.position);
-                final s0 = _slotAt(_downX);
-                _pressI = s0;
-                _press.forward();
-                HapticFeedback.lightImpact();
-                // (531) زي أبل: الكبسولة بتروح للتاب اللي تحت الصباع من
-                // أول لمسة، والرفعة بتحصل هناك، والتفعيل بس عند السيب.
-                _go(s0.toDouble());
+                _lastT = DateTime.now().microsecondsSinceEpoch;
+                _dragV = 0;
+                _hold?.cancel();
+                _hold = Timer(_kHold, () {
+                  if (!mounted) return;
+                  // الكبسولة اتعلّقت: هابتيك خفيف، وبعدها بتتبع الصباع.
+                  HapticFeedback.lightImpact();
+                  setState(() {
+                    _drag = true;
+                    _layoutPos = _pos.value;
+                    _pressI = _slotAt(_downX);
+                    _animTo = _pos.value;
+                  });
+                  _press.forward();
+                });
               },
               onPointerMove: (e) {
-                // (531) الكبسولة ثابتة على التاب اللي اتلمس. السحب مش
-                // بيحرّكها؛ لو الصباع ساب بره التاب بترجع للمختار.
+                if (e.pointer != _pointer) return;
+                final x = _localX(ctx, e.position);
+                if (!_drag) {
+                  // حركة قبل المطولة = مش ضغطة مطولة (سحب/سكرول): نلغيها.
+                  if ((x - _downX).abs() > _kHoldSlop) {
+                    _hold?.cancel();
+                    _hold = null;
+                  }
+                  return;
+                }
+                final now = DateTime.now().microsecondsSinceEpoch;
+                final dt = (now - _lastT) / 1e6;
+                final u = _unitFor(x);
+                if (dt > 0) _dragV = (u - _pos.value) / dt;
+                _lastT = now;
+                setState(() {
+                  _pos.value = u.clamp(0.0, 3.0);
+                  // الاسم جوه الكبسولة يتبع أقرب تاب وهي ماشية.
+                  _animTo = _pos.value;
+                });
               },
               onPointerUp: (e) {
+                if (e.pointer != _pointer) return;
+                _hold?.cancel();
+                _hold = null;
+                final wasDrag = _drag;
                 final s2 = _slotAt(_localX(ctx, e.position));
-                final landed = s2 == _pressI;
+                _drag = false;
+                _pointer = null;
+                _dragV = 0;
                 _release();
-                if (landed) {
+                if (wasDrag) {
                   if (s2 != widget.index) {
                     HapticFeedback.lightImpact();
                     widget.onTap(s2);
+                    _go(s2.toDouble());
+                  } else {
+                    // سيبت في النص أو على التاب الحالي: رجوع بسبرينج من غير
+                    // ما التاب يتغيّر.
+                    _go(widget.index.toDouble());
                   }
-                  _go(s2.toDouble());
-                } else {
-                  // سيبت بره التاب اللي دوست عليه: الكبسولة ترجع للتاب
-                  // المختار فعلاً، والصفحة ما بتتغيّرش.
-                  _go(widget.index.toDouble());
+                  return;
                 }
+                if (s2 != widget.index) {
+                  HapticFeedback.lightImpact();
+                  widget.onTap(s2);
+                }
+                _go(s2.toDouble());
               },
               onPointerCancel: (e) {
+                if (e.pointer != _pointer) return;
+                _hold?.cancel();
+                _hold = null;
+                _drag = false;
+                _pointer = null;
+                _dragV = 0;
                 _release();
                 _go(widget.index.toDouble());
               },

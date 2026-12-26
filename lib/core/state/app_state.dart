@@ -260,8 +260,15 @@ class AppNotifier extends StateNotifier<AppData> {
   void setTithe(num v) => _set(state.copyWith(
       settings: state.settings.copyWith(tithe: v.clamp(0, 100))));
 
-  void setRest(String k, dynamic v) =>
-      _set(state.copyWith(rest: {...state.rest, k: v}));
+  // (565) مينا: «لو قافل الزجاج السائل لازم كمان أقفل البلور». الزجاج والتمويه
+  // بقوا مفتاح واحد فعليًا: قفل الزجاج بيقفل التمويه في نفس الحفظ، فمفيش حالة
+  // شريط شبه شفاف بين الاتنين. (فتح الزجاج تاني مش بيرجّع التمويه لوحده —
+  // المفتاح بيفضل مقفول لحد ما المستخدم يفتحه.)
+  void setRest(String k, dynamic v) {
+    final m = <String, dynamic>{...state.rest, k: v};
+    if (k == 'liquidGlass' && v == false) m['noBlur'] = true;
+    _set(state.copyWith(rest: m));
+  }
   void addTxs(List<Tx> l) => _set(state.copyWith(tx: [...state.tx, ...l]));
 
   // ---- رسائل البنك والمحفظة (محلي بالكامل، مفيش أي حاجة بتطلع من الجهاز) ----

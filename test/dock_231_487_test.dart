@@ -74,7 +74,7 @@ void main() {
   // في الحالتين، والحافة الشعرة واللون ٨٦٪ في الصلب بس.
   // (497) البلور المقفول بقى يشيل التمويه بس: السطح زجاج ٤٠٪ مش ٨٦٪
   // مصمت — الشريط المصمت كان بيقطع المحتوى اللي وراه على حرفه.
-  testWidgets('533 البلور مقفول: زجاج ٤٠٪ بحافة وظل واحد', (t) async {
+  testWidgets('565 البلور مقفول: سطح مصمت بحافة مدوّرة وظل واحد', (t) async {
     addTearDown(() {
       blurScale = 1.0;
       liquidGlass = true;
@@ -89,25 +89,27 @@ void main() {
     // (535) ظل واحد بدل اتنين: طبقة blur تانية على شريط بيتحرك كل فريم
     // مش بتفرق بالعين، والـsaveLayer بتاعتها بتتحسب مع كل فريم.
     expect(deco.boxShadow, hasLength(1), reason: 'ظل واحد للشريط');
+    // (565) قرار مينا: مع قفل البلور الشريط مصمت ٨٦٪ — الزجاج ٤٠٪ اللي كان
+    // بين الشفاف والمصمت اتشال.
     expect(
         t
-            .widgetList<DecoratedBox>(find.descendant(
-                of: _bar, matching: find.byType(DecoratedBox)))
-            .map((d) => d.decoration)
-            .whereType<BoxDecoration>()
-            .map((d) => d.color)
-            .contains(const Color(0x66FFFFFF)),
-        isTrue,
-        reason: 'زجاج أبيض ٤٠٪');
+            .widgetList<ColoredBox>(find.descendant(
+                of: _bar, matching: find.byType(ColoredBox)))
+            .where((c) => c.color == const Color(0xDBFFFFFF))
+            .length,
+        1,
+        reason: 'سطح أبيض ٨٦٪ مصمت');
     expect(find.byType(BackdropFilter), findsNothing);
+    // (565) الحرف الشعرة بقى جزء من العدسة بس؛ السطح المصمت مالوش حرف
+    // داخلي (زي ٥٦٢ لما الزجاج كان مقفول).
     expect(
         find.descendant(
             of: _bar,
             matching: find.byWidgetPredicate((w) =>
                 w is DecoratedBox &&
                 (w.decoration as BoxDecoration).border != null)),
-        findsOneWidget,
-        reason: 'حافة داخلية شعرة');
+        findsNothing,
+        reason: 'الحرف مع العدسة بس');
   });
 
   testWidgets('531 مساحة الدوك تحت الشاشة محسوبة من نفس الأرقام', (t) async {
